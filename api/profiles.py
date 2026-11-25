@@ -648,6 +648,8 @@ def exporter_mes_donnees(request: Request, utilisateur=Depends(utilisateur_coura
         ("reactions_commentaires", "reactions_commentaires_catalogue_public", "utilisateur_id"),
         ("commentaires_catalogue_public", "commentaires_catalogue_public", "utilisateur_id"),
         ("etoiles_catalogue_public", "etoiles_catalogue_public", "utilisateur_id"),
+        # 24/11/2026 : skills ajoutés depuis le catalogue public (lien copie, version copiée).
+        ("skills_publics_ajoutes", "skill_activations", "active_par"),
         ("liste_attente_modeles", "liste_attente_modeles", "user_id"),
         ("evenements_liste_attente", "evenements_liste_attente", "user_id"),
         ("deblocages_paliers", "deblocages_paliers", "user_id"),

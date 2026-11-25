@@ -31,6 +31,7 @@ Central entry point for all Classinus backend documentation. English is the defa
 - [Hidden sections, Community and Perso](./chantiers/sections-communaute-perso/README.md)
 - [Public products](./chantiers/produits-publics/README.md)
 - [Sandbox service (Vultr boxes, terminal and browser)](../boites_service/README.md)
+- [Public skills (publish, search, add, update)](./chantiers/skills-publics/README.md)
 
 ## Project history and archived work
 

@@ -29,7 +29,7 @@ from core import communaute_produits
 TABLES_PAR_TYPE = {
     "fichier": "bibliotheque_publique",
     "dossier": "dossiers_catalogue_public",
-    "skill": "comportements_publics",
+    "skill": "skills",  # 24/11/2026 : les skills publics sont dans la table skills (même id qu'avant pour les anciens)
 }
 
 

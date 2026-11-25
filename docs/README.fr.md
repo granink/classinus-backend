@@ -31,6 +31,7 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 - [Sections masquées, Communauté et Perso](./chantiers/sections-communaute-perso/README.fr.md)
 - [Produits publics](./chantiers/produits-publics/README.fr.md)
 - [Service de boîtes (boîtes Vultr, terminal et navigateur)](../boites_service/README.fr.md)
+- [Skills publics (publier, chercher, ajouter, mettre à jour)](./chantiers/skills-publics/README.fr.md)
 
 ## Historique et travaux archivés
 
