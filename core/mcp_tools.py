@@ -49,6 +49,7 @@ from client_http_supabase import nouveau_client_http_supabase
 
 from registre_outils import SERVEURS_MCP
 from core.ressources_ui import adresse_widget_declaree, collecter_ressources_ui, joindre_ressources_ui
+from core import fonctions_desactivees
 from libelles_activite_ia import PARAMETRE_LIBELLE_OUTIL, schema_avec_libelle
 
 
@@ -786,7 +787,9 @@ def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, 
     # Page bambara (16/11/2026) : seuls la generation visuelle, la memoire et la recherche restent.
     # Les autres clients ne sont pas touches.
     from core.outils_page_bambara import filtrer_catalogue_par_client
-    return filtrer_catalogue_par_client(outils_pour_llm, table_routage, client)
+    outils_pour_llm, table_routage = filtrer_catalogue_par_client(outils_pour_llm, table_routage, client)
+    # Parties masquees (28/11/2026) : leurs outils ne sont proposes a personne, sur aucun appareil.
+    return fonctions_desactivees.filtrer_catalogue(outils_pour_llm, table_routage)
 
 
 def filtrer_catalogue_par_outil_force(outils_pour_llm, table_routage, outil_force=None):

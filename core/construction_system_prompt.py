@@ -14,6 +14,7 @@ from core.origine_appareil import bloc_prompt_origine, lecture_ecran_pc_autorise
 from historique_reponses_qcm import formater_reponses_qcm
 from core.configuration_etudiant import construire_bloc_configuration
 from core.memoire_eleve import construire_bloc_sommaire
+from core.fonctions_desactivees import est_desactivee
 import prompt_thonny
 import prompt_voix_bambara
 
@@ -322,7 +323,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
             "avoir besoin pour cette question précise. Ce n'est pas une option laissée à ton jugement : "
             "tant que le mode cours est actif, c'est un passage obligatoire avant toute réponse."
         )
-    else:
+    elif not est_desactivee("codes"):
         system_final += "\n\nMODE COURS : inactif pour cette conversation (aucun code rattaché ou aucun mode choisi)."
 
     # 25/10/2026, demande Bourama : catalogue des skills avec dossier et fichiers

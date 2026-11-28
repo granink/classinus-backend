@@ -25,9 +25,10 @@ from core.erreurs import erreur_api
 from core.dossiers_bibliotheque import (
     _proprietaire_dossier,
     creer_dossier,
-    lister_dossiers,
+    dossier_recu_masque,
+    lister_dossiers_visibles,
     lister_dossiers_du_fichier,
-    lister_fichiers_ids_dossier,
+    lister_fichiers_ids_visibles,
     lister_sous_dossiers,
     obtenir_dossier,
     ranger_fichier,
@@ -74,10 +75,10 @@ def lister(utilisateur=Depends(utilisateur_courant)):
     que le frontend puisse les distinguer dans une section dédiée
     (voir core/codes_partage.py::lister_dossiers_recus).
     """
-    dossiers = lister_dossiers(utilisateur.id)
+    dossiers = lister_dossiers_visibles(utilisateur.id)
     recus = lister_dossiers_recus(utilisateur.id)
     for d in dossiers:
-        d["fichier_ids"] = lister_fichiers_ids_dossier(d["id"])
+        d["fichier_ids"] = lister_fichiers_ids_visibles(d["id"])
         d["recu_de"] = recus.get(d["id"])
     return dossiers
 
@@ -96,9 +97,9 @@ def consulter(dossier_id: str, utilisateur=Depends(utilisateur_courant)):
     de récursion : chaque sous-dossier est consulté séparément quand
     on clique dessus, même logique que le reste de la bibliothèque)."""
     dossier = obtenir_dossier(dossier_id)
-    if dossier is None:
+    if dossier is None or dossier_recu_masque(dossier_id):
         raise erreur_api(404, "DOSSIER_INTROUVABLE")
-    fichier_ids = lister_fichiers_ids_dossier(dossier_id)
+    fichier_ids = lister_fichiers_ids_visibles(dossier_id)
     dossier["fichiers"] = obtenir_fichiers_par_ids(fichier_ids)
     dossier["sous_dossiers"] = lister_sous_dossiers(dossier_id)
     return dossier

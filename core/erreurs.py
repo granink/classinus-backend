@@ -215,6 +215,8 @@ MESSAGES_FR: dict[str, str] = {
     "LIMITE_DEBIT_SANS_PLAFOND": "Tu as atteint la limite de demandes autorisées. Attends avant de réessayer.",
     "MCP_SONDAGE_LIMITE": "Tu as atteint la limite de {maximum} vérifications de serveurs sur {secondes} secondes. Réessaie après le renouvellement de cette fenêtre.",
     "ERREUR_INCONNUE": "Une erreur est survenue, réessaie dans un instant.",
+    # 28/11/2026, parties masquées (voir core/fonctions_desactivees.py).
+    "FONCTION_INDISPONIBLE": "Cette fonction n'est pas disponible pour le moment.",
     # Higgsfield (07/11/2026) : codes gardés synchronisés avec lib/erreurs.ts côté frontend.
     "HIGGSFIELD_NON_CONFIGURE": "Higgsfield n'est pas disponible pour le moment. Réessaie plus tard.",
     "HIGGSFIELD_REQUETE_INVALIDE": "{detail}",
@@ -467,6 +469,7 @@ MESSAGES_EN: dict[str, str] = {
     "ECHEC_DE_L_UPLOAD_REESSAIE": "Upload failed, try again.",
     "ECHEC_DU_DESABONNEMENT": "Failed to unsubscribe.",
     "ERREUR_INCONNUE": "Something went wrong, try again in a moment.",
+    "FONCTION_INDISPONIBLE": "This feature isn't available right now.",
     # Higgsfield (07/11/2026) : codes gardés synchronisés avec lib/erreurs.ts côté frontend.
     "HIGGSFIELD_NON_CONFIGURE": "Higgsfield is not available right now. Try again later.",
     "HIGGSFIELD_REQUETE_INVALIDE": "{detail_en}",

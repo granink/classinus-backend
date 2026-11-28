@@ -25,6 +25,7 @@ import os
 from supabase import create_client, ClientOptions
 from client_http_supabase import nouveau_client_http_supabase
 from core import stockage_r2
+from core.fonctions_desactivees import ORIGINE_RECUE_PAR_CODE, contenus_recus_masques
 from dedoublonnage_stockage import stocker_avec_dedoublonnage, supprimer_stockage_si_dernier_usage
 
 BUCKET = "bibliotheque"
@@ -246,6 +247,13 @@ def indexer_fichier_existant(
     return insertion.data[0]
 
 
+def _sans_recus_masques(requete):
+    """Écarte de la requête les documents reçus par code quand les codes sont masqués."""
+    if contenus_recus_masques():
+        return requete.neq("origine", ORIGINE_RECUE_PAR_CODE)
+    return requete
+
+
 def chercher_fichiers(recherche: str, agent_id: str = None, user_id: str = None, limite: int = 10, origine: str = None) -> list:
     """
     Cherche des fichiers accessibles dans le contexte courant (agent_id
@@ -280,7 +288,7 @@ def chercher_fichiers(recherche: str, agent_id: str = None, user_id: str = None,
     if origine:
         requete = requete.eq("origine", origine)
 
-    resultat = requete.execute()
+    resultat = _sans_recus_masques(requete).execute()
 
     # Filtre applicatif : "agent" ne doit remonter que les fichiers du
     # bon agent, "utilisateur" que ceux du bon user -- .in_("niveau",...)
@@ -340,7 +348,7 @@ def lister_fichiers(
         requete = requete.eq("origine", origine)
     if exclut_origine:
         requete = requete.neq("origine", exclut_origine)
-    requete = requete.order("created_at", desc=True)
+    requete = _sans_recus_masques(requete).order("created_at", desc=True)
 
     if limite is None:
         return requete.execute().data
@@ -357,13 +365,12 @@ def obtenir_fichier(fichier_id: str) -> dict | None:
     a désormais son propre lien, ouvert par n'importe quel utilisateur
     connecté, sans que ça l'ajoute chez lui). Ne renvoie que les champs
     nécessaires à l'affichage, jamais user_id/chemin_stockage."""
-    res = (
+    requete = (
         supabase.table("fichiers_uploades")
         .select("id, nom_fichier, description, type_mime, taille_octets, url_publique")
         .eq("id", fichier_id)
-        .maybe_single()
-        .execute()
     )
+    res = _sans_recus_masques(requete).maybe_single().execute()
     return res.data if res else None
 
 
@@ -373,12 +380,12 @@ def obtenir_fichiers_par_ids(fichier_ids: list[str]) -> list[dict]:
     via lien (core/dossiers_bibliotheque.py::obtenir_dossier_consultation)."""
     if not fichier_ids:
         return []
-    res = (
+    requete = (
         supabase.table("fichiers_uploades")
         .select("id, nom_fichier, description, type_mime, taille_octets, url_publique")
         .in_("id", fichier_ids)
-        .execute()
     )
+    res = _sans_recus_masques(requete).execute()
     return res.data or []
 
 

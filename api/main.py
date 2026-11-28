@@ -36,6 +36,7 @@ from api.autorisations_outils import router as autorisations_outils_router
 from api.widgets_outils import router as widgets_outils_router
 from api.higgsfield import router as higgsfield_router
 from core import higgsfield_suivi
+from core.fonctions_desactivees import est_desactivee, refuser_si_desactive
 from core.synchro_skills_demarrage import synchroniser_au_demarrage
 from api.bibliotheque_utilisateur import router as bibliotheque_utilisateur_router
 from api.dossiers_bibliotheque import router as dossiers_bibliotheque_router
@@ -452,10 +453,11 @@ async def _lifespan(app: FastAPI):
         await to_thread.run_sync(remettre_en_attente_bloques_description)
     except Exception as e:
         logging.error(f"ERREUR remise en attente au démarrage (description skills) : {e}")
-    try:
-        await to_thread.run_sync(remettre_en_attente_bloques_dossiers_designes)
-    except Exception as e:
-        logging.error(f"ERREUR remise en attente au démarrage (dossiers désignés) : {e}")
+    if not est_desactivee("telephone"):
+        try:
+            await to_thread.run_sync(remettre_en_attente_bloques_dossiers_designes)
+        except Exception as e:
+            logging.error(f"ERREUR remise en attente au démarrage (dossiers désignés) : {e}")
 
     async with (
         mcp_generation.session_manager.run(),
@@ -471,20 +473,27 @@ async def _lifespan(app: FastAPI):
         tache_proactivite = None
         tache_minuteurs = None
         if un_canal_push_disponible():
-            tache_planificateur = asyncio.create_task(_boucle_planificateur_rappels())
+            if not est_desactivee("rappels"):
+                tache_planificateur = asyncio.create_task(_boucle_planificateur_rappels())
             tache_minuteurs = asyncio.create_task(_boucle_planificateur_minuteurs())
             tache_proactivite = asyncio.create_task(_boucle_planificateur_proactivite())
         tache_vectorisation = asyncio.create_task(_boucle_vectorisation())
         tache_reessai_echecs = asyncio.create_task(_boucle_reessai_echecs())
         tache_extraction_texte_publique = asyncio.create_task(_boucle_extraction_texte_publique())
         tache_reessai_echecs_extraction_publique = asyncio.create_task(_boucle_reessai_echecs_extraction_publique())
-        tache_vectorisation_dossiers_designes = asyncio.create_task(_boucle_vectorisation_dossiers_designes())
-        tache_reessai_echecs_dossiers_designes = asyncio.create_task(_boucle_reessai_echecs_dossiers_designes())
-        tache_extraction_texte_dossiers_designes = asyncio.create_task(_boucle_extraction_texte_dossiers_designes())
-        tache_reessai_echecs_extraction_dossiers_designes = asyncio.create_task(_boucle_reessai_echecs_extraction_dossiers_designes())
+        taches_dossiers_designes = []
+        if not est_desactivee("telephone"):
+            taches_dossiers_designes = [
+                asyncio.create_task(_boucle_vectorisation_dossiers_designes()),
+                asyncio.create_task(_boucle_reessai_echecs_dossiers_designes()),
+                asyncio.create_task(_boucle_extraction_texte_dossiers_designes()),
+                asyncio.create_task(_boucle_reessai_echecs_extraction_dossiers_designes()),
+            ]
         tache_description_skills = asyncio.create_task(_boucle_description_skills())
         tache_reessai_echecs_description = asyncio.create_task(_boucle_reessai_echecs_description())
-        tache_audit_corrections = asyncio.create_task(_boucle_planificateur_audit_corrections())
+        tache_audit_corrections = None
+        if not est_desactivee("bureau"):
+            tache_audit_corrections = asyncio.create_task(_boucle_planificateur_audit_corrections())
         tache_vectorisation_documents_agent = asyncio.create_task(_boucle_vectorisation_documents_agent())
         tache_pause_sandboxes_execution_code = asyncio.create_task(_boucle_pause_sandboxes_execution_code())
         tache_suivi_higgsfield = asyncio.create_task(_boucle_suivi_higgsfield())
@@ -502,13 +511,12 @@ async def _lifespan(app: FastAPI):
         tache_reessai_echecs.cancel()
         tache_extraction_texte_publique.cancel()
         tache_reessai_echecs_extraction_publique.cancel()
-        tache_vectorisation_dossiers_designes.cancel()
-        tache_reessai_echecs_dossiers_designes.cancel()
-        tache_extraction_texte_dossiers_designes.cancel()
-        tache_reessai_echecs_extraction_dossiers_designes.cancel()
+        for tache in taches_dossiers_designes:
+            tache.cancel()
         tache_description_skills.cancel()
         tache_reessai_echecs_description.cancel()
-        tache_audit_corrections.cancel()
+        if tache_audit_corrections:
+            tache_audit_corrections.cancel()
         tache_vectorisation_documents_agent.cancel()
         tache_pause_sandboxes_execution_code.cancel()
 
@@ -937,6 +945,13 @@ app.include_router(historique_router)
 app.include_router(chat_router)
 app.include_router(feedback_router)
 app.include_router(traduction_erreurs_router)
+
+
+def _coupe(*fonctions):
+    """Parties masquées (28/11/2026) : voir core/fonctions_desactivees.py."""
+    return [Depends(refuser_si_desactive(*fonctions))]
+
+
 app.include_router(generation_router)
 app.include_router(notifications_push_router)
 app.include_router(notifications_router)
@@ -961,10 +976,10 @@ app.include_router(dossiers_bibliotheque_router)
 # vers core/messagerie_directe.py -- aucun changement de comportement.
 # Nouveau systeme etablissement (rattachements multiples/modifiables,
 # separe de l'ancien) : voir core/etablissements.py, router juste en dessous.
-app.include_router(router_etablissements)
-app.include_router(contenu_matiere_enseignant_router)
-app.include_router(contenu_matiere_etudiant_router)
-app.include_router(contenu_matiere_liste_agents_router)
+app.include_router(router_etablissements, dependencies=_coupe("bureau"))
+app.include_router(contenu_matiere_enseignant_router, dependencies=_coupe("codes"))
+app.include_router(contenu_matiere_etudiant_router, dependencies=_coupe("codes"))
+app.include_router(contenu_matiere_liste_agents_router, dependencies=_coupe("codes"))
 app.include_router(comportements_etudiants_router)
 app.include_router(skills_router)
 # Routers "Programme" désactivés le 29/08/2026 (demande Bourama) -- voir
@@ -990,13 +1005,13 @@ app.include_router(compteurs_catalogue_public_router)
 app.include_router(analytique_catalogue_public_router)
 app.include_router(clovis_infos_router)
 app.include_router(signalements_router)
-app.include_router(signalements_pedagogiques_router)
-app.include_router(audit_hebdomadaire_corrections_router)
-app.include_router(audit_complet_bureau_router)
+app.include_router(signalements_pedagogiques_router, dependencies=_coupe("bureau"))
+app.include_router(audit_hebdomadaire_corrections_router, dependencies=_coupe("bureau"))
+app.include_router(audit_complet_bureau_router, dependencies=_coupe("bureau"))
 app.include_router(contenu_legal_router)
-app.include_router(router_mes_codes)
-app.include_router(router_rattachements)
-app.include_router(router_mode_actif)
+app.include_router(router_mes_codes, dependencies=_coupe("codes"))
+app.include_router(router_rattachements, dependencies=_coupe("codes"))
+app.include_router(router_mode_actif, dependencies=_coupe("codes"))
 app.include_router(router_persona_pedagogique)
 app.include_router(router_mode_source)
 app.include_router(router_guide_conversation)
@@ -1017,10 +1032,10 @@ app.include_router(router_minuteurs)
 app.include_router(router_liste_attente)
 app.include_router(router_deblocage_paliers)
 app.include_router(router_deblocage_modeles)
-app.include_router(dossiers_designes_router)
+app.include_router(dossiers_designes_router, dependencies=_coupe("telephone"))
 app.include_router(webhooks_github_router)
-app.include_router(programme_notions_router)
-app.include_router(programme_catalogue_public_router)  # 22/09/2026
+app.include_router(programme_notions_router, dependencies=_coupe("bureau"))
+app.include_router(programme_catalogue_public_router, dependencies=_coupe("bureau"))  # 22/09/2026
 app.include_router(fichiers_r2_router)
 app.include_router(fichiers_archive_router)  # 09/10/2026, relais des PDF Internet Archive
 app.include_router(fichiers_externes_router)  # 10/10/2026, relais des fichiers de sites externes

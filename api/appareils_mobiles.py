@@ -37,6 +37,7 @@ from pydantic import BaseModel
 
 from api.auth import utilisateur_courant
 from core.erreurs import erreur_api
+from core.fonctions_desactivees import est_desactivee, refuser_si_desactive
 from core.usage_appareil_mobile import enregistrer_usage, lire_usage
 from core.notifications_push import enregistrer_token_natif, supprimer_token_natif
 from core.actions_appareil_mobile import lire_action, lire_actions_en_attente, marquer_resultat, prendre_action
@@ -63,7 +64,7 @@ class SynchronisationUsage(BaseModel):
     entrees: list[EntreeUsage]
 
 
-@router.post("/usage", status_code=204)
+@router.post("/usage", status_code=204, dependencies=[Depends(refuser_si_desactive("concentration"))])
 def synchroniser_usage(payload: SynchronisationUsage, utilisateur=Depends(utilisateur_courant)):
     """
     CONTRAT APP MOBILE : appeler a chaque ouverture de l'ecran usage (ou
@@ -85,7 +86,7 @@ def synchroniser_usage(payload: SynchronisationUsage, utilisateur=Depends(utilis
         raise erreur_api(500, "ECHEC_SYNCHRONISATION_USAGE")
 
 
-@router.get("/usage")
+@router.get("/usage", dependencies=[Depends(refuser_si_desactive("concentration"))])
 def obtenir_usage(jours: int = 7, utilisateur=Depends(utilisateur_courant)):
     """
     Renvoie l'usage des `jours` derniers jours (7 par defaut) pour
@@ -124,7 +125,7 @@ class SynchronisationDossiers(BaseModel):
     noms: list[str]
 
 
-@router.post("/dossiers", status_code=204)
+@router.post("/dossiers", status_code=204, dependencies=[Depends(refuser_si_desactive("telephone"))])
 def synchroniser_dossiers(payload: SynchronisationDossiers, utilisateur=Depends(utilisateur_courant)):
     if payload.plateforme not in ("android", "ios"):
         raise erreur_api(400, "PLATEFORME_INCONNUE")
@@ -202,6 +203,10 @@ def obtenir_actions_en_attente(appareil_id: str = "", utilisateur=Depends(utilis
     n'est jamais renvoyee ici, pour ne pas qu'un appareil qui n'a pas le
     bon dossier la marque "echouee" a la place du bon appareil.
     """
+    # Les actions ne servent qu'aux dossiers du telephone et au controle de session : parties
+    # masquees, rien n'est livre (reponse vide plutot qu'une erreur pour les applis installees).
+    if est_desactivee("telephone") and est_desactivee("concentration"):
+        return {"actions": []}
     return {"actions": lire_actions_en_attente(utilisateur.id, appareil_id)}
 
 
