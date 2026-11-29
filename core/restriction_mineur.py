@@ -20,6 +20,7 @@ import logging
 
 from api.auth import supabase
 from core.codes_partage import lister_mes_rattachements
+from core.fonctions_desactivees import est_desactivee
 
 
 def est_mineur(user_id: str) -> bool:
@@ -44,7 +45,11 @@ def est_mineur(user_id: str) -> bool:
 def acces_chat_bloque_pour_mineur(user_id: str) -> bool:
     """True si CET utilisateur est mineur ET n'a aucun code rattaché
     (voir core/codes_partage.py::lister_mes_rattachements -- ne compte
-    que les rattachements vers un code encore actif)."""
+    que les rattachements vers un code encore actif). Toujours False quand
+    les codes sont masqués (28/11/2026, demande Bourama) : sans code possible,
+    le blocage serait définitif."""
+    if est_desactivee("codes"):
+        return False
     if not est_mineur(user_id):
         return False
     return len(lister_mes_rattachements(user_id)) == 0

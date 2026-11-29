@@ -31,6 +31,7 @@ from core.programme_notions import (
     supprimer_notion,
 )
 from core.mode_actif_conversation import MODE_DESACTIVE
+from core.fonctions_desactivees import est_desactivee
 
 SEUIL_SIMILARITE_NOTIONS = 0.5
 MATCH_COUNT_NOTIONS = 3
@@ -452,6 +453,8 @@ def resoudre_code_actif_eleve(receveur_id: str, rattachement_id: str | None = No
     repliait sur l'unique rattachement s'il n'y en avait qu'un) -- None
     systématiquement, jamais de repli automatique, même sans ambiguïté
     possible."""
+    if est_desactivee("codes"):
+        return None
     if rattachement_id is None or rattachement_id == MODE_DESACTIVE:
         # Mode pas encore choisi OU explicitement désactivé (13/09/2026,
         # demande Bourama) : les deux traités pareil désormais -- jamais

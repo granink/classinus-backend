@@ -35,6 +35,7 @@ from supabase import create_client, ClientOptions
 from client_http_supabase import nouveau_client_http_supabase
 
 from embeddings import vectoriser, decouper_texte
+from core.fonctions_desactivees import ORIGINE_RECUE_PAR_CODE, contenus_recus_masques
 
 TAILLE_MAX_CHUNKS_PAR_DOCUMENT = 400  # ~garde-fou, un PDF énorme ne doit pas exploser le coût de vectorisation
 
@@ -196,14 +197,15 @@ def lire_document_bibliotheque_en_entier(fichier_id: str, user_id: str) -> str |
     lien (ex. vidéo pas encore vectorisée).
     """
     try:
-        meta = (
+        requete_meta = (
             supabase.table("fichiers_uploades")
             .select("nom_fichier, description, type_mime, url_publique")
             .eq("id", fichier_id)
             .eq("user_id", user_id)
-            .maybe_single()
-            .execute()
         )
+        if contenus_recus_masques():
+            requete_meta = requete_meta.neq("origine", ORIGINE_RECUE_PAR_CODE)
+        meta = requete_meta.maybe_single().execute()
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (lecture métadonnées fichier_id={fichier_id}) : {e}")
         return None
@@ -319,6 +321,10 @@ def chercher_bibliotheque(
         logging.error("chercher_bibliotheque appelé sans user_id : renvoie vide.")
         return []
 
+    if contenus_recus_masques():
+        # Liste vide : la fonction SQL ne garde que les documents déposés par user_id lui-même.
+        profs_autorises = []
+
     try:
         vecteur = vectoriser(question, task_type="RETRIEVAL_QUERY")
     except Exception as e:
@@ -386,6 +392,9 @@ def chercher_bibliotheque_combinee(
     if not user_id:
         logging.error("chercher_bibliotheque_combinee appelé sans user_id : renvoie vide.")
         return []
+
+    if contenus_recus_masques():
+        profs_autorises = []
 
     resultats: list[dict] = []
     vus: set[str] = set()

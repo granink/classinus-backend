@@ -35,6 +35,7 @@ import logging
 import time
 
 from api.auth import supabase
+from core.fonctions_desactivees import articles_masques
 
 # Cache court, meme principe et meme duree que
 # core/persona_pedagogique_conversation.py (demande Bourama : pas de
@@ -75,7 +76,8 @@ def obtenir_sections_guide() -> list:
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (lecture guide_sections) : {e}")
         return []
-    valeur = res.data or []
+    masques = articles_masques()
+    valeur = [s for s in (res.data or []) if s.get("nom_article") not in masques]
     _cache_sections_guide["valeur"] = {"valeur": valeur, "expire_a": maintenant + _DUREE_CACHE_SECONDES}
     return valeur
 

@@ -43,8 +43,9 @@ from core.mode_actif_conversation import obtenir_mode_actif as _obtenir_mode_act
 from core.dossiers_bibliotheque import (
     _proprietaire_dossier,
     creer_dossier as _creer_dossier,
-    lister_dossiers as _lister_dossiers,
-    lister_fichiers_ids_dossier as _lister_fichiers_ids_dossier,
+    dossier_recu_masque as _dossier_recu_masque,
+    lister_dossiers_visibles as _lister_dossiers,
+    lister_fichiers_ids_visibles as _lister_fichiers_ids_dossier,
     ranger_fichier as _ranger_fichier,
     renommer_dossier as _renommer_dossier,
     retirer_fichier as _retirer_fichier,
@@ -782,7 +783,7 @@ def gerer_dossier_bibliotheque(
 
     if action == "consulter":
         proprietaire = _proprietaire_dossier(dossier_id)
-        if proprietaire is None:
+        if proprietaire is None or _dossier_recu_masque(dossier_id):
             return "Ce dossier est introuvable."
         if proprietaire != user_id:
             return "Ce dossier ne t'appartient pas."

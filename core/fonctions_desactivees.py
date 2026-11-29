@@ -1,0 +1,142 @@
+"""
+Interrupteur unique, côté serveur, des parties masquées (28/11/2026, demande de Bourama).
+
+Rien n'est supprimé : ni code, ni donnée en base. Passer une ligne de MASQUAGE à False remet la
+partie en service. Le pendant côté interface est classinus-frontend/lib/sectionsMasquees.ts : les
+deux fichiers se changent ensemble.
+
+Ce que la coupure fait côté serveur :
+- les routes de ces parties répondent 403 FONCTION_INDISPONIBLE (refuser_si_desactive) ;
+- leurs outils ne sont plus proposés à l'IA (filtrer_catalogue) ni au serveur MCP public ;
+- leurs tâches de fond ne démarrent plus (api/main.py) ;
+- plus rien n'est reçu par code (core/codes_partage.py).
+
+Module volontairement sans accès à Supabase ni à aucun autre module métier, pour pouvoir être
+importé de partout sans cycle.
+"""
+from core.erreurs import erreur_api
+
+MASQUAGE: dict[str, bool] = {
+    # Audit hebdomadaire, Programme (et son catalogue public), Établissements,
+    # Signalements au professeur. L'éditeur de code reste en service.
+    "bureau": True,
+    # Tous les codes de partage : créer, rattacher, mode actif, contenus reçus.
+    "codes": True,
+    # Contrôle de session et temps d'écran.
+    "concentration": True,
+    # Dossiers du téléphone et capacités du téléphone. La vision de l'écran reste en service.
+    "telephone": True,
+    "accessibilite": True,
+    # Rappels : écran, planification par l'IA et envoi. Les minuteurs restent en service.
+    "rappels": True,
+}
+
+# Outils proposés à l'IA du chat qui appartiennent à une partie masquable.
+OUTILS_PAR_FONCTION: dict[str, tuple[str, ...]] = {
+    "bureau": (
+        "gerer_avancement_notions",
+        "consulter_avancement_notion",
+        "consulter_signalement",
+        "consulter_signalements_pertinents",
+        "enregistrer_note_signalement",
+        "rattacher_signalement_notion",
+        "gerer_programme_catalogue_public",
+    ),
+    "codes": ("verifier_consignes_code_actif", "consulter_matiere_active"),
+    "concentration": ("gerer_session_concentration", "lire_temps_ecran"),
+    # gerer_action_mobile : ancien nom, encore listé dans la catégorie telephone_etudiant.
+    "telephone": ("gerer_dossier_telephone", "explorer_dossier", "gerer_action_mobile"),
+    "rappels": ("planifier_rappel",),
+}
+
+
+# Valeur de fichiers_uploades.origine pour un document copié chez un receveur par un code.
+ORIGINE_RECUE_PAR_CODE = "code_partage"
+
+# Outils du serveur MCP public (core/serveur_mcp_espace.py) qui appartiennent à une partie masquable.
+OUTILS_MCP_PUBLIC_PAR_FONCTION: dict[str, tuple[str, ...]] = {
+    "bureau": (
+        "clovis_publier_programme_catalogue_public",
+        "clovis_modifier_programme_catalogue_public",
+        "clovis_supprimer_programme_catalogue_public",
+        "clovis_lire_programme_catalogue_public",
+        "clovis_lister_programmes_catalogue_public",
+        "clovis_chercher_programmes_catalogue_public",
+        "clovis_copier_programme_catalogue_public_vers_perso",
+        "clovis_lister_signalements_prof",
+        "clovis_enregistrer_note_signalement",
+    ),
+    "codes": ("clovis_consulter_matiere_active",),
+}
+
+
+# Fiches de la base de connaissances de Classinus (table documents, guide découverte compris) entièrement
+# consacrées à une partie masquable : l'IA et le guide ne les voient plus. Les autres fiches qui en
+# parlent au détour d'une phrase se corrigent dans Supabase au moment de la mise en ligne.
+ARTICLES_CONNAISSANCE_PAR_FONCTION: dict[str, tuple[str, ...]] = {
+    "bureau": ("09-bureau-enseignant.md", "10-avancement-programme.md"),
+    "telephone": ("11-telephone.md",),
+    "concentration": ("15-concentration.md",),
+}
+
+
+def est_desactivee(fonction: str) -> bool:
+    """True si cette partie est masquée. Un nom inconnu lève une erreur, pour ne pas ouvrir par faute de frappe."""
+    return MASQUAGE[fonction]
+
+
+def outils_desactives() -> set[str]:
+    """Noms des outils du chat qui ne doivent plus être proposés."""
+    return {
+        nom
+        for fonction, noms in OUTILS_PAR_FONCTION.items()
+        if est_desactivee(fonction)
+        for nom in noms
+    }
+
+
+def filtrer_catalogue(outils_pour_llm: list, table_routage: dict) -> tuple[list, dict]:
+    """Retire du catalogue (liste pour le modèle et table de routage) les outils des parties masquées."""
+    retires = outils_desactives()
+    if not retires:
+        return outils_pour_llm, table_routage
+    return (
+        [o for o in outils_pour_llm if o["function"]["name"] not in retires],
+        {nom: route for nom, route in table_routage.items() if nom not in retires},
+    )
+
+
+def retirer_du_serveur_mcp(serveur) -> None:
+    """Retire d'un serveur MCP public les outils des parties masquées (à appeler après leur déclaration)."""
+    for fonction, noms in OUTILS_MCP_PUBLIC_PAR_FONCTION.items():
+        if est_desactivee(fonction):
+            for nom in noms:
+                serveur.remove_tool(nom)
+
+
+def contenus_recus_masques() -> bool:
+    """True quand tout ce qui a été reçu par code doit disparaître (écran, recherche, IA). Rien n'est effacé."""
+    return est_desactivee("codes")
+
+
+def articles_masques() -> set[str]:
+    """Noms des fiches de connaissance à ne plus montrer."""
+    return {
+        nom
+        for fonction, noms in ARTICLES_CONNAISSANCE_PAR_FONCTION.items()
+        if est_desactivee(fonction)
+        for nom in noms
+    }
+
+
+def refuser_si_desactive(*fonctions: str):
+    """
+    Dépendance FastAPI : refuse la route quand TOUTES les parties qui s'en servent sont masquées.
+    Utilisation : app.include_router(router, dependencies=[Depends(refuser_si_desactive("codes"))]).
+    """
+
+    def verifier() -> None:
+        if all(est_desactivee(f) for f in fonctions):
+            raise erreur_api(403, "FONCTION_INDISPONIBLE")
+
+    return verifier

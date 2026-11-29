@@ -112,6 +112,7 @@ from core.description_multimedia import (
     transcrire_audio_bibliotheque as _transcrire_audio_bibliotheque,
 )
 from core.generation_images import generer_image as _generer_image
+from core.fonctions_desactivees import articles_masques, retirer_du_serveur_mcp
 from core.codes_partage import (
     obtenir_comportement_skill_recu as _obtenir_comportement_skill_recu,
     propager_fichier_range_dossier as _propager_fichier_range_dossier,
@@ -149,8 +150,9 @@ def _lister_emplacements_document(fichier_id):
 from core.dossiers_bibliotheque import (
     _proprietaire_dossier,
     creer_dossier as _creer_dossier,
-    lister_dossiers as _lister_dossiers,
-    lister_fichiers_ids_dossier as _lister_fichiers_ids_dossier,
+    dossier_recu_masque as _dossier_recu_masque,
+    lister_dossiers_visibles as _lister_dossiers,
+    lister_fichiers_ids_visibles as _lister_fichiers_ids_dossier,
     ranger_fichier as _ranger_fichier,
     renommer_dossier as _renommer_dossier,
     retirer_fichier as _retirer_fichier,
@@ -691,7 +693,7 @@ def consulter_dossier_bibliotheque(dossier_id: str, ctx: Context) -> str:
     if not user_id:
         return "Erreur : utilisateur non authentifié."
     proprietaire = _proprietaire_dossier(dossier_id)
-    if proprietaire is None:
+    if proprietaire is None or _dossier_recu_masque(dossier_id):
         return "Ce dossier est introuvable."
     if proprietaire != user_id:
         return "Ce dossier ne t'appartient pas."
@@ -2130,6 +2132,8 @@ def lire_article_connaissance(nom: str, ctx: Context) -> str:
     pour l'identifier, ou liste_articles_connaissance pour voir les noms
     disponibles.
     """
+    if nom in articles_masques():
+        return f"Aucun article nommé '{nom}' trouvé dans la base de connaissances."
     try:
         res = (
             _supabase.table("documents")
@@ -2166,7 +2170,7 @@ def liste_articles_connaissance(ctx: Context) -> str:
             .eq("agent_id", AGENT_ID_ESPACE)
             .execute()
         )
-        noms = sorted({r["nom"] for r in (res.data or [])})
+        noms = sorted({r["nom"] for r in (res.data or [])} - articles_masques())
     except Exception as e:
         logging.error(f"ERREUR outil liste_articles_connaissance : {e}")
         return "Erreur : la liste des articles a échoué, réessaie."
@@ -2189,6 +2193,8 @@ def obtenir_fichier_connaissance(nom: str, ctx: Context) -> str:
     lire_article_connaissance). Si `nom` est inconnu, utilise
     liste_articles_connaissance pour voir les noms disponibles.
     """
+    if nom in articles_masques():
+        return f"Aucun article nommé '{nom}' trouvé dans la base de connaissances."
     try:
         res = (
             _supabase.table("documents")
@@ -2552,3 +2558,7 @@ def generer_image(prompt: str, ctx: Context) -> list[Image | str] | str:
 # au moment où ce module l'importe (même principe que les imports en
 # bas de core/serveur_mcp_generation.py).
 import core.outils_signalements_espace  # noqa: F401,E402
+
+# Parties masquées (28/11/2026) : leurs outils sont retirés une fois tous les outils déclarés,
+# y compris ceux du fichier importé juste au-dessus. Voir core/fonctions_desactivees.py.
+retirer_du_serveur_mcp(mcp_espace)

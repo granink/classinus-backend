@@ -11,6 +11,7 @@ import logging
 
 from retriever import chercher_candidats as _chercher_candidats
 from contenu_dynamique_matiere import resoudre_system_prompt as _resoudre_system_prompt_matiere
+from core.fonctions_desactivees import articles_masques
 
 from core.configuration_etudiant import (
     LIBELLES_CATEGORIES as _LIBELLES_CATEGORIES,
@@ -270,7 +271,7 @@ def gerer_base_connaissance(
                 .eq("agent_id", agent_id)
                 .execute()
             )
-            noms = sorted({r["nom"] for r in (res.data or [])})
+            noms = sorted({r["nom"] for r in (res.data or [])} - articles_masques())
             if not noms:
                 return "Aucun article dans la base de connaissances pour l'instant."
             return "\n".join(noms)
@@ -279,6 +280,8 @@ def gerer_base_connaissance(
             return "Erreur : la liste des articles a échoué, réessaie."
 
     if action == "lire_article":
+        if nom in articles_masques():
+            return f"Aucun article nommé '{nom}' trouvé dans la base de connaissances."
         try:
             res = (
                 _supabase_memoire.table("documents")
