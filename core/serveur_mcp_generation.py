@@ -45,7 +45,7 @@ uniquement un déplacement de code :
     "mode cours" (12/09/2026, demande Bourama) -- filet de sécurité en
     plus de l'injection automatique, absorbe les anciens
     consulter_avancement_notion et consulter_signalements_pertinents
-  - outils_memoire_eleve.py      : mémoire élève structurée par catégorie
+  - outils_memoire_eleve.py      : mémoire de l'utilisateur en fichiers
     (27/09/2026, demande Bourama), chat seulement, pas sur le serveur MCP
     public (décision explicite de Bourama)
   - outils_changement_mode.py      : changement du mode source/pédagogique
@@ -112,4 +112,4 @@ import core.outils_changement_mode  # noqa: F401  # 25/09/2026, changement de mo
 import core.outils_rappel_resultats  # noqa: F401  # 27/09/2026, rappeler un resultat d'outil archive au lieu de le reexecuter
 import core.outils_rappel_historique  # noqa: F401  # 27/09/2026, rappeler un ancien echange de conversation allege
 import core.outils_gestion_historique  # noqa: F401  # 27/09/2026, marquer un sujet de conversation comme clos
-import core.outils_memoire_eleve  # noqa: F401  # 27/09/2026, mémoire élève structurée (sommaire, lecture, écriture)
+import core.outils_memoire_eleve  # noqa: F401  # 27/09/2026, refonte en fichiers le 29/11/2026 (sommaire, lecture, écriture, complément)

@@ -83,8 +83,8 @@ CONSIGNE_LLM = {
         "Skills : pour chaque skill du zip, crée un skill avec le nom et la description de son SKILL.md, puis ajoute ses fichiers annexes ; "
         "ne modifie pas mes skills existants. "
         "Configuration : range mes instructions et préférences au bon endroit de ma configuration, sans toucher à ce qui existe déjà. "
-        "Applications connectées : tu ne peux pas les connecter pour l'instant, alors enregistre dans ta mémoire de moi, dans une "
-        "sous-catégorie nommée applications_a_reconnecter, la liste de ces applications avec la note de me rappeler de les "
+        "Applications connectées : tu ne peux pas les connecter pour l'instant, alors enregistre dans ta mémoire de moi, dans le "
+        "fichier domaines/Applications à reconnecter, la liste de ces applications avec la note de me rappeler de les "
         "connecter un autre jour, quand on discutera. "
         "Quand tu as fini, dis-moi en quelques lignes ce que tu as fait et ce que tu n'as pas pu faire, avec la raison."
     ),
@@ -95,8 +95,8 @@ CONSIGNE_LLM = {
         "Skills: for each skill in the zip, create a skill with the name and description from its SKILL.md, then add its extra files; "
         "do not change my existing skills. "
         "Configuration: put my instructions and preferences in the right place of my configuration, leaving what already exists untouched. "
-        "Connected apps: you cannot connect them for now, so save to your memory of me, in a subcategory named "
-        "applications_a_reconnecter, the list of these apps with a note to remind me to connect them another day, when we chat. "
+        "Connected apps: you cannot connect them for now, so save to your memory of me, in the file "
+        "domaines/Applications à reconnecter, the list of these apps with a note to remind me to connect them another day, when we chat. "
         "When you are done, tell me in a few lines what you did and what you could not do, with the reason."
     ),
 }

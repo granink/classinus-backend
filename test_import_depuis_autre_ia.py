@@ -37,7 +37,7 @@ def test_textes_sans_double_tiret_et_complets():
             assert t.strip() and "--" not in t and "\u2014" not in t
         # La liste des applications connectées est toujours demandée, et gardée pour un rappel.
         assert "applications-connectees.md" in cfg.prompt_export(langue)
-        assert "applications_a_reconnecter" in cfg.consigne_llm(langue)
+        assert "domaines/Applications à reconnecter" in cfg.consigne_llm(langue)
     for origine in cfg.ORIGINES:
         assert cfg.PAGES_RESULTAT[origine].startswith("/")
     for cle in ("termine", "echec"):

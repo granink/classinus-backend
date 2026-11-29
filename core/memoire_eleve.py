@@ -1,126 +1,267 @@
 """
-Mémoire élève persistante et incrémentale (chantier 27/09/2026, demande
-Bourama). C'est l'unique système de mémoire de l'élève : l'ancien
-système (résumé automatique et outil gerer_memoire_utilisateur, table
-conversation_summaries) a été retiré.
+Mémoire de l'utilisateur en FICHIERS (refonte du 29/11/2026, demande de
+Bourama : "exactement comme la mémoire de Claude, en interne et en externe").
 
-L'ancien système stockait tout dans un unique JSON par élève, fusion
-au premier niveau seulement (dict.update) : une mise à jour sur une clé
-de premier niveau déjà utilisée écrasait tout son contenu imbriqué au
-lieu de le compléter, symptôme rapporté par Bourama d'une mémoire qui
-"change" au lieu de s'accumuler. Nouveau principe ici : une ligne par
-(élève, catégorie, sous_categorie) dans memoire_eleve (voir
-migrations/2026_09_27_memoire_eleve.sql), jamais de réécriture globale ,
-une écriture ne touche jamais que sa propre ligne.
+Ce module est l'unique système de mémoire de l'utilisateur. Un fichier a un
+nom, un résumé d'une ligne (description) et une liste de faits courts à plat,
+un fait par ligne, sans AUCUNE imbrication. Il remplace l'ancien JSON libre
+rangé par catégorie et sous-catégorie (table memoire_eleve), dont les
+niveaux dans les niveaux étaient illisibles pour l'utilisateur comme pour le
+modèle.
 
-Aucune catégorie imposée (décision de Bourama, 29/10/2026) : le modèle
-crée et structure lui-même autant de grandes catégories et de
-sous-catégories qu'il veut, à tout moment (pendant un tour, un message,
-une conversation). Il doit privilégier quelques grandes catégories
-avec des sous-catégories plutôt que des dizaines de catégories à plat.
-Les noms sont seulement normalisés (minuscules, sans accents, sans
-espaces) pour éviter les doublons du type "Scolarité" / "scolarite".
+Quatre rubriques fixes (table memoire_fichiers, voir
+migrations/2026_11_29_memoire_fichiers.sql) :
+  vous      : exactement deux fichiers, Profil et Préférences.
+  sujets    : un fichier par thème (faits durables sur la personne).
+  domaines  : un fichier par engagement en cours (statut, échéances).
+  projets   : un DOSSIER par projet, avec des fichiers dedans.
 
-Ce module ne connaît rien du protocole MCP (voir
-core/outils_memoire_eleve.py pour les outils appelés par le modèle) ,
-seulement l'accès Supabase, même découpage que
-core/historique_reponses_qcm.py / core/outils_reponses_qcm.py.
+Un fichier se désigne par son chemin, par exemple "vous/Profil",
+"sujets/Communication", "domaines/Prépa MP" ou "projets/Atelier/Architecture".
+Les noms sont normalisés (voir cle) pour retrouver le même fichier même si le
+modèle l'écrit autrement ; la première écriture garde son orthographe, c'est
+ce que l'utilisateur voit.
+
+Une écriture ne touche jamais que son propre fichier. Ce module ne connaît
+rien du protocole MCP (voir core/outils_memoire_eleve.py), seulement l'accès
+Supabase. Les fonctions d'accès ne lèvent jamais d'exception vers l'appelant.
+
+Règle du dépôt : le texte stocké est affiché à l'utilisateur, donc jamais de
+tiret cadratin ni de double tiret (voir nettoyer_texte).
 """
 
+import json
 import logging
 import re
 import unicodedata
 from datetime import datetime, timezone
+from typing import NamedTuple
 
 from core.outils_generation_commun import _supabase_memoire
 
+_TABLE = "memoire_fichiers"
+
+RUBRIQUES = ("vous", "sujets", "domaines", "projets")
+# Variantes acceptées pour la rubrique, au cas où le modèle écrit au singulier.
+_ALIAS_RUBRIQUES = {"vous": "vous", "sujet": "sujets", "sujets": "sujets", "domaine": "domaines", "domaines": "domaines", "projet": "projets", "projets": "projets"}
+# Les deux seuls fichiers de la rubrique "vous" : clé normalisée, nom affiché.
+FICHIERS_VOUS = {"profil": "Profil", "preferences": "Préférences"}
+
 LONGUEUR_MAX_NOM = 80
+LONGUEUR_MAX_DESCRIPTION = 300
+LONGUEUR_MAX_LIGNE = 600
+LIGNES_MAX_PAR_FICHIER = 150
+FICHIERS_MAX_PAR_UTILISATEUR = 300
 
 
-def normaliser_nom(nom: str | None) -> str:
+def cle(texte: str | None) -> str:
     """
-    Normalise un nom de catégorie ou de sous-catégorie : minuscules, sans
-    accents, espaces et séparateurs remplacés par un tiret bas, seuls
-    a-z 0-9 _ - . conservés (le point sépare les niveaux d'une
-    sous-catégorie). Chaîne vide si rien d'exploitable.
+    Nom normalisé : minuscules, sans accents, tout ce qui n'est pas une lettre
+    ou un chiffre devient un tiret. Même règle que public.memoire_cle côté
+    Supabase (migration 2026_11_29), à garder identique.
     """
-    if not nom:
+    if not texte:
         return ""
-    sans_accents = unicodedata.normalize("NFKD", nom).encode("ascii", "ignore").decode("ascii")
-    propre = re.sub(r"[^a-z0-9_.\-]+", "_", sans_accents.lower().strip())
-    propre = re.sub(r"_+", "_", propre).strip("_.")
+    sans_accents = unicodedata.normalize("NFKD", texte).encode("ascii", "ignore").decode("ascii")
+    propre = re.sub(r"[^a-z0-9]+", "-", sans_accents.lower()).strip("-")
     return propre[:LONGUEUR_MAX_NOM]
 
-_TABLE = "memoire_eleve"
 
-# Chaîne vide, jamais NULL, pour représenter "pas de sous-catégorie"
-# (ligne racine d'une catégorie) : deux NULL ne sont jamais égaux pour une
-# contrainte unique Postgres, ce qui casserait à la fois l'unicité
-# (user_id, categorie, sous_categorie) et l'upsert on_conflict ci-dessous
-# si on utilisait NULL. Converti en None uniquement à la sortie vers
-# l'appelant (voir _vers_api/_depuis_api).
-_RACINE = ""
+_TIRETS_A_REMPLACER = re.compile("\\s*(?:" + chr(0x2014) + "|-{2,})\\s*")
+_PUCE_DEBUT = re.compile("^\\s*(?:[-*" + chr(0x2022) + chr(0x2013) + "]\\s+)+")
 
 
-def _depuis_api(sous_categorie: str | None) -> str:
-    return sous_categorie if sous_categorie else _RACINE
+def nettoyer_texte(texte: str) -> str:
+    """Texte affiché à l'utilisateur : espaces nettoyés, jamais de tiret cadratin ni de double tiret."""
+    return _TIRETS_A_REMPLACER.sub(", ", texte).strip()
 
 
-def _vers_api(sous_categorie: str) -> str | None:
-    return sous_categorie or None
+def _nettoyer_ligne(texte: str) -> str:
+    return nettoyer_texte(_PUCE_DEBUT.sub("", texte))
+
+
+def _cle_comparaison(ligne: str) -> str:
+    return " ".join(ligne.casefold().split())
+
+
+class Cible(NamedTuple):
+    """Un fichier désigné par son chemin. dossier et dossier_cle sont vides hors de la rubrique projets."""
+
+    rubrique: str
+    dossier: str
+    dossier_cle: str
+    nom: str
+    nom_cle: str
+
+    @property
+    def chemin(self) -> str:
+        return "/".join(p for p in (self.rubrique, self.dossier, self.nom) if p)
+
+
+def analyser_chemin(chemin: str | None) -> tuple[Cible | None, str | None]:
+    """
+    Découpe un chemin ("vous/Profil", "projets/Atelier/Architecture").
+    Renvoie (cible, None) ou (None, message d'erreur prêt à être renvoyé au
+    modèle, qui explique comment corriger).
+    """
+    texte = (chemin or "").strip().strip("/")
+    if texte.lower().endswith(".md"):
+        texte = texte[:-3]
+    morceaux = [m.strip() for m in texte.split("/") if m.strip()]
+    if not morceaux:
+        return None, "Erreur : chemin manquant. Forme attendue : rubrique/nom (vous, sujets, domaines) ou projets/projet/nom."
+
+    rubrique = _ALIAS_RUBRIQUES.get(cle(morceaux[0]))
+    if rubrique is None:
+        return None, "Erreur : rubrique inconnue. Les rubriques sont vous, sujets, domaines et projets."
+
+    if rubrique == "projets":
+        if len(morceaux) != 3:
+            return None, "Erreur : un fichier de projet s'écrit projets/nom du projet/nom du fichier (un dossier par projet)."
+        dossier, nom = nettoyer_texte(morceaux[1]), nettoyer_texte(morceaux[2])
+    else:
+        if len(morceaux) != 2:
+            return None, f"Erreur : un fichier de la rubrique {rubrique} s'écrit {rubrique}/nom, sans dossier."
+        dossier, nom = "", nettoyer_texte(morceaux[1])
+
+    nom_cle = cle(nom)
+    if rubrique == "vous":
+        if nom_cle not in FICHIERS_VOUS:
+            return None, "Erreur : la rubrique vous contient seulement deux fichiers, vous/Profil et vous/Préférences."
+        nom = FICHIERS_VOUS[nom_cle]
+    dossier_cle = cle(dossier)
+    if not nom_cle or (rubrique == "projets" and not dossier_cle):
+        return None, "Erreur : nom de fichier ou de dossier vide ou invalide."
+    if len(nom) > LONGUEUR_MAX_NOM or len(dossier) > LONGUEUR_MAX_NOM:
+        return None, f"Erreur : un nom ne peut pas dépasser {LONGUEUR_MAX_NOM} caractères."
+    return Cible(rubrique, dossier, dossier_cle, nom, nom_cle), None
+
+
+def nettoyer_lignes(valeur) -> tuple[list[str] | None, str | None]:
+    """
+    Met en forme les lignes envoyées par le modèle ou par l'écran : une liste
+    de textes, ou un texte JSON, ou un texte à une ligne par fait. Renvoie
+    (lignes propres, None) ou (None, message d'erreur). Retire les puces, les
+    tirets longs, les lignes vides et les doublons ; refuse tout objet ou
+    liste imbriquée (la mémoire est à plat).
+    """
+    if valeur is None:
+        return [], None
+    if isinstance(valeur, str):
+        texte = valeur.strip()
+        valeur = texte.splitlines()
+        if texte.startswith("["):
+            try:
+                valeur = json.loads(texte)
+            except Exception:
+                pass
+    if not isinstance(valeur, (list, tuple)):
+        return None, "Erreur : lignes doit être une liste de textes, un fait court par élément."
+
+    propres: list[str] = []
+    vues: set[str] = set()
+    for brut in valeur:
+        if isinstance(brut, (dict, list, tuple)):
+            return None, (
+                "Erreur : chaque ligne doit être un texte court, jamais un objet ni une liste imbriquée. "
+                "Aplatis : un fait par ligne, avec le contexte dans la phrase (par exemple « Maths, chapitre en cours : Suites »)."
+            )
+        if brut is None:
+            continue
+        for morceau in str(brut).splitlines():
+            ligne = _nettoyer_ligne(morceau)
+            if not ligne:
+                continue
+            if len(ligne) > LONGUEUR_MAX_LIGNE:
+                return None, f"Erreur : une ligne dépasse {LONGUEUR_MAX_LIGNE} caractères. Coupe-la en faits plus courts."
+            empreinte = _cle_comparaison(ligne)
+            if empreinte in vues:
+                continue
+            vues.add(empreinte)
+            propres.append(ligne)
+    if len(propres) > LIGNES_MAX_PAR_FICHIER:
+        return None, f"Erreur : un fichier ne peut pas dépasser {LIGNES_MAX_PAR_FICHIER} lignes. Condense-le ou répartis-le en plusieurs fichiers."
+    return propres, None
+
+
+def nettoyer_description(description: str | None) -> str:
+    texte = " ".join(nettoyer_texte(description or "").split())
+    if len(texte) > LONGUEUR_MAX_DESCRIPTION:
+        texte = texte[: LONGUEUR_MAX_DESCRIPTION - 1].rstrip() + "…"
+    return texte
+
+
+def _maintenant() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _lire_ligne_base(user_id: str, cible: Cible, colonnes: str) -> tuple[dict | None, bool]:
+    """(ligne ou None, lecture réussie). Une panne de lecture n'est jamais confondue avec un fichier absent."""
+    try:
+        res = (
+            _supabase_memoire.table(_TABLE)
+            .select(colonnes)
+            .eq("user_id", user_id)
+            .eq("rubrique", cible.rubrique)
+            .eq("dossier_cle", cible.dossier_cle)
+            .eq("nom_cle", cible.nom_cle)
+            .limit(1)
+            .execute()
+        )
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (lecture memoire_fichiers, user {user_id}, {cible.chemin}) : {e}")
+        return None, False
+    lignes = (res.data if res else None) or []
+    return (lignes[0] if lignes else None), True
 
 
 def obtenir_sommaire(user_id: str) -> list[dict]:
     """
-    Une entrée par catégorie/sous-catégorie déjà connue pour cet élève :
-    categorie, sous_categorie, description, updated_at, JAMAIS le
-    contenu (voir lire_categorie pour ça, à n'appeler que sur la ligne
-    précise identifiée ici). Aucune catégorie n'est ajoutée d'office : le sommaire
-    reflète uniquement ce que le modèle a lui-même créé.
-    Liste vide en cas d'erreur Supabase, jamais d'exception vers
-    l'appelant (même convention que historique_reponses_qcm.py).
+    Une entrée par fichier : rubrique, dossier, nom, description, updated_at.
+    JAMAIS les lignes (voir lire_fichier pour ça). Triée par rubrique puis par
+    nom. Liste vide en cas d'erreur Supabase, jamais d'exception.
     """
     try:
         lignes = (
             _supabase_memoire.table(_TABLE)
-            .select("categorie, sous_categorie, description, updated_at")
+            .select("rubrique, dossier, dossier_cle, nom, nom_cle, description, updated_at")
             .eq("user_id", user_id)
             .execute()
         ).data or []
     except Exception as e:
-        logging.error(f"ERREUR SUPABASE (sommaire memoire_eleve, user {user_id}) : {e}")
+        logging.error(f"ERREUR SUPABASE (sommaire memoire_fichiers, user {user_id}) : {e}")
         return []
-
-    for ligne in lignes:
-        ligne["sous_categorie"] = _vers_api(ligne["sous_categorie"])
-
-    lignes.sort(key=lambda l: (l["categorie"], l["sous_categorie"] or ""))
+    ordre = {r: i for i, r in enumerate(RUBRIQUES)}
+    lignes.sort(key=lambda l: (ordre.get(l["rubrique"], 99), l["dossier_cle"], l["nom_cle"]))
     return lignes
+
+
+def chemin_de(ligne: dict) -> str:
+    return Cible(ligne["rubrique"], ligne.get("dossier") or "", ligne.get("dossier_cle") or "", ligne["nom"], ligne.get("nom_cle") or "").chemin
 
 
 def formater_sommaire(lignes: list[dict]) -> str:
     """
-    Texte du sommaire, une ligne par catégorie ou sous-catégorie :
-    "chemin: description (maj: date)" ou "chemin: (vide)". Format unique,
-    partagé par l'outil memoire_sommaire et par l'envoi automatique du
-    sommaire au chat et à la voix, pour que le modèle voie toujours la
-    même chose.
+    Texte du sommaire, une ligne par fichier : "chemin: description (maj:
+    date)". Format unique, partagé par l'outil memoire_sommaire et par l'envoi
+    automatique du sommaire au chat et à la voix.
     """
     textes = []
     for l in lignes:
-        chemin = l["categorie"] if not l["sous_categorie"] else f"{l['categorie']}.{l['sous_categorie']}"
+        chemin = chemin_de(l)
         if not l.get("description"):
             textes.append(f"{chemin}: (sans résumé)")
         else:
-            textes.append(f"{chemin}: {l['description']} (maj: {l['updated_at']})")
+            textes.append(f"{chemin}: {l['description']} (maj: {(l.get('updated_at') or '')[:10]})")
     return "\n".join(textes)
 
 
 def construire_bloc_sommaire(lignes: list[dict] | None, pour_voix: bool = False) -> str:
     """
     Bloc de prompt donné d'office au modèle : le sommaire de la mémoire de
-    l'utilisateur, déjà lu. Chaîne vide si on n'a pas pu le lire. Le contenu
-    détaillé n'est jamais inclus ici, seulement les titres et résumés.
+    l'utilisateur, déjà lu. Chaîne vide si on n'a pas pu le lire ou si la
+    mémoire est vide. Le détail des fichiers n'est jamais inclus ici, seulement
+    leur chemin et leur résumé.
 
     pour_voix=False : texte du chat, qui peut appeler memoire_lire.
     pour_voix=True : texte de la voix Gemini Live, qui n'a aucun outil
@@ -130,141 +271,165 @@ def construire_bloc_sommaire(lignes: list[dict] | None, pour_voix: bool = False)
         return ""
     if pour_voix:
         intro = (
-            "\n\nSOMMAIRE DE LA MÉMOIRE DE L'UTILISATEUR (déjà lu). Une ligne par sujet : titre, résumé, "
+            "\n\nSOMMAIRE DE LA MÉMOIRE DE L'UTILISATEUR (déjà lu). Une ligne par fichier : chemin, résumé, "
             "date de dernière mise à jour. Voici comment t'en servir :\n"
-            "1. Appelle l'utilisateur par son prénom, tel qu'il apparaît dans le sommaire, souvent et "
-            "naturellement, sans en faire trop.\n"
-            "2. Si le sommaire indique comment l'utilisateur appelle Classinus (un surnom), ce surnom est "
+            "1. Appelle l'utilisateur par son prénom, tel qu'il apparaît dans le résumé de vous/Profil, souvent "
+            "et naturellement, sans en faire trop.\n"
+            "2. Si ce résumé indique comment l'utilisateur appelle Classinus (un surnom), ce surnom est "
             "aussi ton nom : quand l'utilisateur le prononce, c'est à toi qu'il s'adresse, exactement comme "
             "s'il disait Classinus.\n"
-            "3. Respecte ses préférences d'expression indiquées dans le sommaire (ton, genre grammatical "
-            "avec lequel tu parles de toi).\n"
+            "3. Respecte ses préférences d'expression indiquées dans le résumé de vous/Préférences (ton, genre "
+            "grammatical avec lequel tu parles de toi).\n"
             "4. Ne lis jamais le sommaire à voix haute et n'annonce jamais que tu consultes sa mémoire. "
             "Pour toute vraie demande, tu passes toujours par Classinus comme d'habitude.\n"
         )
     else:
         intro = (
             "\n\nSOMMAIRE DE LA MÉMOIRE DE CET UTILISATEUR (déjà lu, tu n'as pas besoin de l'outil "
-            "memoire_sommaire pour le consulter). Une ligne par sujet : titre, résumé, date de "
+            "memoire_sommaire pour le consulter). Une ligne par fichier : chemin, résumé, date de "
             "dernière mise à jour. Ce sont seulement des résumés, pas le détail :\n"
         )
     return intro + formater_sommaire(lignes)
 
 
-def lire_categorie(user_id: str, categorie: str, sous_categorie: str | None = None) -> dict | None:
-    """
-    Contenu complet d'UNE seule ligne (categorie/sous_categorie) pour cet
-    utilisateur. None si elle n'existe pas encore, ou en cas d'erreur Supabase
-    (jamais d'exception vers l'appelant).
-    """
+def lire_fichier(user_id: str, cible: Cible) -> dict | None:
+    """Fichier complet (description, lignes, updated_at), ou None s'il n'existe pas ou en cas d'erreur Supabase."""
+    ligne, ok = _lire_ligne_base(user_id, cible, "description, lignes, updated_at")
+    return ligne if ok else None
+
+
+def formater_lecture(ligne: dict) -> str:
+    """Texte renvoyé au modèle par memoire_lire : résumé, date, puis une puce par fait."""
+    lignes = ligne.get("lignes") or []
+    entete = f"Résumé : {ligne.get('description') or '(sans résumé)'}\nMis à jour : {(ligne.get('updated_at') or '')[:10]}\nLignes ({len(lignes)}) :"
+    return entete + "".join(f"\n- {l}" for l in lignes)
+
+
+def _enregistrer(user_id: str, cible: Cible, lignes: list[str], description: str, existant: dict | None) -> tuple[bool, str | None]:
+    """Insère ou met à jour UN fichier. Renvoie (succès, message d'erreur)."""
+    maintenant = _maintenant()
     try:
-        res = (
+        if existant is not None:
+            (
+                _supabase_memoire.table(_TABLE)
+                .update({"lignes": lignes, "description": description, "updated_at": maintenant})
+                .eq("id", existant["id"])
+                .eq("user_id", user_id)
+                .execute()
+            )
+            return True, None
+
+        total = (
+            _supabase_memoire.table(_TABLE).select("id", count="exact").eq("user_id", user_id).limit(1).execute()
+        )
+        if (total.count or 0) >= FICHIERS_MAX_PAR_UTILISATEUR:
+            return False, f"Erreur : la mémoire contient déjà {FICHIERS_MAX_PAR_UTILISATEUR} fichiers. Complète un fichier existant au lieu d'en créer un."
+        _supabase_memoire.table(_TABLE).insert(
+            {
+                "user_id": user_id,
+                "rubrique": cible.rubrique,
+                "dossier": cible.dossier,
+                "dossier_cle": cible.dossier_cle,
+                "nom": cible.nom,
+                "nom_cle": cible.nom_cle,
+                "description": description,
+                "lignes": lignes,
+                "created_at": maintenant,
+                "updated_at": maintenant,
+            }
+        ).execute()
+        return True, None
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (écriture memoire_fichiers, user {user_id}, {cible.chemin}) : {e}")
+        return False, "Erreur : l'écriture en mémoire a échoué, réessaie."
+
+
+def supprimer_fichier(user_id: str, cible: Cible) -> tuple[bool, str | None]:
+    try:
+        (
             _supabase_memoire.table(_TABLE)
-            .select("contenu, description, updated_at")
+            .delete()
             .eq("user_id", user_id)
-            .eq("categorie", normaliser_nom(categorie))
-            .eq("sous_categorie", _depuis_api(normaliser_nom(sous_categorie)))
-            .maybe_single()
+            .eq("rubrique", cible.rubrique)
+            .eq("dossier_cle", cible.dossier_cle)
+            .eq("nom_cle", cible.nom_cle)
             .execute()
         )
     except Exception as e:
-        logging.error(f"ERREUR SUPABASE (lecture memoire_eleve, user {user_id}, {categorie}/{sous_categorie}) : {e}")
-        return None
-    # maybe_single().execute() renvoie None (pas un objet vide) quand la ligne
-    # n'existe pas, comme partout ailleurs dans le depot : tester res avant res.data.
-    if not res or not res.data:
-        return None
-    return res.data
-
-
-def ecrire_categorie(
-    user_id: str,
-    categorie: str,
-    sous_categorie: str | None,
-    contenu: dict,
-    description: str,
-) -> tuple[bool, str | None]:
-    """
-    Crée ou remplace le contenu d'UNE SEULE ligne (categorie/sous_categorie),
-    jamais les autres lignes de cet utilisateur, c'est tout le principe de
-    cette refonte (voir docstring de module). `categorie` est libre
-    (créée à la volée si elle n'existe pas), seulement normalisée.
-
-    Renvoie (succes, message_erreur). message_erreur est None en cas de
-    succès, sinon un texte prêt à être renvoyé tel quel par l'outil MCP
-    appelant.
-    """
-    categorie = normaliser_nom(categorie)
-    sous_categorie = normaliser_nom(sous_categorie) or None
-    if not categorie:
-        return False, "Erreur : nom de catégorie manquant ou invalide."
-    ligne = {
-        "user_id": user_id,
-        "categorie": categorie,
-        "sous_categorie": _depuis_api(sous_categorie),
-        "contenu": contenu,
-        "description": description,
-        "updated_at": datetime.now(timezone.utc).isoformat(),
-    }
-    try:
-        _supabase_memoire.table(_TABLE).upsert(
-            ligne, on_conflict="user_id,categorie,sous_categorie"
-        ).execute()
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (écriture memoire_eleve, user {user_id}, {categorie}/{sous_categorie}) : {e}")
-        return False, "Erreur : l'écriture en mémoire a échoué, réessaie."
+        logging.error(f"ERREUR SUPABASE (suppression memoire_fichiers, user {user_id}, {cible.chemin}) : {e}")
+        return False, "Erreur : la suppression en mémoire a échoué, réessaie."
     return True, None
 
 
-def _fusion_profonde(existant: dict, ajouts: dict) -> dict:
+def ecrire_fichier(user_id: str, cible: Cible, lignes: list[str], description: str) -> tuple[bool, str]:
     """
-    Fusion qui ne perd jamais rien : un dict est fusionné clé par clé
-    (récursivement), une liste reçoit les éléments qu'elle n'a pas déjà,
-    toute autre valeur est remplacée par la nouvelle.
+    Crée ou REMPLACE tout le contenu d'UN fichier (jamais les autres). Sans
+    aucune ligne, le fichier est supprimé. Renvoie (succès, message à
+    renvoyer tel quel au modèle).
     """
-    resultat = dict(existant)
-    for cle, valeur in ajouts.items():
-        ancien = resultat.get(cle)
-        if isinstance(ancien, dict) and isinstance(valeur, dict):
-            resultat[cle] = _fusion_profonde(ancien, valeur)
-        elif isinstance(ancien, list) and isinstance(valeur, list):
-            resultat[cle] = ancien + [v for v in valeur if v not in ancien]
-        else:
-            resultat[cle] = valeur
-    return resultat
+    existant, ok = _lire_ligne_base(user_id, cible, "id, description")
+    if not ok:
+        return False, "Erreur : impossible de lire ce fichier avant de l'écrire, réessaie."
+    if not lignes:
+        if existant is None:
+            return True, f"Rien à supprimer, {cible.chemin} n'existe pas."
+        succes, erreur = supprimer_fichier(user_id, cible)
+        return (True, f"Fichier supprimé ({cible.chemin}).") if succes else (False, erreur or "")
+    texte = nettoyer_description(description)
+    if not texte:
+        return False, "Erreur : description manquante (résumé d'une ligne de ce que contient le fichier)."
+    succes, erreur = _enregistrer(user_id, cible, lignes, texte, existant)
+    return (True, f"Mémoire mise à jour ({cible.chemin}).") if succes else (False, erreur or "")
 
 
-def completer_categorie(
+def completer_fichier(
     user_id: str,
-    categorie: str,
-    sous_categorie: str | None,
-    ajouts: dict,
+    cible: Cible,
+    ajouts: list[str],
+    retirer: list[str],
     description: str,
-) -> tuple[bool, str | None]:
+) -> tuple[bool, str]:
     """
-    Ajoute ou modifie seulement quelques éléments d'UNE ligne sans jamais
-    renvoyer ni réécrire le reste de son contenu (chantier du 26/10/2026,
-    demande de Bourama : écrire sans tout relire ni tout réécrire).
-    La lecture ici est stricte : en cas d'erreur Supabase on s'arrête,
-    on n'écrit JAMAIS à partir d'un contenu qu'on n'a pas pu lire, sinon
-    une panne de lecture effacerait la fiche existante.
+    Ajoute des lignes à UN fichier et/ou en retire, sans jamais réécrire ni
+    renvoyer le reste. Les lignes déjà présentes ne sont pas dupliquées. La
+    lecture est stricte : en cas d'erreur Supabase on s'arrête, on n'écrit
+    JAMAIS à partir d'un contenu qu'on n'a pas pu lire, sinon une panne de
+    lecture effacerait le fichier existant. Un fichier qui n'a plus aucune
+    ligne est supprimé.
     """
-    categorie = normaliser_nom(categorie)
-    sous = normaliser_nom(sous_categorie)
-    if not categorie:
-        return False, "Erreur : nom de catégorie manquant ou invalide."
-    try:
-        res = (
-            _supabase_memoire.table(_TABLE)
-            .select("contenu")
-            .eq("user_id", user_id)
-            .eq("categorie", categorie)
-            .eq("sous_categorie", _depuis_api(sous))
-            .execute()
-        )
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (lecture avant ajout memoire_eleve, user {user_id}, {categorie}/{sous}) : {e}")
-        return False, "Erreur : impossible de lire cette catégorie avant d'y ajouter, réessaie."
-    lignes = (res.data if res else None) or []
-    existant = (lignes[0].get("contenu") or {}) if lignes else {}
-    return ecrire_categorie(user_id, categorie, sous or None, _fusion_profonde(existant, ajouts), description)
+    existant, ok = _lire_ligne_base(user_id, cible, "id, description, lignes")
+    if not ok:
+        return False, "Erreur : impossible de lire ce fichier avant d'y ajouter, réessaie."
+
+    actuelles = list((existant or {}).get("lignes") or [])
+    a_retirer = {_cle_comparaison(l) for l in retirer}
+    gardees = [l for l in actuelles if _cle_comparaison(l) not in a_retirer]
+    trouvees = {_cle_comparaison(l) for l in actuelles} & a_retirer
+    introuvables = [l for l in retirer if _cle_comparaison(l) not in trouvees]
+
+    presentes = {_cle_comparaison(l) for l in gardees}
+    nouvelles = []
+    for l in ajouts:
+        empreinte = _cle_comparaison(l)
+        if empreinte not in presentes:
+            presentes.add(empreinte)
+            nouvelles.append(l)
+    resultat = gardees + nouvelles
+    if len(resultat) > LIGNES_MAX_PAR_FICHIER:
+        return False, f"Erreur : ce fichier dépasserait {LIGNES_MAX_PAR_FICHIER} lignes. Condense-le avec memoire_ecrire ou répartis-le en plusieurs fichiers."
+
+    note = ""
+    if introuvables:
+        note = " Lignes à retirer introuvables (recopie-les exactement comme dans memoire_lire) : " + " | ".join(introuvables) + "."
+
+    if not resultat:
+        if existant is None:
+            return False, "Erreur : rien à ajouter." + note
+        succes, erreur = supprimer_fichier(user_id, cible)
+        return (True, f"Fichier supprimé ({cible.chemin}), il n'avait plus aucune ligne." + note) if succes else (False, erreur or "")
+
+    texte = nettoyer_description(description) or (existant or {}).get("description") or ""
+    if not texte:
+        return False, "Erreur : description manquante (résumé d'une ligne de ce que contient le fichier)."
+    succes, erreur = _enregistrer(user_id, cible, resultat, texte, existant)
+    return (True, f"Mémoire mise à jour ({cible.chemin})." + note) if succes else (False, erreur or "")
