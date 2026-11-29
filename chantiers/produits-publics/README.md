@@ -18,6 +18,7 @@ Full detail, decisions and remaining work: `chantiers/produits-publics/etat.md` 
 - Logic, routes, image upload, automatic capture (desktop then phone, every request checked against internal addresses), report type, administrator removal, account purge, data export, limits in one config file.
 - 18 tests passing (`test_produits_publics.py`), i18n tests passing, French and English error messages.
 - The report insertion now skips empty fields: the staging table has no `type_emplacement` or `emplacement_id` column, so every report would have failed. To check on production too.
+- 29/11/2026: tags suggested from existing ones, optional country, filters by several tags and by country (`GET /filtres`), column `pays` (migration `2026_11_29_produits_publics_pays.sql`, to apply on staging then production). 25 tests passing.
 
 ## To do
 

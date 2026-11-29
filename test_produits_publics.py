@@ -28,7 +28,7 @@ PRODUIT = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 def valide(**surcharge):
     base = {
         "nom": "Mon produit", "accroche": "Une phrase claire", "description": "",
-        "type_produit": "site", "url": "monsite.com", "logo_chemin": None, "images": [], "etiquettes": [],
+        "type_produit": "site", "url": "monsite.com", "logo_chemin": None, "images": [], "etiquettes": [], "pays": [],
     }
     base.update(surcharge)
     return base
@@ -96,7 +96,7 @@ class TestRecherche(unittest.TestCase):
 class TestPresentation(unittest.TestCase):
     def ligne(self):
         return {"id": PRODUIT, "auteur_id": MOI, "nom": "N", "accroche": "Accroche", "type_produit": "appli", "url": "https://n.com",
-                "logo_chemin": None, "images": [{"chemin": f"produits/{MOI}/a.jpg", "alt": ""}], "etiquettes": []}
+                "logo_chemin": None, "images": [{"chemin": f"produits/{MOI}/a.jpg", "alt": ""}], "etiquettes": [], "pays": []}
 
     def test_createur_anonyme_sans_profil_public(self):
         with mock.patch.object(P, "url_image", side_effect=lambda c: f"https://api/{c}" if c else None):
@@ -110,6 +110,66 @@ class TestPresentation(unittest.TestCase):
             sortie = P.presenter(self.ligne(), {MOI: "Awa"}, MOI)
         self.assertEqual(sortie["createur_nom"], "Awa")
         self.assertTrue(sortie["est_a_moi"])
+
+
+class TestPaysEtFiltres(unittest.TestCase):
+    """29/11/2026 : pays du produit, filtres par plusieurs étiquettes et par pays, listes proposées à l'écran."""
+
+    def test_pays_nettoyes_sans_doublon_de_casse(self):
+        ligne = P.valider(valide(pays=["Mali", " mali ", "Côte  d'Ivoire"]), MOI)
+        self.assertEqual(ligne["pays"], ["Mali", "Côte d'Ivoire"])
+
+    def test_pays_facultatif(self):
+        self.assertEqual(P.valider(valide(), MOI)["pays"], [])
+
+    def test_pays_refuses(self):
+        for mauvais in (["a"], ["x" * 41], ["Mali", "Niger", "Togo", "Bénin", "Ghana", "Chad"]):
+            with self.assertRaises(HTTPException, msg=str(mauvais)) as c:
+                P.valider(valide(pays=mauvais), MOI)
+            self.assertEqual(code(c.exception), "PRODUIT_PAYS_INVALIDE")
+
+    def test_valeurs_de_filtre(self):
+        self.assertEqual(P._valeurs_de_filtre([" IA ", "ia", "", "Web"], minuscules=True), ["ia", "web"])
+        self.assertEqual(len(P._valeurs_de_filtre([str(i) for i in range(30)])), 10)
+
+    def test_liste_filtree_par_etiquettes_toutes_et_pays_au_moins_un(self):
+        requete = mock.MagicMock()
+        for nom in ("eq", "contains", "overlaps", "or_", "order", "range"):
+            getattr(requete, nom).return_value = requete
+        requete.execute.return_value.data = []
+        with mock.patch.object(P.supabase, "table") as table:
+            table.return_value.select.return_value = requete
+            P.lister(etiquettes=["IA", "Web"], pays=["Mali", "Niger"])
+        requete.contains.assert_called_once_with("etiquettes", ["ia", "web"])
+        requete.overlaps.assert_called_once_with("pays", ["Mali", "Niger"])
+
+    def test_filtres_disponibles_comptent_et_se_mettent_a_jour(self):
+        lignes = [
+            {"etiquettes": ["ia", "web"], "pays": ["Mali"]},
+            {"etiquettes": ["ia"], "pays": ["Mali", "Niger"]},
+            {"etiquettes": [], "pays": []},
+        ]
+        P.invalider_filtres()
+        with mock.patch.object(P.supabase, "table") as table, mock.patch(
+            "core.listes_bibliotheque_publique.lister_valeurs", return_value=["Mali", "Niger", "Togo"]
+        ):
+            table.return_value.select.return_value.eq.return_value.limit.return_value.execute.return_value.data = lignes
+            sortie = P.filtres_disponibles()
+            self.assertEqual(sortie["etiquettes"], [{"nom": "ia", "nombre": 2}, {"nom": "web", "nombre": 1}])
+            self.assertEqual(sortie["pays"], [{"nom": "Mali", "nombre": 2}, {"nom": "Niger", "nombre": 1}])
+            self.assertEqual(sortie["pays_connus"], ["Mali", "Niger", "Togo"])
+            # Gardé en mémoire, puis relu dès qu'un produit est publié, modifié ou retiré.
+            P.filtres_disponibles()
+            self.assertEqual(table.call_count, 1)
+            P.invalider_filtres()
+            P.filtres_disponibles()
+            self.assertEqual(table.call_count, 2)
+        P.invalider_filtres()
+
+    def test_liste_commune_indisponible_ne_bloque_pas(self):
+        with mock.patch("core.listes_bibliotheque_publique.lister_valeurs", side_effect=RuntimeError("panne")), \
+                mock.patch("core.listes_bibliotheque_publique.normaliser_et_enregistrer_liste", side_effect=RuntimeError("panne")):
+            self.assertEqual(P._pays_canoniques(["mali"]), ["mali"])
 
 
 class TestDroits(unittest.TestCase):

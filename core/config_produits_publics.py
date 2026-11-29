@@ -27,6 +27,13 @@ DESCRIPTION_MAX = 5000
 URL_MAX = 500
 ETIQUETTE_MIN, ETIQUETTE_MAX = 2, 24
 ETIQUETTES_MAX = 5
+# Pays d'un produit (29/11/2026) : facultatif, plusieurs possibles, même liste que la bibliothèque publique.
+PAYS_MIN, PAYS_MAX_LONGUEUR = 2, 40
+PAYS_MAX = 5
+# Filtres de la liste : nombre de valeurs acceptées d'un coup, et taille des listes proposées à l'écran.
+FILTRES_VALEURS_MAX = 10
+FILTRES_ETIQUETTES_PROPOSEES = 60
+FILTRES_CACHE_SECONDES = _entier_env("PRODUITS_PUBLICS_FILTRES_CACHE_S", 60)
 
 IMAGES_MAX = _entier_env("PRODUITS_PUBLICS_IMAGES_MAX", 8)
 PRODUITS_PAR_COMPTE_MAX = _entier_env("PRODUITS_PUBLICS_PAR_COMPTE_MAX", 20)

@@ -18,6 +18,7 @@ Détail complet, décisions et reste à faire : `chantiers/produits-publics/etat
 - Logique, routes, envoi d'images, capture automatique (bureau puis téléphone, chaque requête contrôlée contre les adresses internes), type de signalement, retrait administrateur, purge du compte, export des données, limites dans un seul fichier de réglages.
 - 18 tests qui passent (`test_produits_publics.py`), tests i18n qui passent, messages d'erreur français et anglais.
 - L'insertion d'un signalement n'envoie plus les champs vides : la table de staging n'a pas les colonnes `type_emplacement` ni `emplacement_id`, donc tout signalement échouait. À vérifier aussi en production.
+- 29/11/2026 : étiquettes proposées à partir de celles qui existent, pays facultatif, filtres par plusieurs étiquettes et par pays (`GET /filtres`), colonne `pays` (migration `2026_11_29_produits_publics_pays.sql`, à appliquer sur staging puis production). 25 tests passent.
 
 ## À faire
 

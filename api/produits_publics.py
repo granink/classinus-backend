@@ -6,7 +6,7 @@ capture automatique d'un site exigent un compte. Le retrait par un administrateu
 le traitement des signalements (api/signalements.py). La logique est dans core/produits_publics.py
 et core/images_produits_publics.py.
 """
-from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from pydantic import BaseModel, Field
 
 from api.auth import utilisateur_courant, utilisateur_optionnel
@@ -38,6 +38,7 @@ class ProduitPublic(BaseModel):
     logo_url: str | None = None
     images: list[ImageProduit] = []
     etiquettes: list[str] = []
+    pays: list[str] = []
     createur_nom: str | None = None
     publie_le: str | None = None
     modifie_le: str | None = None
@@ -53,6 +54,18 @@ class DonneesProduit(BaseModel):
     logo_chemin: str | None = None
     images: list[ImageProduit] = Field(default_factory=list)
     etiquettes: list[str] = Field(default_factory=list)
+    pays: list[str] = Field(default_factory=list)
+
+
+class ValeurFiltre(BaseModel):
+    nom: str
+    nombre: int = 0
+
+
+class FiltresProduits(BaseModel):
+    etiquettes: list[ValeurFiltre] = []
+    pays: list[ValeurFiltre] = []
+    pays_connus: list[str] = []
 
 
 class ImageEnvoyee(BaseModel):
@@ -73,14 +86,25 @@ def lister_produits(
     q: str | None = None,
     type_produit: str | None = None,
     etiquette: str | None = None,
+    etiquettes: list[str] = Query(default=[]),
+    pays: list[str] = Query(default=[]),
     decalage: int = 0,
     limite: int = cfg.LISTE_LIMITE_DEFAUT,
     utilisateur=Depends(utilisateur_optionnel),
 ):
-    """Liste publique, jamais de 401 : un visiteur sans compte (et Google) peut tout parcourir."""
+    """Liste publique, jamais de 401 : un visiteur sans compte (et Google) peut tout parcourir.
+    etiquettes (répétable) : le produit doit les avoir toutes. pays (répétable) : au moins un des pays."""
     return produits_publics.lister(
-        q or "", type_produit or "", etiquette or "", decalage, limite, utilisateur.id if utilisateur else None
+        q or "", type_produit or "", etiquette or "", decalage, limite, utilisateur.id if utilisateur else None,
+        etiquettes=etiquettes, pays=pays,
     )
+
+
+@router.get("/filtres", response_model=FiltresProduits)
+def filtres_produits():
+    """Étiquettes et pays utilisés par les produits publiés (avec leur nombre), pour les boutons de filtre et les
+    suggestions du formulaire. Public, comme la liste."""
+    return produits_publics.filtres_disponibles()
 
 
 # Les routes fixes sont déclarées avant /{produit_id}, sinon "mes-produits" serait lu comme un identifiant.

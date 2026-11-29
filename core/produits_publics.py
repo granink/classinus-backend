@@ -10,6 +10,7 @@ HTTPException créées par erreur_api (code stable, message français et anglais
 """
 import logging
 import re
+import time
 import uuid
 from datetime import datetime, timezone
 from urllib.parse import urlparse
@@ -20,7 +21,7 @@ from core import stockage_r2
 from core.erreurs import erreur_api
 
 COLONNES_LISTE = (
-    "id,auteur_id,nom,accroche,type_produit,url,logo_chemin,images,etiquettes,publie_le,updated_at"
+    "id,auteur_id,nom,accroche,type_produit,url,logo_chemin,images,etiquettes,pays,publie_le,updated_at"
 )
 
 
@@ -86,6 +87,42 @@ def _etiquettes(valeurs) -> list[str]:
     return propres
 
 
+def _pays(valeurs) -> list[str]:
+    """Nettoie les pays : espaces, doublons (sans tenir compte de la casse), longueur, nombre. Pas d'appel réseau."""
+    propres, vus = [], set()
+    for v in valeurs or []:
+        p = re.sub(r"\s+", " ", str(v).strip())
+        if not p or p.casefold() in vus:
+            continue
+        if len(p) < cfg.PAYS_MIN or len(p) > cfg.PAYS_MAX_LONGUEUR:
+            raise erreur_api(400, "PRODUIT_PAYS_INVALIDE")
+        vus.add(p.casefold())
+        propres.append(p)
+    if len(propres) > cfg.PAYS_MAX:
+        raise erreur_api(400, "PRODUIT_PAYS_INVALIDE")
+    return propres
+
+
+def _pays_canoniques(valeurs: list[str]) -> list[str]:
+    """Aligne chaque pays sur la graphie de la liste commune ("mali" devient "Mali"), puis ajoute les nouveaux à
+    cette liste pour qu'ils soient proposés la fois suivante. Jamais bloquant : sans liste, on garde la saisie."""
+    if not valeurs:
+        return []
+    try:
+        from core.listes_bibliotheque_publique import lister_valeurs, normaliser_et_enregistrer_liste
+
+        connus = {c.casefold(): c for c in lister_valeurs("pays")}
+        alignes = []
+        for v in valeurs:
+            graphie = connus.get(v.casefold()) or (v[:1].upper() + v[1:])
+            if graphie not in alignes:
+                alignes.append(graphie)
+        return normaliser_et_enregistrer_liste("pays", alignes) or alignes
+    except Exception as e:
+        logging.warning(f"PRODUIT : liste des pays indisponible, saisie gardée telle quelle : {e}")
+        return valeurs
+
+
 def _chemin_a_moi(chemin: str, auteur_id: str) -> bool:
     return bool(chemin) and ".." not in chemin and chemin.startswith(dossier_images(auteur_id))
 
@@ -123,6 +160,7 @@ def valider(donnees: dict, auteur_id: str) -> dict:
         "logo_chemin": logo,
         "images": _images(donnees.get("images"), auteur_id),
         "etiquettes": _etiquettes(donnees.get("etiquettes")),
+        "pays": _pays(donnees.get("pays")),
     }
 
 
@@ -177,6 +215,7 @@ def presenter(ligne: dict, noms: dict[str, str], mon_id: str | None) -> dict:
         "logo_url": url_image(ligne.get("logo_chemin")),
         "images": images,
         "etiquettes": ligne.get("etiquettes") or [],
+        "pays": ligne.get("pays") or [],
         "createur_nom": noms.get(ligne["auteur_id"]) or None,
         "publie_le": ligne.get("publie_le"),
         "modifie_le": ligne.get("updated_at"),
@@ -184,15 +223,34 @@ def presenter(ligne: dict, noms: dict[str, str], mon_id: str | None) -> dict:
     }
 
 
-def lister(q: str = "", type_produit: str = "", etiquette: str = "", decalage: int = 0, limite: int = 0, mon_id: str | None = None) -> list[dict]:
+def _valeurs_de_filtre(valeurs, minuscules: bool = False) -> list[str]:
+    """Valeurs d'un filtre (étiquettes ou pays) : vides et doublons retirés, nombre limité."""
+    propres: list[str] = []
+    for v in valeurs or []:
+        t = re.sub(r"\s+", " ", str(v).strip())
+        t = t.lower() if minuscules else t
+        if t and t not in propres:
+            propres.append(t)
+    return propres[: cfg.FILTRES_VALEURS_MAX]
+
+
+def lister(
+    q: str = "", type_produit: str = "", etiquette: str = "", decalage: int = 0, limite: int = 0, mon_id: str | None = None,
+    etiquettes: list[str] | None = None, pays: list[str] | None = None,
+) -> list[dict]:
+    """etiquettes : le produit doit les avoir toutes. pays : le produit doit être dans au moins un des pays choisis."""
     limite = max(1, min(limite or cfg.LISTE_LIMITE_DEFAUT, cfg.LISTE_LIMITE_MAX))
     decalage = max(0, decalage)
     try:
         requete = supabase.table("produits_publics").select("*").eq("statut", "publie")
         if type_produit in cfg.TYPES_PRODUIT:
             requete = requete.eq("type_produit", type_produit)
-        if etiquette.strip():
-            requete = requete.contains("etiquettes", [etiquette.strip().lower()])
+        voulues = _valeurs_de_filtre(([etiquette] if etiquette.strip() else []) + list(etiquettes or []), minuscules=True)
+        if voulues:
+            requete = requete.contains("etiquettes", voulues)
+        pays_voulus = _valeurs_de_filtre(pays)
+        if pays_voulus:
+            requete = requete.overlaps("pays", pays_voulus)
         mots = _mots_de_recherche(q)
         if mots:
             filtre = ",".join(f"{c}.ilike.%{m}%" for m in mots for c in ("nom", "accroche", "description"))
@@ -204,6 +262,55 @@ def lister(q: str = "", type_produit: str = "", etiquette: str = "", decalage: i
     lignes = res.data or []
     noms = _noms_createurs([l["auteur_id"] for l in lignes])
     return [presenter(l, noms, mon_id) for l in lignes]
+
+
+_cache_filtres: dict = {"quand": 0.0, "valeur": None}
+
+
+def _compter(listes) -> dict[str, int]:
+    compte: dict[str, int] = {}
+    for liste in listes:
+        for v in liste or []:
+            compte[v] = compte.get(v, 0) + 1
+    return compte
+
+
+def filtres_disponibles() -> dict:
+    """Étiquettes et pays réellement utilisés par les produits publiés, avec leur nombre, pour les boutons de filtre
+    et les suggestions du formulaire. Calculé à partir des produits : une étiquette ou un pays ajouté par quelqu'un
+    apparaît tout seul. Gardé en mémoire quelques secondes pour ne pas relire toute la table à chaque visite."""
+    maintenant = time.monotonic()
+    if _cache_filtres["valeur"] is not None and maintenant - _cache_filtres["quand"] < cfg.FILTRES_CACHE_SECONDES:
+        return _cache_filtres["valeur"]
+    try:
+        res = supabase.table("produits_publics").select("etiquettes,pays").eq("statut", "publie").limit(5000).execute()
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (filtres des produits publics) : {e}")
+        raise erreur_api(500, "IMPOSSIBLE_DE_CHARGER_PRODUITS")
+    lignes = res.data or []
+    etiquettes = _compter(l.get("etiquettes") for l in lignes)
+    pays = _compter(l.get("pays") for l in lignes)
+    try:
+        from core.listes_bibliotheque_publique import lister_valeurs
+
+        pays_connus = lister_valeurs("pays")
+    except Exception as e:
+        logging.warning(f"PRODUIT : liste commune des pays indisponible : {e}")
+        pays_connus = []
+    valeur = {
+        "etiquettes": [
+            {"nom": n, "nombre": c}
+            for n, c in sorted(etiquettes.items(), key=lambda x: (-x[1], x[0]))[: cfg.FILTRES_ETIQUETTES_PROPOSEES]
+        ],
+        "pays": [{"nom": n, "nombre": c} for n, c in sorted(pays.items(), key=lambda x: x[0].casefold())],
+        "pays_connus": pays_connus,
+    }
+    _cache_filtres.update({"quand": maintenant, "valeur": valeur})
+    return valeur
+
+
+def invalider_filtres() -> None:
+    _cache_filtres.update({"quand": 0.0, "valeur": None})
 
 
 def _ligne_publiee(produit_id: str) -> dict | None:
@@ -247,6 +354,7 @@ def _nombre_de_mes_produits(auteur_id: str) -> int:
 
 def publier(donnees: dict, auteur_id: str) -> dict:
     ligne = valider(donnees, auteur_id)
+    ligne["pays"] = _pays_canoniques(ligne["pays"])
     try:
         if _nombre_de_mes_produits(auteur_id) >= cfg.PRODUITS_PAR_COMPTE_MAX:
             raise erreur_api(409, "PRODUIT_LIMITE_ATTEINTE", maximum=cfg.PRODUITS_PAR_COMPTE_MAX)
@@ -265,6 +373,7 @@ def publier(donnees: dict, auteur_id: str) -> dict:
             raise
         logging.error(f"ERREUR SUPABASE (publication produit) : {e}")
         raise erreur_api(500, "IMPOSSIBLE_DE_PUBLIER_PRODUIT")
+    invalider_filtres()
     return presenter(res.data[0], {}, auteur_id)
 
 
@@ -295,6 +404,7 @@ def supprimer_fichiers(chemins) -> None:
 def modifier(produit_id: str, donnees: dict, auteur_id: str) -> dict:
     ancienne = _ma_ligne(produit_id, auteur_id)
     ligne = valider(donnees, auteur_id)
+    ligne["pays"] = _pays_canoniques(ligne["pays"])
     try:
         if ligne["url"] != ancienne["url"]:
             doublon = (
@@ -310,6 +420,7 @@ def modifier(produit_id: str, donnees: dict, auteur_id: str) -> dict:
         logging.error(f"ERREUR SUPABASE (modification produit {produit_id}) : {e}")
         raise erreur_api(500, "IMPOSSIBLE_DE_MODIFIER_PRODUIT")
     supprimer_fichiers(_chemins_images(ancienne) - _chemins_images(res.data[0]))
+    invalider_filtres()
     return presenter(res.data[0], {}, auteur_id)
 
 
@@ -321,6 +432,7 @@ def supprimer(produit_id: str, auteur_id: str) -> None:
         logging.error(f"ERREUR SUPABASE (suppression produit {produit_id}) : {e}")
         raise erreur_api(500, "IMPOSSIBLE_DE_RETIRER_PRODUIT")
     supprimer_fichiers(_chemins_images(ligne))
+    invalider_filtres()
 
 
 def retirer_par_admin(produit_id: str, motif: str) -> None:
@@ -332,3 +444,4 @@ def retirer_par_admin(produit_id: str, motif: str) -> None:
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (retrait admin produit {produit_id}) : {e}")
         raise erreur_api(500, "IMPOSSIBLE_DE_RETIRER_PRODUIT")
+    invalider_filtres()

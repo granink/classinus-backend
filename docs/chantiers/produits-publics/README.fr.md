@@ -15,13 +15,20 @@ Chantier du 28 novembre 2026, demandé par Bourama : une nouvelle section « Pro
 
 20 produits publiés par compte, 8 images par produit, 8 Mo par image envoyée, 5 étiquettes, 12 captures par heure et par compte, 2 captures en même temps sur le serveur.
 
+## Étiquettes, pays et filtres (29/11/2026)
+
+- Étiquettes : texte libre, 5 au maximum, en minuscules. Le formulaire propose celles déjà utilisées par les autres (`GET /filtres`), donc la liste grandit toute seule.
+- Pays : facultatif, 5 au maximum par produit, choisi par le créateur. Les valeurs viennent de la liste commune de la bibliothèque publique (`bibliotheque_publique_pays`) et un nouveau pays s'y ajoute. Colonne `pays` (migration `2026_11_29_produits_publics_pays.sql`).
+- L'écran de la liste a un seul bouton « Filtres » qui contient les étiquettes et les pays. Plusieurs étiquettes réduisent la liste (le produit doit les avoir toutes), plusieurs pays l'élargissent (un seul suffit).
+- `GET /filtres` est gardé en mémoire 60 secondes (`PRODUITS_PUBLICS_FILTRES_CACHE_S`) et relu dès qu'un produit est publié, modifié, supprimé ou retiré.
+
 ## Sécurité de la capture
 
 Le navigateur sans fenêtre fait passer chaque requête (page, redirections, scripts, images) par `valider_url_externe` : une adresse qui vise le réseau interne est coupée. Les service workers et les WebSockets sont bloqués, les téléchargements refusés.
 
 ## Routes
 
-`GET /api/produits-publics` (recherche `q`, `type_produit`, `etiquette`, pagination `decalage` et `limite`), `GET /api/produits-publics/{id}`, `GET /api/produits-publics/mes-produits`, `POST` (publier), `PUT /{id}`, `DELETE /{id}`, `POST /images` (multipart, option `logo`), `POST /capture`. La liste et le détail ne demandent aucun compte.
+`GET /api/produits-publics` (recherche `q`, `type_produit`, `etiquettes` répétable (le produit doit les avoir toutes) et `pays` (au moins un des pays), pagination `decalage` et `limite`), `GET /api/produits-publics/filtres` (étiquettes et pays utilisés par les produits publiés, avec leur nombre, plus la liste commune des pays), `GET /api/produits-publics/{id}`, `GET /api/produits-publics/mes-produits`, `POST` (publier), `PUT /{id}`, `DELETE /{id}`, `POST /images` (multipart, option `logo`), `POST /capture`. La liste et le détail ne demandent aucun compte.
 
 ## Carte du code
 
@@ -29,7 +36,7 @@ Le navigateur sans fenêtre fait passer chaque requête (page, redirections, scr
 - `core/images_produits_publics.py` : envoi, capture, purge d'un dossier.
 - `core/config_produits_publics.py` : toutes les limites.
 - `api/produits_publics.py` : routes. `api/signalements.py` : nouveau type de signalement.
-- `migrations/2026_11_28_produits_publics.sql` : table `produits_publics` et colonne `produit_public_id` des signalements.
+- `migrations/2026_11_28_produits_publics.sql` : table `produits_publics` et colonne `produit_public_id` des signalements. `migrations/2026_11_29_produits_publics_pays.sql` : colonne `pays`.
 - Tests : `test_produits_publics.py`.
 
 ## Suppression du compte et export

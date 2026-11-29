@@ -15,13 +15,20 @@ Chantier of 28 November 2026, requested by Bourama: a new "Products" section whe
 
 20 published products per account, 8 images per product, 8 MB per uploaded image, 5 tags, 12 captures per hour per account, 2 captures at once on the server.
 
+## Tags, countries and filters (29/11/2026)
+
+- Tags: free text, 5 at most, lower-cased. The form suggests the tags already used by other people (`GET /filtres`), so the list grows by itself.
+- Country: optional, up to 5 per product, chosen by the creator. Values come from the shared list of the public library (`bibliotheque_publique_pays`); a new country is added to it. Column `pays` (migration `2026_11_29_produits_publics_pays.sql`).
+- The list screen has one "Filters" button holding the tags and the countries. Several tags narrow the list (all must match); several countries widen it (any of them).
+- `GET /filtres` is kept in memory for 60 seconds (`PRODUITS_PUBLICS_FILTRES_CACHE_S`) and refreshed as soon as a product is published, edited, deleted or removed.
+
 ## Safety of the capture
 
 The headless browser sends every request (page, redirects, scripts, images) through `valider_url_externe`: an address that points to the internal network is cut. Service workers and WebSockets are blocked and downloads are refused.
 
 ## Routes
 
-`GET /api/produits-publics` (search `q`, `type_produit`, `etiquette`, paging `decalage` and `limite`), `GET /api/produits-publics/{id}`, `GET /api/produits-publics/mes-produits`, `POST` (publish), `PUT /{id}`, `DELETE /{id}`, `POST /images` (multipart, `logo` flag), `POST /capture`. List and detail need no account.
+`GET /api/produits-publics` (search `q`, `type_produit`, repeatable `etiquettes` (the product must have all of them) and `pays` (at least one of them), paging `decalage` and `limite`), `GET /api/produits-publics/filtres` (tags and countries used by published products, with their count, plus the shared country list), `GET /api/produits-publics/{id}`, `GET /api/produits-publics/mes-produits`, `POST` (publish), `PUT /{id}`, `DELETE /{id}`, `POST /images` (multipart, `logo` flag), `POST /capture`. List and detail need no account.
 
 ## Code map
 
@@ -29,7 +36,7 @@ The headless browser sends every request (page, redirects, scripts, images) thro
 - `core/images_produits_publics.py`: upload, capture, purge of a folder.
 - `core/config_produits_publics.py`: every limit.
 - `api/produits_publics.py`: routes. `api/signalements.py`: new report type.
-- `migrations/2026_11_28_produits_publics.sql`: table `produits_publics` and column `produit_public_id` on the reports.
+- `migrations/2026_11_28_produits_publics.sql`: table `produits_publics` and column `produit_public_id` on the reports. `migrations/2026_11_29_produits_publics_pays.sql`: column `pays`.
 - Tests: `test_produits_publics.py`.
 
 ## Account deletion and export
