@@ -11,6 +11,7 @@ HTTPException créées par erreur_api (code stable, message français et anglais
 import logging
 import re
 import time
+import unicodedata
 import uuid
 from datetime import datetime, timezone
 from urllib.parse import urlparse
@@ -35,6 +36,32 @@ def _est_uuid(valeur: str) -> bool:
         return True
     except (ValueError, AttributeError, TypeError):
         return False
+
+
+# 29/11/2026, demande de Bourama : l'adresse d'une page produit porte le nom du produit (ex. /produits/mon-produit)
+# et non un identifiant en chiffres. Le slug est fixé à la publication et ne change plus quand on renomme le
+# produit, pour que les liens déjà partagés et l'adresse connue de Google restent valables.
+SLUGS_RESERVES = {"mes-produits", "placeholder", "filtres", "images", "capture", "apercu-site"}
+SLUG_MAX = 60
+
+
+def slug_du_nom(nom: str) -> str:
+    base = unicodedata.normalize("NFKD", nom or "").encode("ascii", "ignore").decode("ascii").lower()
+    base = re.sub(r"[^a-z0-9]+", "-", base).strip("-")[:SLUG_MAX].strip("-")
+    return base or "produit"
+
+
+def _slug_libre(nom: str) -> str:
+    """Premier slug non pris : nom, puis nom-2, nom-3... Un nom réservé reçoit aussi un numéro."""
+    base = slug_du_nom(nom)
+    candidats = [base] if base not in SLUGS_RESERVES else []
+    candidats += [f"{base[:SLUG_MAX - 5]}-{n}" for n in range(2, 60)]
+    res = supabase.table("produits_publics").select("slug").like("slug", f"{base[:SLUG_MAX - 5]}%").execute()
+    pris = {l.get("slug") for l in (res.data or [])}
+    for c in candidats:
+        if c not in pris:
+            return c
+    return f"{base[:SLUG_MAX - 10]}-{uuid.uuid4().hex[:8]}"
 
 
 def dossier_images(auteur_id: str) -> str:
@@ -206,6 +233,7 @@ def presenter(ligne: dict, noms: dict[str, str], mon_id: str | None) -> dict:
     ]
     return {
         "id": ligne["id"],
+        "slug": ligne.get("slug") or None,
         "nom": ligne["nom"],
         "accroche": ligne.get("accroche") or "",
         "description": ligne.get("description") or "",
@@ -314,12 +342,15 @@ def invalider_filtres() -> None:
 
 
 def _ligne_publiee(produit_id: str) -> dict | None:
-    if not _est_uuid(produit_id):
+    """Produit publié, retrouvé par son nom d'adresse (slug) ou, pour les anciens liens, par son identifiant."""
+    cle = (produit_id or "").strip().lower()
+    if not cle:
         return None
+    colonne = "id" if _est_uuid(cle) else "slug"
     try:
         res = (
             supabase.table("produits_publics").select("*")
-            .eq("id", produit_id).eq("statut", "publie").maybe_single().execute()
+            .eq(colonne, cle).eq("statut", "publie").maybe_single().execute()
         )
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (produit public {produit_id}) : {e}")
@@ -365,9 +396,18 @@ def publier(donnees: dict, auteur_id: str) -> dict:
         if doublon.data:
             raise erreur_api(409, "PRODUIT_DEJA_PUBLIE")
         maintenant = _maintenant()
-        res = supabase.table("produits_publics").insert({
-            **ligne, "auteur_id": auteur_id, "statut": "publie", "publie_le": maintenant, "updated_at": maintenant,
-        }).execute()
+        res = None
+        for essai in range(3):
+            try:
+                res = supabase.table("produits_publics").insert({
+                    **ligne, "slug": _slug_libre(ligne["nom"]), "auteur_id": auteur_id, "statut": "publie",
+                    "publie_le": maintenant, "updated_at": maintenant,
+                }).execute()
+                break
+            except Exception as e:
+                # Deux publications du même nom au même instant : le slug a été pris entre-temps, on en cherche un autre.
+                if essai == 2 or "slug" not in str(e).lower():
+                    raise
     except Exception as e:
         if hasattr(e, "status_code") and hasattr(e, "detail"):
             raise

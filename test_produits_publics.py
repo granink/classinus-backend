@@ -179,8 +179,34 @@ class TestDroits(unittest.TestCase):
                 P.obtenir(PRODUIT)
         self.assertEqual(c.exception.status_code, 404)
 
-    def test_identifiant_qui_n_est_pas_un_uuid_donne_404(self):
-        self.assertIsNone(P._ligne_publiee("pas-un-uuid"))
+    def test_le_produit_se_retrouve_par_son_nom_d_adresse_ou_par_son_ancien_identifiant(self):
+        # 29/11/2026 : l'adresse porte le nom du produit ; les anciens liens par identifiant marchent toujours.
+        with mock.patch.object(P.supabase, "table") as table:
+            requete = table.return_value.select.return_value.eq.return_value.eq.return_value.maybe_single.return_value
+            requete.execute.return_value.data = {"id": PRODUIT, "slug": "mon-produit"}
+            self.assertEqual(P._ligne_publiee("Mon-Produit")["id"], PRODUIT)
+            table.return_value.select.return_value.eq.assert_called_with("slug", "mon-produit")
+            P._ligne_publiee(PRODUIT)
+            table.return_value.select.return_value.eq.assert_called_with("id", PRODUIT)
+            self.assertIsNone(P._ligne_publiee("   "))
+            requete.execute.return_value.data = None
+            self.assertIsNone(P._ligne_publiee("inconnu"))
+
+    def test_nom_d_adresse(self):
+        self.assertEqual(P.slug_du_nom("Mon Produit"), "mon-produit")
+        self.assertEqual(P.slug_du_nom("Éducation & École 2.0"), "education-ecole-2-0")
+        self.assertEqual(P.slug_du_nom("日本語"), "produit")
+        self.assertLessEqual(len(P.slug_du_nom("a" * 200)), P.SLUG_MAX)
+
+    def test_nom_d_adresse_libre_ajoute_un_numero_si_pris(self):
+        with mock.patch.object(P.supabase, "table") as table:
+            table.return_value.select.return_value.like.return_value.execute.return_value.data = [
+                {"slug": "mon-produit"}, {"slug": "mon-produit-2"},
+            ]
+            self.assertEqual(P._slug_libre("Mon produit"), "mon-produit-3")
+            table.return_value.select.return_value.like.return_value.execute.return_value.data = []
+            self.assertEqual(P._slug_libre("Mon produit"), "mon-produit")
+            self.assertEqual(P._slug_libre("Mes produits"), "mes-produits-2")
 
     def test_on_ne_modifie_ni_ne_supprime_le_produit_d_un_autre(self):
         ligne = {"id": PRODUIT, "auteur_id": AUTRE}

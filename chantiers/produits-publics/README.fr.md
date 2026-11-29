@@ -27,3 +27,6 @@ Détail complet, décisions et reste à faire : `chantiers/produits-publics/etat
 - Test de bout en bout sur staging : publier, envoyer, capturer, signaler, retirer, supprimer le compte (le dossier R2 doit disparaître).
 - Plus tard, possible : clics sur « Visiter », étoiles, catégories (non demandé).
 - Reste du frontend : voir `etat.md` du frontend (pages, formulaire, textes anglais, plan du site, pages Découvrir, docs).
+
+## 29/11/2026, nom du produit dans l'adresse
+- Colonne `slug` unique (migration `2026_11_29_produits_publics_slug.sql`, appliquée sur staging, à appliquer en production avec la table). Fixée à la publication, jamais changée au renommage. Lecture d'un produit par nom d'adresse ou, pour les anciens liens, par identifiant. Détail dans `chantiers/produits-publics/etat.md` du dépôt classinus-frontend.
