@@ -89,6 +89,18 @@ Mesure sur 3 vraies conversations d'agent de la production (8fb4cd86, 0f879633, 
 
 Constat honnête : le journal est placé après l'historique, donc les paliers ne produisent aucun gain de cache dans la disposition actuelle. Ils rendent le journal stable et ne le font pas grossir. Le vrai gain vient de l'allègement du dernier message (plafond) et des couches suivantes (résumé des gros vieux résultats par un petit modèle, ou journal en ajout seulement).
 
+### Garde-fou et comparaison avec Claude (29/11)
+- Risque soulevé par Bourama : si l'IA ne voit plus un résultat, elle peut refaire le même travail. Mesure actuelle (production, 30 jours, avec le seuil de 12 000 caractères) : 157 appels d'outils sur 5 038 (3,1 %) sont identiques (même outil, mêmes arguments) à un appel déjà fait plus tôt dans la même conversation. Ce taux inclut des relectures légitimes (après une modification, par exemple). `rappeler_resultat_outil` a été appelé 32 fois sur la même période. Ce taux de répétition est proposé comme garde-fou : le mesurer avant et après sur le staging, et desserrer les réglages s'il monte. Requête : appels dont (conversation, outil, empreinte des arguments) a déjà paru dans un message assistant plus ancien, hors `demander_outils`, `garder_outils`, `commenter`, `rappeler_resultat_outil`.
+- Historique du dépôt : le seuil de 12 000 caractères existe depuis le commit du 14/09 et n'a pas été changé d'après ce qui est visible ; le 27/09, le résumé par un petit modèle a été remplacé par le rappel d'une ligne et `rappeler_resultat_outil`. La raison de l'augmentation évoquée par Bourama (l'IA qui reprenait les mêmes choses) n'est pas retrouvée dans l'historique visible.
+- Taille du dernier travail (90 messages avec outils sur 3 conversations) : médiane 40 364 caractères, 75 % sous 76 022, 90 % sous 138 293, maximum 213 292. Part des messages au-dessus de 30 000 : 54 %, de 60 000 : 39 %, de 100 000 : 18 %. Environ 100 000 caractères valent 25 000 à 30 000 tokens (ordre de grandeur).
+- Comparaison avec la session Claude Code qui a fait ce travail : les vieux résultats d'outils y sont remplacés par un marqueur « cleared », l'appel (outil et arguments) reste visible, les conclusions restent dans le texte, les résultats récents restent entiers, et pour retrouver un résultat il faut relancer l'outil. La partie ancienne ne change pas d'un message à l'autre (ajout seulement), donc elle peut être relue depuis le cache. Classinus avec la phase 1 : même principe pour l'allègement, avec en plus la récupération sans relancer l'outil, mais le journal est reconstruit à chaque message dans la partie variable et n'est jamais mis en cache.
+- Valeur de plafond proposée pour le dernier message : 60 000 caractères, simple point de départ à tester sur le staging, pas une valeur démontrée. Elle ne toucherait que les plus gros messages, et seulement leurs résultats les plus anciens.
+
+### Phase 2, comparée (29/11), rien n'est écrit
+- Morceau 1 : outil « relis ce résultat en répondant à cette question » (un petit modèle lit le résultat stocké et ne renvoie que la réponse ciblée, sans relancer l'outil). Sûr pour le cache, utile surtout pour les gros résultats (logs d'environ 29 000 caractères, recherches web). Risque : question mal posée, donc réponse incomplète ; le complet reste récupérable. Coût : un petit appel de modèle à chaque usage.
+- Morceau 2 : journal en ajout seulement, c'est-à-dire remettre les résultats dans la suite des messages au lieu de les reconstruire dans la partie variable. C'est le plus gros gain de cache (skills lus, gros résultats déjà utilisés). Risque moyen : le 06/11, ce format a été retiré parce que certains modèles (GLM) recopiaient les blocs de résultats dans leur réponse (`core/historique_outils.py` et `core/main.py`). Il faudrait un test de non-régression avec GLM et un nettoyage par grands paliers (chaque nettoyage invalide le cache à partir de ce point).
+- Ordre recommandé : morceau 1 d'abord ; morceau 2 seulement si l'essai de la phase 1 sur le staging montre que le coût reste trop haut.
+
 ## Décisions prises par Bourama
 - Se concentrer sur les modèles Vultr, car Claude n'est pas branché.
 - Pour les outils forcés : « les envoyer comme s'ils étaient un outil trouvé par demander_outils », et pas arrêter de les envoyer automatiquement.
@@ -96,6 +108,7 @@ Constat honnête : le journal est placé après l'historique, donc les paliers n
 - 29/11, sur les résultats d'outils : il ne faut pas couper ou tronquer seulement pour baisser la facture, il ne faut pas non plus nuire au travail du modèle (exemple donné : un résultat de recherche web limité ou coupé peut limiter les résultats du modèle). Il préfère « couper et garder » (alléger tout en gardant le complet récupérable) à tronquer.
 - 29/11 : il a demandé d'étudier l'idée qu'un plus petit modèle lise les résultats d'outils et ne donne au grand que ce dont il a besoin, le grand pouvant redemander. Étudiée, intégrée à l'architecture proposée (couches 3 et phase 2).
 - 29/11 : il a demandé de mettre ce chantier à jour, puis a validé l'architecture proposée (« oui je valide maintenant première phase go ») : phase 1 lancée, couches 1, 2 et 4.
+- 29/11 : il craint que couper les vieux résultats fasse refaire à l'IA les mêmes choses (il dit avoir augmenté une limite pour cette raison). Il a aussi demandé de comparer ce qu'on veut faire avec ce que fait Claude dans cette session, et la phase 2 avec la phase 1. Aucune décision encore sur le plafond du dernier message ni sur le nombre de skills gardés entiers.
 
 ## Points ouverts
 - Stocker les lignes `[USAGE]` dans Supabase pour garder l'historique des mesures, au lieu de dépendre des logs de Coolify ?
@@ -103,6 +116,8 @@ Constat honnête : le journal est placé après l'historique, donc les paliers n
 - Garder 2 consultations de skills entières (défaut) ou moins ? Chaque skill gardé entier alourdit le journal.
 - Faut-il essayer la branche sur le staging puis rejouer de vraies conversations (réponses avant et après, lignes `[USAGE]`) avant toute fusion dans `main` ? Aucune fusion sans la validation de Bourama.
 - Quand passer à la couche 3 (résumé des gros vieux résultats par un petit modèle) ?
+- Essayer le plafond de 60 000 caractères sur le staging, avec le taux de répétition (3,1 % aujourd'hui) comme garde-fou ? Proposé, pas décidé.
+- Phase 2 : commencer par le morceau 1 (relire avec une question) avant le morceau 2 (journal en ajout seulement) ? Recommandé, pas décidé.
 - Quels outils faut-il protéger de tout allègement, en plus des skills, de la mémoire et du code en cours ?
 - Faut-il faire tourner le test de rejeu sur tous les modèles proposés dans le sélecteur ou seulement sur ceux de Vultr ?
 - Faut-il aussi passer les outils de mémoire toujours disponibles par ce chemin ? Pour l'instant ils restent dans la liste, car cette liste est constante.
