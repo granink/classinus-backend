@@ -25,8 +25,13 @@ Détail complet, décisions et reste à faire : `chantiers/produits-publics/etat
 - Tester la capture avec le vrai navigateur du serveur Coolify (jamais testée ici : pas de Chromium dans l'environnement de travail). Vérifier que le navigateur et ses bibliothèques système sont dans l'image, et que la mémoire suffit pour deux captures en même temps.
 - Vérifier que le dossier d'images R2 est lisible publiquement et que les adresses d'images fonctionnent pour Google (les images sont servies par l'adresse `get_public_url` du backend).
 - Test de bout en bout sur staging : publier, envoyer, capturer, signaler, retirer, supprimer le compte (le dossier R2 doit disparaître).
-- Plus tard, possible : clics sur « Visiter », étoiles, catégories (non demandé).
+- Plus tard, possible : étoiles, catégories (non demandé).
 - Reste du frontend : voir `etat.md` du frontend (pages, formulaire, textes anglais, plan du site, pages Découvrir, docs).
 
 ## 29/11/2026, nom du produit dans l'adresse
 - Colonne `slug` unique (migration `2026_11_29_produits_publics_slug.sql`, appliquée sur staging, à appliquer en production avec la table). Fixée à la publication, jamais changée au renommage. Lecture d'un produit par nom d'adresse ou, pour les anciens liens, par identifiant. Détail dans `chantiers/produits-publics/etat.md` du dépôt classinus-frontend.
+
+## 29/11/2026, clics (demande de Bourama)
+- Deux compteurs par produit, visibles par tout le monde sur la page du produit : clics sur le produit (page ouverte) et clics vers le site du créateur (bouton Visiter). Chaque clic compte, sans dédoublonnage.
+- Colonnes `ouvertures_count` et `visites_site_count`, fonction `incrementer_clic_produit_public` (migration `2026_11_29_produits_publics_clics.sql`), route `POST /api/produits-publics/{id}/clic`. Migration appliquée sur la base de STAGING seulement ; à appliquer sur la production avec la table avant `main`.
+- Tests : `test_produits_publics.py` (34 qui passent), `test_i18n.py`. Non vérifié : un vrai clic de bout en bout sur staging.

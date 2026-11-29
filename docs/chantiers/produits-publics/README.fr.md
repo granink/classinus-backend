@@ -30,6 +30,10 @@ Le navigateur sans fenêtre fait passer chaque requête (page, redirections, scr
 
 `GET /api/produits-publics` (recherche `q`, `type_produit`, `etiquettes` répétable (le produit doit les avoir toutes) et `pays` (au moins un des pays), pagination `decalage` et `limite`), `GET /api/produits-publics/filtres` (étiquettes et pays utilisés par les produits publiés, avec leur nombre, plus la liste commune des pays), `GET /api/produits-publics/{id}`, `GET /api/produits-publics/mes-produits`, `POST` (publier), `PUT /{id}`, `DELETE /{id}`, `POST /images` (multipart, option `logo`), `POST /capture`. La liste et le détail ne demandent aucun compte.
 
+## Clics (29/11/2026)
+
+Deux compteurs par produit : `ouvertures_count` (page du produit ouverte) et `visites_site_count` (clic sur « Visiter », vers le site du créateur). Route `POST /api/produits-publics/{id ou nom d'adresse}/clic` avec `{"type": "ouverture"}` ou `{"type": "site"}`, accessible sans compte, limitée par adresse (`PRODUITS_PUBLICS_CLICS_LIMITE`, 120 par minute par défaut). Elle renvoie `{ouvertures, visites_site}`. Chaque clic compte, sans dédoublonnage par personne (même règle que le catalogue public). L'ajout de 1 se fait en base par la fonction `incrementer_clic_produit_public` (migration `2026_11_29_produits_publics_clics.sql`, appelable par le rôle de service seulement), pour que deux clics au même instant ne s'écrasent pas. Les deux totaux sont aussi dans le produit renvoyé (`ouvertures`, `visites_site`). Un produit retiré ou inconnu répond 404. Code : `compter_clic` dans `core/produits_publics.py`, tests `TestClics`.
+
 ## Carte du code
 
 - `core/produits_publics.py` : validation et toute la logique.

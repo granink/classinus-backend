@@ -441,6 +441,8 @@ MESSAGES_FR: dict[str, str] = {
     "AVATAR_NAPSTER_TROP_RAPIDE": "Patiente quelques secondes avant de relancer l'avatar.",
     # 28/11/2026 : produits publics.
     "PRODUIT_INTROUVABLE": "Ce produit est introuvable.",
+    "TYPE_CLIC_INCONNU": "Ce type de clic n'est pas reconnu.",
+    "IMPOSSIBLE_DE_COMPTER_CLIC": "Le clic n'a pas pu être compté.",
     "PRODUIT_NOM_INVALIDE": "Le nom du produit doit faire entre 2 et 80 caractères.",
     "PRODUIT_ACCROCHE_INVALIDE": "L'accroche doit faire entre 5 et 140 caractères.",
     "PRODUIT_DESCRIPTION_INVALIDE": "La description est trop longue (5000 caractères au maximum).",
@@ -902,6 +904,8 @@ MESSAGES_EN: dict[str, str] = {
     "AVATAR_NAPSTER_TROP_RAPIDE": "Wait a few seconds before starting the avatar again.",
     # 28/11/2026 : public products.
     "PRODUIT_INTROUVABLE": "This product could not be found.",
+    "TYPE_CLIC_INCONNU": "This click type is not recognized.",
+    "IMPOSSIBLE_DE_COMPTER_CLIC": "The click could not be counted.",
     "PRODUIT_NOM_INVALIDE": "The product name must be between 2 and 80 characters.",
     "PRODUIT_ACCROCHE_INVALIDE": "The tagline must be between 5 and 140 characters.",
     "PRODUIT_DESCRIPTION_INVALIDE": "The description is too long (5000 characters maximum).",
