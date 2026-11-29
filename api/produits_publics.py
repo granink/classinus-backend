@@ -13,6 +13,7 @@ from api.auth import utilisateur_courant, utilisateur_optionnel
 from api.journal import journaliser
 from api.permissions_hierarchie import _est_admin
 from core import config_produits_publics as cfg
+from core import apercu_site_produit
 from core import images_produits_publics as images
 from core import produits_publics
 from core.erreurs import erreur_api
@@ -77,6 +78,15 @@ class DemandeCapture(BaseModel):
     url: str
 
 
+class DemandeApercu(BaseModel):
+    url: str
+
+
+class ApercuSite(BaseModel):
+    logo: ImageEnvoyee | None = None
+    image: ImageEnvoyee | None = None
+
+
 class RetraitAdmin(BaseModel):
     motif: str = ""
 
@@ -130,6 +140,13 @@ def envoyer_image(
 def capturer_site(request: Request, demande: DemandeCapture, utilisateur=Depends(utilisateur_courant)):
     """Capture automatique du site : une image bureau et une image téléphone, rangées pour ce compte."""
     return images.capturer_site(utilisateur.id, demande.url)
+
+
+@router.post("/apercu-site", response_model=ApercuSite)
+@limiteur.limit("10/minute")
+def apercu_du_site(request: Request, demande: DemandeApercu, utilisateur=Depends(utilisateur_courant)):
+    """Logo et image Open Graph du site d'un produit, rangés pour ce compte. Chaque élément peut être vide."""
+    return apercu_site_produit.apercu_site(utilisateur.id, demande.url)
 
 
 @router.get("/{produit_id}", response_model=ProduitPublic)

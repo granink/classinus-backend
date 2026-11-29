@@ -52,6 +52,19 @@ CAPTURE_ATTENTE_APRES_CHARGEMENT_MS = _entier_env("PRODUITS_PUBLICS_CAPTURE_ATTE
 CAPTURE_BUREAU = (1440, 900)
 CAPTURE_TELEPHONE = (390, 844)
 
+# Aperçu du site (logo et image Open Graph récupérés depuis l'adresse du produit, 29/11/2026).
+# Le site est lu une fois (début de la page seulement), puis au plus quelques images. Tout échec reste silencieux :
+# le créateur peut toujours envoyer ses propres images.
+APERCU_DELAI_TOTAL_S = _entier_env("PRODUITS_PUBLICS_APERCU_DELAI_S", 15)
+APERCU_PAGE_MAX_OCTETS = _entier_env("PRODUITS_PUBLICS_APERCU_PAGE_MAX_OCTETS", 1024 * 1024)
+APERCU_REDIRECTIONS_MAX = 5
+APERCU_LOGOS_ESSAIS_MAX = 4
+# Un logo plus petit que ce côté (en pixels) serait flou une fois affiché : on préfère l'initiale du nom.
+APERCU_LOGO_COTE_MIN = _entier_env("PRODUITS_PUBLICS_APERCU_LOGO_COTE_MIN", 64)
+APERCU_IMAGE_LARGEUR_MIN = _entier_env("PRODUITS_PUBLICS_APERCU_IMAGE_LARGEUR_MIN", 200)
+APERCUS_PAR_HEURE_ET_COMPTE = _entier_env("PRODUITS_PUBLICS_APERCUS_PAR_HEURE", 30)
+FORMATS_IMAGE_SITE = ("PNG", "JPEG", "WEBP", "GIF", "ICO", "BMP")
+
 # Liste publique.
 LISTE_LIMITE_DEFAUT = 24
 LISTE_LIMITE_MAX = 60
