@@ -1,7 +1,7 @@
 # Coût d'entrée du modèle : cache de prompt
 
-- **Statut** : en cours. Deux correctifs sont prêts sur deux branches du backend, testés en local, pas encore essayés sur le staging, pas fusionnés.
-- **Dernière mise à jour** : 2026-11-24
+- **Statut** : en cours. Deux correctifs sont prêts sur deux branches du backend, testés en local, pas encore essayés sur le staging, pas fusionnés. Depuis le 29/11, une seconde piste est étudiée (les résultats d'outils lourds) : analyse faite, architecture proposée, aucun code écrit, en attente de la validation de Bourama.
+- **Dernière mise à jour** : 2026-11-29
 - **Dépôts concernés** : classinus-backend (le frontend n'est pas touché jusqu'ici)
 - **Branche(s)** : `fix/cache-mode-cours-partie-variable` (commit c95fc47) et `fix/cache-outils-forces-comme-demander-outils` (commit 311f1e1), toutes deux basées sur `main` au commit 678ee65. Elles se fusionnent ensemble sans conflit.
 
@@ -35,17 +35,73 @@ Correctifs prêts :
 6. Mesurer Claude, GPT, Grok et Gemini quand ils seront branchés.
 7. Fusionner dans `main` après la validation de Bourama, puis supprimer les deux branches.
 
+## Seconde piste (29/11) : les résultats d'outils lourds
+
+### Ce qui est mesuré (Supabase de production, table `historique_conversations`, 30 derniers jours)
+Tailles stockées en caractères, pas en tokens facturés. Le champ `meta.outils` contient à la fois la copie d'affichage (`resultat`) et la copie complète (`resultatComplet`), donc ces chiffres surestiment ce qui part au modèle. Ils montrent surtout les proportions.
+- 361 conversations, 1 341 réponses de l'IA. Texte des messages : 2,0 millions de caractères. Résultats d'outils : 33 millions, soit environ 16 fois plus.
+- L'historique texte n'est pas le gros poste : médiane de 3 576 caractères par conversation, 90 % sous 16 425, seulement 12 conversations au-dessus du seuil de 40 000.
+- Les résultats d'outils sont très inégaux : médiane de 610 caractères par conversation, mais 10 % des conversations dépassent 177 000, et les plus grosses vont de 1 à 3,2 millions.
+- Gros producteurs (moyenne de la copie complète, maximum) : `gerer_execution_code` avec `run_command` (1 252 appels, 2 604, max 20 000), `read_file` (649 appels, 5 539, max 20 000) et `search_files` ; `tavily_search` (151 appels, 14 629, max 60 039) ; les logs lus via Coolify (31 appels, 29 276, max 60 040) et Render (42 appels, 11 141) ; `gerer_skill` en consultation (177 appels, 5 701) ; `gerer_depot_github` en `lire_fichier` (284 appels).
+- Les 500 dernières lignes de logs de `classinus-prod` (10 minutes, 29/11 vers 1 h) ne contenaient aucun appel de chat, donc aucune ligne `[USAGE]` : le coût réel en tokens n'est pas mesuré.
+
+### Ce que le code fait aujourd'hui (lu sur `main`)
+- `core/historique_outils.py` : les résultats d'outils des tours précédents forment un journal ajouté au message système. Budget de 12 000 caractères (`SEUIL_CARACTERES_OUTILS_HISTORIQUE`). Au-delà, les plus anciens sont remplacés par un rappel et le modèle peut les redemander avec `rappeler_resultat_outil`.
+- Les outils du dernier message qui en porte restent toujours entiers, jusqu'à 60 000 caractères chacun (`PLAFOND_RESULTAT_OUTIL_HISTORIQUE`).
+- Ce journal est dans la partie variable du prompt, après l'historique : il est donc payé plein tarif à chaque message, et sa coupure glisse à chaque nouveau résultat.
+- Le rappel actuel ne dit que « Outil déjà exécuté : nom ». Il n'indique ni les arguments (requête, chemin du fichier), ni la taille, ni un extrait.
+- Avant le 27/09, un petit modèle condensait les vieux résultats. C'était refait à chaque dépassement du seuil, donc trop cher, et c'est devenu le simple rappel actuel.
+- Dans un tour, chaque résultat d'outil est renvoyé au modèle à chaque étape suivante.
+
+### Ce que disent les recherches (lues le 29/11, certains articles seulement en partie)
+- Effacer les vieux résultats d'outils est la forme la plus légère de compaction (Anthropic). Effacer invalide le cache : il faut effacer rarement et beaucoup d'un coup, en gardant les derniers résultats et en excluant certains outils.
+- Manus : contexte en ajout seulement, préfixe stable, compression réversible (on retire le contenu mais on garde le chemin ou l'URL).
+- Étude « The Complexity Trap » : masquer les vieilles observations coûte environ deux fois moins que l'agent brut et résout autant de tâches qu'un résumé par un modèle. Un mélange des deux gagne 7 à 11 % de plus.
+- ACON (Microsoft) et FocusAgent : un petit modèle condense les observations au-dessus d'un seuil, de 26 à 54 % de tokens en moins pour ACON, plus de 50 % pour FocusAgent, avec une réussite proche du contexte complet. Limites : latence, cache invalidé, évalué surtout sur des modèles GPT et des bancs d'essai contrôlés.
+- Étude sur l'instabilité de la compression (préliminaire) : toute compression fait moins bien que le contexte complet, et garder les actions récentes telles quelles est le plus sûr.
+- Étude PHREEQC : lire par index au lieu de tout inclure ne coûte presque rien à Claude, mais jusqu'à 11 points à GPT-5.1. À tester modèle par modèle, et inclure en entier ce qui tient dans le contexte.
+- Anthropic, système multi-agents : le résumé par des sous-agents perd de l'information (« téléphone arabe »). Parade : garder le résultat complet ailleurs et ne passer qu'une référence.
+- Aucune de ces études ne porte sur GLM, DeepSeek, des élèves ou le français : aucun gain chiffré n'est garanti pour Classinus avant un test.
+
+### Architecture proposée (pas encore validée par Bourama, aucun code écrit)
+Règle de base : le résultat complet est toujours stocké, le modèle le voit en entier à l'arrivée, le récent reste entier, on n'allège que l'ancien.
+1. Résultats protégés, jamais allégés : consultations de skills, lectures de mémoire, fichier de code en cours de travail, derniers résultats (départ à 3, à régler).
+2. Rappel enrichi pour un vieux résultat : nom de l'outil, arguments, taille, 300 premiers caractères, comment le redemander. Gratuit.
+3. Résumé par un petit modèle, seulement pour les gros vieux résultats (environ 10 000 caractères et plus : recherches web, pages, logs, documents longs). Écrit une seule fois, guidé par la question de l'utilisateur, stocké, jamais appliqué au code, aux erreurs de logs ni aux skills. Le complet reste récupérable.
+4. Allègement par paliers : le journal ne change que quand il dépasse un seuil haut (départ vers 24 000 caractères), puis il est ramené d'un coup à un seuil bas (départ vers 8 000), pour ne pas casser le cache à chaque message. Chiffres de départ, à ajuster après le test.
+5. Phase 2 : outil « relis ce résultat en répondant à cette question » (le grand modèle interroge le petit) ; journal en ajout seulement pour le cache (risqué à cause de GLM, seulement si les mesures le justifient).
+Garde-fous : seuils réglables par variables d'environnement avec retour arrière, branche puis staging, rejeu de vraies conversations longues (58 à 114 messages) avec et sans le changement pour chaque modèle utilisé, comparaison des réponses et des lignes `[USAGE]`, fusion dans `main` seulement après validation de Bourama.
+
 ## Décisions prises par Bourama
 - Se concentrer sur les modèles Vultr, car Claude n'est pas branché.
 - Pour les outils forcés : « les envoyer comme s'ils étaient un outil trouvé par demander_outils », et pas arrêter de les envoyer automatiquement.
 - Aucune décision encore sur le stockage des lignes `[USAGE]` dans Supabase (proposé, pas tranché).
+- 29/11, sur les résultats d'outils : il ne faut pas couper ou tronquer seulement pour baisser la facture, il ne faut pas non plus nuire au travail du modèle (exemple donné : un résultat de recherche web limité ou coupé peut limiter les résultats du modèle). Il préfère « couper et garder » (alléger tout en gardant le complet récupérable) à tronquer.
+- 29/11 : il a demandé d'étudier l'idée qu'un plus petit modèle lise les résultats d'outils et ne donne au grand que ce dont il a besoin, le grand pouvant redemander. Étudiée, intégrée à l'architecture proposée (couches 3 et phase 2).
+- 29/11 : il a demandé de mettre ce chantier à jour. L'architecture proposée n'a pas été confirmée explicitement : elle reste une proposition.
 
 ## Points ouverts
 - Stocker les lignes `[USAGE]` dans Supabase pour garder l'historique des mesures, au lieu de dépendre des logs de Coolify ?
+- Bourama valide-t-il l'architecture proposée plus haut (couches 1 à 4), et commence-t-on par les couches 1, 2 et 4 avant la couche 3 ?
+- Quels outils faut-il protéger de tout allègement, en plus des skills, de la mémoire et du code en cours ?
+- Faut-il faire tourner le test de rejeu sur tous les modèles proposés dans le sélecteur ou seulement sur ceux de Vultr ?
 - Faut-il aussi passer les outils de mémoire toujours disponibles par ce chemin ? Pour l'instant ils restent dans la liste, car cette liste est constante.
 
 ## Pour l'IA qui reprend ce chantier
+- Seconde piste (résultats d'outils) : aucun code n'est écrit à ce jour. Ne pas lancer l'implémentation sans la validation de Bourama, et ne jamais tronquer un résultat que le modèle n'a pas encore utilisé. Refaire les mesures Supabase avant de se fier aux chiffres du 29/11, et relire des lignes `[USAGE]` réelles dès qu'un chat tourne en production ou sur le staging.
 - Vérifier d'abord que les deux branches existent toujours et où en est `main` (il bouge vite) ; rebaser si besoin.
 - Lancer les tests avec `PYTHONPATH=.:core` : `test_prompt_cache.py`, `test_outils_forces_differes.py`, `test_demander_outils_boucle.py`, `test_consignes_outils.py`, `test_historique_outils_complet.py`. `test_boucle_adaptateurs.py`, `test_completion_outils.py` et `test_outils_memoire_eleve.py` échouaient aussi sur `main` dans l'environnement de la session précédente (non investigué).
 - Ne pas affirmer que le cache fonctionne ou non pour un fournisseur sans lignes `[USAGE]` réelles de ce fournisseur.
 - Dans `main.py`, la fonction `chat` utilise la liste d'outils pour savoir si les trois outils d'historique sont proposés (`noms_outils_tour`) : les outils différés y sont comptés exprès, ne pas le retirer.
+
+## Sources de la seconde piste (consultées le 29/11)
+- Anthropic, édition du contexte : https://platform.claude.com/docs/en/build-with-claude/context-editing
+- Anthropic, context engineering pour agents : https://anthropic.com/engineering/effective-context-engineering-for-ai-agents
+- Anthropic, système de recherche multi-agents : https://www.anthropic.com/engineering/multi-agent-research-system
+- Manus, leçons de context engineering : https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus
+- OpenAI, compaction : https://developers.openai.com/api/docs/guides/compaction
+- The Complexity Trap : https://arxiv.org/abs/2508.21433
+- ACON : https://arxiv.org/abs/2510.00615
+- FocusAgent : https://arxiv.org/abs/2510.03204
+- Instabilité de la compression : https://arxiv.org/pdf/2608.06503
+- Résultats d'outils et précision des agents : https://arxiv.org/pdf/2610.26836
