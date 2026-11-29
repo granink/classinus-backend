@@ -1083,7 +1083,7 @@ REGISTRE_AFFICHAGE_OUTILS = {
     # rappel, lui, avait déjà été retiré le 17/08 (voir plus bas dans
     # l'historique git de ce fichier).
     "envoyer_message": {"label": "Envoi d'un message", "icone": "Send", "onglet": None},
-    # Nouvelle mémoire élève (core/outils_memoire_eleve.py). Ces trois outils
+    # Nouvelle mémoire élève (core/outils_memoire_eleve.py). Ces quatre outils
     # n'avaient aucune entrée ici : le chat affichait leur nom technique et
     # l'icône générique. Même icône principale pour les trois, la petite
     # icône de verbe (VERBES_ACTIONS) distingue la lecture.

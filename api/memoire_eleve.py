@@ -1,23 +1,26 @@
 """
-Ecran "Ma memoire" de l'eleve (27/09/2026, chantier memoire eleve, puis
-fusion avec l'ancien ecran le 29/09/2026 : il n'y a plus qu'un seul
-systeme de memoire, celui de core/memoire_eleve.py).
+Écran "Ma mémoire" (27/09/2026, refonte en fichiers le 29/11/2026, demande de
+Bourama : la mémoire est faite de fichiers, comme celle de Claude, voir
+core/memoire_eleve.py, le seul système de mémoire).
 
-Quatre routes :
-- GET /api/memoire-eleve : tout ce que Classinus retient de l'eleve
-  connecte, groupe par categorie. Les categories sont libres
-  (29/10/2026) : seules celles creees par Classinus apparaissent.
-- DELETE /api/memoire-eleve/{categorie} : oublie une categorie entiere
-  (sa ligne racine et toutes ses sous-categories).
+Cinq routes :
+- GET /api/memoire-eleve : la liste des fichiers de l'utilisateur connecté
+  (rubrique, dossier, nom, résumé, date), SANS leurs lignes pour rester
+  léger. Liste vide si rien n'est retenu, jamais une erreur.
+- GET /api/memoire-eleve/fichiers/{id} : un fichier complet, avec ses lignes.
+- PUT /api/memoire-eleve/fichiers/{id} : remplace les lignes d'UN fichier
+  existant (jamais de création ici, c'est le modèle qui crée). Le résumé n'est
+  pas modifiable ici, il reste celui écrit par le modèle.
+- DELETE /api/memoire-eleve/fichiers/{id} : oublie un fichier.
 - DELETE /api/memoire-eleve : oublie tout.
-- PUT /api/memoire-eleve/{categorie} : remplace le contenu d'UNE ligne
-  existante (18/10/2026, demande de Bourama : le menu "..." de chaque
-  categorie propose Editer en plus d'Oublier). Remplace la decision du
-  29/09/2026 (lecture seule). La description de la ligne n'est pas
-  modifiable ici, elle reste celle ecrite par le modele.
+
+Toute requête est filtrée par user_id : un utilisateur ne peut jamais lire ni
+toucher le fichier d'un autre, même en connaissant son identifiant.
 """
 
 import logging
+from datetime import datetime, timezone
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
@@ -25,138 +28,150 @@ from pydantic import BaseModel
 from api.auth import utilisateur_courant, supabase
 from api.journal import journaliser
 from core.erreurs import erreur_api
-from core.memoire_eleve import ecrire_categorie
+from core.memoire_eleve import RUBRIQUES, nettoyer_lignes
 
 router = APIRouter(prefix="/api/memoire-eleve", tags=["memoire_eleve"])
 
-# Meme convention que core/memoire_eleve.py : la ligne racine d'une
-# categorie a une sous_categorie egale a la chaine vide en base, jamais NULL.
-_RACINE = ""
+_TABLE = "memoire_fichiers"
+_COLONNES_RESUME = "id, rubrique, dossier, dossier_cle, nom, nom_cle, description, updated_at"
 
 
-class LignePayload(BaseModel):
-    sous_categorie: str | None
-    contenu: dict
+class FichierResume(BaseModel):
+    id: str
+    rubrique: str
+    # Vide hors de la rubrique projets.
+    dossier: str
+    nom: str
     description: str
     updated_at: str
 
 
-class CategoriePayload(BaseModel):
-    categorie: str
-    lignes: list[LignePayload]
+class FichierPayload(FichierResume):
+    lignes: list[str]
+    created_at: str
 
 
-class MemoirePayload(BaseModel):
-    categories: list[CategoriePayload]
-
-
-@router.get("", response_model=MemoirePayload)
-def obtenir_ma_memoire(utilisateur=Depends(utilisateur_courant)):
-    """
-    Liste vide pour une categorie sans rien de note, pas une erreur : le
-    frontend affiche alors un etat "rien retenu ici" plutot qu'un message
-    d'erreur.
-    """
-    try:
-        lignes = (
-            supabase.table("memoire_eleve")
-            .select("categorie, sous_categorie, contenu, description, updated_at")
-            .eq("user_id", utilisateur.id)
-            .execute()
-        ).data or []
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (lecture memoire_eleve user={utilisateur.id}) : {e}")
-        raise erreur_api(500, "MEMOIRE_ELEVE_LECTURE_ECHEC")
-
-    par_categorie: dict[str, list[dict]] = {}
-    for ligne in lignes:
-        par_categorie.setdefault(ligne["categorie"], []).append(ligne)
-
-    categories = []
-    for categorie in sorted(par_categorie):
-        lignes_categorie = sorted(par_categorie[categorie], key=lambda l: l["sous_categorie"] or _RACINE)
-        categories.append(
-            CategoriePayload(
-                categorie=categorie,
-                lignes=[
-                    LignePayload(
-                        sous_categorie=l["sous_categorie"] or None,
-                        contenu=l.get("contenu") or {},
-                        description=l.get("description") or "",
-                        updated_at=l.get("updated_at") or "",
-                    )
-                    for l in lignes_categorie
-                ],
-            )
-        )
-    return MemoirePayload(categories=categories)
+class ListePayload(BaseModel):
+    fichiers: list[FichierResume]
 
 
 class EditionPayload(BaseModel):
-    sous_categorie: str | None = None
-    contenu: dict
+    lignes: list[str]
 
 
-@router.put("/{categorie}", status_code=204)
-def modifier_une_ligne(
-    categorie: str,
+def _resume(ligne: dict) -> FichierResume:
+    return FichierResume(
+        id=str(ligne["id"]),
+        rubrique=ligne["rubrique"],
+        dossier=ligne.get("dossier") or "",
+        nom=ligne["nom"],
+        description=ligne.get("description") or "",
+        updated_at=ligne.get("updated_at") or "",
+    )
+
+
+def _complet(ligne: dict) -> FichierPayload:
+    return FichierPayload(
+        **_resume(ligne).model_dump(),
+        lignes=[str(l) for l in (ligne.get("lignes") or [])],
+        created_at=ligne.get("created_at") or "",
+    )
+
+
+@router.get("", response_model=ListePayload)
+def lister_mes_fichiers(utilisateur=Depends(utilisateur_courant)):
+    try:
+        lignes = supabase.table(_TABLE).select(_COLONNES_RESUME).eq("user_id", utilisateur.id).execute().data or []
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (lecture memoire_fichiers user={utilisateur.id}) : {e}")
+        raise erreur_api(500, "MEMOIRE_ELEVE_LECTURE_ECHEC")
+
+    ordre = {r: i for i, r in enumerate(RUBRIQUES)}
+    lignes.sort(key=lambda l: (ordre.get(l["rubrique"], 99), l.get("dossier_cle") or "", l.get("nom_cle") or ""))
+    return ListePayload(fichiers=[_resume(l) for l in lignes])
+
+
+def _lire_fichier(fichier_id: UUID, utilisateur_id: str) -> dict:
+    try:
+        trouves = (
+            supabase.table(_TABLE)
+            .select("*")
+            .eq("id", str(fichier_id))
+            .eq("user_id", utilisateur_id)
+            .limit(1)
+            .execute()
+        ).data or []
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (lecture memoire_fichiers {fichier_id} user={utilisateur_id}) : {e}")
+        raise erreur_api(500, "MEMOIRE_ELEVE_LECTURE_ECHEC")
+    if not trouves:
+        raise erreur_api(404, "MEMOIRE_ELEVE_LIGNE_INTROUVABLE")
+    return trouves[0]
+
+
+@router.get("/fichiers/{fichier_id}", response_model=FichierPayload)
+def lire_un_fichier(fichier_id: UUID, utilisateur=Depends(utilisateur_courant)):
+    return _complet(_lire_fichier(fichier_id, utilisateur.id))
+
+
+@router.put("/fichiers/{fichier_id}", response_model=FichierPayload)
+def modifier_un_fichier(
+    fichier_id: UUID,
     payload: EditionPayload,
     request: Request,
     utilisateur=Depends(utilisateur_courant),
 ):
-    """Remplace le contenu d'une ligne qui existe deja (jamais de creation ici)."""
-    sous = payload.sous_categorie or _RACINE
+    """Remplace les lignes d'un fichier qui existe déjà. Au moins une ligne : pour tout retirer, il y a Oublier."""
+    lignes, _erreur = nettoyer_lignes(payload.lignes)
+    if not lignes:
+        raise erreur_api(400, "MEMOIRE_ELEVE_LIGNES_INVALIDES")
+    _lire_fichier(fichier_id, utilisateur.id)
+
     try:
-        existantes = (
-            supabase.table("memoire_eleve")
-            .select("description")
+        res = (
+            supabase.table(_TABLE)
+            .update({"lignes": lignes, "updated_at": datetime.now(timezone.utc).isoformat()})
+            .eq("id", str(fichier_id))
             .eq("user_id", utilisateur.id)
-            .eq("categorie", categorie)
-            .eq("sous_categorie", sous)
-            .execute()
-        ).data or []
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (lecture avant edition memoire_eleve {categorie} user={utilisateur.id}) : {e}")
-        raise erreur_api(500, "MEMOIRE_ELEVE_LECTURE_ECHEC")
-    if not existantes:
-        raise erreur_api(404, "MEMOIRE_ELEVE_LIGNE_INTROUVABLE")
-
-    succes, _message = ecrire_categorie(
-        utilisateur.id, categorie, payload.sous_categorie, payload.contenu, existantes[0].get("description") or ""
-    )
-    if not succes:
-        raise erreur_api(500, "MEMOIRE_ELEVE_EDITION_ECHEC")
-
-    journaliser(
-        action="memoire.ligne_editee_par_user",
-        user_id=utilisateur.id,
-        cible_type="profile",
-        cible_id=utilisateur.id,
-        details={"categorie": categorie, "sous_categorie": sous},
-        request=request,
-    )
-
-
-@router.delete("/{categorie}", status_code=204)
-def oublier_une_categorie(categorie: str, request: Request, utilisateur=Depends(utilisateur_courant)):
-    try:
-        (
-            supabase.table("memoire_eleve")
-            .delete()
-            .eq("user_id", utilisateur.id)
-            .eq("categorie", categorie)
             .execute()
         )
     except Exception as e:
-        logging.error(f"ERREUR SUPABASE (delete memoire_eleve {categorie} user={utilisateur.id}) : {e}")
-        raise erreur_api(500, "MEMOIRE_ELEVE_EFFACEMENT_ECHEC")
+        logging.error(f"ERREUR SUPABASE (edition memoire_fichiers {fichier_id} user={utilisateur.id}) : {e}")
+        raise erreur_api(500, "MEMOIRE_ELEVE_EDITION_ECHEC")
+    if not res.data:
+        raise erreur_api(404, "MEMOIRE_ELEVE_LIGNE_INTROUVABLE")
 
     journaliser(
-        action="memoire.categorie_effacee_par_user",
+        action="memoire.fichier_edite_par_user",
         user_id=utilisateur.id,
         cible_type="profile",
         cible_id=utilisateur.id,
-        details={"categorie": categorie},
+        details={"fichier_id": str(fichier_id)},
+        request=request,
+    )
+    return _complet(res.data[0])
+
+
+@router.delete("/fichiers/{fichier_id}", status_code=204)
+def oublier_un_fichier(fichier_id: UUID, request: Request, utilisateur=Depends(utilisateur_courant)):
+    try:
+        (
+            supabase.table(_TABLE)
+            .delete()
+            .eq("id", str(fichier_id))
+            .eq("user_id", utilisateur.id)
+            .execute()
+        )
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (delete memoire_fichiers {fichier_id} user={utilisateur.id}) : {e}")
+        raise erreur_api(500, "MEMOIRE_ELEVE_EFFACEMENT_ECHEC")
+
+    journaliser(
+        action="memoire.fichier_efface_par_user",
+        user_id=utilisateur.id,
+        cible_type="profile",
+        cible_id=utilisateur.id,
+        details={"fichier_id": str(fichier_id)},
         request=request,
     )
 
@@ -164,9 +179,9 @@ def oublier_une_categorie(categorie: str, request: Request, utilisateur=Depends(
 @router.delete("", status_code=204)
 def tout_oublier(request: Request, utilisateur=Depends(utilisateur_courant)):
     try:
-        supabase.table("memoire_eleve").delete().eq("user_id", utilisateur.id).execute()
+        supabase.table(_TABLE).delete().eq("user_id", utilisateur.id).execute()
     except Exception as e:
-        logging.error(f"ERREUR SUPABASE (delete memoire_eleve user={utilisateur.id}) : {e}")
+        logging.error(f"ERREUR SUPABASE (delete memoire_fichiers user={utilisateur.id}) : {e}")
         raise erreur_api(500, "MEMOIRE_ELEVE_EFFACEMENT_ECHEC")
 
     journaliser(

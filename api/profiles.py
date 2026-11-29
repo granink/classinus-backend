@@ -629,6 +629,8 @@ def exporter_mes_donnees(request: Request, utilisateur=Depends(utilisateur_coura
         ("historique_conversations", "historique_conversations", "user_id"),
         ("resumes_conversations", "conversation_summaries", "user_id"),
         ("memoire_eleve", "memoire_eleve", "user_id"),
+        # 29/11/2026 : mémoire en fichiers (remplace memoire_eleve, voir core/memoire_eleve.py).
+        ("memoire_fichiers", "memoire_fichiers", "user_id"),
         ("documents_bibliotheque", "documents_bibliotheque", "user_id"),
         ("dossiers_bibliotheque", "dossiers_bibliotheque", "user_id"),
         ("fichiers_uploades", "fichiers_uploades", "user_id"),
@@ -883,6 +885,7 @@ def supprimer_mon_compte(request: Request, utilisateur=Depends(utilisateur_coura
     # l'eleve en base apres la suppression du compte.
     for table, colonne in (
         ("memoire_eleve", "user_id"),
+        ("memoire_fichiers", "user_id"),
         ("posts", "user_id"),
         ("agent_comments", "user_id"),
         ("agent_ratings", "user_id"),
