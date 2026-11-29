@@ -33,5 +33,5 @@ Détail complet, décisions et reste à faire : `chantiers/produits-publics/etat
 
 ## 29/11/2026, clics (demande de Bourama)
 - Deux compteurs par produit, visibles par tout le monde sur la page du produit : clics sur le produit (page ouverte) et clics vers le site du créateur (bouton Visiter). Chaque clic compte, sans dédoublonnage.
-- Colonnes `ouvertures_count` et `visites_site_count`, fonction `incrementer_clic_produit_public` (migration `2026_11_29_produits_publics_clics.sql`), route `POST /api/produits-publics/{id}/clic`. Migration appliquée sur la base de STAGING seulement ; à appliquer sur la production avec la table avant `main`.
+- Colonnes `ouvertures_count` et `visites_site_count`, fonction `incrementer_clic_produit_public` (migration `2026_11_29_produits_publics_clics.sql`), route `POST /api/produits-publics/{id}/clic`. Migration appliquée sur la base de STAGING et sur la base de PRODUCTION (29/11/2026). Compteurs reportés sur `main` le 29/11/2026.
 - Tests : `test_produits_publics.py` (34 qui passent), `test_i18n.py`. Non vérifié : un vrai clic de bout en bout sur staging.
