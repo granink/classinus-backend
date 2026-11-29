@@ -642,6 +642,8 @@ def exporter_mes_donnees(request: Request, utilisateur=Depends(utilisateur_coura
         ("invitations_crees", "invitations_classinus", "proprietaire_id"),
         ("comportements_etudiant", "comportements_etudiants", "etudiant_id"),
         ("skills_independants", "skills", "owner_id"),
+        # 28/11/2026 : produits publiés (texte, adresse, chemins des images).
+        ("produits_publics", "produits_publics", "auteur_id"),
         ("liste_attente_modeles", "liste_attente_modeles", "user_id"),
         ("evenements_liste_attente", "evenements_liste_attente", "user_id"),
         ("deblocages_paliers", "deblocages_paliers", "user_id"),
