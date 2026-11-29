@@ -30,6 +30,7 @@ class ImageProduit(BaseModel):
 
 class ProduitPublic(BaseModel):
     id: str
+    slug: str | None = None
     nom: str
     accroche: str = ""
     description: str = ""
