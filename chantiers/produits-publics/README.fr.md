@@ -1,0 +1,32 @@
+# Chantier : produits publics (backend)
+
+Branche : `feat/produits-publics` (classinus-backend et classinus-frontend, même nom). Demandé par Bourama le 28/11/2026.
+Détail complet, décisions et reste à faire : `chantiers/produits-publics/etat.md` dans le dépôt classinus-frontend. Référence technique : [docs/chantiers/produits-publics/README.fr.md](../../docs/chantiers/produits-publics/README.fr.md).
+
+## Décisions (ne pas les rouvrir sans lui demander)
+
+1. Tout compte connecté publie, en ligne tout de suite, sans validation.
+2. Images : envoyées par le créateur ET capture automatique du site (les deux).
+3. Entrée dans le menu principal de l'appli.
+4. Bouton Signaler sur chaque page produit, et retrait par lui (administrateur) : `POST /api/produits-publics/{id}/retirer-admin` ou le traitement des signalements.
+5. Page publique du produit rendue côté serveur pour que Google la lise.
+6. Travail sur une branche de test, pas dans `main` ; poussé tel quel le 28/11.
+
+## Fait (28/11/2026)
+
+- Table `produits_publics` et colonne `signalements_bibliotheque.produit_public_id`, appliquées sur la base de STAGING seulement (projet prchrczmcoqngesbzzfi).
+- Logique, routes, envoi d'images, capture automatique (bureau puis téléphone, chaque requête contrôlée contre les adresses internes), type de signalement, retrait administrateur, purge du compte, export des données, limites dans un seul fichier de réglages.
+- 18 tests qui passent (`test_produits_publics.py`), tests i18n qui passent, messages d'erreur français et anglais.
+- L'insertion d'un signalement n'envoie plus les champs vides : la table de staging n'a pas les colonnes `type_emplacement` ni `emplacement_id`, donc tout signalement échouait. À vérifier aussi en production.
+- 29/11/2026 : étiquettes proposées à partir de celles qui existent, pays facultatif, filtres par plusieurs étiquettes et par pays (`GET /filtres`), colonne `pays` (migration `2026_11_29_produits_publics_pays.sql`, appliquée sur staging et sur production). 25 tests passent.
+
+## À faire
+
+- Tester la capture avec le vrai navigateur du serveur Coolify (jamais testée ici : pas de Chromium dans l'environnement de travail). Vérifier que le navigateur et ses bibliothèques système sont dans l'image, et que la mémoire suffit pour deux captures en même temps.
+- Vérifier que le dossier d'images R2 est lisible publiquement et que les adresses d'images fonctionnent pour Google (les images sont servies par l'adresse `get_public_url` du backend).
+- Test de bout en bout sur staging : publier, envoyer, capturer, signaler, retirer, supprimer le compte (le dossier R2 doit disparaître).
+- Plus tard, possible : clics sur « Visiter », étoiles, catégories (non demandé).
+- Reste du frontend : voir `etat.md` du frontend (pages, formulaire, textes anglais, plan du site, pages Découvrir, docs).
+
+## 29/11/2026, nom du produit dans l'adresse
+- Colonne `slug` unique (migration `2026_11_29_produits_publics_slug.sql`, appliquée sur staging, à appliquer en production avec la table). Fixée à la publication, jamais changée au renommage. Lecture d'un produit par nom d'adresse ou, pour les anciens liens, par identifiant. Détail dans `chantiers/produits-publics/etat.md` du dépôt classinus-frontend.
