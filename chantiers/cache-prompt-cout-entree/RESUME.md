@@ -1,7 +1,7 @@
 # Coût d'entrée du modèle : cache de prompt
 
-- **Statut** : en cours. Deux correctifs sont prêts sur deux branches du backend, testés en local, pas encore essayés sur le staging, pas fusionnés. Depuis le 29/11, une seconde piste est étudiée (les résultats d'outils lourds) : analyse faite, architecture proposée, aucun code écrit, en attente de la validation de Bourama.
-- **Dernière mise à jour** : 2026-11-29
+- **Statut** : en cours. Deux correctifs sont prêts sur deux branches du backend, testés en local, pas encore essayés sur le staging, pas fusionnés. Seconde piste (résultats d'outils lourds) : Bourama a validé l'architecture le 29/11 et demandé la phase 1 (couches 1, 2 et 4). Elle est écrite et testée sur la branche `feat/journal-outils-paliers` (commit `5e17e27`), pas encore essayée sur le staging, pas fusionnée dans `main`.
+- **Dernière mise à jour** : 2026-11-29 (phase 1 écrite)
 - **Dépôts concernés** : classinus-backend (le frontend n'est pas touché jusqu'ici)
 - **Branche(s)** : `fix/cache-mode-cours-partie-variable` (commit c95fc47) et `fix/cache-outils-forces-comme-demander-outils` (commit 311f1e1), toutes deux basées sur `main` au commit 678ee65. Elles se fusionnent ensemble sans conflit.
 
@@ -72,23 +72,43 @@ Règle de base : le résultat complet est toujours stocké, le modèle le voit e
 5. Phase 2 : outil « relis ce résultat en répondant à cette question » (le grand modèle interroge le petit) ; journal en ajout seulement pour le cache (risqué à cause de GLM, seulement si les mesures le justifient).
 Garde-fous : seuils réglables par variables d'environnement avec retour arrière, branche puis staging, rejeu de vraies conversations longues (58 à 114 messages) avec et sans le changement pour chaque modèle utilisé, comparaison des réponses et des lignes `[USAGE]`, fusion dans `main` seulement après validation de Bourama.
 
+### Phase 1 réalisée (29/11), branche `feat/journal-outils-paliers`
+Fichiers : `core/historique_outils.py`, `core/plafonds_reglables.py`, `core/outils_rappel_resultats.py`, tests dans `test_journal_outils_paliers.py` (30 tests au total avec `test_historique_outils_complet.py`, tous verts en local), doc dans `docs/IA_ET_RAG.fr.md` et `docs/IA_ET_RAG.md`. Les autres tests du dépôt n'ont pas pu tourner ici (paquet `supabase` absent, pas de réseau pour l'installer).
+- Rappel : une ligne par résultat remplacé (nom, taille, début des arguments), une phrase unique en tête du journal pour expliquer comment redemander. L'extrait du début est coupé par défaut (0).
+- Paliers : l'historique est rejoué message par message, seuil haut 12 000 caractères (l'ancien seuil), seuil bas deux tiers du haut, un résultat remplacé le reste.
+- Protégés : dernier message qui porte des outils, derniers résultats (3, dans la limite du seuil haut), et les 2 consultations les plus récentes de `gerer_skill`, `memoire_sommaire`, `memoire_lire`.
+- Retour arrière : `CLASSINUS_CHAT_JOURNAL_OUTILS_PALIERS=0`. Tous les seuils sont réglables par variables d'environnement (liste dans `docs/IA_ET_RAG.fr.md`).
+- La recherche par `rappeler_resultat_outil` tient maintenant compte des arguments de l'appel.
+
+Mesure sur 3 vraies conversations d'agent de la production (8fb4cd86, 0f879633, b6ac3aef, tailles et noms d'outils lus dans Supabase, contenu rejoué synthétiquement), moyenne du journal par message : environ 15 appels d'outils par message (jusqu'à 55), des centaines de rappels, et le dernier message toujours entier.
+- Premier essai (rappel long avec extrait de 200 caractères) : 15 à 43 % plus gros que l'ancien. Cause : les centaines de rappels pèsent plus que les résultats entiers. Corrigé par un rappel court.
+- Sans outils protégés, le nouveau calcul est équivalent à l'ancien. Les consultations de skills gardées entières à vie ajoutaient 27 à 62 %. Corrigé par la borne de 2 résultats protégés.
+- Réglages par défaut finaux : 4 à 13 % plus gros que l'ancien (prix de la protection des skills et des paliers).
+- Avec un plafond de 60 000 caractères sur le dernier message qui porte des outils : 7 à 20 % plus petit que l'ancien en moyenne, et jusqu'à 40 % en pic.
+- Limite de la mesure : tailles en caractères, pas en tokens facturés ; contenu rejoué synthétiquement ; trois conversations seulement.
+
+Constat honnête : le journal est placé après l'historique, donc les paliers ne produisent aucun gain de cache dans la disposition actuelle. Ils rendent le journal stable et ne le font pas grossir. Le vrai gain vient de l'allègement du dernier message (plafond) et des couches suivantes (résumé des gros vieux résultats par un petit modèle, ou journal en ajout seulement).
+
 ## Décisions prises par Bourama
 - Se concentrer sur les modèles Vultr, car Claude n'est pas branché.
 - Pour les outils forcés : « les envoyer comme s'ils étaient un outil trouvé par demander_outils », et pas arrêter de les envoyer automatiquement.
 - Aucune décision encore sur le stockage des lignes `[USAGE]` dans Supabase (proposé, pas tranché).
 - 29/11, sur les résultats d'outils : il ne faut pas couper ou tronquer seulement pour baisser la facture, il ne faut pas non plus nuire au travail du modèle (exemple donné : un résultat de recherche web limité ou coupé peut limiter les résultats du modèle). Il préfère « couper et garder » (alléger tout en gardant le complet récupérable) à tronquer.
 - 29/11 : il a demandé d'étudier l'idée qu'un plus petit modèle lise les résultats d'outils et ne donne au grand que ce dont il a besoin, le grand pouvant redemander. Étudiée, intégrée à l'architecture proposée (couches 3 et phase 2).
-- 29/11 : il a demandé de mettre ce chantier à jour. L'architecture proposée n'a pas été confirmée explicitement : elle reste une proposition.
+- 29/11 : il a demandé de mettre ce chantier à jour, puis a validé l'architecture proposée (« oui je valide maintenant première phase go ») : phase 1 lancée, couches 1, 2 et 4.
 
 ## Points ouverts
 - Stocker les lignes `[USAGE]` dans Supabase pour garder l'historique des mesures, au lieu de dépendre des logs de Coolify ?
-- Bourama valide-t-il l'architecture proposée plus haut (couches 1 à 4), et commence-t-on par les couches 1, 2 et 4 avant la couche 3 ?
+- Faut-il plafonner le volume gardé entier dans le dernier message qui porte des outils (par exemple 60 000 caractères) ? C'est le réglage qui fait réellement baisser le journal, mais il peut obliger le modèle à rappeler un résultat que l'ancien calcul gardait. Défaut actuel : pas de plafond, comme avant.
+- Garder 2 consultations de skills entières (défaut) ou moins ? Chaque skill gardé entier alourdit le journal.
+- Faut-il essayer la branche sur le staging puis rejouer de vraies conversations (réponses avant et après, lignes `[USAGE]`) avant toute fusion dans `main` ? Aucune fusion sans la validation de Bourama.
+- Quand passer à la couche 3 (résumé des gros vieux résultats par un petit modèle) ?
 - Quels outils faut-il protéger de tout allègement, en plus des skills, de la mémoire et du code en cours ?
 - Faut-il faire tourner le test de rejeu sur tous les modèles proposés dans le sélecteur ou seulement sur ceux de Vultr ?
 - Faut-il aussi passer les outils de mémoire toujours disponibles par ce chemin ? Pour l'instant ils restent dans la liste, car cette liste est constante.
 
 ## Pour l'IA qui reprend ce chantier
-- Seconde piste (résultats d'outils) : aucun code n'est écrit à ce jour. Ne pas lancer l'implémentation sans la validation de Bourama, et ne jamais tronquer un résultat que le modèle n'a pas encore utilisé. Refaire les mesures Supabase avant de se fier aux chiffres du 29/11, et relire des lignes `[USAGE]` réelles dès qu'un chat tourne en production ou sur le staging.
+- Seconde piste (résultats d'outils) : la phase 1 est écrite sur la branche `feat/journal-outils-paliers`, non fusionnée. Ne pas la fusionner ni passer à la couche 3 sans la validation de Bourama, et ne jamais tronquer un résultat que le modèle n'a pas encore utilisé. Refaire les mesures Supabase avant de se fier aux chiffres du 29/11, et relire des lignes `[USAGE]` réelles dès qu'un chat tourne en production ou sur le staging.
 - Vérifier d'abord que les deux branches existent toujours et où en est `main` (il bouge vite) ; rebaser si besoin.
 - Lancer les tests avec `PYTHONPATH=.:core` : `test_prompt_cache.py`, `test_outils_forces_differes.py`, `test_demander_outils_boucle.py`, `test_consignes_outils.py`, `test_historique_outils_complet.py`. `test_boucle_adaptateurs.py`, `test_completion_outils.py` et `test_outils_memoire_eleve.py` échouaient aussi sur `main` dans l'environnement de la session précédente (non investigué).
 - Ne pas affirmer que le cache fonctionne ou non pour un fournisseur sans lignes `[USAGE]` réelles de ce fournisseur.
