@@ -247,6 +247,8 @@ def presenter(ligne: dict, noms: dict[str, str], mon_id: str | None) -> dict:
         "createur_nom": noms.get(ligne["auteur_id"]) or None,
         "publie_le": ligne.get("publie_le"),
         "modifie_le": ligne.get("updated_at"),
+        "ouvertures": ligne.get("ouvertures_count") or 0,
+        "visites_site": ligne.get("visites_site_count") or 0,
         "est_a_moi": mon_id is not None and ligne["auteur_id"] == mon_id,
     }
 
@@ -415,6 +417,26 @@ def publier(donnees: dict, auteur_id: str) -> dict:
         raise erreur_api(500, "IMPOSSIBLE_DE_PUBLIER_PRODUIT")
     invalider_filtres()
     return presenter(res.data[0], {}, auteur_id)
+
+
+def compter_clic(produit_id: str, type_clic: str) -> dict:
+    """Ajoute 1 au compteur du type demandé (ouverture de la page, ou clic vers le site) et renvoie les deux totaux.
+    Lève 400 TYPE_CLIC_INCONNU, 404 PRODUIT_INTROUVABLE (produit retiré ou inconnu), 500 IMPOSSIBLE_DE_COMPTER_CLIC."""
+    colonne = cfg.CLICS_COLONNES.get((type_clic or "").strip().lower())
+    if not colonne:
+        raise erreur_api(400, "TYPE_CLIC_INCONNU")
+    ligne = _ligne_publiee(produit_id)
+    if not ligne:
+        raise erreur_api(404, "PRODUIT_INTROUVABLE")
+    try:
+        res = supabase.rpc("incrementer_clic_produit_public", {"p_produit_id": ligne["id"], "p_colonne": colonne}).execute()
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (clic produit public {ligne['id']}) : {e}")
+        raise erreur_api(500, "IMPOSSIBLE_DE_COMPTER_CLIC")
+    donnees = res.data[0] if res and res.data else None
+    if not donnees:
+        raise erreur_api(404, "PRODUIT_INTROUVABLE")
+    return {"ouvertures": donnees["ouvertures_count"], "visites_site": donnees["visites_site_count"]}
 
 
 def _ma_ligne(produit_id: str, auteur_id: str) -> dict:

@@ -69,3 +69,8 @@ FORMATS_IMAGE_SITE = ("PNG", "JPEG", "WEBP", "GIF", "ICO", "BMP")
 LISTE_LIMITE_DEFAUT = 24
 LISTE_LIMITE_MAX = 60
 RECHERCHE_MOTS_MAX = 5
+
+# Clics (29/11/2026) : type de clic reçu de l'écran vers la colonne qui le compte. Limite par adresse, ouverte aux
+# visiteurs sans compte (un visiteur et Google lisent la liste sans se connecter).
+CLICS_COLONNES = {"ouverture": "ouvertures_count", "site": "visites_site_count"}
+CLICS_LIMITE = os.getenv("PRODUITS_PUBLICS_CLICS_LIMITE", "120/minute")

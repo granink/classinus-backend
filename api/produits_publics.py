@@ -44,6 +44,8 @@ class ProduitPublic(BaseModel):
     createur_nom: str | None = None
     publie_le: str | None = None
     modifie_le: str | None = None
+    ouvertures: int = 0
+    visites_site: int = 0
     est_a_moi: bool = False
 
 
@@ -86,6 +88,15 @@ class DemandeApercu(BaseModel):
 class ApercuSite(BaseModel):
     logo: ImageEnvoyee | None = None
     image: ImageEnvoyee | None = None
+
+
+class DemandeClic(BaseModel):
+    type: str
+
+
+class TotauxClics(BaseModel):
+    ouvertures: int = 0
+    visites_site: int = 0
 
 
 class RetraitAdmin(BaseModel):
@@ -153,6 +164,14 @@ def apercu_du_site(request: Request, demande: DemandeApercu, utilisateur=Depends
 @router.get("/{produit_id}", response_model=ProduitPublic)
 def obtenir_produit(produit_id: str, utilisateur=Depends(utilisateur_optionnel)):
     return produits_publics.obtenir(produit_id, utilisateur.id if utilisateur else None)
+
+
+@router.post("/{produit_id}/clic", response_model=TotauxClics)
+@limiteur.limit(cfg.CLICS_LIMITE)
+def compter_clic(request: Request, produit_id: str, demande: DemandeClic, utilisateur=Depends(utilisateur_optionnel)):
+    """Compte un clic : type "ouverture" (page du produit ouverte) ou "site" (clic sur Visiter). Public, sans compte
+    requis. Chaque clic compte. Renvoie les deux totaux à jour pour que la page les affiche."""
+    return produits_publics.compter_clic(produit_id, demande.type)
 
 
 @router.post("", response_model=ProduitPublic, status_code=201)

@@ -263,5 +263,58 @@ class TestImages(unittest.TestCase):
         images._historique_captures.clear()
 
 
+class TestClics(unittest.TestCase):
+    """Clics (29/11/2026) : un clic ajoute 1 au bon compteur, un type inconnu ou un produit retiré est refusé."""
+
+    def test_page_sans_compteur_affiche_zero(self):
+        ligne = {"id": PRODUIT, "auteur_id": MOI, "nom": "N", "accroche": "Accroche", "type_produit": "appli",
+                 "url": "https://n.com", "images": []}
+        sortie = P.presenter(ligne, {}, None)
+        self.assertEqual((sortie["ouvertures"], sortie["visites_site"]), (0, 0))
+
+    def test_compteurs_affiches_tels_quels(self):
+        ligne = {"id": PRODUIT, "auteur_id": MOI, "nom": "N", "accroche": "Accroche", "type_produit": "appli",
+                 "url": "https://n.com", "images": [], "ouvertures_count": 12, "visites_site_count": 3}
+        sortie = P.presenter(ligne, {}, None)
+        self.assertEqual((sortie["ouvertures"], sortie["visites_site"]), (12, 3))
+
+    def test_type_inconnu_refuse_sans_toucher_la_base(self):
+        with mock.patch.object(P, "_ligne_publiee") as lecture:
+            with self.assertRaises(HTTPException) as c:
+                P.compter_clic(PRODUIT, "autre")
+        self.assertEqual((c.exception.status_code, code(c.exception)), (400, "TYPE_CLIC_INCONNU"))
+        lecture.assert_not_called()
+
+    def test_produit_retire_ou_inconnu_donne_404(self):
+        with mock.patch.object(P, "_ligne_publiee", return_value=None), mock.patch.object(P.supabase, "rpc") as rpc:
+            with self.assertRaises(HTTPException) as c:
+                P.compter_clic(PRODUIT, "site")
+        self.assertEqual(c.exception.status_code, 404)
+        rpc.assert_not_called()
+
+    def test_chaque_type_vise_sa_colonne(self):
+        for type_clic, colonne in (("ouverture", "ouvertures_count"), ("Site", "visites_site_count")):
+            with mock.patch.object(P, "_ligne_publiee", return_value={"id": PRODUIT}), \
+                    mock.patch.object(P.supabase, "rpc") as rpc:
+                rpc.return_value.execute.return_value.data = [{"ouvertures_count": 5, "visites_site_count": 2}]
+                sortie = P.compter_clic("mon-produit", type_clic)
+            rpc.assert_called_once_with("incrementer_clic_produit_public", {"p_produit_id": PRODUIT, "p_colonne": colonne})
+            self.assertEqual(sortie, {"ouvertures": 5, "visites_site": 2})
+
+    def test_produit_retire_entre_la_lecture_et_le_comptage(self):
+        with mock.patch.object(P, "_ligne_publiee", return_value={"id": PRODUIT}), mock.patch.object(P.supabase, "rpc") as rpc:
+            rpc.return_value.execute.return_value.data = []
+            with self.assertRaises(HTTPException) as c:
+                P.compter_clic(PRODUIT, "ouverture")
+        self.assertEqual(c.exception.status_code, 404)
+
+    def test_panne_de_la_base_donne_une_erreur_claire(self):
+        with mock.patch.object(P, "_ligne_publiee", return_value={"id": PRODUIT}), mock.patch.object(P.supabase, "rpc") as rpc:
+            rpc.return_value.execute.side_effect = RuntimeError("base indisponible")
+            with self.assertRaises(HTTPException) as c:
+                P.compter_clic(PRODUIT, "site")
+        self.assertEqual((c.exception.status_code, code(c.exception)), (500, "IMPOSSIBLE_DE_COMPTER_CLIC"))
+
+
 if __name__ == "__main__":
     unittest.main()

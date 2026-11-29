@@ -30,6 +30,10 @@ The headless browser sends every request (page, redirects, scripts, images) thro
 
 `GET /api/produits-publics` (search `q`, `type_produit`, repeatable `etiquettes` (the product must have all of them) and `pays` (at least one of them), paging `decalage` and `limite`), `GET /api/produits-publics/filtres` (tags and countries used by published products, with their count, plus the shared country list), `GET /api/produits-publics/{id}`, `GET /api/produits-publics/mes-produits`, `POST` (publish), `PUT /{id}`, `DELETE /{id}`, `POST /images` (multipart, `logo` flag), `POST /capture`. List and detail need no account.
 
+## Clicks (29/11/2026)
+
+Two counters per product: `ouvertures_count` (product page opened) and `visites_site_count` (click on "Visit", towards the creator's site). Route `POST /api/produits-publics/{id or address name}/clic` with `{"type": "ouverture"}` or `{"type": "site"}`, open without an account, rate limited per address (`PRODUITS_PUBLICS_CLICS_LIMITE`, 120 per minute by default). It returns `{ouvertures, visites_site}`. Every click counts, with no de-duplication per person (same rule as the public catalog). Adding 1 is done in the database by the function `incrementer_clic_produit_public` (migration `2026_11_29_produits_publics_clics.sql`, callable by the service role only), so two clicks at the same moment do not overwrite each other. Both totals are also in the returned product (`ouvertures`, `visites_site`). A removed or unknown product answers 404. Code: `compter_clic` in `core/produits_publics.py`, tests `TestClics`.
+
 ## Code map
 
 - `core/produits_publics.py`: validation and all the logic.
