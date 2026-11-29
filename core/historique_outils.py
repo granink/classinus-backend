@@ -39,7 +39,36 @@ memes pointeurs de rappel : seul l'endroit et la presentation changent.
 import json
 
 from constantes_agent import SEUIL_CARACTERES_OUTILS_HISTORIQUE
-from core.plafonds_reglables import PLAFOND_ARGUMENTS_OUTIL_HISTORIQUE, PLAFOND_RESULTAT_OUTIL_HISTORIQUE
+from core.plafonds_reglables import (
+    PLAFOND_ARGUMENTS_OUTIL_HISTORIQUE,
+    PLAFOND_RESULTAT_OUTIL_HISTORIQUE,
+    JOURNAL_OUTILS_PALIERS_ACTIFS,
+    JOURNAL_OUTILS_SEUIL_HAUT,
+    JOURNAL_OUTILS_SEUIL_BAS,
+    JOURNAL_OUTILS_DERNIERS_ENTIERS,
+    JOURNAL_OUTILS_PROTEGES,
+    JOURNAL_OUTILS_PROTEGES_MAX,
+    JOURNAL_OUTILS_DERNIER_MESSAGE_PLAFOND,
+    RAPPEL_OUTIL_ARGUMENTS,
+    RAPPEL_OUTIL_APERCU,
+)
+
+# Phase 1 du chantier cache-prompt-cout-entree (29/11/2026, decision de Bourama) : ne rien couper a
+# l'arrivee, alleger seulement les vieux resultats, par paliers, avec un rappel qui dit au modele
+# ce qu'il a perdu et comment le retrouver. Voir _blocs_a_envoyer_paliers.
+_DEBUT_RAPPEL = "Outil déjà exécuté plus tôt dans cette conversation"
+
+
+def seuil_haut_journal():
+    """Volume (en caracteres) au-dela duquel les vieux resultats sont remplaces par un rappel."""
+    return JOURNAL_OUTILS_SEUIL_HAUT or SEUIL_CARACTERES_OUTILS_HISTORIQUE
+
+
+def seuil_bas_journal():
+    """Volume auquel on revient d'un coup une fois le seuil haut franchi. Toujours sous le seuil haut."""
+    haut = seuil_haut_journal()
+    bas = JOURNAL_OUTILS_SEUIL_BAS or (haut * 2) // 3
+    return bas if bas < haut else (haut * 2) // 3
 
 # Un rappel ne remplace un resultat que si le resultat est nettement plus
 # long que le rappel lui-meme, sinon on ferait grossir le contexte au lieu
@@ -102,17 +131,37 @@ def _pointeur_outil(o, mentionner_outil_rappel=True):
     secours Gemini, voir core/main.py) sans que ce calcul ait pu le savoir a
     l'avance -- le modele doit pouvoir continuer sans ce detail si besoin."""
     nom = o.get("nomLisible") or o.get("nomOutil") or "Outil"
+    # Phase 1 (29/11/2026) : le rappel dit au modele CE qu'il a perdu (arguments de l'appel, taille,
+    # debut du resultat), pour qu'il sache s'il doit le redemander. La phrase sur
+    # rappeler_resultat_outil n'est plus repetee dans chaque rappel : elle figure une seule fois en
+    # tete du journal (voir _note_rappels).
+    resultat = o.get("resultatComplet") or o.get("resultat") or ""
+    ligne = f"{_DEBUT_RAPPEL} : {nom} ({len(resultat)} caractères)."
+    arguments = " ".join((o.get("arguments") or "").split())
+    if arguments and RAPPEL_OUTIL_ARGUMENTS > 0:
+        coupe = "…" if len(arguments) > RAPPEL_OUTIL_ARGUMENTS else ""
+        ligne += f" Appel : {arguments[:RAPPEL_OUTIL_ARGUMENTS]}{coupe}"
+    if RAPPEL_OUTIL_APERCU > 0:
+        apercu = " ".join(resultat.split())
+        coupe = "…" if len(apercu) > RAPPEL_OUTIL_APERCU else ""
+        ligne += f" Début : {apercu[:RAPPEL_OUTIL_APERCU]}{coupe}"
+    return ligne
+
+
+def _note_rappels(mentionner_outil_rappel=True):
+    """Phrase unique placee en tete du journal quand au moins un resultat a ete remplace par un rappel.
+    Formulation souple quand rappeler_resultat_outil n'est pas propose ce tour-ci (meme raison que
+    dans _pointeur_outil : un chemin sans outil peut survenir apres coup)."""
     if mentionner_outil_rappel:
         return (
-            f"Outil déjà exécuté plus tôt dans cette conversation : {nom}. "
-            f"Résultat non affiché ici pour ne pas surcharger le contexte. "
-            f"Si l'outil rappeler_resultat_outil est disponible et que ce "
-            f"résultat redevient utile, utilise-le plutôt que de réexécuter "
-            f"cet outil. Sinon, continue normalement sans ce détail."
+            "Les entrées « Outil déjà exécuté plus tôt » ont été retirées de cette mémoire pour ne pas "
+            "surcharger le contexte. Si l'un de ces résultats redevient utile, utilise "
+            "rappeler_resultat_outil (décris le sujet ou l'appel) plutôt que de réexécuter l'outil. "
+            "Sinon, continue normalement sans ce détail."
         )
     return (
-        f"Outil déjà exécuté plus tôt dans cette conversation : {nom}. "
-        f"Résultat non affiché ici pour ne pas surcharger le contexte."
+        "Les entrées « Outil déjà exécuté plus tôt » ont été retirées de cette mémoire pour ne pas "
+        "surcharger le contexte. Continue normalement sans ce détail."
     )
 
 
@@ -132,11 +181,103 @@ def a_des_outils_allegers(historique):
     si journal_outils_historique va remplacer les plus anciens par un
     rappel. Utilise par core/main.py pour proposer rappeler_resultat_outil
     au modele seulement quand il peut en avoir besoin."""
+    if JOURNAL_OUTILS_PALIERS_ACTIFS:
+        return any(_blocs_a_envoyer_paliers(historique)[1])
     return sum(len(t) for _, _, t in _blocs_outils(historique)) > SEUIL_CARACTERES_OUTILS_HISTORIQUE
+
+
+def _blocs_a_envoyer_paliers(historique, mentionner_outil_rappel=True):
+    """
+    Phase 1 du chantier cache-prompt-cout-entree. Renvoie ([(index_message, texte)], [remplace]) :
+    les resultats d'outils a montrer au modele dans l'ordre chronologique, et pour chacun si il a ete
+    remplace par un rappel.
+
+    L'historique est rejoue message par message, comme il s'est construit : apres chaque message
+    qui porte des outils, si le volume depasse le seuil haut, les plus vieux resultats sont remplaces
+    par un rappel jusqu'a revenir au seuil bas. Un resultat remplace le reste pour toujours. Comme
+    l'historique ne fait que s'allonger, le journal d'un message est identique a celui du message
+    precedent tant qu'aucun seuil n'est franchi : il ne glisse plus a chaque nouveau resultat.
+
+    Jamais remplaces a un moment donne :
+    - les resultats du dernier message qui porte des outils (le travail en cours) ;
+    - les JOURNAL_OUTILS_DERNIERS_ENTIERS derniers resultats ;
+    - les outils de JOURNAL_OUTILS_PROTEGES (skills, memoire), pour leurs JOURNAL_OUTILS_PROTEGES_MAX
+      appels les plus recents ; un appel identique plus ancien (meme outil, memes arguments) peut etre
+      remplace meme dans cette limite.
+    Rien n'est perdu : le complet reste archive et le modele le redemande avec rappeler_resultat_outil.
+    """
+    blocs = _blocs_outils(historique)
+    if not blocs:
+        return [], []
+    haut, bas = seuil_haut_journal(), seuil_bas_journal()
+    textes = [texte for _, _, texte in blocs]
+    remplace = [False] * len(blocs)
+    protege = set(JOURNAL_OUTILS_PROTEGES)
+
+    fins_de_groupe = [k for k in range(len(blocs)) if k == len(blocs) - 1 or blocs[k + 1][0] != blocs[k][0]]
+    for fin in fins_de_groupe:
+        if sum(len(t) for t in textes[: fin + 1]) <= haut:
+            continue
+        idx_dernier_groupe = blocs[fin][0]
+        derniers_appels = {}
+        for k in range(fin + 1):
+            nom = blocs[k][1].get("nomOutil") or ""
+            if nom in protege:
+                derniers_appels[(nom, (blocs[k][1].get("arguments") or "").strip())] = k
+        gardes = sorted(derniers_appels.values())
+        if JOURNAL_OUTILS_PROTEGES_MAX:
+            gardes = gardes[-JOURNAL_OUTILS_PROTEGES_MAX:]
+        gardes = set(gardes)
+        # Fin protegee : tout le dernier message qui porte des outils, plus les derniers resultats tant
+        # qu'ils restent dans le seuil haut. Sans cette borne de volume, quelques resultats enormes
+        # resteraient au journal en permanence.
+        debut_protege = fin + 1
+        cumul = 0
+        for k in range(fin, -1, -1):
+            cumul += len(textes[k])
+            if blocs[k][0] == idx_dernier_groupe:
+                garde = k == fin or not JOURNAL_OUTILS_DERNIER_MESSAGE_PLAFOND or cumul <= JOURNAL_OUTILS_DERNIER_MESSAGE_PLAFOND
+            else:
+                garde = fin - k < JOURNAL_OUTILS_DERNIERS_ENTIERS and cumul <= haut
+            if garde:
+                debut_protege = k
+            else:
+                break
+        for k in range(debut_protege):
+            if sum(len(t) for t in textes[: fin + 1]) <= bas:
+                break
+            idx, o, texte = blocs[k]
+            if remplace[k]:
+                continue
+            nom = o.get("nomOutil") or ""
+            if nom in protege and k in gardes:
+                continue
+            rappel = _pointeur_outil(o, mentionner_outil_rappel)
+            if len(texte) > len(rappel) + _MARGE_MIN_REMPLACEMENT:
+                textes[k] = rappel
+                remplace[k] = True
+    return [(blocs[k][0], textes[k]) for k in range(len(blocs))], remplace
 
 
 def _blocs_a_envoyer(historique, mentionner_outil_rappel=True):
     """[(index_message, texte)] des resultats d'outils a montrer au modele, dans l'ordre
+    chronologique, apres allegement des plus anciens."""
+    return _blocs_a_envoyer_et_etat(historique, mentionner_outil_rappel)[0]
+
+
+def _blocs_a_envoyer_et_etat(historique, mentionner_outil_rappel=True):
+    """([(index_message, texte)], un_rappel_a_ete_utilise). Calcul par paliers (phase 1), ou ancien
+    calcul a un seul seuil si JOURNAL_OUTILS_PALIERS_ACTIFS est coupe (retour arriere)."""
+    if JOURNAL_OUTILS_PALIERS_ACTIFS:
+        blocs, remplace = _blocs_a_envoyer_paliers(historique, mentionner_outil_rappel)
+        return blocs, any(remplace)
+    blocs = _blocs_a_envoyer_ancien(historique, mentionner_outil_rappel)
+    return blocs, any(texte.startswith(_DEBUT_RAPPEL) for _, texte in blocs)
+
+
+def _blocs_a_envoyer_ancien(historique, mentionner_outil_rappel=True):
+    """Ancien calcul (avant la phase 1) : un seul seuil, coupure glissante. Garde pour le retour
+    arriere. [(index_message, texte)] des resultats d'outils a montrer au modele, dans l'ordre
     chronologique, apres allegement des plus anciens au-dela du budget."""
     blocs = _blocs_outils(historique)
 
@@ -197,7 +338,7 @@ def journal_outils_historique(historique, mentionner_outil_rappel=True):
     (son numero d'ordre et le debut de son texte), pour que le modele retrouve a quoi il a servi.
     N'altere jamais l'original.
     """
-    blocs = _blocs_a_envoyer(historique, mentionner_outil_rappel)
+    blocs, des_rappels = _blocs_a_envoyer_et_etat(historique, mentionner_outil_rappel)
     if not blocs:
         return ""
 
@@ -213,6 +354,8 @@ def journal_outils_historique(historique, mentionner_outil_rappel=True):
             numeros[i] = n
 
     parties = [_ENTETE_JOURNAL]
+    if des_rappels:
+        parties.append(_note_rappels(mentionner_outil_rappel))
     for idx in sorted(par_index):
         debut = " ".join((historique[idx].get("content") or "").split())[:_LONGUEUR_REPERE]
         repere = f"Outils utilisés pendant ta réponse n°{numeros[idx]}"
