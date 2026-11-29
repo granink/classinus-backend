@@ -18,11 +18,10 @@ Détail complet, décisions et reste à faire : `chantiers/produits-publics/etat
 - Logique, routes, envoi d'images, capture automatique (bureau puis téléphone, chaque requête contrôlée contre les adresses internes), type de signalement, retrait administrateur, purge du compte, export des données, limites dans un seul fichier de réglages.
 - 18 tests qui passent (`test_produits_publics.py`), tests i18n qui passent, messages d'erreur français et anglais.
 - L'insertion d'un signalement n'envoie plus les champs vides : la table de staging n'a pas les colonnes `type_emplacement` ni `emplacement_id`, donc tout signalement échouait. À vérifier aussi en production.
-- 29/11/2026 : étiquettes proposées à partir de celles qui existent, pays facultatif, filtres par plusieurs étiquettes et par pays (`GET /filtres`), colonne `pays` (migration `2026_11_29_produits_publics_pays.sql`, à appliquer sur staging puis production). 25 tests passent.
+- 29/11/2026 : étiquettes proposées à partir de celles qui existent, pays facultatif, filtres par plusieurs étiquettes et par pays (`GET /filtres`), colonne `pays` (migration `2026_11_29_produits_publics_pays.sql`, appliquée sur staging et sur production). 25 tests passent.
 
 ## À faire
 
-- Appliquer la migration sur la base de PRODUCTION avant le passage dans `main`.
 - Tester la capture avec le vrai navigateur du serveur Coolify (jamais testée ici : pas de Chromium dans l'environnement de travail). Vérifier que le navigateur et ses bibliothèques système sont dans l'image, et que la mémoire suffit pour deux captures en même temps.
 - Vérifier que le dossier d'images R2 est lisible publiquement et que les adresses d'images fonctionnent pour Google (les images sont servies par l'adresse `get_public_url` du backend).
 - Test de bout en bout sur staging : publier, envoyer, capturer, signaler, retirer, supprimer le compte (le dossier R2 doit disparaître).

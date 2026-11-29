@@ -45,4 +45,4 @@ The headless browser sends every request (page, redirects, scripts, images) thro
 
 ## Status
 
-Table applied on the staging database. Production database: not yet, to apply when the work moves to `main`.
+Table and `pays` column applied on the staging database and on the production database (29/11/2026).

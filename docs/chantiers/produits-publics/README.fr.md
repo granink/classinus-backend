@@ -45,4 +45,4 @@ Le navigateur sans fenêtre fait passer chaque requête (page, redirections, scr
 
 ## État
 
-Table appliquée sur la base de staging. Base de production : pas encore, à appliquer quand le travail passera dans `main`.
+Table et colonne `pays` appliquées sur la base de staging et sur la base de production (29/11/2026).
