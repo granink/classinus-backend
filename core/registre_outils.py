@@ -913,7 +913,7 @@ REGISTRE_AFFICHAGE_OUTILS = {
     "WolframLanguageEvaluator": {"label": "Calcul Wolfram", "icone": "Calculator", "onglet": "generer"},
 
     # --- Recherche ---
-    "tavily_search": {"label": "Recherche web", "icone": "Search", "onglet": "rechercher"},
+    "tavily_search": {"label": "Recherche web", "icone": "Globe", "onglet": "rechercher"},
     "tavily_extract": {"label": "Extraction d'une page", "icone": "FileSearch", "onglet": "rechercher"},
     "tavily_crawl": {"label": "Exploration d'un site", "icone": "Globe", "onglet": "rechercher"},
     "tavily_map": {"label": "Cartographie d'un site", "icone": "Map", "onglet": "rechercher"},
@@ -1115,7 +1115,7 @@ REGISTRE_AFFICHAGE_OUTILS = {
     "ui_localisation": {"label": "Joindre ma position", "icone": "MapPin", "onglet": "utilitaires"},
     "ui_formule": {"label": "Formule ou réaction chimique", "icone": "Sigma", "onglet": "utilitaires"},
     "ui_editeur_maths": {"label": "Éditeur maths live", "icone": "Calculator", "onglet": "utilitaires"},
-    "ui_recherche": {"label": "Forcer une recherche web", "icone": "Search", "onglet": "utilitaires"},
+    "ui_recherche": {"label": "Forcer une recherche web", "icone": "Globe", "onglet": "utilitaires"},
     "ui_dessin": {"label": "Dessin et croquis", "icone": "PenLine", "onglet": "utilitaires"},
     "ui_mode_vocal": {"label": "Mode vocal", "icone": "AudioLines", "onglet": "utilitaires"},
     "ui_photo": {"label": "Prendre une photo", "icone": "Camera", "onglet": "utilitaires"},
