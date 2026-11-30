@@ -14,6 +14,7 @@ import threading
 import time
 import uuid
 from collections import defaultdict, deque
+from urllib.parse import urljoin
 
 from PIL import Image, ImageOps
 
@@ -87,14 +88,38 @@ def _verifier_quota_capture(auteur_id: str) -> None:
         file.append(maintenant)
 
 
-def _filtrer_requete(route) -> None:
-    """Chaque requête du navigateur doit viser une adresse publique, sinon elle est coupée."""
+def _adresse_publique(url: str) -> bool:
     try:
-        valider_url_externe(route.request.url)
+        valider_url_externe(url)
     except UrlNonAutorisee:
+        return False
+    return True
+
+
+def _filtrer_requete(route) -> None:
+    """Chaque requête du navigateur, et chaque saut de redirection, doit viser une adresse publique.
+
+    Un continue_() laisserait le navigateur suivre seul les redirections sans repasser ici. La requête
+    est donc envoyée sans suivre les redirections ; si la réponse en est une, son adresse de destination
+    est contrôlée avant de la rendre au navigateur, qui refait alors une requête passant de nouveau ici.
+    """
+    from playwright.sync_api import Error as ErreurPlaywright
+
+    requete = route.request
+    if not _adresse_publique(requete.url):
         route.abort()
         return
-    route.continue_()
+    try:
+        reponse = route.fetch(max_redirects=0)
+    except ErreurPlaywright:
+        route.abort()
+        return
+    if 300 <= reponse.status < 400:
+        destination = reponse.headers.get("location")
+        if destination and not _adresse_publique(urljoin(requete.url, destination)):
+            route.abort()
+            return
+    route.fulfill(response=reponse)
 
 
 def _prendre_captures(url: str) -> list[bytes]:

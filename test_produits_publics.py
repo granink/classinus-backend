@@ -288,6 +288,37 @@ class TestImages(unittest.TestCase):
                 images.capturer_site(MOI, interne)
             self.assertEqual(code(c.exception), "PRODUIT_URL_INVALIDE")
 
+    def _route(self, url, statut=200, destination=None):
+        reponse = mock.Mock(status=statut, headers={"location": destination} if destination else {})
+        return mock.Mock(request=mock.Mock(url=url), fetch=mock.Mock(return_value=reponse)), reponse
+
+    def test_redirection_vers_le_reseau_interne_coupee(self):
+        def valider(url):
+            if "127.0.0.1" in url or "169.254" in url:
+                raise images.UrlNonAutorisee("interne")
+
+        for interne in ("http://127.0.0.1:8000/admin", "http://169.254.169.254/latest"):
+            route, _ = self._route("https://exemple.org/page", 302, interne)
+            with mock.patch.object(images, "valider_url_externe", side_effect=valider):
+                images._filtrer_requete(route)
+            route.fetch.assert_called_once_with(max_redirects=0)
+            route.abort.assert_called_once()
+            route.fulfill.assert_not_called()
+
+    def test_redirection_vers_une_adresse_publique_rendue_au_navigateur(self):
+        route, reponse = self._route("https://exemple.org/page", 301, "https://www.exemple.org/page")
+        with mock.patch.object(images, "valider_url_externe", return_value=None):
+            images._filtrer_requete(route)
+        route.fulfill.assert_called_once_with(response=reponse)
+        route.abort.assert_not_called()
+
+    def test_requete_directe_vers_le_reseau_interne_coupee_sans_etre_envoyee(self):
+        route, _ = self._route("http://127.0.0.1:8000/")
+        with mock.patch.object(images, "valider_url_externe", side_effect=images.UrlNonAutorisee("interne")):
+            images._filtrer_requete(route)
+        route.abort.assert_called_once()
+        route.fetch.assert_not_called()
+
     def test_quota_de_captures_par_heure(self):
         images._historique_captures.clear()
         for _ in range(images.cfg.CAPTURES_PAR_HEURE_ET_COMPTE):
@@ -349,6 +380,28 @@ class TestClics(unittest.TestCase):
             with self.assertRaises(HTTPException) as c:
                 P.compter_clic(PRODUIT, "site")
         self.assertEqual((c.exception.status_code, code(c.exception)), (500, "IMPOSSIBLE_DE_COMPTER_CLIC"))
+
+
+class TestAdresseRetireeParAdmin(unittest.TestCase):
+    """Une adresse retirée par un administrateur n'est pas republiable par le même compte."""
+
+    def _requete(self, lignes):
+        requete = mock.MagicMock()
+        for nom in ("select", "eq", "limit"):
+            getattr(requete, nom).return_value = requete
+        requete.execute.return_value.data = lignes
+        return requete
+
+    def test_adresse_retiree_refusee(self):
+        with mock.patch.object(P.supabase, "table", return_value=self._requete([{"id": PRODUIT}])):
+            with self.assertRaises(HTTPException) as c:
+                P._verifier_adresse_non_retiree(MOI, "https://n.com")
+        self.assertEqual(code(c.exception), "PRODUIT_RETIRE_PAR_ADMIN")
+        self.assertEqual(c.exception.status_code, 409)
+
+    def test_adresse_jamais_retiree_acceptee(self):
+        with mock.patch.object(P.supabase, "table", return_value=self._requete([])):
+            P._verifier_adresse_non_retiree(MOI, "https://n.com")
 
 
 if __name__ == "__main__":
