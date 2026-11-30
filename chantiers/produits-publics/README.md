@@ -30,3 +30,11 @@ Full detail, decisions and remaining work: `chantiers/produits-publics/etat.md` 
 
 ## 29/11/2026, étoiles
 Type `produit` ajouté aux étoiles du catalogue public (`core/etoiles_catalogue_public.py`), champs `etoiles_count` et `mon_etoile` dans `ProduitPublic`, migration `2026_11_29_produits_publics_etoiles.sql` appliquée sur la production et sur staging. Une étoile par personne, pas de note. Détail côté écran : `chantiers/produits-publics/etat.md` du dépôt frontend.
+
+## Fixes after the merge audit (30/11/2026, on `main`)
+
+- Site capture: every redirect is now checked before it is followed (an internal address can no longer be reached through a redirect). Checked with a real browser.
+- An address removed by an administrator cannot be republished by the same account (French and English message).
+- Orphan images (attached to no product, older than 24 h) are deleted per account after each image is stored, at most once an hour. The 24 h and 1 h are a first choice, to confirm. Details in `docs/chantiers/produits-publics/README.md`.
+- Fallback of the public server address now `https://api.classinus.com` instead of the old Railway domain. The Railway service "Classinus" has no domain and its last deployment failed on 14/10/2026; production runs on Render (`clovis-backend`).
+- Not done: nothing else pending from the audit on the backend.

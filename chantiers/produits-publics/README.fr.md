@@ -35,3 +35,11 @@ Détail complet, décisions et reste à faire : `chantiers/produits-publics/etat
 - Deux compteurs par produit, visibles par tout le monde sur la page du produit : clics sur le produit (page ouverte) et clics vers le site du créateur (bouton Visiter). Chaque clic compte, sans dédoublonnage.
 - Colonnes `ouvertures_count` et `visites_site_count`, fonction `incrementer_clic_produit_public` (migration `2026_11_29_produits_publics_clics.sql`), route `POST /api/produits-publics/{id}/clic`. Migration appliquée sur la base de STAGING et sur la base de PRODUCTION (29/11/2026). Compteurs reportés sur `main` le 29/11/2026.
 - Tests : `test_produits_publics.py` (34 qui passent), `test_i18n.py`. Non vérifié : un vrai clic de bout en bout sur staging.
+
+## Correctifs après l'audit de la fusion (30/11/2026, dans `main`)
+
+- Capture de site : chaque redirection est contrôlée avant d'être suivie (une adresse interne n'est plus atteignable par redirection). Vérifié avec un vrai navigateur.
+- Une adresse retirée par un administrateur ne peut plus être republiée par le même compte (message en français et en anglais).
+- Les images orphelines (rattachées à aucun produit, de plus de 24 h) sont effacées par compte après chaque image rangée, au plus une fois par heure. Les 24 h et 1 h sont un premier choix, à confirmer. Détail dans `docs/chantiers/produits-publics/README.fr.md`.
+- Repli de l'adresse publique du serveur : `https://api.classinus.com` au lieu de l'ancien domaine Railway. Le service Railway « Classinus » n'a aucun domaine et son dernier déploiement a échoué le 14/10/2026 ; la production tourne sur Render (`clovis-backend`).
+- Rien d'autre à faire côté backend pour l'audit.
