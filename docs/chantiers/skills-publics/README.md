@@ -10,7 +10,7 @@ Chantier of 24 November 2026, requested by Bourama: publish a skill publicly, le
 - **Add.** Adding creates an independent copy with its own R2 files, tracked in `skill_activations` (source, copy, version copied, sync time).
 - **Update.** Each edit of a public skill raises `version_publique`. The copy never changes by itself. The AI warns once (system prompt block "MISES À JOUR DE SKILLS PUBLICS DISPONIBLES"), proposes the update, and replaces the copy only after the user clearly agrees (tool `gerer_comportement_public`, action `mettre_a_jour`). The report says whether the user edited the copy locally.
 - **AI tool.** `gerer_comportement_public` actions: `chercher`, `consulter`, `activer`, `publier`, `retirer`, `mises_a_jour`, `mettre_a_jour`. Publish, withdraw and update need platform confirmation (`OUTILS_SENSIBLES`).
-- **Routes.** `/api/skills-publics` (search, detail, publish, withdraw, add, updates list, update copy). Old catalogue ids still resolve through `legacy_public_id`.
+- **Routes.** `/api/skills-publics` (search with the file count, detail, one file's content with `/{id}/fichier?chemin=`, publish, withdraw, add, updates list, update copy). Old catalogue ids still resolve through `legacy_public_id`.
 
 ## Code map
 

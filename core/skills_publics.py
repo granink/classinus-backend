@@ -24,7 +24,8 @@ from api import skills as _api
 from core import config_skills
 from core.erreurs import erreur_api
 
-COLONNES_LISTE = "id,nom,description,owner_id,activations_count,etoiles_count,version_publique,publie_le,updated_at"
+# skill_files(count) : nombre de fichiers de chaque skill, compté par la base dans la même requête.
+COLONNES_LISTE = "id,nom,description,owner_id,activations_count,etoiles_count,version_publique,publie_le,updated_at,skill_files(count)"
 
 
 def _maintenant() -> str:
@@ -128,6 +129,12 @@ def retirer(skill_id: str, user_id: str) -> dict:
 
 # --- Chercher et lire ---------------------------------------------------------------------------
 
+def _avec_nb_fichiers(ligne: dict) -> dict:
+    """Remplace le compte imbriqué de PostgREST ([{"count": n}]) par nb_fichiers."""
+    compte = ligne.pop("skill_files", None) or []
+    return {**ligne, "nb_fichiers": compte[0].get("count", 0) if compte else 0}
+
+
 def chercher(mot_cle: str = "") -> list[dict]:
     """Skills publics, les plus pertinents puis les plus ajoutés en premier.
 
@@ -153,13 +160,14 @@ def chercher(mot_cle: str = "") -> list[dict]:
 
     # sorted est stable : à pertinence égale, l'ordre de la base (les plus ajoutés) est gardé.
     lignes = sorted(lignes, key=pertinence, reverse=True)
-    return lignes[: config_skills.PUBLICS_RECHERCHE_RESULTATS]
+    return [_avec_nb_fichiers(l) for l in lignes[: config_skills.PUBLICS_RECHERCHE_RESULTATS]]
 
 
 def obtenir(identifiant: str) -> dict:
     """Détail d'un skill public : la ligne et la liste de ses fichiers (sans leur contenu)."""
     ligne = _ligne_publique_ou_404(identifiant)
-    return {**ligne, "fichiers": _api._files(ligne["id"], False)}
+    fichiers = _api._files(ligne["id"], False)
+    return {**ligne, "fichiers": fichiers, "nb_fichiers": len(fichiers)}
 
 
 def lire_fichier(identifiant: str, chemin: str = "") -> dict:
