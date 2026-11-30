@@ -24,6 +24,7 @@ rôle.
 import logging
 
 from api.auth import supabase
+from core import communaute_produits
 
 TABLES_PAR_TYPE = {
     "fichier": "bibliotheque_publique",
@@ -53,6 +54,9 @@ def incrementer_cta(type_element: str, element_id: str) -> int:
 
 def incrementer_partage(type_element: str, element_id: str) -> int:
     """Lève ValueError("TYPE_ELEMENT_INCONNU") ou ValueError("ELEMENT_INTROUVABLE")."""
+    # 30/11/2026 : produits publics, partage compté en une seule instruction en base, produit publié uniquement.
+    if type_element == communaute_produits.TYPE_ELEMENT:
+        return communaute_produits.incrementer_partage(element_id)
     table = TABLES_PAR_TYPE.get(type_element)
     if not table:
         raise ValueError("TYPE_ELEMENT_INCONNU")

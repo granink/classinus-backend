@@ -21,11 +21,18 @@ Poster un commentaire exige profil_public = true (décision Bourama,
 étape 5) : un commentaire affiche toujours l'auteur, donc son profil
 doit être consultable, sinon la personne qui lit le commentaire tombe
 sur un profil "non public" pour rien.
+
+30/11/2026, produits publics (type "produit") : un compte suffit pour
+commenter (décision Bourama du 29/11/2026, tous les profils sont publics),
+le produit doit être publié, le commentaire est limité en longueur et
+porte des réactions j'aime / je n'aime pas (core/communaute_produits.py).
 """
 
 import logging
 
 from api.auth import supabase
+from core import communaute_produits
+from core.config_produits_publics import COMMENTAIRE_MAX
 
 TABLES_PAR_TYPE = {
     "fichier": "bibliotheque_publique",
@@ -33,6 +40,7 @@ TABLES_PAR_TYPE = {
     "skill": "skills",  # 24/11/2026 : les skills publics sont dans la table skills (même id qu'avant pour les anciens)
     "clovis": "classinus_infos",
     "programme": "programmes_catalogue_public",  # 22/09/2026, catalogue public du Programme
+    "produit": "produits_publics",  # 30/11/2026
 }
 
 TAILLE_PAGE_MAX = 50
@@ -60,28 +68,41 @@ def _profils_de(utilisateur_ids: list) -> dict:
     return {p["user_id"]: {"nom_affiche": p.get("nom_affiche") or "", "avatar_url": p.get("avatar_url")} for p in (res.data or [])}
 
 
-def lister_commentaires(type_element: str, element_id: str, decalage: int, limite: int) -> dict:
+def lister_commentaires(
+    type_element: str, element_id: str, decalage: int, limite: int, mon_id: str | None = None
+) -> dict:
     """
     Renvoie {"commentaires": [...], "total": int}, du plus récent au
     plus ancien (pagination decalage/limite, même convention que
     api/bibliotheque_publique.py, pour le scroll infini côté frontend).
-    Lève ValueError("TYPE_ELEMENT_INCONNU").
+    Pour un produit, chaque commentaire porte aussi likes_count,
+    dislikes_count et ma_reaction (de mon_id).
+    Lève ValueError("TYPE_ELEMENT_INCONNU") ou, pour un produit inconnu ou
+    retiré, ValueError("ELEMENT_INTROUVABLE").
     """
     if type_element not in TABLES_PAR_TYPE:
         raise ValueError("TYPE_ELEMENT_INCONNU")
 
     limite = max(1, min(limite, TAILLE_PAGE_MAX))
+    est_produit = type_element == communaute_produits.TYPE_ELEMENT
+    colonnes = "id, contenu, created_at, utilisateur_id"
+    if est_produit:
+        colonnes += ", likes_count, dislikes_count"
 
     try:
+        if est_produit and not communaute_produits.produit_publie(element_id):
+            raise ValueError("ELEMENT_INTROUVABLE")
         res = (
             supabase.table("commentaires_catalogue_public")
-            .select("id, contenu, created_at, utilisateur_id", count="exact")
+            .select(colonnes, count="exact")
             .eq("type_element", type_element)
             .eq("element_id", element_id)
             .order("created_at", desc=True)
             .range(decalage, decalage + limite - 1)
             .execute()
         )
+    except ValueError:
+        raise
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (liste commentaires {type_element} {element_id}) : {e}")
         raise
@@ -99,13 +120,20 @@ def lister_commentaires(type_element: str, element_id: str, decalage: int, limit
         }
         for l in lignes
     ]
+    if est_produit:
+        reactions = communaute_produits.mes_reactions([l["id"] for l in lignes], mon_id)
+        for commentaire, l in zip(commentaires, lignes):
+            commentaire["likes_count"] = l.get("likes_count") or 0
+            commentaire["dislikes_count"] = l.get("dislikes_count") or 0
+            commentaire["ma_reaction"] = reactions.get(l["id"], 0)
     return {"commentaires": commentaires, "total": res.count or 0}
 
 
 def creer_commentaire(type_element: str, element_id: str, utilisateur_id: str, contenu: str) -> dict:
     """
     Lève ValueError("TYPE_ELEMENT_INCONNU"), ValueError("ELEMENT_INTROUVABLE"),
-    ValueError("COMMENTAIRE_VIDE") ou ValueError("PROFIL_PUBLIC_REQUIS_POUR_COMMENTER").
+    ValueError("COMMENTAIRE_VIDE"), ValueError("COMMENTAIRE_TROP_LONG") (produits)
+    ou ValueError("PROFIL_PUBLIC_REQUIS_POUR_COMMENTER") (hors produits).
     """
     table = TABLES_PAR_TYPE.get(type_element)
     if not table:
@@ -115,15 +143,21 @@ def creer_commentaire(type_element: str, element_id: str, utilisateur_id: str, c
     if not contenu:
         raise ValueError("COMMENTAIRE_VIDE")
 
-    element = supabase.table(table).select("id").eq("id", element_id).maybe_single().execute()
-    if not element or not element.data:
-        raise ValueError("ELEMENT_INTROUVABLE")
+    if type_element == communaute_produits.TYPE_ELEMENT:
+        if len(contenu) > COMMENTAIRE_MAX:
+            raise ValueError("COMMENTAIRE_TROP_LONG")
+        if not communaute_produits.produit_publie(element_id):
+            raise ValueError("ELEMENT_INTROUVABLE")
+    else:
+        element = supabase.table(table).select("id").eq("id", element_id).maybe_single().execute()
+        if not element or not element.data:
+            raise ValueError("ELEMENT_INTROUVABLE")
 
-    profil = (
-        supabase.table("profiles").select("profil_public").eq("user_id", utilisateur_id).maybe_single().execute()
-    )
-    if not profil or not profil.data or not profil.data.get("profil_public"):
-        raise ValueError("PROFIL_PUBLIC_REQUIS_POUR_COMMENTER")
+        profil = (
+            supabase.table("profiles").select("profil_public").eq("user_id", utilisateur_id).maybe_single().execute()
+        )
+        if not profil or not profil.data or not profil.data.get("profil_public"):
+            raise ValueError("PROFIL_PUBLIC_REQUIS_POUR_COMMENTER")
 
     try:
         res = (

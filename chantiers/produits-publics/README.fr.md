@@ -35,3 +35,10 @@ Détail complet, décisions et reste à faire : `chantiers/produits-publics/etat
 - Deux compteurs par produit, visibles par tout le monde sur la page du produit : clics sur le produit (page ouverte) et clics vers le site du créateur (bouton Visiter). Chaque clic compte, sans dédoublonnage.
 - Colonnes `ouvertures_count` et `visites_site_count`, fonction `incrementer_clic_produit_public` (migration `2026_11_29_produits_publics_clics.sql`), route `POST /api/produits-publics/{id}/clic`. Migration appliquée sur la base de STAGING seulement ; à appliquer sur la production avec la table avant `main`.
 - Tests : `test_produits_publics.py` (34 qui passent), `test_i18n.py`. Non vérifié : un vrai clic de bout en bout sur staging.
+
+## 30/11/2026, vie de la communauté, côté serveur (demande de Bourama)
+- Écrit en entier : étoiles, commentaires avec j'aime et je n'aime pas, partages, tris, signalement d'un commentaire, `mon_etoile`, purge et export. Détail : [docs/chantiers/produits-publics/README.fr.md](../../docs/chantiers/produits-publics/README.fr.md).
+- Branche : `travail-communaute` (même nom que le frontend). PAS fusionnée dans `staging`.
+- Reste, dans l'ordre : 1) appliquer `migrations/2026_11_30_produits_publics_communaute.sql` sur staging (l'application a été refusée par le contrôle automatique des permissions le 30/11, il faut l'accord de Bourama) ; 2) fusionner la branche dans `staging` ; 3) essayer en vrai sur la version de test ; 4) avant `main`, appliquer la migration sur la production.
+- Choix à faire confirmer : un compte suffit pour commenter un produit et le nom du créateur est toujours affiché (suite de « tous les profils sont publics ») ; le réglage « profil public » n'est pas touché.
+- Vérifié : tests des produits (34 + 23), `test_i18n.py`, démarrage du serveur, même résultat avant et après sur les autres fichiers de test, migration jouée deux fois et scénarios (dont suppression de compte) sur une base temporaire locale.

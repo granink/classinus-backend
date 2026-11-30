@@ -9,7 +9,7 @@ Chantier of 28 November 2026, requested by Bourama: a new "Products" section whe
 - **Who publishes.** Any signed-in account, live immediately, no validation first.
 - **Moderation.** Removal after a report (`signalements_bibliotheque`, type `produit_public`) or directly by an administrator (`POST /api/produits-publics/{id}/retirer-admin`). A removed product keeps its row (`statut = 'retire'`, reason, date) and disappears from every public route (404).
 - **Images.** Uploaded by the creator and/or captured automatically from the site (desktop then phone). Stored in R2, bucket `images-publiques`, folder `produits/<account id>/`. Every image is re-encoded (JPEG, or PNG when transparent) and reduced to 1800 px wide; a logo is cropped to a 512 px square.
-- **Author name.** Shown only when the author has a public profile, otherwise the page says nothing about who published it.
+- **Author name.** Always shown (decision of 29/11/2026: every profile is public).
 
 ## Limits (all in `core/config_produits_publics.py`, overridable by environment variable)
 
@@ -34,6 +34,19 @@ The headless browser sends every request (page, redirects, scripts, images) thro
 
 Two counters per product: `ouvertures_count` (product page opened) and `visites_site_count` (click on "Visit", towards the creator's site). Route `POST /api/produits-publics/{id or address name}/clic` with `{"type": "ouverture"}` or `{"type": "site"}`, open without an account, rate limited per address (`PRODUITS_PUBLICS_CLICS_LIMITE`, 120 per minute by default). It returns `{ouvertures, visites_site}`. Every click counts, with no de-duplication per person (same rule as the public catalog). Adding 1 is done in the database by the function `incrementer_clic_produit_public` (migration `2026_11_29_produits_publics_clics.sql`, callable by the service role only), so two clicks at the same moment do not overwrite each other. Both totals are also in the returned product (`ouvertures`, `visites_site`). A removed or unknown product answers 404. Code: `compter_clic` in `core/produits_publics.py`, tests `TestClics`.
 
+## Community life (30/11/2026)
+
+Stars, comments and shares use the shared catalog routes with `type_element = "produit"`. Only a published product accepts them; a removed or unknown product answers 404.
+
+- **Stars.** `POST /api/etoiles-catalogue-public/basculer`. One per person. `mon_etoile` is returned with the product to a signed-in person.
+- **Comments.** `GET`, `POST` and `DELETE` on `/api/commentaires-catalogue-public`. An account is enough (no public profile setting required, unlike other catalog items). 1000 characters at most (`PRODUITS_PUBLICS_COMMENTAIRE_MAX`). Product comments carry `likes_count`, `dislikes_count` and `ma_reaction`. Only the author deletes their comment.
+- **Reactions.** `POST /api/commentaires-catalogue-public/{id}/reaction` with `{"valeur": 1 | -1 | 0}`, account required, 60 per minute (`PRODUITS_PUBLICS_REACTIONS_LIMITE`). Table `reactions_commentaires_catalogue_public`, one row per person and comment.
+- **Shares.** `POST /api/compteurs-catalogue-public/partages`, no account needed, every click counts.
+- **Counters.** `etoiles_count`, `commentaires_count`, `partages_count` on the product, `likes_count` and `dislikes_count` on the comment. Database triggers keep them up to date, including on account deletion; the code never recounts them. Deleting a product deletes its stars and comments.
+- **Sorting.** `GET /api/produits-publics?tri=` `recent` (default), `etoiles`, `visites` or `commentaires`; the most recent breaks ties.
+- **Reporting a comment.** `POST /api/signalements`, type `commentaire_produit`, field `commentaire_id`; the server attaches the product itself. Treating it with `retire` deletes the comment, never the product; the report stays with its reason.
+- **Code.** `core/communaute_produits.py`, tests `test_produits_publics_communaute.py`.
+
 ## Code map
 
 - `core/produits_publics.py`: validation and all the logic.
@@ -41,12 +54,15 @@ Two counters per product: `ouvertures_count` (product page opened) and `visites_
 - `core/config_produits_publics.py`: every limit.
 - `api/produits_publics.py`: routes. `api/signalements.py`: new report type.
 - `migrations/2026_11_28_produits_publics.sql`: table `produits_publics` and column `produit_public_id` on the reports. `migrations/2026_11_29_produits_publics_pays.sql`: column `pays`.
-- Tests: `test_produits_publics.py`.
+- `migrations/2026_11_30_produits_publics_communaute.sql`: counters, `produit` type, reactions table, `commentaire_id` on reports, triggers.
+- Tests: `test_produits_publics.py`, `test_produits_publics_communaute.py`.
 
 ## Account deletion and export
 
-`produits_publics` is purged with the account (`core/purge_compte.py`, which also deletes the image folder in R2) and exported (`produits_publics` in `api/profiles.py`). The foreign key cascades to `auth.users`.
+`produits_publics` is purged with the account (`core/purge_compte.py`, which also deletes the image folder in R2) and exported (`produits_publics` in `api/profiles.py`). The foreign key cascades to `auth.users`. The account's stars, comments and reactions are purged and exported too.
 
 ## Status
 
 Table and `pays` column applied on the staging database and on the production database (29/11/2026).
+
+Migration `2026_11_30_produits_publics_communaute.sql`: NOT applied yet, neither on staging nor on production (30/11/2026). It must be applied before this code is deployed. It was tested on a temporary local database.

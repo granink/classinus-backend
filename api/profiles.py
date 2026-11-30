@@ -646,6 +646,10 @@ def exporter_mes_donnees(request: Request, utilisateur=Depends(utilisateur_coura
         ("skills_publics_ajoutes", "skill_activations", "active_par"),
         # 28/11/2026 : produits publiés (texte, adresse, chemins des images).
         ("produits_publics", "produits_publics", "auteur_id"),
+        # 30/11/2026 : réactions, commentaires et étoiles posés sur le catalogue public (produits compris).
+        ("reactions_commentaires", "reactions_commentaires_catalogue_public", "utilisateur_id"),
+        ("commentaires_catalogue_public", "commentaires_catalogue_public", "utilisateur_id"),
+        ("etoiles_catalogue_public", "etoiles_catalogue_public", "utilisateur_id"),
         ("liste_attente_modeles", "liste_attente_modeles", "user_id"),
         ("evenements_liste_attente", "evenements_liste_attente", "user_id"),
         ("deblocages_paliers", "deblocages_paliers", "user_id"),

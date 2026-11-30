@@ -47,6 +47,10 @@ class ProduitPublic(BaseModel):
     ouvertures: int = 0
     visites_site: int = 0
     est_a_moi: bool = False
+    etoiles_count: int = 0
+    commentaires_count: int = 0
+    partages_count: int = 0
+    mon_etoile: bool = False
 
 
 class DonneesProduit(BaseModel):
@@ -110,15 +114,17 @@ def lister_produits(
     etiquette: str | None = None,
     etiquettes: list[str] = Query(default=[]),
     pays: list[str] = Query(default=[]),
+    tri: str | None = None,
     decalage: int = 0,
     limite: int = cfg.LISTE_LIMITE_DEFAUT,
     utilisateur=Depends(utilisateur_optionnel),
 ):
     """Liste publique, jamais de 401 : un visiteur sans compte (et Google) peut tout parcourir.
-    etiquettes (répétable) : le produit doit les avoir toutes. pays (répétable) : au moins un des pays."""
+    etiquettes (répétable) : le produit doit les avoir toutes. pays (répétable) : au moins un des pays.
+    tri : "recent" (défaut), "etoiles", "visites" ou "commentaires"."""
     return produits_publics.lister(
         q or "", type_produit or "", etiquette or "", decalage, limite, utilisateur.id if utilisateur else None,
-        etiquettes=etiquettes, pays=pays,
+        etiquettes=etiquettes, pays=pays, tri=tri or "",
     )
 
 

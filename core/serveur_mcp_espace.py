@@ -1575,6 +1575,8 @@ def ajouter_commentaire_catalogue_public(type_element: str, element_id: str, con
             return "Cet élément du catalogue public est introuvable."
         if str(e) == "COMMENTAIRE_VIDE":
             return "Erreur : le commentaire ne peut pas être vide."
+        if str(e) == "COMMENTAIRE_TROP_LONG":
+            return "Erreur : ce commentaire est trop long."
         if str(e) == "PROFIL_PUBLIC_REQUIS_POUR_COMMENTER":
             return "Erreur : il faut un profil public pour commenter."
         raise
