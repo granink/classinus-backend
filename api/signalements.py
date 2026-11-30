@@ -22,7 +22,7 @@ from pydantic import BaseModel
 from api.auth import utilisateur_courant, utilisateur_optionnel, supabase
 from api.journal import journaliser
 from api.permissions_hierarchie import _est_admin
-from core import produits_publics
+from core import communaute_produits, produits_publics
 from core.erreurs import erreur_api
 # Fonctionnalité "Programme" désactivée et isolée le 29/08/2026 (demande
 # Bourama) -- voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
@@ -34,7 +34,9 @@ router = APIRouter(prefix="/api/signalements", tags=["signalements"])
 # "Programme" désactivée) -- plus aucun nouveau signalement de ce type ne
 # peut être créé. D'éventuels signalements déjà en base restent visibles à
 # l'admin mais ne peuvent plus être "retirés" via cet endpoint (voir plus bas).
-TYPES_SIGNALEMENT = ("bibliotheque_publique", "produit_public")
+# "produit_public" ajouté le 28/11/2026 (produits publics, publication immédiate puis retrait sur signalement).
+# "commentaire_produit" ajouté le 30/11/2026 (commentaire d'un produit public ; le retirer supprime le commentaire).
+TYPES_SIGNALEMENT = ("bibliotheque_publique", "produit_public", "commentaire_produit")
 
 
 def _exige_admin(utilisateur):
@@ -46,6 +48,7 @@ class CreerSignalementPayload(BaseModel):
     type_signalement: str
     bibliotheque_publique_id: str | None = None
     produit_public_id: str | None = None
+    commentaire_id: str | None = None
     fichier_id: str | None = None
     type_emplacement: str | None = None
     emplacement_id: str | None = None
@@ -62,6 +65,7 @@ class SignalementReponse(BaseModel):
     type_signalement: str
     bibliotheque_publique_id: str | None = None
     produit_public_id: str | None = None
+    commentaire_id: str | None = None
     fichier_id: str | None = None
     type_emplacement: str | None = None
     emplacement_id: str | None = None
@@ -101,10 +105,27 @@ def creer_signalement(
     if not payload.declaration_honneur:
         raise erreur_api(400, "DECLARATION_SUR_L_HONNEUR_REQUISE")
 
+    produit_public_id = (payload.produit_public_id or "").strip() or None
+    commentaire_id = None
+    if payload.type_signalement == "commentaire_produit":
+        commentaire_id = (payload.commentaire_id or "").strip()
+        if not commentaire_id:
+            raise erreur_api(400, "CIBLE_DU_SIGNALEMENT_MANQUANTE")
+        try:
+            commentaire = communaute_produits.commentaire_de_produit(commentaire_id)
+        except Exception as e:
+            logging.error(f"ERREUR SUPABASE (lecture du commentaire signalé {commentaire_id}) : {e}")
+            raise erreur_api(500, "ERREUR_INCONNUE")
+        if not commentaire:
+            raise erreur_api(404, "COMMENTAIRE_INTROUVABLE")
+        # Le produit concerné est celui du commentaire, pas celui annoncé par l'écran.
+        produit_public_id = commentaire["element_id"]
+
     ligne = {
         "type_signalement": payload.type_signalement,
         "bibliotheque_publique_id": payload.bibliotheque_publique_id,
-        "produit_public_id": (payload.produit_public_id or "").strip() or None,
+        "produit_public_id": produit_public_id,
+        "commentaire_id": commentaire_id,
         "fichier_id": payload.fichier_id,
         "type_emplacement": payload.type_emplacement,
         "emplacement_id": payload.emplacement_id,
@@ -128,7 +149,7 @@ def creer_signalement(
         action="signalement.cree",
         user_id=utilisateur.id if utilisateur else None,
         cible_type=payload.type_signalement,
-        cible_id=payload.bibliotheque_publique_id or payload.produit_public_id or payload.fichier_id,
+        cible_id=payload.bibliotheque_publique_id or commentaire_id or payload.produit_public_id or payload.fichier_id,
         details={"motif": payload.motif.strip()},
         request=request,
     )
@@ -184,6 +205,15 @@ def traiter_signalement(
         elif signalement["type_signalement"] == "produit_public":
             # Un produit signalé est retiré du catalogue ; le motif est conservé sur la fiche.
             produits_publics.retirer_par_admin(signalement["produit_public_id"], payload.notes_admin or signalement["motif"])
+        elif signalement["type_signalement"] == "commentaire_produit":
+            # Commentaire de produit (30/11/2026) : seul le commentaire est supprimé, jamais le produit. S'il l'a déjà
+            # été par son auteur, commentaire_id est vide et le signalement est simplement clos.
+            if signalement.get("commentaire_id"):
+                try:
+                    communaute_produits.supprimer_commentaire_signale(signalement["commentaire_id"])
+                except Exception as e:
+                    logging.error(f"ERREUR SUPABASE (retrait commentaire {signalement['commentaire_id']}) : {e}")
+                    raise erreur_api(500, "ERREUR_INCONNUE")
         else:
             # "document_programme" désactivé le 29/08/2026 -- ne peut plus
             # être retiré via cet endpoint (voir

@@ -442,6 +442,8 @@ MESSAGES_FR: dict[str, str] = {
     # 28/11/2026 : produits publics.
     "PRODUIT_INTROUVABLE": "Ce produit est introuvable.",
     "TYPE_CLIC_INCONNU": "Ce type de clic n'est pas reconnu.",
+    "COMMENTAIRE_TROP_LONG": "Ce commentaire est trop long ({maximum} caractères au maximum).",
+    "REACTION_INVALIDE": "Cette réaction n'est pas reconnue.",
     "IMPOSSIBLE_DE_COMPTER_CLIC": "Le clic n'a pas pu être compté.",
     "PRODUIT_NOM_INVALIDE": "Le nom du produit doit faire entre 2 et 80 caractères.",
     "PRODUIT_ACCROCHE_INVALIDE": "L'accroche doit faire entre 5 et 140 caractères.",
@@ -906,6 +908,8 @@ MESSAGES_EN: dict[str, str] = {
     # 28/11/2026 : public products.
     "PRODUIT_INTROUVABLE": "This product could not be found.",
     "TYPE_CLIC_INCONNU": "This click type is not recognized.",
+    "COMMENTAIRE_TROP_LONG": "This comment is too long ({maximum} characters maximum).",
+    "REACTION_INVALIDE": "This reaction is not recognized.",
     "IMPOSSIBLE_DE_COMPTER_CLIC": "The click could not be counted.",
     "PRODUIT_NOM_INVALIDE": "The product name must be between 2 and 80 characters.",
     "PRODUIT_ACCROCHE_INVALIDE": "The tagline must be between 5 and 140 characters.",

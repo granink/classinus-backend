@@ -74,9 +74,16 @@ FORMATS_IMAGE_SITE = ("PNG", "JPEG", "WEBP", "GIF", "ICO", "BMP")
 # Liste publique.
 LISTE_LIMITE_DEFAUT = 24
 LISTE_LIMITE_MAX = 60
+# Tris de la liste (30/11/2026) : valeur du paramètre "tri" vers la colonne classée du plus grand au plus petit, le
+# plus récent départageant les égalités. Absent, "recent" ou valeur inconnue : les plus récents d'abord.
+TRIS_COLONNES = {"etoiles": "etoiles_count", "visites": "visites_site_count", "commentaires": "commentaires_count"}
 RECHERCHE_MOTS_MAX = 5
 
 # Clics (29/11/2026) : type de clic reçu de l'écran vers la colonne qui le compte. Limite par adresse, ouverte aux
 # visiteurs sans compte (un visiteur et Google lisent la liste sans se connecter).
 CLICS_COLONNES = {"ouverture": "ouvertures_count", "site": "visites_site_count"}
 CLICS_LIMITE = os.getenv("PRODUITS_PUBLICS_CLICS_LIMITE", "120/minute")
+
+# Communauté (30/11/2026). La longueur d'un commentaire a la même valeur que l'écran (lib/apiProduits.ts).
+COMMENTAIRE_MAX = _entier_env("PRODUITS_PUBLICS_COMMENTAIRE_MAX", 1000)
+REACTIONS_LIMITE = os.getenv("PRODUITS_PUBLICS_REACTIONS_LIMITE", "60/minute")

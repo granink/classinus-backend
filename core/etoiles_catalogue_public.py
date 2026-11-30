@@ -21,6 +21,7 @@ avoir à recompter à l'affichage.
 import logging
 
 from api.auth import supabase
+from core import communaute_produits
 
 TABLES_PAR_TYPE = {
     "fichier": "bibliotheque_publique",
@@ -28,7 +29,8 @@ TABLES_PAR_TYPE = {
     "skill": "comportements_publics",
     "clovis": "classinus_infos",
     "programme": "programmes_catalogue_public",  # 22/09/2026, catalogue public du Programme
-    "produit": "produits_publics",  # 29/11/2026, pages produit publiques
+    # 30/11/2026 : produits publics. Leur etoiles_count est tenu à jour par la base (déclencheur), jamais ici.
+    "produit": "produits_publics",
 }
 
 
@@ -45,6 +47,16 @@ def _a_etoile(type_element: str, element_id: str, utilisateur_id: str) -> bool:
     return bool(res and res.data)
 
 
+def _compte_produit(produit_id: str, repli: int) -> int:
+    """Total relu en base après l'écriture (le déclencheur vient de le mettre à jour)."""
+    try:
+        ligne = communaute_produits.produit_publie(produit_id, "etoiles_count")
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (compteur etoiles produit {produit_id}) : {e}")
+        return repli
+    return (ligne.get("etoiles_count") or 0) if ligne else repli
+
+
 def basculer_etoile(type_element: str, element_id: str, utilisateur_id: str) -> dict:
     """
     Retourne {"etoile": bool, "etoiles_count": int} -- `etoile` indique
@@ -55,17 +67,23 @@ def basculer_etoile(type_element: str, element_id: str, utilisateur_id: str) -> 
     if not table:
         raise ValueError("TYPE_ELEMENT_INCONNU")
 
-    element = (
-        supabase.table(table)
-        .select("etoiles_count")
-        .eq("id", element_id)
-        .maybe_single()
-        .execute()
-    )
-    if not element or not element.data:
+    est_produit = type_element == communaute_produits.TYPE_ELEMENT
+    if est_produit:
+        # Un produit retiré ne reçoit plus d'étoile.
+        ligne = communaute_produits.produit_publie(element_id, "etoiles_count")
+    else:
+        element = (
+            supabase.table(table)
+            .select("etoiles_count")
+            .eq("id", element_id)
+            .maybe_single()
+            .execute()
+        )
+        ligne = element.data if element else None
+    if not ligne:
         raise ValueError("ELEMENT_INTROUVABLE")
 
-    compte_actuel = element.data.get("etoiles_count") or 0
+    compte_actuel = ligne.get("etoiles_count") or 0
     deja_posee = _a_etoile(type_element, element_id, utilisateur_id)
 
     if deja_posee:
@@ -86,11 +104,16 @@ def basculer_etoile(type_element: str, element_id: str, utilisateur_id: str) -> 
             # requêtes) : l'étoile est de toute façon posée, ce n'est
             # pas une vraie erreur.
             if getattr(e, "code", None) == "23505":
+                if est_produit:
+                    return {"etoile": True, "etoiles_count": _compte_produit(element_id, compte_actuel)}
                 return {"etoile": True, "etoiles_count": compte_actuel}
             logging.error(f"ERREUR SUPABASE (pose etoile {type_element} {element_id}) : {e}")
             raise
         nouveau_compte = compte_actuel + 1
         nouvel_etat = True
+
+    if est_produit:
+        return {"etoile": nouvel_etat, "etoiles_count": _compte_produit(element_id, nouveau_compte)}
 
     try:
         supabase.table(table).update({"etoiles_count": nouveau_compte}).eq("id", element_id).execute()

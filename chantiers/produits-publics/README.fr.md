@@ -43,3 +43,10 @@ Détail complet, décisions et reste à faire : `chantiers/produits-publics/etat
 - Les images orphelines (rattachées à aucun produit, de plus de 24 h) sont effacées par compte après chaque image rangée, au plus une fois par heure. Les 24 h et 1 h sont un premier choix, à confirmer. Détail dans `docs/chantiers/produits-publics/README.fr.md`.
 - Repli de l'adresse publique du serveur : `https://api.classinus.com` au lieu de l'ancien domaine Railway. Le service Railway « Classinus » n'a aucun domaine et son dernier déploiement a échoué le 14/10/2026 ; la production tourne sur Render (`clovis-backend`).
 - Rien d'autre à faire côté backend pour l'audit.
+
+## 30/11/2026, vie de la communauté, côté serveur (demande de Bourama)
+- Écrit en entier : étoiles, commentaires avec j'aime et je n'aime pas, partages, tris, signalement d'un commentaire, `mon_etoile`, purge et export. Détail : [docs/chantiers/produits-publics/README.fr.md](../../docs/chantiers/produits-publics/README.fr.md).
+- Repris dans `main` le 30/11/2026 (frontend, backend, puis base de production), seulement le travail communauté, pas le reste de `staging`. La migration `migrations/2026_11_30_produits_publics_communaute.sql` est appliquée sur staging et, en dernière étape, sur la production.
+- Deux étoiles existaient sur le même produit (une sur `main`, une sur `travail-communaute`) : Bourama a décidé de garder celle de la branche. L'étoile produit de `main` (`EtoileProduit` côté frontend, variante de `_mes_etoiles` côté backend) est supprimée.
+- Choix à faire confirmer : un compte suffit pour commenter un produit et le nom du créateur est toujours affiché (suite de « tous les profils sont publics ») ; le réglage « profil public » n'est pas touché.
+- Vérifié : tests des produits (34 + 23), `test_i18n.py`, démarrage du serveur, même résultat avant et après sur les autres fichiers de test, migration jouée deux fois et scénarios (dont suppression de compte) sur une base temporaire locale.

@@ -208,13 +208,13 @@ def _mots_de_recherche(mot_cle: str) -> list[str]:
 
 
 def _noms_createurs(ids: list[str]) -> dict[str, str]:
-    """Nom affiché des créateurs qui ont un profil public. Les autres restent anonymes sur la page."""
+    """Nom affiché des créateurs. Depuis le 29/11/2026 (décision Bourama), tous les profils sont publics."""
     ids = sorted({i for i in ids if i})
     if not ids:
         return {}
     try:
         res = (
-            supabase.table("profiles").select("user_id,nom_affiche,profil_public")
+            supabase.table("profiles").select("user_id,nom_affiche")
             .in_("user_id", ids).execute()
         )
     except Exception as e:
@@ -222,22 +222,21 @@ def _noms_createurs(ids: list[str]) -> dict[str, str]:
         return {}
     return {
         p["user_id"]: (p.get("nom_affiche") or "").strip()
-        for p in (res.data or []) if p.get("profil_public") and (p.get("nom_affiche") or "").strip()
+        for p in (res.data or []) if (p.get("nom_affiche") or "").strip()
     }
 
 
-def _mes_etoiles(ids: list[str], mon_id: str | None) -> set[str]:
-    """Parmi ces produits, ceux que ce compte a étoilés. Un échec ne bloque jamais l'affichage : étoile non cochée."""
-    if not mon_id or not ids:
-        return set()
+def _mes_etoiles(lignes: list[dict], mon_id: str | None) -> set:
+    """Les produits de cette page que j'ai étoilés, en un seul aller-retour. Best effort : la page s'affiche
+    quand même si la lecture échoue."""
     try:
-        return etoiles_utilisateur("produit", ids, mon_id)
+        return etoiles_utilisateur("produit", [l["id"] for l in lignes], mon_id)
     except Exception as e:
-        logging.error(f"ERREUR SUPABASE (étoiles du compte sur les produits) : {e}")
+        logging.error(f"ERREUR SUPABASE (mes étoiles sur les produits) : {e}")
         return set()
 
 
-def presenter(ligne: dict, noms: dict[str, str], mon_id: str | None, etoilees: set[str] | frozenset = frozenset()) -> dict:
+def presenter(ligne: dict, noms: dict[str, str], mon_id: str | None, mes_etoiles: set | None = None) -> dict:
     """Ligne de base vers la forme renvoyée à l'écran : adresses d'images calculées, auteur nommé ou non."""
     images = [
         {"chemin": i["chemin"], "alt": i.get("alt") or "", "url": url_image(i["chemin"])}
@@ -261,9 +260,11 @@ def presenter(ligne: dict, noms: dict[str, str], mon_id: str | None, etoilees: s
         "modifie_le": ligne.get("updated_at"),
         "ouvertures": ligne.get("ouvertures_count") or 0,
         "visites_site": ligne.get("visites_site_count") or 0,
-        "etoiles_count": ligne.get("etoiles_count") or 0,
-        "mon_etoile": ligne["id"] in etoilees,
         "est_a_moi": mon_id is not None and ligne["auteur_id"] == mon_id,
+        "etoiles_count": ligne.get("etoiles_count") or 0,
+        "commentaires_count": ligne.get("commentaires_count") or 0,
+        "partages_count": ligne.get("partages_count") or 0,
+        "mon_etoile": ligne["id"] in (mes_etoiles or set()),
     }
 
 
@@ -280,9 +281,10 @@ def _valeurs_de_filtre(valeurs, minuscules: bool = False) -> list[str]:
 
 def lister(
     q: str = "", type_produit: str = "", etiquette: str = "", decalage: int = 0, limite: int = 0, mon_id: str | None = None,
-    etiquettes: list[str] | None = None, pays: list[str] | None = None,
+    etiquettes: list[str] | None = None, pays: list[str] | None = None, tri: str = "",
 ) -> list[dict]:
-    """etiquettes : le produit doit les avoir toutes. pays : le produit doit être dans au moins un des pays choisis."""
+    """etiquettes : le produit doit les avoir toutes. pays : le produit doit être dans au moins un des pays choisis.
+    tri : "recent" (défaut), "etoiles", "visites" ou "commentaires"."""
     limite = max(1, min(limite or cfg.LISTE_LIMITE_DEFAUT, cfg.LISTE_LIMITE_MAX))
     decalage = max(0, decalage)
     try:
@@ -299,14 +301,18 @@ def lister(
         if mots:
             filtre = ",".join(f"{c}.ilike.%{m}%" for m in mots for c in ("nom", "accroche", "description"))
             requete = requete.or_(filtre)
-        res = requete.order("publie_le", desc=True).range(decalage, decalage + limite - 1).execute()
+        colonne_tri = cfg.TRIS_COLONNES.get((tri or "").strip().lower())
+        if colonne_tri:
+            requete = requete.order(colonne_tri, desc=True)
+        # L'identifiant départage deux produits publiés au même instant : les pages restent stables.
+        res = requete.order("publie_le", desc=True).order("id").range(decalage, decalage + limite - 1).execute()
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (liste des produits publics) : {e}")
         raise erreur_api(500, "IMPOSSIBLE_DE_CHARGER_PRODUITS")
     lignes = res.data or []
     noms = _noms_createurs([l["auteur_id"] for l in lignes])
-    etoilees = _mes_etoiles([l["id"] for l in lignes], mon_id)
-    return [presenter(l, noms, mon_id, etoilees) for l in lignes]
+    mes_etoiles = _mes_etoiles(lignes, mon_id)
+    return [presenter(l, noms, mon_id, mes_etoiles) for l in lignes]
 
 
 _cache_filtres: dict = {"quand": 0.0, "valeur": None}
@@ -380,7 +386,7 @@ def obtenir(produit_id: str, mon_id: str | None = None) -> dict:
     ligne = _ligne_publiee(produit_id)
     if not ligne:
         raise erreur_api(404, "PRODUIT_INTROUVABLE")
-    return presenter(ligne, _noms_createurs([ligne["auteur_id"]]), mon_id, _mes_etoiles([ligne["id"]], mon_id))
+    return presenter(ligne, _noms_createurs([ligne["auteur_id"]]), mon_id, _mes_etoiles([ligne], mon_id))
 
 
 def lister_mes_produits(auteur_id: str) -> list[dict]:
@@ -392,7 +398,9 @@ def lister_mes_produits(auteur_id: str) -> list[dict]:
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (mes produits publics) : {e}")
         raise erreur_api(500, "IMPOSSIBLE_DE_CHARGER_PRODUITS")
-    return [presenter(l, {}, auteur_id) for l in (res.data or [])]
+    lignes = res.data or []
+    mes_etoiles = _mes_etoiles(lignes, auteur_id)
+    return [presenter(l, {}, auteur_id, mes_etoiles) for l in lignes]
 
 
 def _nombre_de_mes_produits(auteur_id: str) -> int:
@@ -519,7 +527,7 @@ def modifier(produit_id: str, donnees: dict, auteur_id: str) -> dict:
         raise erreur_api(500, "IMPOSSIBLE_DE_MODIFIER_PRODUIT")
     supprimer_fichiers(_chemins_images(ancienne) - _chemins_images(res.data[0]))
     invalider_filtres()
-    return presenter(res.data[0], {}, auteur_id)
+    return presenter(res.data[0], {}, auteur_id, _mes_etoiles(res.data[:1], auteur_id))
 
 
 def supprimer(produit_id: str, auteur_id: str) -> None:

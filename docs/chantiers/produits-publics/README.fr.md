@@ -9,7 +9,7 @@ Chantier du 28 novembre 2026, demandé par Bourama : une nouvelle section « Pro
 - **Qui publie.** Tout compte connecté, en ligne tout de suite, sans validation préalable.
 - **Modération.** Retrait après un signalement (`signalements_bibliotheque`, type `produit_public`) ou directement par un administrateur (`POST /api/produits-publics/{id}/retirer-admin`). Un produit retiré garde sa ligne (`statut = 'retire'`, motif, date) et disparaît de toutes les routes publiques (404).
 - **Images.** Envoyées par le créateur et/ou capturées automatiquement depuis le site (bureau puis téléphone). Rangées dans R2, bucket `images-publiques`, dossier `produits/<id du compte>/`. Chaque image est réencodée (JPEG, ou PNG si transparente) et réduite à 1800 px de large ; un logo est recadré en carré de 512 px.
-- **Nom du créateur.** Affiché seulement si le créateur a un profil public, sinon la page ne dit rien de qui l'a publié.
+- **Nom du créateur.** Toujours affiché (décision du 29/11/2026 : tous les profils sont publics).
 
 ## Limites (toutes dans `core/config_produits_publics.py`, modifiables par variable d'environnement)
 
@@ -42,6 +42,19 @@ Le repli de `URL_BASE_PUBLIQUE` (`core/mcp_auth_public.py`) visait l'ancien doma
 
 Deux compteurs par produit : `ouvertures_count` (page du produit ouverte) et `visites_site_count` (clic sur « Visiter », vers le site du créateur). Route `POST /api/produits-publics/{id ou nom d'adresse}/clic` avec `{"type": "ouverture"}` ou `{"type": "site"}`, accessible sans compte, limitée par adresse (`PRODUITS_PUBLICS_CLICS_LIMITE`, 120 par minute par défaut). Elle renvoie `{ouvertures, visites_site}`. Chaque clic compte, sans dédoublonnage par personne (même règle que le catalogue public). L'ajout de 1 se fait en base par la fonction `incrementer_clic_produit_public` (migration `2026_11_29_produits_publics_clics.sql`, appelable par le rôle de service seulement), pour que deux clics au même instant ne s'écrasent pas. Les deux totaux sont aussi dans le produit renvoyé (`ouvertures`, `visites_site`). Un produit retiré ou inconnu répond 404. Code : `compter_clic` dans `core/produits_publics.py`, tests `TestClics`.
 
+## Vie de la communauté (30/11/2026)
+
+Les étoiles, les commentaires et les partages passent par les routes communes du catalogue avec `type_element = "produit"`. Seul un produit publié les accepte ; un produit retiré ou inconnu répond 404.
+
+- **Étoiles.** `POST /api/etoiles-catalogue-public/basculer`. Une par personne. `mon_etoile` est renvoyé avec le produit à une personne connectée.
+- **Commentaires.** `GET`, `POST` et `DELETE` sur `/api/commentaires-catalogue-public`. Un compte suffit (aucun réglage de profil public exigé, contrairement aux autres éléments du catalogue). 1000 caractères au maximum (`PRODUITS_PUBLICS_COMMENTAIRE_MAX`). Les commentaires de produits portent `likes_count`, `dislikes_count` et `ma_reaction`. Seul l'auteur supprime son commentaire.
+- **Réactions.** `POST /api/commentaires-catalogue-public/{id}/reaction` avec `{"valeur": 1 | -1 | 0}`, compte exigé, 60 par minute (`PRODUITS_PUBLICS_REACTIONS_LIMITE`). Table `reactions_commentaires_catalogue_public`, une ligne par personne et par commentaire.
+- **Partages.** `POST /api/compteurs-catalogue-public/partages`, sans compte, chaque clic compte.
+- **Compteurs.** `etoiles_count`, `commentaires_count`, `partages_count` sur le produit, `likes_count` et `dislikes_count` sur le commentaire. Des déclencheurs de la base les tiennent à jour, suppression de compte comprise ; le code ne les recompte jamais. Supprimer un produit supprime ses étoiles et ses commentaires.
+- **Tris.** `GET /api/produits-publics?tri=` `recent` (défaut), `etoiles`, `visites` ou `commentaires` ; le plus récent départage les égalités.
+- **Signaler un commentaire.** `POST /api/signalements`, type `commentaire_produit`, champ `commentaire_id` ; le serveur rattache lui-même le produit. Le traiter avec `retire` supprime le commentaire, jamais le produit ; le signalement reste avec son motif.
+- **Code.** `core/communaute_produits.py`, tests `test_produits_publics_communaute.py`.
+
 ## Carte du code
 
 - `core/produits_publics.py` : validation et toute la logique.
@@ -49,12 +62,15 @@ Deux compteurs par produit : `ouvertures_count` (page du produit ouverte) et `vi
 - `core/config_produits_publics.py` : toutes les limites.
 - `api/produits_publics.py` : routes. `api/signalements.py` : nouveau type de signalement.
 - `migrations/2026_11_28_produits_publics.sql` : table `produits_publics` et colonne `produit_public_id` des signalements. `migrations/2026_11_29_produits_publics_pays.sql` : colonne `pays`.
-- Tests : `test_produits_publics.py`.
+- `migrations/2026_11_30_produits_publics_communaute.sql` : compteurs, type `produit`, table des réactions, `commentaire_id` des signalements, déclencheurs.
+- Tests : `test_produits_publics.py`, `test_produits_publics_communaute.py`.
 
 ## Suppression du compte et export
 
-`produits_publics` est purgée avec le compte (`core/purge_compte.py`, qui efface aussi le dossier d'images dans R2) et exportée (`produits_publics` dans `api/profiles.py`). La clé étrangère est en cascade vers `auth.users`.
+`produits_publics` est purgée avec le compte (`core/purge_compte.py`, qui efface aussi le dossier d'images dans R2) et exportée (`produits_publics` dans `api/profiles.py`). La clé étrangère est en cascade vers `auth.users`. Les étoiles, commentaires et réactions du compte sont eux aussi purgés et exportés.
 
 ## État
 
 Table et colonne `pays` appliquées sur la base de staging et sur la base de production (29/11/2026).
+
+Migration `2026_11_30_produits_publics_communaute.sql` : PAS encore appliquée, ni sur staging ni sur la production (30/11/2026). Elle doit l'être avant le déploiement de ce code. Elle a été testée sur une base temporaire locale.

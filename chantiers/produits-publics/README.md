@@ -38,3 +38,10 @@ Type `produit` ajouté aux étoiles du catalogue public (`core/etoiles_catalogue
 - Orphan images (attached to no product, older than 24 h) are deleted per account after each image is stored, at most once an hour. The 24 h and 1 h are a first choice, to confirm. Details in `docs/chantiers/produits-publics/README.md`.
 - Fallback of the public server address now `https://api.classinus.com` instead of the old Railway domain. The Railway service "Classinus" has no domain and its last deployment failed on 14/10/2026; production runs on Render (`clovis-backend`).
 - Not done: nothing else pending from the audit on the backend.
+
+## 30/11/2026, community life, server side (requested by Bourama)
+- Fully written: stars, comments with like and dislike, shares, sorting, comment reporting, `mon_etoile`, purge and export. Detail: [docs/chantiers/produits-publics/README.md](../../docs/chantiers/produits-publics/README.md).
+- Taken into `main` on 30/11/2026 (frontend, backend, then production database), only the community work, not the rest of `staging`. The migration `migrations/2026_11_30_produits_publics_communaute.sql` is applied on staging and, as the last step, on production.
+- Two stars on the same product existed (one on `main`, one on `travail-communaute`): Bourama decided to keep the one from the branch. The `main` product star (`EtoileProduit` on the frontend, `_mes_etoiles` variant on the backend) is gone.
+- Choices to confirm: an account is enough to comment on a product and the creator name is always shown (follows "every profile is public"); the "public profile" setting is untouched.
+- Verified: product tests (34 + 23), `test_i18n.py`, server start, same results before and after on the other test files, migration run twice plus scenarios (including account deletion) on a temporary local database.

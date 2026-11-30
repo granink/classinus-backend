@@ -3,7 +3,7 @@
 On vérifie les promesses faites aux gens :
   - une adresse, un nom, une accroche ou un type invalides sont refusés avec un code clair ;
   - une image ne peut venir que du dossier du compte qui publie (jamais celui d'un autre) ;
-  - le public ne voit que les produits publiés, et un créateur n'est nommé que s'il a un profil public ;
+  - le public ne voit que les produits publiés, et le créateur est nommé par son profil (tous les profils sont publics depuis le 29/11/2026) ;
   - seul l'auteur modifie ou supprime son produit ;
   - une adresse qui vise le réseau interne n'est jamais capturée.
 """
@@ -99,7 +99,7 @@ class TestPresentation(unittest.TestCase):
         return {"id": PRODUIT, "auteur_id": MOI, "nom": "N", "accroche": "Accroche", "type_produit": "appli", "url": "https://n.com",
                 "logo_chemin": None, "images": [{"chemin": f"produits/{MOI}/a.jpg", "alt": ""}], "etiquettes": [], "pays": []}
 
-    def test_createur_anonyme_sans_profil_public(self):
+    def test_createur_sans_nom_reste_anonyme(self):
         with mock.patch.object(P, "url_image", side_effect=lambda c: f"https://api/{c}" if c else None):
             sortie = P.presenter(self.ligne(), {}, None)
         self.assertIsNone(sortie["createur_nom"])
