@@ -26,6 +26,14 @@ Chantier du 28 novembre 2026, demandé par Bourama : une nouvelle section « Pro
 
 Le navigateur sans fenêtre fait passer chaque requête (page, redirections, scripts, images) par `valider_url_externe` : une adresse qui vise le réseau interne est coupée. Les service workers et les WebSockets sont bloqués, les téléchargements refusés.
 
+## Images orphelines (30/11/2026)
+
+Une image qu'aucun produit du compte n'utilise (envoyée ou capturée puis abandonnée, ou pour un produit jamais publié) restait stockée jusqu'à la suppression du compte. `nettoyer_images_orphelines` (`core/images_produits_publics.py`) s'exécute maintenant après chaque image rangée : elle efface, dans le seul dossier du compte, les fichiers rattachés à aucun produit (produits retirés compris) et plus vieux que `IMAGES_ORPHELINES_DELAI_HEURES` (24 h). Une image récente est toujours gardée, donc un formulaire resté ouvert ne perd rien. Un compte est nettoyé au plus une fois par `IMAGES_ORPHELINES_INTERVALLE_S` (1 h), et un échec ne bloque jamais l'envoi. Les valeurs 24 h et 1 h sont un premier choix, à confirmer.
+
+## Adresse publique du serveur (30/11/2026)
+
+Le repli de `URL_BASE_PUBLIQUE` (`core/mcp_auth_public.py`) visait l'ancien domaine Railway, qui répond maintenant « introuvable ». Il vaut désormais `https://api.classinus.com`. En production, `URL_RESOURCE_SERVER_PUBLIC` reste prioritaire.
+
 ## Routes
 
 `GET /api/produits-publics` (recherche `q`, `type_produit`, `etiquettes` répétable (le produit doit les avoir toutes) et `pays` (au moins un des pays), pagination `decalage` et `limite`), `GET /api/produits-publics/filtres` (étiquettes et pays utilisés par les produits publiés, avec leur nombre, plus la liste commune des pays), `GET /api/produits-publics/{id}`, `GET /api/produits-publics/mes-produits`, `POST` (publier), `PUT /{id}`, `DELETE /{id}`, `POST /images` (multipart, option `logo`), `POST /capture`. La liste et le détail ne demandent aucun compte.
