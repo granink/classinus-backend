@@ -73,4 +73,4 @@ Les étoiles, les commentaires et les partages passent par les routes communes d
 
 Table et colonne `pays` appliquées sur la base de staging et sur la base de production (29/11/2026).
 
-Migration `2026_11_30_produits_publics_communaute.sql` : PAS encore appliquée, ni sur staging ni sur la production (30/11/2026). Elle doit l'être avant le déploiement de ce code. Elle a été testée sur une base temporaire locale.
+Migration `2026_11_30_produits_publics_communaute.sql` : appliquée sur la base de staging et sur la base de production (30/11/2026, la production avant que ce code arrive dans `main`). Vérifié ensuite sur la production : colonnes, déclencheurs, table des réactions (RLS activé, backend seul), fonction de partage, et les compteurs d'étoiles des produits correspondent aux lignes.
