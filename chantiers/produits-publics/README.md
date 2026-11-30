@@ -30,7 +30,8 @@ Full detail, decisions and remaining work: `chantiers/produits-publics/etat.md` 
 
 ## 30/11/2026, community life, server side (requested by Bourama)
 - Fully written: stars, comments with like and dislike, shares, sorting, comment reporting, `mon_etoile`, purge and export. Detail: [docs/chantiers/produits-publics/README.md](../../docs/chantiers/produits-publics/README.md).
-- Branch: `travail-communaute` (same name as the frontend). NOT merged into `staging`.
-- Remaining, in order: 1) apply `migrations/2026_11_30_produits_publics_communaute.sql` on staging (the automatic permission check refused it on 30/11, Bourama's approval is needed); 2) merge the branch into `staging`; 3) try it for real on the test version; 4) before `main`, apply the migration on production.
+- Branch: `travail-communaute` (same name as the frontend), merged into `staging` on 30/11 with Bourama's approval.
+- `migrations/2026_11_30_produits_publics_communaute.sql` applied on the STAGING database (30/11), counters checked there inside a rolled back transaction.
+- Remaining, in order: 1) try it for real on the test version; 2) before `main`, apply the migration on production (not authorized yet).
 - Choices to confirm: an account is enough to comment on a product and the creator name is always shown (follows "every profile is public"); the "public profile" setting is untouched.
 - Verified: product tests (34 + 23), `test_i18n.py`, server start, same results before and after on the other test files, migration run twice plus scenarios (including account deletion) on a temporary local database.

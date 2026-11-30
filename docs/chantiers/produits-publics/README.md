@@ -65,4 +65,4 @@ Stars, comments and shares use the shared catalog routes with `type_element = "p
 
 Table and `pays` column applied on the staging database and on the production database (29/11/2026).
 
-Migration `2026_11_30_produits_publics_communaute.sql`: NOT applied yet, neither on staging nor on production (30/11/2026). It must be applied before this code is deployed. It was tested on a temporary local database.
+Migration `2026_11_30_produits_publics_communaute.sql`: applied on the staging database (30/11/2026), NOT applied on the production database. It must be applied there before this code reaches `main`. Tested on a temporary local database, then on staging inside a rolled back transaction (counters up and down for stars, comments, likes and shares).

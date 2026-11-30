@@ -38,7 +38,8 @@ Détail complet, décisions et reste à faire : `chantiers/produits-publics/etat
 
 ## 30/11/2026, vie de la communauté, côté serveur (demande de Bourama)
 - Écrit en entier : étoiles, commentaires avec j'aime et je n'aime pas, partages, tris, signalement d'un commentaire, `mon_etoile`, purge et export. Détail : [docs/chantiers/produits-publics/README.fr.md](../../docs/chantiers/produits-publics/README.fr.md).
-- Branche : `travail-communaute` (même nom que le frontend). PAS fusionnée dans `staging`.
-- Reste, dans l'ordre : 1) appliquer `migrations/2026_11_30_produits_publics_communaute.sql` sur staging (l'application a été refusée par le contrôle automatique des permissions le 30/11, il faut l'accord de Bourama) ; 2) fusionner la branche dans `staging` ; 3) essayer en vrai sur la version de test ; 4) avant `main`, appliquer la migration sur la production.
+- Branche : `travail-communaute` (même nom que le frontend), fusionnée dans `staging` le 30/11 avec l'accord de Bourama.
+- `migrations/2026_11_30_produits_publics_communaute.sql` appliquée sur la base de STAGING (30/11), compteurs vérifiés dessus dans une transaction annulée.
+- Reste, dans l'ordre : 1) essayer en vrai sur la version de test ; 2) avant `main`, appliquer la migration sur la production (pas encore autorisé).
 - Choix à faire confirmer : un compte suffit pour commenter un produit et le nom du créateur est toujours affiché (suite de « tous les profils sont publics ») ; le réglage « profil public » n'est pas touché.
 - Vérifié : tests des produits (34 + 23), `test_i18n.py`, démarrage du serveur, même résultat avant et après sur les autres fichiers de test, migration jouée deux fois et scénarios (dont suppression de compte) sur une base temporaire locale.
