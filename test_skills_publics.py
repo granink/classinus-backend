@@ -303,6 +303,36 @@ class TestRoutesHttp(BaseTest):
         self.assertEqual(self.client.post(f"/api/skills-publics/{PRIVE}/publier").json()["visibilite"], "public")
         self.assertEqual(self.client.post(f"/api/skills-publics/{PRIVE}/retirer").json()["visibilite"], "retire")
 
+    def test_la_liste_donne_le_nombre_de_fichiers(self):
+        self.db.tables["skills"][0]["skill_files"] = [{"count": 3}]
+        ligne = self.client.get("/api/skills-publics").json()[0]
+        self.assertEqual(ligne["nb_fichiers"], 3)
+        self.assertNotIn("skill_files", ligne)
+        self.assertEqual(self.client.get(f"/api/skills-publics/{SOURCE}").json()["nb_fichiers"], 1)
+
+    def test_un_visiteur_lit_chaque_fichier_d_un_skill_public(self):
+        self.connecte["id"] = None
+        cle = f"{AUTEUR}/{SOURCE}/v1/modeles/fiche.md"
+        self.bucket.objets[cle] = "Modèle de fiche".encode("utf-8")
+        self.db.tables["skill_files"].append({"skill_id": SOURCE, "chemin": "modeles/fiche.md", "cle_stockage": cle, "taille_octets": 15})
+        r = self.client.get(f"/api/skills-publics/{SOURCE}/fichier", params={"chemin": "modeles/fiche.md"})
+        self.assertEqual((r.status_code, r.json()), (200, {"chemin": "modeles/fiche.md", "contenu": "Modèle de fiche", "binaire": False}))
+        self.assertEqual(self.client.get(f"/api/skills-publics/{SOURCE}/fichier").json()["chemin"], "SKILL.md")
+
+    def test_un_fichier_non_texte_est_signale_sans_contenu(self):
+        cle = f"{AUTEUR}/{SOURCE}/v1/image.png"
+        self.bucket.objets[cle] = b"\x89PNG\xff\xfe"
+        self.db.tables["skill_files"].append({"skill_id": SOURCE, "chemin": "image.png", "cle_stockage": cle, "taille_octets": 6})
+        r = self.client.get(f"/api/skills-publics/{SOURCE}/fichier", params={"chemin": "image.png"})
+        self.assertEqual(r.json(), {"chemin": "image.png", "contenu": None, "binaire": True})
+
+    def test_les_fichiers_d_un_skill_prive_restent_invisibles(self):
+        self.connecte["id"] = None
+        r = self.client.get(f"/api/skills-publics/{PRIVE}/fichier", params={"chemin": "SKILL.md"})
+        self.assertEqual((r.status_code, r.json()["detail"]["code"]), (404, "SKILL_PUBLIC_INTROUVABLE"))
+        for chemin, statut in (("absent.md", 404), ("../secret", 422)):
+            self.assertEqual(self.client.get(f"/api/skills-publics/{SOURCE}/fichier", params={"chemin": chemin}).status_code, statut)
+
     def test_la_route_des_mises_a_jour_n_est_pas_prise_pour_un_identifiant(self):
         r = self.client.get("/api/skills-publics/mises-a-jour")
         self.assertEqual((r.status_code, r.json()), (200, []))

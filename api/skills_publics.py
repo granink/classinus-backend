@@ -23,6 +23,7 @@ class SkillPublicResume(BaseModel):
     etoiles_count: int = 0
     version_publique: int = 1
     publie_le: str | None = None
+    nb_fichiers: int = 0
     est_a_moi: bool = False
     mon_etoile: bool = False
 
@@ -36,6 +37,12 @@ class FichierPublic(BaseModel):
 class SkillPublicDetail(SkillPublicResume):
     skill_md: str = ""
     fichiers: list[FichierPublic] = []
+
+
+class ContenuFichierPublic(BaseModel):
+    chemin: str
+    contenu: str | None = None
+    binaire: bool = False
 
 
 class StatutPublication(BaseModel):
@@ -99,6 +106,14 @@ def obtenir_skill_public(identifiant: str, utilisateur=Depends(utilisateur_optio
     mon_id = utilisateur.id if utilisateur else None
     mes_etoiles = etoiles_utilisateur("skill", [detail["id"]], mon_id)
     return {**_resume(detail, mon_id, mes_etoiles), "skill_md": lecture.get("contenu") or "", "fichiers": detail["fichiers"]}
+
+
+@router.get("/{identifiant}/fichier", response_model=ContenuFichierPublic)
+def lire_fichier_public(identifiant: str, chemin: str = ""):
+    """Contenu d'un seul fichier d'un skill public (SKILL.md si chemin est vide), pour la page
+    d'aperçu. Publique comme le détail : un skill privé ou retiré répond 404."""
+    lecture = skills_publics.lire_fichier(identifiant, chemin)
+    return {"chemin": lecture["chemin"], "contenu": lecture["contenu"], "binaire": lecture["binaire"]}
 
 
 @router.post("/{skill_id}/publier", response_model=StatutPublication)
