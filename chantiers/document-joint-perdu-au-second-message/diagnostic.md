@@ -1,46 +1,22 @@
-# Chantier : document joint perdu au second message
+# Diagnostic : document joint perdu au second message
 
-Nom du dossier : `chantiers/document-joint-perdu-au-second-message`
-(présent dans classinus-frontend et classinus-backend, même contenu)
+Dossier présent dans classinus-frontend et classinus-backend, même contenu.
 
-## Problème signalé (Boumi, 30/11/2026)
-Dans le chat Classinus, on joint un document, le modèle le traite au premier message,
-puis au deuxième message il répond qu'il n'a pas le document.
+## Problème signalé (Bourama, 30/11/2026)
+Un document est joint dans le chat, le modèle le traite au premier message, puis au second il répond qu'il ne l'a pas.
 
-## État
-- Diagnostic : fait, sur le code réel de main.
-- Correctif : PAS encore appliqué. Décision de Boumi : le faire sur main.
-- À vérifier avant ou après le correctif : alleger_historique_ancien (backend) n'a pas encore été lu.
+## Comment cela fonctionne
+Depuis le 27/10/2026, un document n'est plus lu à l'envoi. Le message porte un petit bloc (nom, « Contenu non lu », lien réel). Le serveur branche `lire_document_conversation` s'il trouve ce bloc dans le message courant ou dans l'historique envoyé par le frontend.
 
-## Contexte
-Depuis le 27/10/2026 (demande de Boumi), un document joint n'est plus lu à l'envoi.
-Le message part avec un petit bloc :
-`[Document joint : nom]` / `Contenu non lu (infos)` / `[Lien réel du fichier : url]`
-Le modèle décide ensuite de le lire avec l'outil `lire_document_conversation`, qui demande ce lien réel.
-Le backend ne branche cet outil que s'il retrouve le bloc dans le message courant ou dans l'historique
-(`document_joint_present`, core/lecture_document_conversation.py, appelé dans core/main.py).
+## État réel du code au 30/11/2026
+- Le défaut décrit au second message a existé jusqu'au 29/10. Le commit `0b056604` le corrige : `contenuEnvoye` garde le texte envoyé et sert à refaire l'historique (envoi, régénération, modification, canal en direct, rechargement).
+- Une première version de ce diagnostic affirmait que le correctif manquait. C'était faux.
+- Deux chemins renvoyaient encore une question sans ses blocs, corrigés le 30/11 dans `components/chat/ChatIA.tsx` : `editerMessage`, et « Réessayer » sur une question sans réponse (`envoyerMessage` avec le paramètre `questionRenvoyee`).
 
-## Cause trouvée
-Dans components/chat/ChatIA.tsx, le message utilisateur affiché est créé avec `content: texte`, sans le bloc.
-Le bloc n'est ajouté qu'à la copie envoyée au serveur (`texteEnrichi`) et n'est jamais remis dans le message en mémoire.
-Au tour suivant, `historiquePourApi` reprend `m.content`, donc sans bloc. Le serveur n'utilise que l'historique
-envoyé par le frontend. Résultat : plus de lien, plus de marque « document joint », outil non branché,
-le modèle dit ne pas avoir le document.
-Le serveur enregistre bien la version avec le bloc en base : après rechargement de la page, l'historique vient
-de la base et contient le bloc. Ce point n'a pas été testé en réel.
-Le même défaut existe sur « Réessayer » (ChatIA.tsx, utilise `messageUtilisateur.content`).
+## Données consultées
+Sur la base de production, une conversation de Bourama du 20/11 avec deux documents : le modèle les retrouvait encore plusieurs messages plus tard. Aucune conversation récente reproduisant le défaut n'a été retrouvée.
 
-## Correctif prévu (petit)
-Après la préparation des fichiers, mettre le contenu enrichi (avec le bloc) dans le message utilisateur en mémoire,
-pour que l'historique du tour suivant soit identique à ce qui est en base.
-On ne renvoie jamais le texte du document, seulement le bloc de 3 à 4 lignes.
-L'affichage ne doit pas changer (la bulle masque déjà ces blocs au rechargement, BulleMessage.tsx, extraireUneBloc).
-
-## Filet possible côté backend (à décider)
-Retrouver les documents joints de la conversation depuis la base, brancher l'outil et réinjecter nom et lien,
-sans dépendre de l'historique envoyé par le frontend.
-
-## Fichiers concernés
-- classinus-frontend : components/chat/ChatIA.tsx, lib/preparerPiecesJointes.ts, components/chat/BulleMessage.tsx
-- classinus-backend : core/main.py, core/lecture_document_conversation.py, core/historique_conversation.py,
-  core/historique_outils.py, core/outils_lecture_document.py, api/chat.py, core/persistance_echanges.py
+## Non vérifié
+- La version réellement en ligne sur Vercel (accès à l'équipe refusé à cette session).
+- Les applications installées (Android, PC).
+- `alleger_historique_ancien` a été lu : il peut remplacer un très vieux message par un résumé sans le lien, seulement dans les longues conversations et jamais parmi les 4 derniers messages. Ce n'est donc pas le cas du second message, mais un document ancien d'une longue conversation peut perdre son lien (à décider).

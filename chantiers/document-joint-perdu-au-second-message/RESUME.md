@@ -1,37 +1,32 @@
 # Document joint perdu au second message
 
-- **Statut** : en cours (diagnostic fait, correctif décidé sur main, pas encore appliqué)
+- **Statut** : en cours (correctif sur main, à tester en réel par Bourama)
 - **Dernière mise à jour** : 2026-11-30
-- **Dépôts concernés** : classinus-frontend (correctif), classinus-backend (lecture et filet possible)
+- **Dépôts concernés** : classinus-frontend (correctif), classinus-backend (aucun changement de code)
 - **Branche(s)** : main (décision de Bourama)
 
 ## Le but, en langage clair
-Quand Bourama joint un document dans le chat Classinus, le modèle le traite au premier message, puis au deuxième message répond qu'il n'a pas le document. Le but est que le modèle puisse toujours retrouver le document joint tout au long de la conversation.
+Quand Bourama joint un document dans le chat Classinus, le modèle doit pouvoir le retrouver tout au long de la conversation.
 
 ## Ce qui est déjà fait
-Vérifié dans le code de main le 30/11/2026 :
-- Depuis le 27/10/2026, un document n'est plus lu à l'envoi. Le message contient un petit bloc : nom, infos, « Contenu non lu » et lien réel. Le modèle lit ensuite le document avec l'outil `lire_document_conversation`, qui a besoin de ce lien.
-- Le backend ne branche cet outil que s'il retrouve ce bloc dans le message courant ou dans l'historique (`document_joint_present`).
-- Dans `ChatIA.tsx`, le message de l'utilisateur gardé en mémoire n'a pas le bloc (`content: texte`). Le bloc n'est ajouté qu'à la copie envoyée au serveur (`texteEnrichi`). Au tour suivant, l'historique part sans le bloc, donc sans lien, et l'outil n'est plus branché.
-- Le serveur enregistre bien la version avec le bloc en base. Après rechargement de la page, l'historique en contient donc le bloc (non testé en réel).
-- Le même défaut existe sur « Réessayer » (`ChatIA.tsx`, `messageUtilisateur.content`).
-
-Détail et fichiers concernés : voir `diagnostic.md`.
+- Le cas principal (document perdu au message suivant) était déjà corrigé depuis le 29/10/2026 (commit `0b056604`), toujours présent sur main et staging le 30/11. Le premier diagnostic de ce chantier ne l'avait pas vu : il ne tenait pas compte du champ `contenuEnvoye`.
+- Corrigé le 30/11 sur main : le bouton « Modifier » d'une question renvoyait le texte sans ses pièces jointes ; le modèle perdait alors le document.
+- Corrigé le 30/11 sur main : « Réessayer » sur une question restée sans réponse affichée avait le même défaut.
+- Vérifié : contrôle des types, contrôles avant construction, tests « historique des branches » et « reprise du flux ». Pas encore testé à l'écran.
 
 ## Ce qui reste à faire
-1. Appliquer le correctif frontend : après la préparation des fichiers, mettre le contenu enrichi (avec le bloc) dans le message en mémoire. On ne renvoie jamais le texte du document, seulement le bloc de 3 à 4 lignes.
-2. Vérifier que l'affichage de la bulle ne change pas (`BulleMessage.tsx`, `extraireUneBloc`).
-3. Lire `alleger_historique_ancien` (backend) pour voir si de vieux messages perdent aussi le bloc.
-4. Décider du filet côté backend (retrouver les documents joints depuis la base, brancher l'outil et réinjecter nom et lien).
-5. Tester en réel : joindre un document, poser deux questions, vérifier que le modèle le relit au second message.
+1. Test réel par Bourama : joindre un document, poser deux questions ; puis modifier la question qui porte le document.
+2. Si le problème revient au simple second message, noter l'heure, l'appareil (site, application Android, PC) et le modèle choisi, pour retrouver la conversation.
 
 ## Décisions prises par Bourama
 - Le correctif se fait sur main.
 - Il refuse que le texte du document soit renvoyé à chaque message (le bloc léger suffit).
 
 ## Points ouverts
-- Faut-il aussi le filet côté backend, ou le correctif frontend suffit ?
-- Le bug se produit-il aussi sur staging ? À confirmer.
+- La cause du cas observé par Bourama n'est pas prouvée : aucune conversation récente avec ce défaut n'a été retrouvée dans les bases (recherche sur son compte).
+- Une application installée construite avant le 29/10 garderait l'ancien défaut (à confirmer).
+- Une image jointe à une question modifiée repart avec son lien, mais n'est pas analysée une nouvelle fois.
+- Filet côté serveur : non fait, à décider seulement si le problème revient.
 
 ## Pour l'IA qui reprend ce chantier
-Relire `components/chat/ChatIA.tsx` (création de `messageUtilisateur`, `texteEnrichi`, `historiquePourApi`) et `core/lecture_document_conversation.py` sur l'état réel de main avant d'agir, car le code a pu changer. Confirmer avec Bourama avant de modifier.
+Détails dans `diagnostic.md`. Ne pas réappliquer le correctif du 29/10, il est déjà là (`contenuEnvoye` dans `components/chat/ChatIA.tsx`).
