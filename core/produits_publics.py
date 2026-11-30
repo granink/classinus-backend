@@ -479,6 +479,15 @@ def _chemins_images(ligne: dict) -> set[str]:
     return chemins
 
 
+def chemins_rattaches(auteur_id: str) -> set[str]:
+    """Tous les chemins d'images (logos compris) qui appartiennent à un produit de ce compte, retiré ou non."""
+    res = supabase.table("produits_publics").select("images,logo_chemin").eq("auteur_id", auteur_id).execute()
+    chemins: set[str] = set()
+    for ligne in res.data or []:
+        chemins |= _chemins_images(ligne)
+    return chemins
+
+
 def supprimer_fichiers(chemins) -> None:
     """Efface des images dans R2. Une image qui ne part pas est loguée, jamais bloquante."""
     stockage = stockage_r2.from_(cfg.BUCKET_IMAGES)

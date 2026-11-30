@@ -10,6 +10,7 @@ On vérifie les promesses faites aux gens :
 import logging
 import os
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 os.environ.setdefault("SUPABASE_URL", "https://exemple.supabase.co")
@@ -402,6 +403,76 @@ class TestAdresseRetireeParAdmin(unittest.TestCase):
     def test_adresse_jamais_retiree_acceptee(self):
         with mock.patch.object(P.supabase, "table", return_value=self._requete([])):
             P._verifier_adresse_non_retiree(MOI, "https://n.com")
+
+
+class TestImagesOrphelines(unittest.TestCase):
+    """Les images qu'aucun produit n'utilise sont effacées après le délai de grâce, jamais avant."""
+
+    def setUp(self):
+        images._dernier_nettoyage.clear()
+        self.maintenant = datetime.now(timezone.utc)
+        self.dossier = P.dossier_images(MOI)
+
+    def tearDown(self):
+        images._dernier_nettoyage.clear()
+
+    def _lancer(self, presentes, rattachees):
+        stockage = mock.MagicMock()
+        stockage.lister_avec_dates.return_value = presentes
+        with mock.patch.object(images, "chemins_rattaches", return_value=rattachees), \
+                mock.patch.object(images.stockage_r2, "from_", return_value=stockage), \
+                mock.patch.object(images, "supprimer_fichiers") as effacer:
+            nombre = images.nettoyer_images_orphelines(MOI)
+        return nombre, effacer
+
+    def test_orpheline_ancienne_effacee(self):
+        ancienne = self.maintenant - timedelta(hours=cfg_delai() + 1)
+        nombre, effacer = self._lancer([(self.dossier + "a.jpg", ancienne)], set())
+        self.assertEqual(nombre, 1)
+        effacer.assert_called_once_with([self.dossier + "a.jpg"])
+
+    def test_image_recente_gardee(self):
+        recente = self.maintenant - timedelta(hours=1)
+        nombre, effacer = self._lancer([(self.dossier + "a.jpg", recente)], set())
+        self.assertEqual(nombre, 0)
+        effacer.assert_called_once_with([])
+
+    def test_image_rattachee_a_un_produit_gardee_meme_ancienne(self):
+        ancienne = self.maintenant - timedelta(days=30)
+        chemin = self.dossier + "logo.png"
+        nombre, effacer = self._lancer([(chemin, ancienne)], {chemin})
+        self.assertEqual(nombre, 0)
+        effacer.assert_called_once_with([])
+
+    def test_seules_les_orphelines_partent(self):
+        ancienne = self.maintenant - timedelta(days=3)
+        gardee, perdue = self.dossier + "gardee.jpg", self.dossier + "perdue.jpg"
+        nombre, effacer = self._lancer([(gardee, ancienne), (perdue, ancienne)], {gardee})
+        self.assertEqual(nombre, 1)
+        effacer.assert_called_once_with([perdue])
+
+    def test_panne_du_stockage_ne_bloque_rien(self):
+        with mock.patch.object(images, "chemins_rattaches", side_effect=RuntimeError("base indisponible")):
+            self.assertEqual(images.nettoyer_images_orphelines(MOI), 0)
+
+    def test_pas_de_relance_avant_l_intervalle(self):
+        ancienne = self.maintenant - timedelta(days=3)
+        self._lancer([(self.dossier + "a.jpg", ancienne)], set())
+        nombre, effacer = self._lancer([(self.dossier + "b.jpg", ancienne)], set())
+        self.assertEqual(nombre, 0)
+        effacer.assert_not_called()
+
+    def test_un_compte_ne_touche_pas_au_dossier_d_un_autre(self):
+        stockage = mock.MagicMock()
+        stockage.lister_avec_dates.return_value = []
+        with mock.patch.object(images, "chemins_rattaches", return_value=set()), \
+                mock.patch.object(images.stockage_r2, "from_", return_value=stockage):
+            images.nettoyer_images_orphelines(MOI)
+        stockage.lister_avec_dates.assert_called_once_with(P.dossier_images(MOI))
+
+
+def cfg_delai() -> int:
+    return images.cfg.IMAGES_ORPHELINES_DELAI_HEURES
 
 
 if __name__ == "__main__":

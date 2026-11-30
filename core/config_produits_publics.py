@@ -44,6 +44,12 @@ IMAGE_LARGEUR_MAX = _entier_env("PRODUITS_PUBLICS_IMAGE_LARGEUR_MAX", 1800)
 LOGO_COTE_MAX = _entier_env("PRODUITS_PUBLICS_LOGO_COTE_MAX", 512)
 TYPES_IMAGE_ACCEPTES = ("image/png", "image/jpeg", "image/webp")
 
+# Images jamais rattachées à un produit (envoyées ou capturées puis abandonnées, formulaire fermé sans publier).
+# Elles sont effacées quand elles ont plus que ce délai : un formulaire resté ouvert ne perd rien. Le nettoyage
+# d'un compte ne se relance pas avant l'intervalle indiqué.
+IMAGES_ORPHELINES_DELAI_HEURES = _entier_env("PRODUITS_PUBLICS_IMAGES_ORPHELINES_DELAI_H", 24)
+IMAGES_ORPHELINES_INTERVALLE_S = _entier_env("PRODUITS_PUBLICS_IMAGES_ORPHELINES_INTERVALLE_S", 3600)
+
 # Capture automatique du site : bureau puis téléphone.
 CAPTURES_PAR_HEURE_ET_COMPTE = _entier_env("PRODUITS_PUBLICS_CAPTURES_PAR_HEURE", 12)
 CAPTURES_SIMULTANEES_MAX = _entier_env("PRODUITS_PUBLICS_CAPTURES_SIMULTANEES", 2)
