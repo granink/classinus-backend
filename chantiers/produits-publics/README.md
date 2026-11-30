@@ -27,3 +27,6 @@ Full detail, decisions and remaining work: `chantiers/produits-publics/etat.md` 
 - Test end to end on staging: publish, upload, capture, report, remove, delete the account (folder in R2 must disappear).
 - Possible later: clicks on "Visit", stars, categories (not requested).
 - Frontend remaining work: see the frontend `etat.md` (pages, form, English texts, sitemap, Discover pages, docs).
+
+## 29/11/2026, étoiles
+Type `produit` ajouté aux étoiles du catalogue public (`core/etoiles_catalogue_public.py`), champs `etoiles_count` et `mon_etoile` dans `ProduitPublic`, migration `2026_11_29_produits_publics_etoiles.sql` appliquée sur la production et sur staging. Une étoile par personne, pas de note. Détail côté écran : `chantiers/produits-publics/etat.md` du dépôt frontend.

@@ -28,6 +28,7 @@ TABLES_PAR_TYPE = {
     "skill": "comportements_publics",
     "clovis": "classinus_infos",
     "programme": "programmes_catalogue_public",  # 22/09/2026, catalogue public du Programme
+    "produit": "produits_publics",  # 29/11/2026, pages produit publiques
 }
 
 

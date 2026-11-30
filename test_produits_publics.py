@@ -112,6 +112,41 @@ class TestPresentation(unittest.TestCase):
         self.assertTrue(sortie["est_a_moi"])
 
 
+class TestEtoiles(unittest.TestCase):
+    """29/11/2026 : étoiles sur les produits (une par personne, seul le total compte)."""
+
+    def ligne(self, **plus):
+        base = {"id": PRODUIT, "auteur_id": MOI, "nom": "N", "accroche": "Accroche", "type_produit": "appli", "url": "https://n.com",
+                "logo_chemin": None, "images": [], "etiquettes": [], "pays": []}
+        base.update(plus)
+        return base
+
+    def test_total_et_mon_etoile(self):
+        with mock.patch.object(P, "url_image", return_value=None):
+            sortie = P.presenter(self.ligne(etoiles_count=3), {}, MOI, {PRODUIT})
+        self.assertEqual(sortie["etoiles_count"], 3)
+        self.assertTrue(sortie["mon_etoile"])
+
+    def test_sans_etoile_par_defaut(self):
+        with mock.patch.object(P, "url_image", return_value=None):
+            sortie = P.presenter(self.ligne(), {}, None)
+        self.assertEqual(sortie["etoiles_count"], 0)
+        self.assertFalse(sortie["mon_etoile"])
+
+    def test_visiteur_sans_compte_n_interroge_pas_la_base(self):
+        with mock.patch.object(P, "etoiles_utilisateur") as lecture:
+            self.assertEqual(P._mes_etoiles([PRODUIT], None), set())
+        lecture.assert_not_called()
+
+    def test_echec_de_lecture_ne_bloque_pas(self):
+        with mock.patch.object(P, "etoiles_utilisateur", side_effect=RuntimeError("base")):
+            self.assertEqual(P._mes_etoiles([PRODUIT], MOI), set())
+
+    def test_type_produit_connu_du_basculement(self):
+        from core.etoiles_catalogue_public import TABLES_PAR_TYPE
+        self.assertEqual(TABLES_PAR_TYPE["produit"], "produits_publics")
+
+
 class TestPaysEtFiltres(unittest.TestCase):
     """29/11/2026 : pays du produit, filtres par plusieurs étiquettes et par pays, listes proposées à l'écran."""
 

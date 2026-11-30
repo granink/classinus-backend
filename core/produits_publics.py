@@ -20,6 +20,7 @@ from api.auth import supabase
 from core import config_produits_publics as cfg
 from core import stockage_r2
 from core.erreurs import erreur_api
+from core.etoiles_catalogue_public import etoiles_utilisateur
 
 COLONNES_LISTE = (
     "id,auteur_id,nom,accroche,type_produit,url,logo_chemin,images,etiquettes,pays,publie_le,updated_at"
@@ -225,7 +226,18 @@ def _noms_createurs(ids: list[str]) -> dict[str, str]:
     }
 
 
-def presenter(ligne: dict, noms: dict[str, str], mon_id: str | None) -> dict:
+def _mes_etoiles(ids: list[str], mon_id: str | None) -> set[str]:
+    """Parmi ces produits, ceux que ce compte a étoilés. Un échec ne bloque jamais l'affichage : étoile non cochée."""
+    if not mon_id or not ids:
+        return set()
+    try:
+        return etoiles_utilisateur("produit", ids, mon_id)
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (étoiles du compte sur les produits) : {e}")
+        return set()
+
+
+def presenter(ligne: dict, noms: dict[str, str], mon_id: str | None, etoilees: set[str] | frozenset = frozenset()) -> dict:
     """Ligne de base vers la forme renvoyée à l'écran : adresses d'images calculées, auteur nommé ou non."""
     images = [
         {"chemin": i["chemin"], "alt": i.get("alt") or "", "url": url_image(i["chemin"])}
@@ -249,6 +261,8 @@ def presenter(ligne: dict, noms: dict[str, str], mon_id: str | None) -> dict:
         "modifie_le": ligne.get("updated_at"),
         "ouvertures": ligne.get("ouvertures_count") or 0,
         "visites_site": ligne.get("visites_site_count") or 0,
+        "etoiles_count": ligne.get("etoiles_count") or 0,
+        "mon_etoile": ligne["id"] in etoilees,
         "est_a_moi": mon_id is not None and ligne["auteur_id"] == mon_id,
     }
 
@@ -291,7 +305,8 @@ def lister(
         raise erreur_api(500, "IMPOSSIBLE_DE_CHARGER_PRODUITS")
     lignes = res.data or []
     noms = _noms_createurs([l["auteur_id"] for l in lignes])
-    return [presenter(l, noms, mon_id) for l in lignes]
+    etoilees = _mes_etoiles([l["id"] for l in lignes], mon_id)
+    return [presenter(l, noms, mon_id, etoilees) for l in lignes]
 
 
 _cache_filtres: dict = {"quand": 0.0, "valeur": None}
@@ -365,7 +380,7 @@ def obtenir(produit_id: str, mon_id: str | None = None) -> dict:
     ligne = _ligne_publiee(produit_id)
     if not ligne:
         raise erreur_api(404, "PRODUIT_INTROUVABLE")
-    return presenter(ligne, _noms_createurs([ligne["auteur_id"]]), mon_id)
+    return presenter(ligne, _noms_createurs([ligne["auteur_id"]]), mon_id, _mes_etoiles([ligne["id"]], mon_id))
 
 
 def lister_mes_produits(auteur_id: str) -> list[dict]:
