@@ -227,6 +227,9 @@ class FauxSupabase:
             lignes = [{"cle": "bientot", "langue": "fr", "texte": "Bientôt"}]
         else:
             lignes = []
+        if not self.presente:
+            # select("*") : la colonne que la migration n'a pas creee manque simplement dans la ligne.
+            lignes = [{k: v for k, v in ligne.items() if k != "baseten_seul"} for ligne in lignes]
         self._donnees = lignes
         return self
 

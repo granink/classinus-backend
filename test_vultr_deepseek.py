@@ -301,7 +301,9 @@ class LectureSupabase(unittest.TestCase):
         def execute(self):
             if any(c in self.colonnes for c in self.colonnes_absentes):
                 raise RuntimeError("column does not exist")
-            return NS(data=self.lignes)
+            # select("*") : une colonne que la migration n'a pas creee manque simplement dans la ligne.
+            lignes = [{k: v for k, v in ligne.items() if k not in self.colonnes_absentes} for ligne in self.lignes]
+            return NS(data=lignes)
 
     class FauxSupabase:
         def __init__(self, tables, colonnes_absentes):

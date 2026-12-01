@@ -32,6 +32,7 @@ fait ici. A previlegier pour la v2 si Bourama le confirme.
 import os
 import time
 import logging
+import threading
 from datetime import datetime, timezone
 
 logging.basicConfig(level=logging.INFO)
@@ -405,6 +406,9 @@ LIBELLE_BIENTOT_DE_REPLI = {"fr": "Disponible avec un abonnement", "en": "Availa
 DUREE_CACHE_CONFIG_MODELES_SECONDES = 60
 
 _cache_config_modeles = {"valeur": None, "expire_a": 0}
+# Verrou du rafraichissement (01/12/2026) : quand le cache expire, un seul appel relit Supabase, les
+# autres attendent son resultat au lieu de refaire la meme serie de lectures chacun de leur cote.
+_verrou_config_modeles = threading.Lock()
 _supabase_config_modeles = None
 
 
@@ -550,6 +554,17 @@ def ids_des_modeles():
     }
 
 
+def _groupe_en_entier(valeur):
+    """Groupe d'un modele en entier, ou None s'il est absent ou illisible (migration pas encore appliquee)."""
+    if not valeur:
+        return None
+    try:
+        return int(valeur)
+    except (TypeError, ValueError):
+        logging.warning(f"Groupe de modele illisible dans modeles_llm, ignore : {valeur!r}")
+        return None
+
+
 def _lire_config_modeles_supabase():
     """
     Lit les trois tables de configuration. Renvoie None si Supabase n'est pas
@@ -559,93 +574,17 @@ def _lire_config_modeles_supabase():
     if not (get_secret("SUPABASE_URL") and get_secret("SUPABASE_SECRET")):
         return None
     client = _client_supabase_config_modeles()
-    lignes_fournisseurs = (
-        client.table("fournisseurs_llm")
-        .select("distributeur, ordre, bientot, cle_api_requise, variable_cle_api, nom_affiche")
-        .order("ordre")
-        .execute()
-        .data
-        or []
-    )
-    lignes_modeles = (
-        client.table("modeles_llm")
-        .select("distributeur, palier, niveau, modele_id, label, actif")
-        .execute()
-        .data
-        or []
-    )
+    # Une seule lecture par table (01/12/2026). Avant, la configuration se lisait en 13 requetes l'une
+    # apres l'autre (environ 200 ms chacune, soit presque 3 secondes a chaque rafraichissement du
+    # cache), parce que chaque colonne ajoutee par une migration avait sa propre lecture. Avec select("*"),
+    # une colonne que la migration n'a pas encore creee manque simplement dans la ligne : on la lit avec
+    # .get(), donc rien ne casse (interrupteurs eteints, route directe), comme avant.
+    lignes_fournisseurs = client.table("fournisseurs_llm").select("*").order("ordre").execute().data or []
+    lignes_modeles = client.table("modeles_llm").select("*").execute().data or []
     lignes_textes = client.table("textes_modeles_llm").select("cle, langue, texte").execute().data or []
     if not lignes_fournisseurs or not lignes_modeles:
         logging.warning("Tables fournisseurs_llm ou modeles_llm vides : valeurs de repli du code utilisees.")
         return None
-
-    # Interrupteur Baseten + slugs (29/10/2026) : lus a part pour rester
-    # compatibles si la migration n'est pas encore appliquee (colonnes
-    # absentes -> interrupteur OFF, direct comme avant).
-    baseten_actif_par_distributeur = {}
-    slug_baseten_par_modele = {}
-    try:
-        for ligne in client.table("fournisseurs_llm").select("distributeur, baseten_actif").execute().data or []:
-            baseten_actif_par_distributeur[ligne["distributeur"]] = bool(ligne.get("baseten_actif"))
-        for ligne in client.table("modeles_llm").select("distributeur, palier, modele_id_baseten").execute().data or []:
-            if ligne.get("modele_id_baseten"):
-                slug_baseten_par_modele[(ligne["distributeur"], ligne["palier"])] = ligne["modele_id_baseten"]
-    except Exception as e:
-        logging.warning(f"Colonnes Baseten absentes ou illisibles (migration a appliquer) : {e}")
-
-    # Modeles servis UNIQUEMENT par Baseten (30/10/2026, Muse Spark Open) : colonne lue a part,
-    # pour qu'une migration pas encore appliquee ne casse pas les slugs DeepSeek ci-dessus.
-    baseten_seul_par_modele = set()
-    try:
-        for ligne in client.table("modeles_llm").select("distributeur, palier, baseten_seul").execute().data or []:
-            if ligne.get("baseten_seul"):
-                baseten_seul_par_modele.add((ligne["distributeur"], ligne["palier"]))
-    except Exception as e:
-        logging.warning(f"Colonne baseten_seul absente ou illisible (migration a appliquer) : {e}")
-
-    # Interrupteur Vultr + identifiants (04/11/2026) : lus a part, comme ceux de Baseten, pour
-    # qu'une migration pas encore appliquee ne casse rien (colonnes absentes : interrupteur OFF).
-    vultr_actif_par_distributeur = {}
-    identifiant_vultr_par_modele = {}
-    try:
-        for ligne in client.table("fournisseurs_llm").select("distributeur, vultr_actif").execute().data or []:
-            vultr_actif_par_distributeur[ligne["distributeur"]] = bool(ligne.get("vultr_actif"))
-        for ligne in client.table("modeles_llm").select("distributeur, palier, modele_id_vultr").execute().data or []:
-            if ligne.get("modele_id_vultr"):
-                identifiant_vultr_par_modele[(ligne["distributeur"], ligne["palier"])] = ligne["modele_id_vultr"]
-    except Exception as e:
-        logging.warning(f"Colonnes Vultr absentes ou illisibles (migration a appliquer) : {e}")
-
-    # Modeles servis UNIQUEMENT par Vultr (04/11/2026) : colonne lue a part, comme baseten_seul.
-    vultr_seul_par_modele = set()
-    try:
-        for ligne in client.table("modeles_llm").select("distributeur, palier, vultr_seul").execute().data or []:
-            if ligne.get("vultr_seul"):
-                vultr_seul_par_modele.add((ligne["distributeur"], ligne["palier"]))
-    except Exception as e:
-        logging.warning(f"Colonne vultr_seul absente ou illisible (migration a appliquer) : {e}")
-
-    # Modeles Bientot un par un (04/11/2026, demande de Bourama) : DeepSeek Pro et Muse Spark Open
-    # restent Bientot meme si leur fournisseur est ouvert. Colonne lue a part, comme les autres :
-    # une migration pas encore appliquee ne casse rien (aucun modele Bientot un par un).
-    bientot_par_modele = set()
-    try:
-        for ligne in client.table("modeles_llm").select("distributeur, palier, bientot").execute().data or []:
-            if ligne.get("bientot"):
-                bientot_par_modele.add((ligne["distributeur"], ligne["palier"]))
-    except Exception as e:
-        logging.warning(f"Colonne bientot de modeles_llm absente ou illisible (migration a appliquer) : {e}")
-
-    # Groupe de chaque modele, de 1 a 5 (17/11/2026, demande de Bourama) : 1 = frontiere (badge Max),
-    # 2 a 4 = autres modeles a credit, 5 = tres bon marche (hors credit). Colonne lue a part, comme
-    # les autres : une migration pas encore appliquee ne casse rien (aucun groupe, aucun badge).
-    groupe_par_modele = {}
-    try:
-        for ligne in client.table("modeles_llm").select("distributeur, palier, groupe").execute().data or []:
-            if ligne.get("groupe"):
-                groupe_par_modele[(ligne["distributeur"], ligne["palier"])] = int(ligne["groupe"])
-    except Exception as e:
-        logging.warning(f"Colonne groupe de modeles_llm absente ou illisible (migration a appliquer) : {e}")
 
     fournisseurs = {}
     for ligne in lignes_fournisseurs:
@@ -654,8 +593,9 @@ def _lire_config_modeles_supabase():
             "cle_api_requise": bool(ligne.get("cle_api_requise", True)),
             "variable_cle_api": ligne.get("variable_cle_api"),
             "nom_affiche": ligne.get("nom_affiche"),
-            "baseten_actif": baseten_actif_par_distributeur.get(ligne["distributeur"], False),
-            "vultr_actif": vultr_actif_par_distributeur.get(ligne["distributeur"], False),
+            # Interrupteurs Baseten (29/10/2026) et Vultr (04/11/2026) : eteints si la colonne est absente.
+            "baseten_actif": bool(ligne.get("baseten_actif")),
+            "vultr_actif": bool(ligne.get("vultr_actif")),
         }
     modeles = {}
     niveaux = {}
@@ -666,19 +606,25 @@ def _lire_config_modeles_supabase():
             "id": ligne["modele_id"],
             "label": ligne["label"],
         }
-        slug_baseten = slug_baseten_par_modele.get((ligne["distributeur"], ligne["palier"]))
+        # Slug Baseten (29/10/2026) et identifiant Vultr (04/11/2026) : absents si la colonne manque.
+        slug_baseten = ligne.get("modele_id_baseten")
         if slug_baseten:
             entree_modele["baseten"] = slug_baseten
-        identifiant_vultr = identifiant_vultr_par_modele.get((ligne["distributeur"], ligne["palier"]))
+        identifiant_vultr = ligne.get("modele_id_vultr")
         if identifiant_vultr:
             entree_modele["vultr"] = identifiant_vultr
-        if (ligne["distributeur"], ligne["palier"]) in baseten_seul_par_modele and slug_baseten:
+        # Modeles servis UNIQUEMENT par Baseten (30/10/2026, Muse Spark Open) ou par Vultr (04/11/2026).
+        if ligne.get("baseten_seul") and slug_baseten:
             entree_modele["baseten_seul"] = True
-        if (ligne["distributeur"], ligne["palier"]) in vultr_seul_par_modele and identifiant_vultr:
+        if ligne.get("vultr_seul") and identifiant_vultr:
             entree_modele["vultr_seul"] = True
-        if (ligne["distributeur"], ligne["palier"]) in bientot_par_modele:
+        # Modeles Bientot un par un (04/11/2026, demande de Bourama) : DeepSeek Pro et Muse Spark Open
+        # restent Bientot meme si leur fournisseur est ouvert.
+        if ligne.get("bientot"):
             entree_modele["bientot"] = True
-        groupe = groupe_par_modele.get((ligne["distributeur"], ligne["palier"]))
+        # Groupe de chaque modele, de 1 a 5 (17/11/2026, demande de Bourama) : 1 = frontiere (badge Max),
+        # 2 a 4 = autres modeles a credit, 5 = tres bon marche (hors credit).
+        groupe = _groupe_en_entier(ligne.get("groupe"))
         if groupe:
             entree_modele["groupe"] = groupe
         modeles.setdefault(ligne["distributeur"], {})[ligne["palier"]] = entree_modele
@@ -706,14 +652,20 @@ def _config_modeles():
     maintenant = time.time()
     if _cache_config_modeles["valeur"] is not None and _cache_config_modeles["expire_a"] > maintenant:
         return _cache_config_modeles["valeur"]
-    try:
-        config = _lire_config_modeles_supabase() or _config_modeles_de_repli()
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (lecture configuration des modèles) : {e}")
-        config = _cache_config_modeles["valeur"] or _config_modeles_de_repli()
-    _cache_config_modeles["valeur"] = config
-    _cache_config_modeles["expire_a"] = maintenant + DUREE_CACHE_CONFIG_MODELES_SECONDES
-    return config
+    with _verrou_config_modeles:
+        # Un autre appel a pu rafraichir la configuration pendant qu'on attendait le verrou : on reprend
+        # alors son resultat, sans relire Supabase une seconde fois.
+        maintenant = time.time()
+        if _cache_config_modeles["valeur"] is not None and _cache_config_modeles["expire_a"] > maintenant:
+            return _cache_config_modeles["valeur"]
+        try:
+            config = _lire_config_modeles_supabase() or _config_modeles_de_repli()
+        except Exception as e:
+            logging.error(f"ERREUR SUPABASE (lecture configuration des modèles) : {e}")
+            config = _cache_config_modeles["valeur"] or _config_modeles_de_repli()
+        _cache_config_modeles["valeur"] = config
+        _cache_config_modeles["expire_a"] = time.time() + DUREE_CACHE_CONFIG_MODELES_SECONDES
+        return config
 
 
 def ordre_des_paliers():
