@@ -32,6 +32,14 @@ Les routes de connexion sont organisées dans `connexions/` et `api/connexions*`
 
 Les fournisseurs référencés dans le code et les migrations comprennent notamment Notion, GitHub, Higgsfield, Vercel, Railway et Supabase. Leur disponibilité dépend de la configuration OAuth et des migrations appliquées.
 
+## Découverte des outils pour un message du chat
+
+Avant qu’un message n’arrive au modèle, le backend construit le catalogue d’outils (`lister_outils_autorises_pour_agent` dans `core/mcp_tools.py`). Tous les serveurs actifs sont interrogés en même temps, et non l’un après l’autre : l’attente est celle du serveur le plus lent, et non plus la somme de tous. La lecture de la connexion de l’utilisateur à chaque service (une lecture en base chacune) fait partie de cette étape : avec douze services que l’utilisateur n’a pas connectés, elle coûtait environ 3 secondes avant le premier appel au modèle.
+
+Le catalogue garde l’ordre du registre. Un serveur en échec, ou que l’utilisateur n’a pas connecté, est ignoré sans toucher aux autres. Le nombre de serveurs interrogés en même temps se règle par `MCP_DECOUVERTE_PARALLELISME` (16 par défaut). C’est l’application de la règle permanente de `CLAUDE.md` : la réponse du chat n’attend jamais ce dont elle n’a pas besoin.
+
+Tests : `test_decouverte_outils_parallele.py`.
+
 ## Serveurs personnalisés : autoriser d’un coup les outils non sensibles
 
 Tous les outils d’un serveur ajouté par l’utilisateur (préfixe `custommcp_`) demandent une confirmation, car un outil externe quelconque n’a pas de convention fiable de lecture seule. Depuis le 17 novembre 2026, la personne peut autoriser, une seule fois par serveur, tous ses outils **non sensibles**, au lieu de cliquer sur « Toujours autoriser » outil par outil (un serveur peut en exposer des dizaines).

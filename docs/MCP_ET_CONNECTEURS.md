@@ -32,6 +32,14 @@ Connection routes are organized in `connexions/` and `api/connexions*`. The back
 
 Providers referenced by the code and migrations include Notion, GitHub, Higgsfield, Vercel, Railway, and Supabase. Availability depends on OAuth configuration and applied migrations.
 
+## Tool discovery for a chat message
+
+Before a message reaches the model, the backend builds the tool catalogue (`lister_outils_autorises_pour_agent` in `core/mcp_tools.py`). All active servers are queried at the same time, not one after the other, so the wait is that of the slowest server and no longer the sum of all of them. Reading the user's connection to each service (one database read each) is part of this step: with twelve services the user has not connected, it used to cost about 3 seconds before the first model call.
+
+The catalogue keeps the order of the registry. A server that fails or that the user has not connected is skipped without affecting the others. The number of servers queried at once is set by `MCP_DECOUVERTE_PARALLELISME` (16 by default). This follows the standing rule in `CLAUDE.md`: the chat answer never waits for anything it does not need.
+
+Tests: `test_decouverte_outils_parallele.py`.
+
 ## Custom servers: authorizing non-sensitive tools at once
 
 Every tool of a server added by the user (`custommcp_` prefix) asks for confirmation, because an arbitrary external tool has no reliable read-only convention. Since 17 November 2026 the user can authorize, once per server, all of its **non-sensitive** tools, instead of clicking "Always allow" on each one (a server can expose dozens).

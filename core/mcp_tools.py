@@ -33,6 +33,7 @@ import asyncio
 import logging
 import json
 import re
+import concurrent.futures
 
 # Anticorruption double import (01/11/2026) : voir core/canal_agent_applicatif.py
 try:
@@ -592,6 +593,59 @@ def _raison_execution_code_masque(conversation_id):
     return None
 
 
+# Nombre maximal de serveurs interrogés en même temps pour construire le catalogue d'un
+# message (01/12/2026). Réglable sans toucher au code par MCP_DECOUVERTE_PARALLELISME.
+try:
+    _DECOUVERTE_PARALLELISME = int(os.getenv("MCP_DECOUVERTE_PARALLELISME", "16"))
+    if _DECOUVERTE_PARALLELISME <= 0:
+        _DECOUVERTE_PARALLELISME = 16
+except (TypeError, ValueError):
+    _DECOUVERTE_PARALLELISME = 16
+
+
+def _decouvrir_serveur(serveur, get_secret, user_id, agent_id, conversation_id):
+    """
+    Partie réseau et base de données de la découverte d'UN serveur : adresse, en-têtes
+    (lecture de la connexion de l'utilisateur) et catalogue d'outils (cache 24 h).
+    Renvoie (url, headers, outils), ou None si le serveur est ignoré pour cet utilisateur.
+    Peut lever : l'appelant journalise l'erreur et passe au serveur suivant.
+    """
+    nom = serveur["nom"]
+    if serveur.get("necessite_utilisateur") and not user_id:
+        logging.info(f"MCP '{nom}' ignoré : nécessite un utilisateur connecté, aucun user_id fourni.")
+        return None
+
+    url = serveur["url_builder"](get_secret, user_id, agent_id, conversation_id)
+    headers = serveur["headers_builder"](get_secret, user_id, agent_id) if "headers_builder" in serveur else None
+
+    if serveur.get("necessite_utilisateur") and headers is None:
+        logging.info(f"MCP '{nom}' ignoré : utilisateur {user_id} pas connecté à cet outil.")
+        return None
+
+    outils = _lister_outils_serveur_avec_cache(nom, url, headers, reveil_url=_url_reveil(serveur, url))
+    return url, headers, outils
+
+
+def _decouvrir_serveurs_en_parallele(serveurs, get_secret, user_id, agent_id, conversation_id):
+    """
+    Lance _decouvrir_serveur pour tous les serveurs en même temps et renvoie une liste de
+    (serveur, découverte, erreur) dans l'ordre exact de `serveurs`. Une erreur d'un serveur
+    ne touche jamais les autres : elle est rendue à l'appelant, jamais levée ici.
+    """
+    if not serveurs:
+        return []
+
+    def _tache(serveur):
+        try:
+            return _decouvrir_serveur(serveur, get_secret, user_id, agent_id, conversation_id), None
+        except Exception as e:
+            return None, e
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(len(serveurs), _DECOUVERTE_PARALLELISME)) as pool:
+        resultats = list(pool.map(_tache, serveurs))
+    return [(serveur, decouverte, erreur) for serveur, (decouverte, erreur) in zip(serveurs, resultats)]
+
+
 def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, conversation_id=None, origine=None, contexte_video=False, client=None):
     """
     Se connecte a chaque serveur MCP du registre actif cote plateforme et
@@ -669,21 +723,21 @@ def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, 
         f"({len(serveurs_actifs)}/{len(SERVEURS_MCP)} du registre retenus)"
     )
 
-    for serveur in serveurs_actifs:
+    # 01/12/2026 (ordre de Bourama : la réponse n'attend jamais ce dont elle n'a pas besoin) :
+    # tous les serveurs sont interrogés en même temps. Avant, chacun l'était à la suite des
+    # autres, et la lecture de la connexion de chaque service (une requête Supabase chacun)
+    # s'additionnait : environ 3 s perdues quand l'utilisateur n'est connecté à aucun.
+    # L'ordre du catalogue reste exactement celui du registre.
+    decouvertes = _decouvrir_serveurs_en_parallele(serveurs_actifs, get_secret, user_id, agent_id, conversation_id)
+
+    for serveur, decouverte, erreur_decouverte in decouvertes:
         nom = serveur["nom"]
         try:
-            if serveur.get("necessite_utilisateur") and not user_id:
-                logging.info(f"MCP '{nom}' ignoré : nécessite un utilisateur connecté, aucun user_id fourni.")
+            if erreur_decouverte is not None:
+                raise erreur_decouverte
+            if decouverte is None:
                 continue
-
-            url = serveur["url_builder"](get_secret, user_id, agent_id, conversation_id)
-            headers = serveur["headers_builder"](get_secret, user_id, agent_id) if "headers_builder" in serveur else None
-
-            if serveur.get("necessite_utilisateur") and headers is None:
-                logging.info(f"MCP '{nom}' ignoré : utilisateur {user_id} pas connecté à cet outil.")
-                continue
-
-            outils = _lister_outils_serveur_avec_cache(nom, url, headers, reveil_url=_url_reveil(serveur, url))
+            url, headers, outils = decouverte
 
             outils_autorises = serveur.get("outils_autorises")
             if nom == "generation":
