@@ -31,7 +31,7 @@ Row level security is on with no policy: only the backend reads and writes.
 
 An unlock is **active** when `revoque_le` is empty and `expire_le` is empty or in the future. Unlocks add up: granting one that is already active creates no duplicate.
 
-**Delay**: the backend reads the table with the model configuration (cache of about one minute). An unlock or a revocation takes effect in under a minute.
+**Delay**: the backend reads the table with the model configuration (cache of about one minute). An unlock or a revocation takes effect in under a minute, and the refresh runs in the background without ever making a chat message wait.
 
 ## Routes (accounts with `profiles.role = 'admin'` only)
 

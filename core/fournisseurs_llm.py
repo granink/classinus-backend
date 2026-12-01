@@ -409,6 +409,10 @@ _cache_config_modeles = {"valeur": None, "expire_a": 0}
 # Verrou du rafraichissement (01/12/2026) : quand le cache expire, un seul appel relit Supabase, les
 # autres attendent son resultat au lieu de refaire la meme serie de lectures chacun de leur cote.
 _verrou_config_modeles = threading.Lock()
+# Rafraichissement en arriere-plan (01/12/2026, ordre de Bourama : la reponse du chat n'attend jamais ce
+# dont elle n'a pas besoin, voir CLAUDE.md). Une fois la configuration connue, un cache expire ne fait plus
+# attendre personne : l'ancienne valeur est servie tout de suite et UNE relecture part de son cote.
+_verrou_rafraichissement_config_modeles = threading.Lock()
 _supabase_config_modeles = None
 
 
@@ -644,28 +648,57 @@ def _lire_config_modeles_supabase():
     }
 
 
+def _lire_et_garder_config_modeles():
+    """Relit la configuration (Supabase, sinon derniere connue, sinon repli) et la garde en cache."""
+    try:
+        config = _lire_config_modeles_supabase() or _config_modeles_de_repli()
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (lecture configuration des modèles) : {e}")
+        config = _cache_config_modeles["valeur"] or _config_modeles_de_repli()
+    _cache_config_modeles["valeur"] = config
+    _cache_config_modeles["expire_a"] = time.time() + DUREE_CACHE_CONFIG_MODELES_SECONDES
+    return config
+
+
+def _rafraichir_config_modeles_en_arriere_plan():
+    """Lance UNE relecture dans un fil a part ; sans effet si une relecture est deja en cours."""
+    if not _verrou_rafraichissement_config_modeles.acquire(blocking=False):
+        return
+
+    def _tache():
+        try:
+            _lire_et_garder_config_modeles()
+        finally:
+            _verrou_rafraichissement_config_modeles.release()
+
+    try:
+        threading.Thread(target=_tache, daemon=True, name="rafraichissement-config-modeles").start()
+    except Exception as e:
+        _verrou_rafraichissement_config_modeles.release()
+        logging.error(f"ERREUR (lancement du rafraichissement de la configuration des modèles) : {e}")
+
+
 def _config_modeles():
     """
     Configuration des modèles en vigueur : Supabase (cache d'une minute), sinon la
     dernière configuration connue si la lecture échoue, sinon les valeurs de repli.
+
+    Une fois la configuration connue, ce appel ne bloque jamais : quand le cache a expiré, l'ancienne
+    valeur est rendue tout de suite et la relecture se fait en arriere-plan. Seul le tout premier appel
+    (ou celui qui suit reinitialiser_cache_config_modeles) attend la lecture, faute de valeur a rendre.
     """
-    maintenant = time.time()
-    if _cache_config_modeles["valeur"] is not None and _cache_config_modeles["expire_a"] > maintenant:
-        return _cache_config_modeles["valeur"]
+    valeur = _cache_config_modeles["valeur"]
+    if valeur is not None:
+        if _cache_config_modeles["expire_a"] <= time.time():
+            _rafraichir_config_modeles_en_arriere_plan()
+        return valeur
     with _verrou_config_modeles:
-        # Un autre appel a pu rafraichir la configuration pendant qu'on attendait le verrou : on reprend
+        # Un autre appel a pu lire la configuration pendant qu'on attendait le verrou : on reprend
         # alors son resultat, sans relire Supabase une seconde fois.
-        maintenant = time.time()
-        if _cache_config_modeles["valeur"] is not None and _cache_config_modeles["expire_a"] > maintenant:
-            return _cache_config_modeles["valeur"]
-        try:
-            config = _lire_config_modeles_supabase() or _config_modeles_de_repli()
-        except Exception as e:
-            logging.error(f"ERREUR SUPABASE (lecture configuration des modèles) : {e}")
-            config = _cache_config_modeles["valeur"] or _config_modeles_de_repli()
-        _cache_config_modeles["valeur"] = config
-        _cache_config_modeles["expire_a"] = time.time() + DUREE_CACHE_CONFIG_MODELES_SECONDES
-        return config
+        valeur = _cache_config_modeles["valeur"]
+        if valeur is not None:
+            return valeur
+        return _lire_et_garder_config_modeles()
 
 
 def ordre_des_paliers():

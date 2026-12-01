@@ -138,7 +138,79 @@ class RafraichissementUnique(unittest.TestCase):
             fournisseurs_llm._cache_config_modeles["expire_a"] = 0
             fournisseurs_llm._config_modeles()
             fournisseurs_llm._config_modeles()
+            attendre_rafraichissement()
         self.assertEqual(lecture.call_count, 2)
+
+
+def attendre_rafraichissement():
+    """Attend la fin du rafraichissement lance en arriere-plan (les tests ne dorment pas au hasard)."""
+    for fil in threading.enumerate():
+        if fil.name == "rafraichissement-config-modeles":
+            fil.join(timeout=5)
+
+
+class LeChatNAttendJamaisLeRafraichissement(unittest.TestCase):
+    """Ordre de Bourama du 01/12/2026 : un cache expire ne fait attendre aucun message."""
+
+    def setUp(self):
+        fournisseurs_llm.reinitialiser_cache_config_modeles()
+        self.addCleanup(fournisseurs_llm.reinitialiser_cache_config_modeles)
+        self.addCleanup(attendre_rafraichissement)
+
+    def test_cache_expire_rend_l_ancienne_valeur_sans_attendre(self):
+        ancienne = fournisseurs_llm._config_modeles_de_repli()
+        nouvelle = dict(ancienne, marque="nouvelle")
+        with patch.object(fournisseurs_llm, "_lire_config_modeles_supabase", return_value=ancienne):
+            fournisseurs_llm._config_modeles()
+        fournisseurs_llm._cache_config_modeles["expire_a"] = 0
+
+        def lecture_lente():
+            time.sleep(0.5)
+            return nouvelle
+
+        with patch.object(fournisseurs_llm, "_lire_config_modeles_supabase", side_effect=lecture_lente):
+            debut = time.time()
+            rendue = fournisseurs_llm._config_modeles()
+            duree = time.time() - debut
+            self.assertIs(rendue, ancienne)
+            self.assertLess(duree, 0.2)
+            attendre_rafraichissement()
+        self.assertEqual(fournisseurs_llm._config_modeles().get("marque"), "nouvelle")
+
+    def test_plusieurs_appels_pendant_la_relecture_n_en_lancent_qu_une(self):
+        ancienne = fournisseurs_llm._config_modeles_de_repli()
+        with patch.object(fournisseurs_llm, "_lire_config_modeles_supabase", return_value=ancienne):
+            fournisseurs_llm._config_modeles()
+        fournisseurs_llm._cache_config_modeles["expire_a"] = 0
+        compteur = {"lectures": 0}
+
+        def lecture_lente():
+            compteur["lectures"] += 1
+            time.sleep(0.3)
+            return ancienne
+
+        with patch.object(fournisseurs_llm, "_lire_config_modeles_supabase", side_effect=lecture_lente):
+            for _ in range(10):
+                fournisseurs_llm._config_modeles()
+            attendre_rafraichissement()
+        self.assertEqual(compteur["lectures"], 1)
+
+    def test_relecture_en_panne_garde_l_ancienne_valeur_sans_bloquer(self):
+        ancienne = fournisseurs_llm._config_modeles_de_repli()
+        with patch.object(fournisseurs_llm, "_lire_config_modeles_supabase", return_value=ancienne):
+            fournisseurs_llm._config_modeles()
+        fournisseurs_llm._cache_config_modeles["expire_a"] = 0
+        with patch.object(fournisseurs_llm, "_lire_config_modeles_supabase", side_effect=RuntimeError("panne")):
+            self.assertIs(fournisseurs_llm._config_modeles(), ancienne)
+            attendre_rafraichissement()
+        self.assertIs(fournisseurs_llm._config_modeles(), ancienne)
+        self.assertGreater(fournisseurs_llm._cache_config_modeles["expire_a"], time.time())
+
+    def test_tout_premier_appel_attend_faute_de_valeur(self):
+        config = fournisseurs_llm._config_modeles_de_repli()
+        with patch.object(fournisseurs_llm, "_lire_config_modeles_supabase", return_value=config) as lecture:
+            self.assertIs(fournisseurs_llm._config_modeles(), config)
+        self.assertEqual(lecture.call_count, 1)
 
 
 if __name__ == "__main__":

@@ -31,7 +31,7 @@ Sécurité par ligne activée et aucune règle : seul le backend lit et écrit.
 
 Un déblocage est **actif** quand `revoque_le` est vide et que `expire_le` est vide ou dans le futur. Les déblocages s'ajoutent : redonner un déblocage déjà actif ne crée pas de doublon.
 
-**Délai** : le backend lit la table avec la configuration des modèles (cache d'environ une minute). Un déblocage ou une révocation prend effet en moins d'une minute.
+**Délai** : le backend lit la table avec la configuration des modèles (cache d'environ une minute). Un déblocage ou une révocation prend effet en moins d'une minute, et le rafraîchissement se fait en arrière-plan sans jamais faire attendre un message du chat.
 
 ## Routes (réservées aux comptes `profiles.role = 'admin'`)
 
