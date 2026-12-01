@@ -4,6 +4,7 @@
 import logging
 import threading
 from constantes_agent import supabase
+from taches_fond import lancer_avec_resultat
 from profils_agents import _mettre_a_jour_profil_utilisateur_si_besoin
 
 def _parent_effectif(user_id, agent_id, conversation_id, parent_id):
@@ -120,6 +121,41 @@ def _enregistrer_question(user_id, agent_id, message_utilisateur, conversation_i
         return lignes[0]["id"] if lignes else None
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (enregistrement immediat de la question) : {e}")
+        return None
+
+
+def _enregistrer_question_en_fond(user_id, agent_id, message_utilisateur, conversation_id=None, parent_id=None, meta_utilisateur=None):
+    """
+    Meme travail que _enregistrer_question, mais en arriere-plan (01/12/2026, ordre de Bourama :
+    la reponse du chat n'attend jamais ce dont elle n'a pas besoin). La voie du message ne fait
+    plus les deux requetes Supabase de l'enregistrement avant d'appeler le modele.
+
+    Renvoie un Future (jamais None). L'id de la ligne n'est necessaire qu'a la fin du tour, pour
+    y rattacher la reponse : _sauvegarder_echange le lit avec _resoudre_id_question. Les
+    enregistrements d'une meme conversation passent l'un apres l'autre.
+    """
+    return lancer_avec_resultat(
+        _enregistrer_question, user_id, agent_id, message_utilisateur, conversation_id, parent_id, meta_utilisateur,
+        cle=conversation_id or f"{user_id}:{agent_id}", nom="enregistrement_question",
+    )
+
+
+DELAI_MAX_ATTENTE_ID_QUESTION_SECONDES = 20
+
+
+def _resoudre_id_question(question_id):
+    """
+    Accepte un id deja connu, None, ou le Future de _enregistrer_question_en_fond. Appele a la fin
+    du tour, quand la reponse est deja partie : l'enregistrement est presque toujours fini. Si
+    l'attente depasse le delai, rend None (l'ancien comportement : la question est ecrite avec la
+    reponse) plutot que de bloquer la sauvegarde.
+    """
+    if not hasattr(question_id, "result"):
+        return question_id
+    try:
+        return question_id.result(timeout=DELAI_MAX_ATTENTE_ID_QUESTION_SECONDES)
+    except Exception as e:
+        logging.error(f"ERREUR (attente de l'enregistrement de la question) : {type(e).__name__} : {e}")
         return None
 
 
@@ -291,6 +327,7 @@ def _sauvegarder_echange(user_id, agent_id, message_utilisateur, reponse_finale,
       "assistant" devient une VERSION ALTERNATIVE (meme parent_id que
       l'ancienne reponse) plutot qu'une suite.
     """
+    question_id = _resoudre_id_question(question_id)
     # `question_id` (15/11/2026) : id de la ligne "user" deja ecrite des l'arrivee de la
     # question (voir _enregistrer_question). Quand il est donne, la ligne "user" n'est pas
     # recreee ici : seule la reponse est ecrite, rattachee a cette question. None = ancien

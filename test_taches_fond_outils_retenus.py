@@ -100,3 +100,45 @@ def test_sans_conversation_rien_n_est_ecrit():
     with patch.object(routage_outils, "supabase", faux):
         routage_outils._ecrire_outils_retenus(None, ["a"])
     faux.table.assert_not_called()
+
+
+def test_enregistrement_question_en_fond_rend_la_main_et_donne_l_id():
+    import persistance_echanges as pe
+
+    def _lent(*args, **kwargs):
+        time.sleep(0.6)
+        return 42
+
+    with patch.object(pe, "_enregistrer_question", _lent):
+        debut = time.time()
+        futur = pe._enregistrer_question_en_fond("u", "a", "bonjour", "conv-q", None, None)
+        assert time.time() - debut < 0.3
+        assert pe._resoudre_id_question(futur) == 42
+    assert pe._resoudre_id_question(7) == 7
+    assert pe._resoudre_id_question(None) is None
+
+
+def test_enregistrement_question_en_erreur_donne_none():
+    import persistance_echanges as pe
+
+    def _casse(*args, **kwargs):
+        raise RuntimeError("panne base")
+
+    with patch.object(pe, "_enregistrer_question", _casse):
+        futur = pe._enregistrer_question_en_fond("u", "a", "bonjour", "conv-e", None, None)
+        assert pe._resoudre_id_question(futur) is None
+
+
+def test_sauvegarder_echange_resout_le_futur_avant_d_utiliser_l_id():
+    import persistance_echanges as pe
+
+    vu = {}
+
+    def _resout(valeur):
+        vu["entree"] = valeur
+        return None
+
+    # user_id absent : la fonction rend la main vite, mais la resolution doit deja avoir eu lieu.
+    with patch.object(pe, "_resoudre_id_question", _resout):
+        pe._sauvegarder_echange(None, "a", "q", "r", question_id="FUTUR")
+    assert vu.get("entree") == "FUTUR"

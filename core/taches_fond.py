@@ -11,6 +11,10 @@ Deux façons de lancer un travail qui ne doit pas retarder la réponse :
   les écritures qui remplacent la valeur précédente (ex. les outils retenus d'une
   conversation), où une écriture ancienne ne doit jamais passer après une récente.
 
+- lancer_avec_resultat(fonction, ..., cle=None) : comme les deux autres, mais rend un
+  Future. On ne l'attend que là où la valeur sert vraiment (jamais sur la voie du
+  message avant l'appel au modèle).
+
 Une erreur dans la tâche est seulement écrite dans les journaux, elle ne remonte
 jamais à la réponse du chat. Aucune des deux fonctions n'attend la fin du travail.
 """
@@ -73,3 +77,28 @@ def lancer_en_fond_ordonne(cle, fonction, *args, nom=None, **kwargs):
         _file_ordonnee(cle).submit(_executer, nom or getattr(fonction, "__name__", "?"), fonction, args, kwargs)
     except Exception as e:
         logging.error(f"ERREUR (lancement d'une tâche de fond ordonnée) : {type(e).__name__} : {e}")
+
+
+def lancer_avec_resultat(fonction, *args, cle=None, nom=None, **kwargs):
+    """
+    Lance `fonction` en arriere-plan et rend un Future. Le Future finit toujours : avec la
+    valeur de la fonction, ou avec None si elle a echoue (l'erreur va dans les journaux).
+    Avec `cle`, les travaux de meme cle passent l'un apres l'autre, dans l'ordre de lancement.
+    """
+    futur = concurrent.futures.Future()
+    nom_tache = nom or getattr(fonction, "__name__", "?")
+
+    def _travail():
+        try:
+            futur.set_result(fonction(*args, **kwargs))
+        except Exception as e:
+            logging.error(f"ERREUR (tâche de fond {nom_tache}) : {type(e).__name__} : {e}")
+            futur.set_result(None)
+
+    try:
+        executeur = _file_ordonnee(cle) if cle is not None else _pool()
+        executeur.submit(_travail)
+    except Exception as e:
+        logging.error(f"ERREUR (lancement d'une tâche de fond) : {type(e).__name__} : {e}")
+        futur.set_result(None)
+    return futur

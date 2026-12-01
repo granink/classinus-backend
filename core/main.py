@@ -68,7 +68,7 @@ from routage_outils import (
 )
 from prompt_voix_bambara import est_client_voix_bambara, OUTILS_TOUJOURS_VOIX_BAMBARA
 from construction_system_prompt import _construire_system_prompt, _est_timeout, _repli_si_reponse_partielle, separer_partie_variable, MARQUEUR_PARTIE_VARIABLE
-from persistance_echanges import _sauvegarder_echange, _finaliser_memoire_en_arriere_plan, _enregistrer_question, _derniere_question_sans_reponse, _question_du_dernier_echange, _sauvegarder_suite_reponse
+from persistance_echanges import _sauvegarder_echange, _finaliser_memoire_en_arriere_plan, _enregistrer_question_en_fond, _derniere_question_sans_reponse, _question_du_dernier_echange, _sauvegarder_suite_reponse
 from historique_outils import historique_texte_seul, journal_outils_historique, a_des_outils_allegers, champs_historique_outil
 from historique_conversation import (
     alleger_historique_ancien,
@@ -1515,7 +1515,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # pour un reessai (la question existe deja) ni pour un message automatique (minuteur).
     question_id = None
     if user_id and not regenerer and not message_automatique:
-        question_id = _enregistrer_question(
+        # En arriere-plan (01/12/2026) : rend un Future, lu a la fin du tour par _sauvegarder_echange.
+        question_id = _enregistrer_question_en_fond(
             user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre),
             conversation_id, parent_id, meta_utilisateur,
         )
