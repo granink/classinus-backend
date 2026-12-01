@@ -24,10 +24,9 @@ from pydantic import BaseModel, Field
 from api.auth import utilisateur_courant, utilisateur_optionnel, supabase
 from api.agents import supprimer_agent_completement
 from api.journal import journaliser
-from core import config_skills, stockage_r2
+from core import config_skills, profils_publics, stockage_r2
 from core.limitation_debit import limiteur
 from core.purge_compte import purger_donnees_compte
-from creation_agent import generer_id_depuis_nom
 from core.erreurs import erreur_api
 
 logging.basicConfig(level=logging.INFO)
@@ -79,6 +78,14 @@ class ProfilPublic(BaseModel):
     # frontend (voir obtenir_profil_public, qui vide ces trois champs
     # pour un visiteur externe quand profil_public est faux).
     profil_public: bool = False
+    # 30/11/2026, page profil publique (demande de Bourama) : adresse et contacts facultatifs. Comme les champs
+    # "prives" plus haut, ils ne valent la vraie valeur que pour le propriétaire ici. Les visiteurs lisent la page
+    # publique par /api/profils-publics/{slug} (api/profils_publics.py).
+    slug: str = ""
+    github_login: Optional[str] = None
+    lien_linkedin: str = ""
+    whatsapp: str = ""
+    email_contact: str = ""
 
 
 class AgentDuCreateur(BaseModel):
@@ -299,7 +306,7 @@ def obtenir_profil_public(user_id: str, utilisateur=Depends(utilisateur_optionne
     try:
         profil = (
             supabase.table("profiles")
-            .select("user_id, nom_affiche, bio, avatar_url, notifications_proactives_actives, premier_agent_id, est_createur, popup_chat_x, popup_chat_y, popup_chat_largeur, popup_chat_hauteur, profil_public")
+            .select("user_id, nom_affiche, bio, avatar_url, notifications_proactives_actives, premier_agent_id, est_createur, popup_chat_x, popup_chat_y, popup_chat_largeur, popup_chat_hauteur, profil_public, slug, github_login, lien_linkedin, whatsapp, email_contact")
             .eq("user_id", user_id)
             .maybe_single()
             .execute()
@@ -372,6 +379,11 @@ def obtenir_profil_public(user_id: str, utilisateur=Depends(utilisateur_optionne
         popup_chat_largeur=(ligne.get("popup_chat_largeur") if est_le_proprietaire else None),
         popup_chat_hauteur=(ligne.get("popup_chat_hauteur") if est_le_proprietaire else None),
         agents_administres=(_agents_administres_de(user_id) if est_le_proprietaire else []),
+        slug=((ligne.get("slug") or "") if est_le_proprietaire else ""),
+        github_login=(ligne.get("github_login") if est_le_proprietaire else None),
+        lien_linkedin=((ligne.get("lien_linkedin") or "") if est_le_proprietaire else ""),
+        whatsapp=((ligne.get("whatsapp") or "") if est_le_proprietaire else ""),
+        email_contact=((ligne.get("email_contact") or "") if est_le_proprietaire else ""),
     )
 
 
@@ -419,6 +431,11 @@ class MettreAJourProfilPayload(BaseModel):
     # 22/10/2026, voir MonStatutReponse.langue_interface. None = champ omis,
     # ne rien changer. Seules "fr" et "en" sont acceptées.
     langue_interface: Optional[Literal["fr", "en"]] = None
+    # 30/11/2026, page profil publique : contacts facultatifs. None = champ omis, chaîne vide = effacer.
+    # Le compte GitHub n'est jamais envoyé ici : il vient de la connexion (api/profils_publics.py).
+    lien_linkedin: Optional[str] = Field(default=None, max_length=300)
+    whatsapp: Optional[str] = Field(default=None, max_length=40)
+    email_contact: Optional[str] = Field(default=None, max_length=254)
 
 
 @router.patch("/me", response_model=ProfilPublic)
@@ -494,19 +511,36 @@ def mettre_a_jour_mon_profil(
         ligne["modele_prefere"] = payload.modele_prefere.strip() or None
     if payload.langue_interface is not None:
         ligne["langue_interface"] = payload.langue_interface
+    ligne.update(profils_publics.valider_contacts(payload.lien_linkedin, payload.whatsapp, payload.email_contact))
 
     try:
         deja_existant = (
             supabase.table("profiles")
-            .select("slug")
+            .select("slug, nom_affiche, profil_public")
             .eq("user_id", utilisateur.id)
             .maybe_single()
             .execute()
         )
-        slug_existant = (deja_existant.data or {}).get("slug") if deja_existant else None
+        donnees_existantes = (deja_existant.data or {}) if deja_existant else {}
+        slug_existant = donnees_existantes.get("slug")
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (vérification slug existant {utilisateur.id}) : {e}")
+        donnees_existantes = {}
         slug_existant = None
+
+    # 30/11/2026, page profil publique : l'adresse (slug) suit le nom affiché, et un profil public a toujours un
+    # nom (sans lui, pas d'adresse). Quand le nom change, l'adresse change avec et l'ancienne renvoie vers la
+    # nouvelle (voir core/profils_publics.py).
+    nom_final = (ligne["nom_affiche"] if "nom_affiche" in ligne else (donnees_existantes.get("nom_affiche") or "")).strip()
+    sera_public = ligne["profil_public"] if "profil_public" in ligne else bool(donnees_existantes.get("profil_public"))
+    if sera_public and not nom_final:
+        raise erreur_api(400, "PROFIL_NOM_REQUIS_POUR_PUBLIER")
+    ancien_slug = None
+    if slug_existant and nom_final and ("nom_affiche" in ligne or "profil_public" in ligne):
+        nouveau_slug = profils_publics.slug_a_changer(utilisateur.id, nom_final, slug_existant)
+        if nouveau_slug:
+            ligne["slug"] = nouveau_slug
+            ancien_slug = slug_existant
 
     if slug_existant:
         # Bug quater trouvé le 2026-07-12 (le debug v4 l'a prouvé dans les
@@ -525,19 +559,12 @@ def mettre_a_jour_mon_profil(
         except Exception as e:
             logging.error(f"ERREUR SUPABASE (update profil {utilisateur.id}) : {e}")
             raise erreur_api(500, "IMPOSSIBLE_DE_METTRE_A_JOUR_LE")
+        if ancien_slug:
+            profils_publics.noter_ancien_slug(utilisateur.id, ancien_slug, ligne["slug"])
     else:
-        base = generer_id_depuis_nom(payload.nom_affiche or "") or utilisateur.id[:8]
-        slug = base
-        try:
-            collision = (
-                supabase.table("profiles").select("user_id").eq("slug", slug).maybe_single().execute()
-            )
-            if collision and collision.data:
-                slug = f"{base}-{utilisateur.id[:6]}"
-        except Exception as e:
-            logging.error(f"ERREUR SUPABASE (vérification unicité slug={slug}) : {e}")
-            slug = f"{base}-{utilisateur.id[:6]}"
-        ligne["slug"] = slug
+        # 30/11/2026 : l'adresse est choisie par core/profils_publics.py (noms réservés, accents, unicité,
+        # anciennes adresses), à la place de l'ancien calcul local.
+        ligne["slug"] = profils_publics.slug_pour(payload.nom_affiche or "", utilisateur.id)
 
         # Vraie INSERT, pas upsert : si une ligne existe malgré tout pour ce
         # user_id (cas limite : `slug_existant` faux-négatif), l'insert
@@ -558,7 +585,7 @@ def mettre_a_jour_mon_profil(
     try:
         res = (
             supabase.table("profiles")
-            .select("user_id, nom_affiche, bio, avatar_url, notifications_proactives_actives, premier_agent_id, est_createur, popup_chat_x, popup_chat_y, popup_chat_largeur, popup_chat_hauteur, profil_public")
+            .select("user_id, nom_affiche, bio, avatar_url, notifications_proactives_actives, premier_agent_id, est_createur, popup_chat_x, popup_chat_y, popup_chat_largeur, popup_chat_hauteur, profil_public, slug, github_login, lien_linkedin, whatsapp, email_contact")
             .eq("user_id", utilisateur.id)
             .maybe_single()
             .execute()
@@ -575,7 +602,7 @@ def mettre_a_jour_mon_profil(
         details={
             "champs_modifies": [
                 c
-                for c in ("nom_affiche", "bio", "avatar_url", "premier_agent_id", "est_majeur", "profil_public")
+                for c in ("nom_affiche", "bio", "avatar_url", "premier_agent_id", "est_majeur", "profil_public", "slug", "lien_linkedin", "whatsapp", "email_contact")
                 if c in ligne
             ]
         },
@@ -596,6 +623,11 @@ def mettre_a_jour_mon_profil(
         popup_chat_largeur=resultat.get("popup_chat_largeur"),
         popup_chat_hauteur=resultat.get("popup_chat_hauteur"),
         profil_public=bool(resultat.get("profil_public")),
+        slug=resultat.get("slug") or "",
+        github_login=resultat.get("github_login"),
+        lien_linkedin=resultat.get("lien_linkedin") or "",
+        whatsapp=resultat.get("whatsapp") or "",
+        email_contact=resultat.get("email_contact") or "",
     )
 
 
