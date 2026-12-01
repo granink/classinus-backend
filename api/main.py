@@ -500,6 +500,12 @@ async def _lifespan(app: FastAPI):
         tache_pause_sandboxes_execution_code = asyncio.create_task(_boucle_pause_sandboxes_execution_code())
         tache_suivi_higgsfield = asyncio.create_task(_boucle_suivi_higgsfield())
         tache_synchro_skills = asyncio.create_task(synchroniser_au_demarrage())
+        # Noms des agents charges des le demarrage (01/12/2026) : aucun message ne les attend.
+        # Import par le nom court, comme le fait core/main.py : un import par "core." creerait une
+        # seconde copie du module, avec son propre cache, que les messages ne liraient jamais.
+        from profils_agents import prechauffer_noms_agents
+        from taches_fond import lancer_en_fond
+        lancer_en_fond(prechauffer_noms_agents, nom="prechauffage_noms_agents")
         yield
         tache_synchro_skills.cancel()
         tache_suivi_higgsfield.cancel()

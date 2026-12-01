@@ -4,12 +4,45 @@
 # (chargement + mise a jour periodique via LLM).
 import json
 import logging
+import threading
+import time
 from datetime import datetime
 from groq import Groq
+from taches_fond import lancer_en_fond
 from constantes_agent import get_secret, supabase, MODELE_PROFIL, SEUIL_PROFIL_MESSAGES, DELAI_MAX_PAR_APPEL
 from filtre_texte_streaming import NOMS_OUTILS_LISIBLES
 from registre_outils import VERBES_ACTIONS, verbe_de_action, plateforme_outil_personnel, est_outil_sensible_serveur_personnel, libelle_outil_plateforme
 from domaines_affichage import domaines_de_l_appel, langage_de_l_appel
+
+DUREE_CACHE_NOM_AGENT_SECONDES = 600
+
+_cache_noms_agents = {}
+_verrou_noms_agents = threading.Lock()
+_noms_agents_en_relecture = set()
+
+
+def _lire_nom_agent_en_base(agent_id):
+    """Lecture Supabase du nom, sans cache. None si l'agent n'existe pas ou si la lecture echoue."""
+    try:
+        res = supabase.table("agents").select("nom").eq("id", agent_id).maybe_single().execute()
+        donnees = (res.data if res else None) or {}
+        return donnees.get("nom")
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (lecture nom agent={agent_id}) : {e}")
+        return None
+
+
+def _relire_nom_agent(agent_id):
+    """Relit le nom et le garde. En cas d'echec, l'ancien nom reste (jamais efface par une panne)."""
+    try:
+        nom = _lire_nom_agent_en_base(agent_id)
+        with _verrou_noms_agents:
+            ancien = _cache_noms_agents.get(agent_id, (None, 0))[0]
+            _cache_noms_agents[agent_id] = (nom if nom is not None else ancien, time.time() + DUREE_CACHE_NOM_AGENT_SECONDES)
+    finally:
+        with _verrou_noms_agents:
+            _noms_agents_en_relecture.discard(agent_id)
+
 
 def _nom_agent(agent_id):
     """
@@ -18,15 +51,37 @@ def _nom_agent(agent_id):
     va faire X" plutôt qu'une description générique de l'outil (demande
     de Bourama, 2026-07-23 : le sujet de la phrase doit être l'agent,
     peu importe l'outil concerné -- GitHub, Notion, ou un futur outil).
+
+    Cache avec relecture en arrière-plan (01/12/2026, ordre de Bourama : la réponse du chat
+    n'attend jamais ce dont elle n'a pas besoin). Un nom connu sert tout de suite, même périmé,
+    et sa relecture part dans un fil à part. Seule la toute première lecture d'un agent, quand
+    rien n'est connu et que le préchauffage du démarrage n'est pas passé par là, attend la base.
     """
     if not agent_id:
         return None
+    with _verrou_noms_agents:
+        connu = _cache_noms_agents.get(agent_id)
+        if connu is not None:
+            if connu[1] <= time.time() and agent_id not in _noms_agents_en_relecture:
+                _noms_agents_en_relecture.add(agent_id)
+                lancer_en_fond(_relire_nom_agent, agent_id, nom="nom_agent")
+            return connu[0]
+    nom = _lire_nom_agent_en_base(agent_id)
+    with _verrou_noms_agents:
+        _cache_noms_agents[agent_id] = (nom, time.time() + DUREE_CACHE_NOM_AGENT_SECONDES)
+    return nom
+
+
+def prechauffer_noms_agents():
+    """Charge les noms de tous les agents au démarrage, pour qu'aucun message n'ait à les attendre."""
     try:
-        res = supabase.table("agents").select("nom").eq("id", agent_id).maybe_single().execute()
-        return (res.data or {}).get("nom")
+        res = supabase.table("agents").select("id, nom").execute()
+        with _verrou_noms_agents:
+            for ligne in (res.data or []):
+                if ligne.get("id"):
+                    _cache_noms_agents[ligne["id"]] = (ligne.get("nom"), time.time() + DUREE_CACHE_NOM_AGENT_SECONDES)
     except Exception as e:
-        logging.error(f"ERREUR SUPABASE (lecture nom agent={agent_id}) : {e}")
-        return None
+        logging.error(f"ERREUR SUPABASE (préchauffage des noms d'agents) : {e}")
 
 
 def _nom_lisible(nom_outil, action=None):
