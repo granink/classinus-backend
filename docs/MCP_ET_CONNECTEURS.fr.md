@@ -40,6 +40,8 @@ Le catalogue garde l’ordre du registre. Un serveur en échec, ou que l’utili
 
 Les serveurs MCP personnalisés ajoutés par l’utilisateur suivent la même règle. Un message ne les attend jamais : une liste déjà en mémoire sert tout de suite, même périmée, et sa mise à jour se fait en arrière-plan. Un serveur sans liste en mémoire est absent de ce seul message et disponible au suivant, dès que sa découverte est finie. `MCP_PERSO_ATTENTE_CHAT_SECONDES` (0 par défaut) règle combien de temps un message peut attendre. L’écran des outils garde une courte attente (`MCP_PERSO_ATTENTE_INTERFACE_SECONDES`) car il a besoin de la liste pour s’afficher.
 
+La voie d’un message garde aussi un petit outil de tâches de fond, `core/taches_fond.py`. Les écritures qui ne décident pas de la réponse (pour l’instant, la liste des outils retenus d’une conversation, `outils_retenus_conversation`) y sont mises en file au lieu d’être attendues. Les écritures qui partagent une clé (ici la conversation) s’exécutent l’une après l’autre dans l’ordre où elles ont été lancées, donc une ancienne valeur n’arrive jamais après une plus récente. Une erreur dans une telle écriture va seulement dans les journaux.
+
 Tests : `test_decouverte_outils_parallele.py`, `test_mcp_perso_sans_attente.py`.
 
 ## Serveurs personnalisés : autoriser d’un coup les outils non sensibles

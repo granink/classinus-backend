@@ -6,6 +6,7 @@ import json
 import logging
 from groq import Groq
 from constantes_agent import get_secret, supabase, MODELE_ROUTEUR_OUTILS, MODELE_ROUTEUR_OUTILS_REPLI, DELAI_MAX_PAR_APPEL
+from taches_fond import lancer_en_fond_ordonne
 from core.mcp_tools import lister_outils_autorises_pour_agent
 from registre_outils import NOMS_CATEGORIES_PROPOSEES_A_L_IA, INDEX_CATEGORIES_OUTILS, OUTILS_TOUJOURS_PRESENTS
 from libelles_activite_ia import (
@@ -81,10 +82,22 @@ def _ecrire_outils_retenus(conversation_id, outils):
     """
     if not conversation_id:
         return
+    # L'ecriture part en arriere-plan (01/12/2026) : aucun message du chat n'attend plus cette
+    # requete. Elle est ordonnee par conversation, pour qu'une ecriture ancienne ne passe jamais
+    # apres une plus recente (la derniere valeur lancee est toujours la derniere ecrite).
+    valeur = list(dict.fromkeys(outils or []))
+    lancer_en_fond_ordonne(
+        conversation_id, _ecrire_outils_retenus_maintenant, conversation_id, valeur,
+        nom="outils_retenus_conversation",
+    )
+
+
+def _ecrire_outils_retenus_maintenant(conversation_id, outils):
+    """Ecriture Supabase elle-meme, appelee depuis la file d'arriere-plan."""
     try:
         supabase.table("outils_retenus_conversation").upsert({
             "conversation_id": conversation_id,
-            "outils": list(dict.fromkeys(outils or [])),
+            "outils": outils,
         }).execute()
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (ecriture outils_retenus_conversation) : {e}")
