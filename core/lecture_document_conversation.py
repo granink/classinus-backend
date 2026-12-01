@@ -389,9 +389,28 @@ def lire_document(
     ligne, contenu = trouve
     nom = ligne.get("nom_fichier") or "document"
     type_mime = ligne.get("type_mime") or ""
+    return lire_document_depuis_octets(nom, contenu, type_mime, mode, debut_page, fin_page, debut_caractere, recherche)
 
+
+def lire_document_depuis_octets(
+    nom: str,
+    contenu: bytes,
+    type_mime: str,
+    mode: str,
+    debut_page: int = 0,
+    fin_page: int = 0,
+    debut_caractere: int = 0,
+    recherche: str = "",
+    etiquette: str = "Document",
+) -> str:
+    """
+    Lecture d'un document dont les octets sont déjà en main (30/11/2026 : extrait de
+    lire_document pour que la lecture d'un fichier d'une archive zip, voir
+    core/lecture_zip_conversation.py, passe exactement par la même logique). Le mode
+    doit déjà être validé par l'appelant. Renvoie toujours un texte.
+    """
     infos = infos_document(nom, contenu, type_mime)
-    entete = f"Document : {nom} ({resume_infos(infos)})"
+    entete = f"{etiquette} : {nom} ({resume_infos(infos)})"
     if mode == "infos":
         return entete
 

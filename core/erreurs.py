@@ -72,6 +72,7 @@ MESSAGES_FR: dict[str, str] = {
     # du tout). Relevé à 200 Mo.
     "ZIP_TROP_LOURD_200_MO_MAX": "Archive trop lourde (200 Mo max).",
     "FORMAT_NON_SUPPORTE_ZIP": "Format non supporté (.zip uniquement).",
+    "ZIP_ILLISIBLE": "Cette archive est illisible ou abîmée. Vérifie qu'elle s'ouvre sur ton appareil, puis réessaie.",
     "FORMAT_NON_SUPPORTE_JPEG_PNG_OU": "Format non supporté (jpeg, png ou webp uniquement).",
     "FORMAT_NON_SUPPORTE_MP4_WEBM_OU": "Format non supporté (mp4, webm ou mov uniquement).",
     "FORMAT_NON_SUPPORTE_PDF_WORD_DOCX": "Format non supporté (PDF, Word .docx ou Excel .xlsx uniquement).",
@@ -695,6 +696,7 @@ MESSAGES_EN: dict[str, str] = {
     "FICHIER_TROP_LOURD_50_MO_MAX": "File is too large (50 MB maximum).",
     "ZIP_TROP_LOURD_200_MO_MAX": "Archive is too large (200 MB maximum).",
     "FORMAT_NON_SUPPORTE_ZIP": "Unsupported format (ZIP only).",
+    "ZIP_ILLISIBLE": "This archive is unreadable or damaged. Check that it opens on your device, then try again.",
     "GENERATION_3D_INDISPONIBLE": "3D generation is not enabled yet.",
     "GENERATION_VIDEO_INDISPONIBLE": "Video generation is not enabled yet.",
     "HISTOIRE_SANS_COUVERTURE": "A story must have a cover image.",

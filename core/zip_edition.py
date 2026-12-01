@@ -5,7 +5,9 @@ fichiers demandés, puis enregistre un nouveau zip. L'IA ne relit ni ne
 réécrit le contenu des fichiers qu'elle ne touche pas.
 
 Un zip de départ est soit un zip déjà généré par Classinus (URL), soit
-un zip joint au chat (référence donnée dans le sommaire du zip).
+un zip joint au chat : son lien réel (depuis le 30/11/2026, relu parmi les
+fichiers de l'utilisateur) ou, pour les anciennes versions de l'application,
+la référence donnée dans le sommaire du dézipage automatique.
 Les fichiers ajoutés viennent d'une URL, d'un texte, ou d'un fichier
 d'un zip joint au chat (référence "job::index").
 """
@@ -34,10 +36,30 @@ def _telecharger(url: str) -> bytes:
     return reponse.content
 
 
-def _charger_zip(source: str) -> dict[str, bytes]:
+def _archive_jointe(source: str, user_id: str | None) -> bytes | None:
+    """
+    Octets de l'archive jointe au chat désignée par son lien réel (depuis le 30/11/2026), retrouvée
+    parmi les fichiers de conversation de cet utilisateur. None si ce lien n'est pas une archive
+    jointe de lui (zip généré par Classinus, lien externe) : l'appelant le télécharge alors.
+    """
+    if not user_id:
+        return None
+    from core.lecture_media_conversation import retrouver_fichier
+
+    try:
+        trouve = retrouver_fichier(source, user_id)
+    except Exception as e:
+        logging.warning(f"Relecture de l'archive jointe impossible, téléchargement direct à la place : {e}")
+        return None
+    return trouve[1] if trouve else None
+
+
+def _charger_zip(source: str, user_id: str | None = None) -> dict[str, bytes]:
     source = (source or "").strip()
     if source.startswith("http"):
-        brut = _telecharger(source)
+        brut = _archive_jointe(source, user_id)
+        if brut is None:
+            brut = _telecharger(source)
     else:
         job = zip_chat.obtenir_etat(source.split("::", 1)[0])
         brut = (job or {}).get("contenu_zip")
@@ -57,8 +79,11 @@ def _concerne(chemin: str, cible: str) -> bool:
     return chemin == cible or chemin.startswith(cible.rstrip("/") + "/")
 
 
-def modifier_zip(nom_projet: str, zip_de_depart: str, elements: list | None, retirer: list | None, deplacer: dict | None) -> tuple[str, list[str]]:
-    membres = _charger_zip(zip_de_depart)
+def modifier_zip(
+    nom_projet: str, zip_de_depart: str, elements: list | None, retirer: list | None, deplacer: dict | None,
+    user_id: str | None = None,
+) -> tuple[str, list[str]]:
+    membres = _charger_zip(zip_de_depart, user_id)
     notes: list[str] = []
 
     for cible in retirer or []:

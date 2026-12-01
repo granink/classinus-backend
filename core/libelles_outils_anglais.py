@@ -57,6 +57,7 @@ LIBELLES_OUTILS_EN: dict[str, str] = {
     "Lecture d'un fichier externe": "Read an external file",
     "Lecture d'une vidéo ou d'un audio joint": "Read an attached video or audio",
     "Lecture d'un document joint": "Read an attached document",
+    "Lecture d'une archive zip jointe": "Read an attached zip archive",
     "Import d'un fichier joint pour le montage": "Import an attached file for editing",
     "Génération d'une vidéo": "Generate a video",
     "Suivi d'une vidéo": "Video status",

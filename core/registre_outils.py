@@ -962,6 +962,8 @@ REGISTRE_AFFICHAGE_OUTILS = {
     "lire_media_conversation": {"label": "Lecture d'une vidéo ou d'un audio joint", "icone": "FileSearch", "onglet": "rechercher"},
     # Ajouté 27/10/2026 : lecture, à la demande du modèle, d'un document joint.
     "lire_document_conversation": {"label": "Lecture d'un document joint", "icone": "FileSearch", "onglet": "rechercher"},
+    # Ajouté 30/11/2026 : lecture, à la demande du modèle, d'une archive zip jointe.
+    "lire_zip_conversation": {"label": "Lecture d'une archive zip jointe", "icone": "FileSearch", "onglet": "rechercher"},
     # Composites "nom_outil:action" (28/08, bug remonté par Bourama :
     # l'entrée générique ci-dessus s'affichait pour TOUTES les actions
     # de cet outil, y compris chercher_publique/trouver_catalogue_public/
@@ -1560,6 +1562,11 @@ CATEGORIES_OUTILS = {
         "lire_document_conversation", "modifier_document_conversation", "fusionner_pdf", "decouper_pdf",
         "tourner_pages_pdf", "remplir_formulaire_pdf",
     ],
+    # Archive zip jointe par l'étudiant (30/11/2026) : catégorie à part, même raison que document_joint.
+    # generer_bundle (ajouter, retirer, déplacer un fichier) et gerer_skill (importer les skills du zip)
+    # sont donnés avec, car la liste de l'archive y renvoie : sans eux, le modèle verrait une consigne
+    # pour un outil qui ne lui est pas proposé ce tour-ci.
+    "archive_jointe": ["lire_zip_conversation", "generer_bundle", "gerer_skill"],
     "catalogue_public": [
         "gerer_entree_catalogue_public", "gerer_dossier_catalogue_public",
         "gerer_programme_catalogue_public",  # 22/09/2026

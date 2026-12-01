@@ -8,6 +8,7 @@ from google.genai import types
 from core.skills_catalogue import lister_catalogue_complet
 from core.lecture_media_conversation import media_joint_present
 from core.lecture_document_conversation import document_joint_present
+from core.lecture_zip_conversation import archive_jointe_presente
 from core.ressources_ui import marquer_source, separer_ressources_ui, NOTE_POUR_LE_MODELE as NOTE_POUR_LE_MODELE_WIDGET
 from etat_connexions import bloc_prompt_pour_utilisateur as bloc_connexions_pour_utilisateur
 from comportements_etudiants import (
@@ -964,6 +965,11 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         # 21/11/2026, demande de Bourama : le modèle doit aussi pouvoir modifier ce document, ou travailler
         # sur ses PDF. Même raison : sans cette ligne, rien ne garantit que ces outils soient proposés ce tour-ci.
         outils_forces_contexte.extend(n for n in CATEGORIES_OUTILS["document_joint"] if n != "lire_document_conversation")
+    if archive_jointe_presente(message_utilisateur, historique):
+        # 30/11/2026, demande de Bourama : une archive zip jointe n'est plus dézippée à l'envoi, comme
+        # un document. Le message ne contient que ses informations et son lien réel ; l'outil pour
+        # l'ouvrir (et ceux que sa liste cite) doit donc être réellement branché, à chaque tour.
+        outils_forces_contexte.extend(CATEGORIES_OUTILS["archive_jointe"])
     if code_id_actif:
         # 12/09/2026, demande explicite Bourama, obligation d'appel : si
         # l'outil n'est pas dans outils_forces_contexte, rien ne garantit
