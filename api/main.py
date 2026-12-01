@@ -47,6 +47,7 @@ from api.comportements_etudiants import router as comportements_etudiants_router
 from api.skills import router as skills_router
 from api.skills_publics import router as skills_publics_router
 from api.produits_publics import router as produits_publics_router
+from api.profils_publics import router as profils_publics_router
 # Fonctionnalité "Programme" désactivée et isolée le 29/08/2026 (demande
 # Bourama) -- voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
 # Anciens imports (ne jamais réactiver) :
@@ -981,6 +982,7 @@ app.include_router(skills_router)
 app.include_router(skills_publics_router)
 # 28/11/2026 : produits publics (sites, applis, plateformes) avec page publique indexée par Google.
 app.include_router(produits_publics_router)
+app.include_router(profils_publics_router)
 # Routers "Programme" désactivés le 29/08/2026 (demande Bourama) -- voir
 # _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md :
 #   router_programmes, router_matieres, router_chapitres,
