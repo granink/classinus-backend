@@ -21,7 +21,7 @@ from adaptateur_commun import CLE_ETAT_FOURNISSEUR
 from usage_llm import empreintes_de_la_requete, journaliser_usage
 from fournisseurs_llm import CONSIGNE_LANGUE_REFLEXION, DEEPSEEK_REASONING_EFFORT, ajouter_consigne_langue_reflexion, normaliser_effort_reflexion
 from execution_outils import _AttenteConfirmation, _traiter_appels, cle_autorisation_appel
-from autorisations_outils import charger_autorisations
+from autorisations_outils import AutorisationsDuTour
 from routage_outils import (
     _ecrire_outils_retenus,
     _separer_appels_garder_outils,
@@ -463,7 +463,9 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         kwargs_reasoning["reasoning_format"] = "parsed"
 
     # Actions déjà autorisées pour de bon par cette personne ("Toujours autoriser").
-    autorisations = charger_autorisations(user_id or user_id_autorisations)
+    # Lues en arriere-plan (01/12/2026) : le modele n'attend pas cette lecture, elle n'est
+    # attendue que si le modele demande un outil (voir AutorisationsDuTour).
+    autorisations = AutorisationsDuTour(user_id or user_id_autorisations)
 
     # Outils obtenus par demander_outils depuis le debut du tour (07/11/2026, cache de prompt) : ils
     # ne sont PLUS ajoutes a outils_mcp, dont la liste part en tete de chaque requete et ne doit pas

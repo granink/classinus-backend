@@ -12,9 +12,13 @@ Table : autorisations_outils_permanentes (user_id, cle, nom_lisible, created_at)
 La personne les retire depuis Applications connectées (api/autorisations_outils.py).
 """
 
+import collections.abc
+import concurrent.futures
 import logging
+import threading
 
 from core.outils_generation_commun import _supabase_memoire
+from taches_fond import lancer_avec_resultat
 from registre_outils import (
     AUTORISATION_PERMANENTE_INTERDITE,
     OUTILS_SENSIBLES,
@@ -68,23 +72,96 @@ def cle_valide(cle):
     return cle in OUTILS_SENSIBLES or est_outil_sensible_serveur_personnel(cle)
 
 
-def charger_autorisations(user_id):
-    """Ensemble des clés autorisées pour cette personne. Vide en cas de panne (donc on redemande)."""
-    if not user_id:
-        return frozenset()
+def _lire_cles_table(user_id):
+    """Clés lues dans la table des autorisations, ou None si la lecture échoue."""
     try:
         lignes = (
             _supabase_memoire.table(TABLE).select("cle").eq("user_id", user_id).execute()
         ).data or []
         # Une autorisation déjà en base pour une action qui exige toujours la confirmation est
         # ignorée : la personne sera de nouveau interrogée à chaque fois.
-        cles = frozenset(
+        return frozenset(
             ligne["cle"] for ligne in lignes if ligne["cle"] not in AUTORISATION_PERMANENTE_INTERDITE
         )
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (lecture {TABLE} user={user_id}) : {e}")
+        return None
+
+
+def charger_autorisations(user_id):
+    """
+    Ensemble des clés autorisées pour cette personne. Vide en cas de panne (donc on redemande).
+
+    Les deux lectures (table des autorisations, serveurs autorisés en bloc) partent en même
+    temps (01/12/2026) au lieu de se suivre : le temps total est celui de la plus lente.
+    """
+    if not user_id:
         return frozenset()
-    return cles | _serveurs_autorises_en_bloc(user_id)
+    futur_serveurs = _lire_serveurs_dans_un_fil(user_id)
+    cles = _lire_cles_table(user_id)
+    if cles is None:
+        return frozenset()
+    try:
+        serveurs = futur_serveurs.result(timeout=DELAI_MAX_LECTURE_AUTORISATIONS_SECONDES)
+    except Exception as e:
+        logging.warning(f"Autorisations en bloc des MCP personnels indisponibles : {type(e).__name__}")
+        serveurs = None
+    return cles | (serveurs or frozenset())
+
+
+DELAI_MAX_LECTURE_AUTORISATIONS_SECONDES = 30
+
+
+def _lire_serveurs_dans_un_fil(user_id):
+    """
+    Lance la lecture des serveurs autorisés en bloc dans un fil à elle, et rend un Future.
+    Fil dédié et non le groupe de tâches de fond : cette lecture est elle-même attendue par une
+    tâche de ce groupe, et une attente imbriquée dans le même groupe peut le bloquer sous charge.
+    """
+    futur = concurrent.futures.Future()
+
+    def _travail():
+        try:
+            futur.set_result(_serveurs_autorises_en_bloc(user_id))
+        except Exception as e:
+            futur.set_exception(e)
+
+    threading.Thread(target=_travail, daemon=True, name="autorisations-serveurs").start()
+    return futur
+
+
+class AutorisationsDuTour(collections.abc.Set):
+    """
+    Autorisations permanentes de la personne, lues en arrière-plan dès le début du tour et
+    attendues seulement au moment où une décision de confirmation en a besoin (01/12/2026,
+    ordre de Bourama : la réponse du chat n'attend jamais ce dont elle n'a pas besoin).
+
+    Ce n'est PAS un cache : la lecture est refaite à chaque tour, donc une autorisation retirée
+    ne sert plus au tour suivant. Elle n'est simplement plus sur la voie qui mène au modèle, car
+    seule une demande d'outil la consulte. Se comporte comme un frozenset (`in`, `bool`). En cas
+    de panne ou de lecture trop longue, l'ensemble est vide : la confirmation est redemandée.
+    """
+
+    def __init__(self, user_id):
+        self._futur = lancer_avec_resultat(charger_autorisations, user_id, nom="autorisations_du_tour") if user_id else None
+
+    def _cles(self):
+        if self._futur is None:
+            return frozenset()
+        try:
+            return self._futur.result(timeout=DELAI_MAX_LECTURE_AUTORISATIONS_SECONDES + 5) or frozenset()
+        except Exception as e:
+            logging.error(f"ERREUR (attente des autorisations du tour) : {type(e).__name__}")
+            return frozenset()
+
+    def __contains__(self, cle):
+        return cle in self._cles()
+
+    def __iter__(self):
+        return iter(self._cles())
+
+    def __len__(self):
+        return len(self._cles())
 
 
 def _serveurs_autorises_en_bloc(user_id):
