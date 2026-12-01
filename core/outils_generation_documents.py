@@ -285,8 +285,9 @@ def generer_bundle(
     Renvoie l'URL publique du .zip.
 
     MODIFIER UN ZIP EXISTANT sans rien relire ni réécrire : donne
-    `zip_de_depart` (URL d'un zip déjà généré, ou référence d'un zip joint
-    au chat). Le serveur garde tout ce que tu ne touches pas. Alors :
+    `zip_de_depart` (URL d'un zip déjà généré, ou lien réel d'une archive
+    jointe au chat, visible après « [Lien réel du fichier : ... ] »). Le
+    serveur garde tout ce que tu ne touches pas. Alors :
     `elements` = les fichiers à AJOUTER (ou remplacer), en plus de "url" et
     "contenu", un fichier d'un zip joint peut être donné par
     {"chemin": "...", "reference": "job::index"} ; `retirer` = liste de
@@ -296,7 +297,8 @@ def generer_bundle(
     """
     try:
         if (zip_de_depart or "").strip():
-            url, notes = _modifier_zip(nom_projet, zip_de_depart, elements, retirer, deplacer)
+            user_id = ctx.request_context.request.query_params.get("user_id") if ctx is not None else None
+            url, notes = _modifier_zip(nom_projet, zip_de_depart, elements, retirer, deplacer, user_id)
             _sauvegarder_generation_bibliotheque(ctx, url, f"{nom_projet}.zip", "application/zip")
             return url + "\n" + "\n".join(notes)
         url = _generer_bundle(nom_projet, elements)

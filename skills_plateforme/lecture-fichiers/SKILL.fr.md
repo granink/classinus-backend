@@ -16,7 +16,7 @@ description: "Méthode officielle Classinus pour choisir le bon outil de lecture
 | PDF, Word, Excel, PowerPoint, texte, code, ancien format Office | `lire_document_conversation` (modes `infos`, `texte`, `pages`, `recherche`, et `tableaux` pour un PDF). Pour un PDF, vois Lecture de PDF |
 | Audio ou vidéo joint | `lire_media_conversation` (modes `infos`, `transcription`, `images`, `les_deux`) |
 | Image | Déjà lue à l'envoi. N'appelle aucun outil pour elle |
-| Archive zip | Son sommaire liste les fichiers, chacun suivi d'un jeton. Lis un fichier avec `gerer_fichier_conversation`, action `lire`, paramètre `reference` |
+| Archive zip | `lire_zip_conversation` : le mode `infos` liste les fichiers (donne `chemin` pour un dossier ou un zip imbriqué), puis lis UN fichier avec `chemin` et le mode `texte`, `pages`, `recherche` ou `tableaux`, comme pour un document. Lis seulement les fichiers utiles à la question. Un ancien message dont le sommaire liste les fichiers, chacun suivi d'un jeton : lis-en un avec `gerer_fichier_conversation`, action `lire`, paramètre `reference` |
 | Zip contenant des skills à ajouter | `gerer_skill`, action `importer_zip`. Ne lis pas les fichiers un par un |
 | Page web ou document en ligne (lien) | `lire_document_externe` (`url`, `a_partir_du_caractere`, `rechercher`) |
 | Vidéo en ligne (lien) | `lire_video` (`url`, `a_partir_de_minute`) |

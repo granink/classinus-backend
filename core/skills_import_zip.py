@@ -38,15 +38,43 @@ def _importer_un(user_id: str, trouve: dict) -> str:
     return f"{cree['nom']} (id {cree['id']}, {len(membres)} fichier(s))"
 
 
-def importer_depuis_zip_chat(user_id: str, reference: str) -> str:
-    job = zip_chat.obtenir_etat((reference or "").split("::", 1)[0].strip())
+def _charger_archive(user_id: str, reference: str):
+    """
+    Octets et nom de l'archive désignée. Deux formes : le lien réel d'une archive jointe (depuis
+    le 30/11/2026, retrouvée dans les fichiers de conversation de cet utilisateur), ou l'ancienne
+    référence de dézipage automatique, gardée pour les anciennes versions de l'application.
+    Renvoie (octets, nom) ou (None, message d'erreur pour le modèle).
+    """
+    reference = (reference or "").strip()
+    if reference.startswith("http"):
+        from core.lecture_media_conversation import retrouver_fichier
+
+        try:
+            trouve = retrouver_fichier(reference, user_id)
+        except Exception as e:
+            logging.error(f"ERREUR relecture de l'archive à importer : {e}")
+            return None, "Erreur : impossible de relire cette archive pour le moment, réessaie."
+        if trouve is None:
+            return None, "Erreur : cette archive est introuvable, ou ne t'appartient pas."
+        ligne, contenu = trouve
+        if len(contenu) > zip_chat.TAILLE_MAX_ZIP_SKILLS_OCTETS:
+            return None, "Erreur : ce zip est trop gros pour être importé comme skill."
+        return contenu, ligne.get("nom_fichier") or "archive.zip"
+    job = zip_chat.obtenir_etat(reference.split("::", 1)[0].strip())
     if job is None:
-        return "Erreur : ce zip n'est plus disponible, demande à l'utilisateur de le renvoyer."
+        return None, "Erreur : ce zip n'est plus disponible, demande à l'utilisateur de le renvoyer."
     contenu = job.get("contenu_zip")
     if contenu is None:
-        return "Erreur : ce zip est trop gros ou illisible pour être importé comme skill."
+        return None, "Erreur : ce zip est trop gros ou illisible pour être importé comme skill."
+    return contenu, job["nom_zip"]
+
+
+def importer_depuis_zip_chat(user_id: str, reference: str) -> str:
+    contenu, nom_zip = _charger_archive(user_id, reference)
+    if contenu is None:
+        return nom_zip
     try:
-        trouves = trouver_skills(contenu, job["nom_zip"])
+        trouves = trouver_skills(contenu, nom_zip)
     except zipfile.BadZipFile:
         return "Erreur : ce zip est illisible."
     if not trouves:

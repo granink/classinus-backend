@@ -16,7 +16,7 @@ Use this skill when the user attaches or links a file and you need its content t
 | PDF, Word, Excel, PowerPoint, text, code, old Office format | `lire_document_conversation` (modes `infos`, `texte`, `pages`, `recherche`, and `tableaux` for a PDF). For a PDF, see PDF Reading |
 | Audio or video attached | `lire_media_conversation` (modes `infos`, `transcription`, `images`, `les_deux`) |
 | Image | Already read when it is sent. Do not call a tool for it |
-| Zip archive | Its summary lists the files, each followed by a token. Read one file with `gerer_fichier_conversation`, action `lire`, parameter `reference` |
+| Zip archive | `lire_zip_conversation`: mode `infos` lists the files (give `chemin` for a folder or a nested zip), then read ONE file with `chemin` and the mode `texte`, `pages`, `recherche` or `tableaux`, as for a document. Read only the files the question needs. An old message whose summary lists files each followed by a token: read one with `gerer_fichier_conversation`, action `lire`, parameter `reference` |
 | Zip containing skills to add | `gerer_skill`, action `importer_zip`. Do not read the files one by one |
 | Web page or online document (link) | `lire_document_externe` (`url`, `a_partir_du_caractere`, `rechercher`) |
 | Online video (link) | `lire_video` (`url`, `a_partir_de_minute`) |

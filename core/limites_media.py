@@ -85,3 +85,16 @@ def taille_max_import_code_octets() -> int:
 #   (25 par défaut, valeur absente ou invalide = défaut)
 def taille_max_document_travail_octets() -> int:
     return _entier_env("DOCUMENT_TRAVAIL_TAILLE_MAX_MO", 25) * 1024 * 1024
+
+
+# Archives zip jointes, lues à la demande de l'IA (30/11/2026, demande Bourama) :
+# - ZIP_MEMBRE_TAILLE_MAX_MO : taille maximale d'un fichier lu à l'intérieur d'une archive
+#   (50 par défaut, protège la mémoire du serveur contre une archive piégée)
+# - ZIP_LISTE_FICHIERS_MAX : nombre maximal de fichiers listés par appel (200 par défaut,
+#   au-delà l'IA précise un dossier avec `chemin`)
+def taille_max_membre_zip_octets() -> int:
+    return _entier_env("ZIP_MEMBRE_TAILLE_MAX_MO", 50) * 1024 * 1024
+
+
+def fichiers_max_liste_zip() -> int:
+    return _entier_env("ZIP_LISTE_FICHIERS_MAX", 200)

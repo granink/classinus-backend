@@ -262,6 +262,7 @@ from core.extraction_documents import (
 )
 from core.import_zip import est_zip
 from core.zip_chat import demarrer_extraction_zip_chat, TAILLE_MAX_ZIP_CHAT_OCTETS
+from core.lecture_zip_conversation import infos_zip, resume_zip
 
 
 @router.post("/document-chat")
@@ -485,6 +486,66 @@ async def demarrer_zip_chat(
 
     job_id = demarrer_extraction_zip_chat(contenu, fichier.filename or "archive.zip")
     return {"job_id": job_id}
+
+
+# --- Zip joint comme un document (30/11/2026, demande de Bourama) : l'archive n'est plus
+# dézippée automatiquement. Elle est enregistrée (origine "chat") avec son lien réel, et c'est
+# l'IA qui décide de l'ouvrir avec l'outil lire_zip_conversation (core/lecture_zip_conversation.py),
+# au tour de l'envoi comme aux suivants, dans le chat comme dans le canal en direct. La route
+# /zip-chat/demarrer ci-dessus reste en place : les anciennes versions de l'application
+# (Android, ordinateur) l'appellent encore.
+@router.post("/zip-fichier-chat")
+async def uploader_zip_fichier_chat(
+    fichier: UploadFile = File(...),
+    utilisateur=Depends(utilisateur_courant),
+):
+    """
+    Enregistre une archive .zip jointe (origine "chat") et renvoie {"url", "nom",
+    "taille_octets", "fichiers", "resume"}.
+    """
+    import asyncio
+
+    nom_fichier = fichier.filename or "archive.zip"
+    if not est_zip(nom_fichier, fichier.content_type):
+        raise erreur_api(400, "FORMAT_NON_SUPPORTE_ZIP")
+
+    contenu = await fichier.read()
+    if len(contenu) > TAILLE_MAX_ZIP_CHAT_OCTETS:
+        raise erreur_api(400, "ZIP_TROP_LOURD_200_MO_MAX")
+    if len(contenu) == 0:
+        raise erreur_api(400, "FICHIER_VIDE")
+
+    # Une archive qui ne s'ouvre pas est refusée tout de suite, avec un message clair, plutôt
+    # que d'être envoyée à l'IA qui ne pourrait jamais la lire.
+    infos = await asyncio.to_thread(infos_zip, nom_fichier, contenu)
+    if infos["illisible"]:
+        raise erreur_api(400, "ZIP_ILLISIBLE")
+
+    # Un échec d'enregistrement ne doit pas être silencieux : sans lien réel, l'IA ne pourrait
+    # jamais ouvrir l'archive.
+    try:
+        ligne = await asyncio.to_thread(
+            enregistrer_fichier,
+            contenu=contenu,
+            nom_fichier=nom_fichier,
+            type_mime="application/zip",
+            niveau="utilisateur",
+            uploade_par=utilisateur.id,
+            user_id=utilisateur.id,
+            description=nom_fichier,
+            origine="chat",
+        )
+    except Exception as e:
+        logging.error(f"ERREUR enregistrement archive jointe {nom_fichier} : {e}")
+        raise erreur_api(500, "MEDIA_ENREGISTREMENT_ECHOUE")
+
+    return {
+        "url": ligne["url_publique"],
+        "nom": nom_fichier,
+        "taille_octets": infos["taille_octets"],
+        "fichiers": infos["fichiers"],
+        "resume": resume_zip(infos),
+    }
 
 
 # --- Audio (dictée vocale) : transcription, pas de stockage ----------------
