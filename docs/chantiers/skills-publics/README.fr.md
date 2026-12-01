@@ -29,3 +29,5 @@ Chantier du 24 novembre 2026, demandé par Bourama : publier un skill publiqueme
 Appliqué sur STAGING. La production demande encore, dans cet ordre : la migration SQL, le script de migration (simulation, puis `--executer`, accès R2 nécessaire), puis le backend, puis le frontend. L'ancienne table et l'ancienne route restent jusqu'à validation de Bourama.
 
 1er décembre 2026 : les changements sont réunis avec `main` et testés sur la branche `skills-publics-vers-main`. La production reste à faire.
+
+L'option `--publics-seulement` du script de transfert ne copie que les skills publics, sans toucher aux skills privés historiques.
