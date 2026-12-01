@@ -22,7 +22,7 @@ from pydantic import BaseModel
 from api.auth import utilisateur_courant, utilisateur_optionnel, supabase
 from api.journal import journaliser
 from api.permissions_hierarchie import _est_admin
-from core import communaute_produits, produits_publics
+from core import articles_publics, communaute_produits, produits_publics
 from core.erreurs import erreur_api
 # Fonctionnalité "Programme" désactivée et isolée le 29/08/2026 (demande
 # Bourama) -- voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
@@ -36,7 +36,8 @@ router = APIRouter(prefix="/api/signalements", tags=["signalements"])
 # l'admin mais ne peuvent plus être "retirés" via cet endpoint (voir plus bas).
 # "produit_public" ajouté le 28/11/2026 (produits publics, publication immédiate puis retrait sur signalement).
 # "commentaire_produit" ajouté le 30/11/2026 (commentaire d'un produit public ; le retirer supprime le commentaire).
-TYPES_SIGNALEMENT = ("bibliotheque_publique", "produit_public", "commentaire_produit")
+# "article_public" ajouté le 30/11/2026 (article publié à titre individuel ou au nom d'un produit ; le retirer retire l'article).
+TYPES_SIGNALEMENT = ("bibliotheque_publique", "produit_public", "commentaire_produit", "article_public")
 
 
 def _exige_admin(utilisateur):
@@ -48,6 +49,7 @@ class CreerSignalementPayload(BaseModel):
     type_signalement: str
     bibliotheque_publique_id: str | None = None
     produit_public_id: str | None = None
+    article_public_id: str | None = None
     commentaire_id: str | None = None
     fichier_id: str | None = None
     type_emplacement: str | None = None
@@ -65,6 +67,7 @@ class SignalementReponse(BaseModel):
     type_signalement: str
     bibliotheque_publique_id: str | None = None
     produit_public_id: str | None = None
+    article_public_id: str | None = None
     commentaire_id: str | None = None
     fichier_id: str | None = None
     type_emplacement: str | None = None
@@ -93,6 +96,8 @@ def creer_signalement(
     if payload.type_signalement == "bibliotheque_publique" and not (payload.bibliotheque_publique_id or "").strip():
         raise erreur_api(400, "CIBLE_DU_SIGNALEMENT_MANQUANTE")
     if payload.type_signalement == "produit_public" and not (payload.produit_public_id or "").strip():
+        raise erreur_api(400, "CIBLE_DU_SIGNALEMENT_MANQUANTE")
+    if payload.type_signalement == "article_public" and not (payload.article_public_id or "").strip():
         raise erreur_api(400, "CIBLE_DU_SIGNALEMENT_MANQUANTE")
     if payload.type_signalement == "document_programme" and not (
         (payload.fichier_id or "").strip() and (payload.type_emplacement or "").strip() and (payload.emplacement_id or "").strip()
@@ -125,6 +130,7 @@ def creer_signalement(
         "type_signalement": payload.type_signalement,
         "bibliotheque_publique_id": payload.bibliotheque_publique_id,
         "produit_public_id": produit_public_id,
+        "article_public_id": (payload.article_public_id or "").strip() or None,
         "commentaire_id": commentaire_id,
         "fichier_id": payload.fichier_id,
         "type_emplacement": payload.type_emplacement,
@@ -149,7 +155,7 @@ def creer_signalement(
         action="signalement.cree",
         user_id=utilisateur.id if utilisateur else None,
         cible_type=payload.type_signalement,
-        cible_id=payload.bibliotheque_publique_id or commentaire_id or payload.produit_public_id or payload.fichier_id,
+        cible_id=payload.bibliotheque_publique_id or commentaire_id or payload.produit_public_id or payload.article_public_id or payload.fichier_id,
         details={"motif": payload.motif.strip()},
         request=request,
     )
@@ -205,6 +211,9 @@ def traiter_signalement(
         elif signalement["type_signalement"] == "produit_public":
             # Un produit signalé est retiré du catalogue ; le motif est conservé sur la fiche.
             produits_publics.retirer_par_admin(signalement["produit_public_id"], payload.notes_admin or signalement["motif"])
+        elif signalement["type_signalement"] == "article_public":
+            # Un article signalé est retiré ; le motif est conservé sur sa fiche.
+            articles_publics.retirer_par_admin(signalement["article_public_id"], payload.notes_admin or signalement["motif"])
         elif signalement["type_signalement"] == "commentaire_produit":
             # Commentaire de produit (30/11/2026) : seul le commentaire est supprimé, jamais le produit. S'il l'a déjà
             # été par son auteur, commentaire_id est vide et le signalement est simplement clos.

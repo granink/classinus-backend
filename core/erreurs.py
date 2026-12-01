@@ -485,6 +485,21 @@ MESSAGES_FR: dict[str, str] = {
     "IMPOSSIBLE_DE_PUBLIER_PRODUIT": "Impossible de publier ce produit pour le moment. Réessaie dans un instant.",
     "IMPOSSIBLE_DE_MODIFIER_PRODUIT": "Impossible de modifier ce produit pour le moment. Réessaie dans un instant.",
     "IMPOSSIBLE_DE_RETIRER_PRODUIT": "Impossible de retirer ce produit pour le moment. Réessaie dans un instant.",
+    "ARTICLE_INTROUVABLE": "Cet article est introuvable.",
+    "ARTICLE_TITRE_INVALIDE": "Le titre de l'article doit faire entre 3 et 120 caractères.",
+    "ARTICLE_CONTENU_TROP_LONG": "L'article est trop long ({maximum} caractères au maximum).",
+    "ARTICLE_IMAGE_INVALIDE": "Cette image ne peut pas être utilisée dans cet article.",
+    "ARTICLE_TROP_D_IMAGES": "Cet article contient trop d'images ({maximum} au maximum).",
+    "ARTICLE_LIMITE_ATTEINTE": "Tu as atteint la limite de {maximum} articles publiés. Supprime-en un pour en publier un nouveau.",
+    "ARTICLE_PRODUIT_NON_AUTORISE": "Tu n'es pas autorisé à publier au nom de ce produit. Demande au créateur du produit de t'ajouter comme rédacteur avec ton adresse e-mail.",
+    "REDACTEUR_EMAIL_INVALIDE": "Cette adresse e-mail n'est pas valide.",
+    "REDACTEUR_EST_CREATEUR": "Tu es déjà le créateur de ce produit, tu n'as pas besoin de t'ajouter.",
+    "REDACTEURS_LIMITE_ATTEINTE": "Ce produit a déjà {maximum} rédacteurs, la limite est atteinte.",
+    "IMPOSSIBLE_DE_CHARGER_ARTICLES": "Impossible de charger les articles pour le moment. Réessaie dans un instant.",
+    "IMPOSSIBLE_DE_PUBLIER_ARTICLE": "Impossible de publier cet article pour le moment. Réessaie dans un instant.",
+    "IMPOSSIBLE_DE_MODIFIER_ARTICLE": "Impossible de modifier cet article pour le moment. Réessaie dans un instant.",
+    "IMPOSSIBLE_DE_RETIRER_ARTICLE": "Impossible de retirer cet article pour le moment. Réessaie dans un instant.",
+    "IMPOSSIBLE_DE_MODIFIER_REDACTEURS": "Impossible de modifier la liste des rédacteurs pour le moment. Réessaie dans un instant.",
 }
 
 
@@ -966,6 +981,21 @@ MESSAGES_EN: dict[str, str] = {
     "IMPOSSIBLE_DE_PUBLIER_PRODUIT": "Unable to publish this product right now. Try again in a moment.",
     "IMPOSSIBLE_DE_MODIFIER_PRODUIT": "Unable to edit this product right now. Try again in a moment.",
     "IMPOSSIBLE_DE_RETIRER_PRODUIT": "Unable to remove this product right now. Try again in a moment.",
+    "ARTICLE_INTROUVABLE": "This article could not be found.",
+    "ARTICLE_TITRE_INVALIDE": "The article title must be between 3 and 120 characters.",
+    "ARTICLE_CONTENU_TROP_LONG": "The article is too long ({maximum} characters maximum).",
+    "ARTICLE_IMAGE_INVALIDE": "This image cannot be used in this article.",
+    "ARTICLE_TROP_D_IMAGES": "This article has too many images ({maximum} maximum).",
+    "ARTICLE_LIMITE_ATTEINTE": "You have reached the limit of {maximum} published articles. Delete one to publish a new one.",
+    "ARTICLE_PRODUIT_NON_AUTORISE": "You are not allowed to publish in the name of this product. Ask the product creator to add you as a writer using your email address.",
+    "REDACTEUR_EMAIL_INVALIDE": "This email address is not valid.",
+    "REDACTEUR_EST_CREATEUR": "You already created this product, you do not need to add yourself.",
+    "REDACTEURS_LIMITE_ATTEINTE": "This product already has {maximum} writers, the limit is reached.",
+    "IMPOSSIBLE_DE_CHARGER_ARTICLES": "Unable to load the articles right now. Try again in a moment.",
+    "IMPOSSIBLE_DE_PUBLIER_ARTICLE": "Unable to publish this article right now. Try again in a moment.",
+    "IMPOSSIBLE_DE_MODIFIER_ARTICLE": "Unable to edit this article right now. Try again in a moment.",
+    "IMPOSSIBLE_DE_RETIRER_ARTICLE": "Unable to remove this article right now. Try again in a moment.",
+    "IMPOSSIBLE_DE_MODIFIER_REDACTEURS": "Unable to change the writers list right now. Try again in a moment.",
 }
 
 def erreur_api(status_code: int, code: str, message: str | None = None, **kwargs) -> HTTPException:
