@@ -75,3 +75,14 @@ Bourama's order from 13 November 2026. It is a rule that is never skipped, not a
 - Only a model whose provider documents no effort setting at all may have an empty list, and the documentation consulted and its date go in a comment next to that empty list.
 - Existing models are covered too: after any change to the catalogue, check that no model is left without its effort wiring, and list the exceptions.
 - A task that adds or changes a model without its effort wiring is not finished.
+
+## The chat answer never waits for anything it does not need
+
+Bourama's order from 1 December 2026. It is a rule that is never skipped, not a question: never ask whether to apply it. Anyone who builds an infrastructure that breaks it has built it wrong.
+
+- A message from a person must reach the model as fast as possible. Nothing may make the person wait unless the answer truly cannot be produced without it.
+- Everything that is not needed to produce the answer, and that does not prevent the answer from being given, must run in the background or be served from what is already known: refreshing a cache, reading configuration, discovering tools, listing a catalogue, checking a connection, writing a journal or statistics, saving a memory, any verification that is not a security gate.
+- A refresh never blocks a message. When a cached value has expired, the chat uses the previous value immediately and the refresh runs on its own, in the background. Only the very first start, with nothing known yet, may wait, and then only for what is strictly required.
+- A slow, broken or unreachable service (a database read, an MCP server, a provider) must never delay or stop a reply. The chat continues without it and the problem goes to the logs.
+- Before delivering any change that sits on the path of a chat message, trace what the message waits for, and prove that every wait is needed. If you find a wait that is not, remove it or move it to the background in the same delivery, or tell Bourama about it clearly. Never leave it silently.
+- Example found on 1 December 2026: the model configuration (`core/fournisseurs_llm.py`, function `_config_modeles`) was read from Supabase in the middle of the chat path, every minute, so that one message out of each minute waited for it. Configuration that rarely changes must never be read on the path of a message.

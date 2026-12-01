@@ -96,3 +96,37 @@ Ordre de Bourama du 13 novembre 2026. C'est une règle qu'on ne saute jamais, pa
 - Seul un modèle dont le fournisseur ne documente aucun réglage d'effort peut avoir une liste vide, et la documentation consultée avec sa date est notée en commentaire à côté de cette liste vide.
 - Les modèles existants sont couverts aussi : après toute modification du catalogue, vérifier qu'aucun modèle n'est resté sans son branchement d'effort, et lister les exceptions.
 - Une tâche qui ajoute ou change un modèle sans son branchement d'effort n'est pas terminée.
+
+## La réponse du chat n'attend jamais ce dont elle n'a pas besoin
+
+Ordre de Bourama du 01/12/2026. C'est une règle jamais sautée, pas une
+question : ne jamais demander s'il faut l'appliquer. Quiconque construit une
+infrastructure qui la viole l'a mal construite.
+
+- Un message d'une personne doit arriver au modèle le plus vite possible.
+  Rien ne doit faire attendre la personne, sauf ce sans quoi la réponse ne
+  peut vraiment pas être produite.
+- Tout ce qui n'est pas nécessaire pour produire la réponse, et qui
+  n'empêche pas de la donner, tourne en arrière-plan ou se sert de ce qui
+  est déjà connu : rafraîchir un cache, lire une configuration, découvrir
+  des outils, lister un catalogue, vérifier une connexion, écrire un journal
+  ou des statistiques, enregistrer une mémoire, toute vérification qui n'est
+  pas un verrou de sécurité.
+- Un rafraîchissement ne bloque jamais un message. Quand une valeur en cache
+  a expiré, le chat utilise tout de suite l'ancienne valeur et le
+  rafraîchissement se fait de son côté, en arrière-plan. Seul le tout
+  premier démarrage, quand rien n'est encore connu, peut attendre, et
+  seulement pour le strict nécessaire.
+- Un service lent, en panne ou injoignable (lecture de base, serveur MCP,
+  fournisseur) ne doit jamais retarder ni empêcher une réponse. Le chat
+  continue sans lui et le problème part dans les journaux.
+- Avant de livrer tout changement situé sur le chemin d'un message du chat,
+  tracer ce que le message attend et prouver que chaque attente est
+  nécessaire. Si une attente ne l'est pas, la retirer ou la passer en
+  arrière-plan dans la même livraison, ou le dire clairement à Bourama.
+  Jamais la laisser en silence.
+- Exemple trouvé le 01/12/2026 : la configuration des modèles
+  (`core/fournisseurs_llm.py`, fonction `_config_modeles`) était lue dans
+  Supabase en plein chemin du chat, chaque minute, si bien qu'un message par
+  minute l'attendait. Une configuration qui change rarement ne doit jamais
+  être lue sur le chemin d'un message.
