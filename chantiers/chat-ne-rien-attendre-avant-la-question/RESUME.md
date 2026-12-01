@@ -1,0 +1,47 @@
+# Le chat ne doit rien attendre avant d'envoyer la question
+
+- **Statut** : en attente d'une décision de Bourama. Diagnostic terminé, plan proposé, aucun code de ce chantier écrit.
+- **Dernière mise à jour** : 2026-12-01
+- **Dépôts concernés** : classinus-backend (chat, config des modèles), Supabase (surveillance des changements), Coolify/Vultr (serveur de production). Le frontend sera concerné par l'appel d'échauffement à l'ouverture de l'appli.
+- **Branche(s)** : aucune pour l'instant. Le dernier correctif livré sur main est b54e957.
+
+## Le but, en langage clair
+Bourama veut que la question de l'utilisateur parte au modèle tout de suite, sans rien attendre devant. Tout ce qui sert à préparer la réponse (profil, persona, outils, réglages, catalogues, textes) doit être prêt avant, chargé dès que l'utilisateur ouvre l'appli, et mis à jour seulement quand la donnée change. La règle est déjà dans `CLAUDE.md` (section "The chat answer never waits for anything it does not need") ; ce chantier la met en pratique sur la chaîne qui reste.
+
+## Ce qui est déjà fait
+Vérifié dans les journaux de production (Coolify, classinus-prod, api.classinus.com) et dans le code au commit b54e957 :
+- Déjà en ligne : découverte MCP en parallèle, plus d'attente des MCP personnalisés, `outils_retenus` en arrière plan, question enregistrée en arrière plan, nom de l'agent en cache, autorisations permanentes lues en parallèle, configuration des modèles rafraîchie en arrière plan.
+- Le serveur de production tourne bien le dernier code.
+
+## Le constat (voir MESURES.md)
+Une question prend environ 7 secondes de préparation avant de partir au modèle, puis environ 2,2 s côté modèle. Cause principale : le serveur est à Francfort, la base Supabase (production et staging) est à `us-west-1` (Californie). Chaque lecture coûte environ 0,2 s, et il y en a une quarantaine sur le chemin d'un message. Les correctifs précédents retiraient les lectures une par une ; le principe de départ, "au moment du message on va tout chercher", n'avait pas changé.
+
+## Ce qui reste à faire
+1. Faire la liste exacte de tout ce que le chat lit avant d'envoyer la question, et classer chaque élément : ne change jamais, change rarement, change à chaque message.
+2. Ce qui change rarement : garder en mémoire du serveur, chargé à l'ouverture de l'appli (appel d'échauffement du frontend), mis à jour par les notifications Supabase (Realtime) et par les actions qui modifient la donnée. Données personnelles rangées strictement par identifiant d'utilisateur ; seuls les catalogues communs sont partagés.
+3. Ce qui change à chaque message : le sortir du chemin de la question, en arrière plan.
+4. Ajouter des temps par étape dans les journaux pour mesurer avant et après.
+5. Tester sur staging, étape par étape, puis production.
+6. Plus tard, décider de la région (voir Points ouverts).
+
+## Décisions prises par Bourama
+- 01/12/2026 : "rien, absolument rien, ne doit jamais faire attendre la réponse du LLM", tout se charge en arrière plan dès l'arrivée de l'utilisateur dans l'appli, ou en parallèle.
+- 01/12/2026 : ce qui ne change presque jamais ne doit pas être relu à chaque message ni vérifié à intervalle régulier ; les actions qui le changent doivent prévenir. "Supabase peut prévenir, il doit le pouvoir" : on utilise les notifications de Supabase.
+- Le serveur de production est à Francfort (confirmé par Bourama).
+
+## Points ouverts
+- Bourama n'a pas encore confirmé de lancer l'étape 1 (la liste de ce que le chat lit).
+- Région : déplacer Supabase vers Francfort (projet à recréer, données, comptes, fichiers, clés serveur et Vercel) ou déplacer le serveur vers la côte ouest des États-Unis (plus simple, mais environ 100 ms de plus pour l'Europe et l'Afrique). Le plan ci-dessus rend cette décision moins urgente, elle n'est pas tranchée.
+- Premier message juste après un déploiement : il part avec ce qui est prêt (compromis vitesse contre richesse, vitesse choisie par défaut d'après la règle). À faire confirmer.
+- Limites du plan Supabase pour les notifications en direct (connexions, messages) à vérifier avant de s'y engager.
+
+## Risques à surveiller (expliqués à Bourama le 01/12)
+1. Servir les données d'un utilisateur à un autre (le plus grave) : tout le personnel rangé par identifiant, test dédié.
+2. Montrer une ancienne version si une notification est manquée : rechargement complet en arrière plan au retour de la connexion, rechargement manuel possible.
+3. Table oubliée dans la liste surveillée : une seule liste centrale, règle écrite dans le dépôt.
+4. Premier message après déploiement moins riche : accepté, voir Points ouverts.
+5. Mémoire du serveur qui grossit : ne garder que les utilisateurs actifs.
+6. Régression sur le cœur du chat : staging d'abord, mesures avant et après, jamais en une fois.
+
+## Pour l'IA qui reprend ce chantier
+Avant d'agir : relire `CLAUDE.md` (section "The chat answer never waits..."), refaire `git log` pour voir si des correctifs sont arrivés depuis b54e957, et relire `api/chat.py` (`_resoudre_modele_force`, `_evenements_sse`) et `core/main.py` (`chat()`, vagues de contexte, `_construire_system_prompt`). Ne rien coder sans la confirmation de Bourama sur le plan. Expliquer en français simple, sans tirets dans les phrases, un seul sujet à la fois.
