@@ -106,6 +106,8 @@ _TABLES_SIMPLES = (
     # 28/11/2026 : produits publics. ON DELETE CASCADE existe aussi, cette étape double la sécurité.
     # Les images sont effacées avant, voir _purger_images_produits.
     ("produits_publics", "auteur_id"),
+    # 30/11/2026 : anciennes adresses de la page profil. ON DELETE CASCADE existe aussi, cette étape double la sécurité.
+    ("profils_slugs_anciens", "user_id"),
     # 30/11/2026 : réactions, commentaires et étoiles du compte sur le catalogue public. ON DELETE CASCADE existe
     # aussi, cette étape double la sécurité. Les compteurs des produits sont corrigés par la base.
     ("reactions_commentaires_catalogue_public", "utilisateur_id"),
