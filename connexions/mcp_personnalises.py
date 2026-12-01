@@ -55,6 +55,15 @@ def _nombre_env(nom: str, defaut: float) -> float:
         return defaut
 
 
+def _nombre_env_ou_zero(nom: str, defaut: float) -> float:
+    """Comme _nombre_env, mais 0 est accepté (par exemple : ne jamais attendre)."""
+    try:
+        valeur = float(os.getenv(nom, defaut))
+        return valeur if valeur >= 0 else defaut
+    except (TypeError, ValueError):
+        return defaut
+
+
 # Réglages modifiables sans toucher au code (variables d'environnement Railway).
 DUREE_CACHE_OUTILS = _nombre_env("MCP_PERSO_DUREE_CACHE_SECONDES", 300)
 # Un serveur en panne n'est pas recontacté à chaque message : l'échec est mémorisé un moment.
@@ -65,7 +74,10 @@ DUREE_TOLERANCE_PERIME = _nombre_env("MCP_PERSO_DUREE_TOLERANCE_SECONDES", 3600)
 DELAI_DECOUVERTE_CHAT = _nombre_env("MCP_PERSO_DELAI_DECOUVERTE_CHAT_SECONDES", 5)
 DELAI_DECOUVERTE_AJOUT = _nombre_env("MCP_PERSO_DELAI_DECOUVERTE_AJOUT_SECONDES", 15)
 # Temps pendant lequel l'envoi d'un message accepte d'attendre la découverte des outils.
-ATTENTE_MAX_CHAT = _nombre_env("MCP_PERSO_ATTENTE_CHAT_SECONDES", 1.5)
+# 0 par défaut (01/12/2026, ordre de Bourama : la réponse du chat n'attend jamais ce dont elle
+# n'a pas besoin) : la liste connue, même périmée, sert tout de suite et la mise à jour se fait
+# en arrière-plan. Réglable sans toucher au code ; 0 est une valeur valide ici.
+ATTENTE_MAX_CHAT = _nombre_env_ou_zero("MCP_PERSO_ATTENTE_CHAT_SECONDES", 0)
 ATTENTE_MAX_INTERFACE = _nombre_env("MCP_PERSO_ATTENTE_INTERFACE_SECONDES", 6)
 # Plafond de sécurité du nombre d'outils lus par serveur, modifiable sans toucher au code.
 # Les outils lus ne sont pas tous envoyés au modèle : seuls ceux que demander_outils retrouve
@@ -609,9 +621,10 @@ def lister_outils_pour_utilisateur(user_id: str, attente_max: float = ATTENTE_MA
     N'attend jamais longtemps : un serveur lent ou en panne ne retarde pas l'envoi d'un message.
     - liste récente en mémoire : utilisée tout de suite ;
     - échec récent : serveur ignoré sans le recontacter ;
-    - sinon la découverte part en arrière-plan et on l'attend au plus `attente_max` secondes ;
-      passé ce délai, on utilise l'ancienne liste si elle existe, sinon le serveur est
-      absent de ce message et présent dès que la découverte aura abouti.
+    - sinon la découverte part en arrière-plan et on l'attend au plus `attente_max` secondes
+      (0 pour le chat : aucune attente) ; passé ce délai, on utilise l'ancienne liste si elle
+      existe, sinon le serveur est absent de ce message et présent dès que la découverte
+      aura abouti.
     """
     if not user_id:
         return []

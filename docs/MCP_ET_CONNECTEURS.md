@@ -38,7 +38,9 @@ Before a message reaches the model, the backend builds the tool catalogue (`list
 
 The catalogue keeps the order of the registry. A server that fails or that the user has not connected is skipped without affecting the others. The number of servers queried at once is set by `MCP_DECOUVERTE_PARALLELISME` (16 by default). This follows the standing rule in `CLAUDE.md`: the chat answer never waits for anything it does not need.
 
-Tests: `test_decouverte_outils_parallele.py`.
+Custom MCP servers added by the user follow the same rule. A message never waits for them: a list already in memory is used at once, even when it is out of date, and its refresh runs in the background. A server with no list in memory yet is absent from that one message and available from the next one, as soon as its discovery ends. `MCP_PERSO_ATTENTE_CHAT_SECONDES` (0 by default) sets how long a message may wait. The tools screen keeps a short wait (`MCP_PERSO_ATTENTE_INTERFACE_SECONDES`) because it needs the list to display.
+
+Tests: `test_decouverte_outils_parallele.py`, `test_mcp_perso_sans_attente.py`.
 
 ## Custom servers: authorizing non-sensitive tools at once
 

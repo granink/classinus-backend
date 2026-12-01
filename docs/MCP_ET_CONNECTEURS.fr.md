@@ -38,7 +38,9 @@ Avant qu’un message n’arrive au modèle, le backend construit le catalogue d
 
 Le catalogue garde l’ordre du registre. Un serveur en échec, ou que l’utilisateur n’a pas connecté, est ignoré sans toucher aux autres. Le nombre de serveurs interrogés en même temps se règle par `MCP_DECOUVERTE_PARALLELISME` (16 par défaut). C’est l’application de la règle permanente de `CLAUDE.md` : la réponse du chat n’attend jamais ce dont elle n’a pas besoin.
 
-Tests : `test_decouverte_outils_parallele.py`.
+Les serveurs MCP personnalisés ajoutés par l’utilisateur suivent la même règle. Un message ne les attend jamais : une liste déjà en mémoire sert tout de suite, même périmée, et sa mise à jour se fait en arrière-plan. Un serveur sans liste en mémoire est absent de ce seul message et disponible au suivant, dès que sa découverte est finie. `MCP_PERSO_ATTENTE_CHAT_SECONDES` (0 par défaut) règle combien de temps un message peut attendre. L’écran des outils garde une courte attente (`MCP_PERSO_ATTENTE_INTERFACE_SECONDES`) car il a besoin de la liste pour s’afficher.
+
+Tests : `test_decouverte_outils_parallele.py`, `test_mcp_perso_sans_attente.py`.
 
 ## Serveurs personnalisés : autoriser d’un coup les outils non sensibles
 
