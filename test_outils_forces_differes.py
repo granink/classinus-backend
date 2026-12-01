@@ -26,13 +26,19 @@ def noms(liste):
 
 
 class DifferrerOutilsForces(unittest.TestCase):
+    def test_les_outils_forces_constants_restent_dans_la_liste(self):
+        liste = [outil("gerer_base_connaissance"), outil("gerer_skill"), outil("activer_canal_en_direct")]
+        restants, texte = ro.differer_outils_forces(liste, noms(liste))
+        self.assertEqual(noms(restants), noms(liste))
+        self.assertEqual(texte, "")
+
     def test_les_outils_forces_sortent_de_la_liste_et_ont_une_fiche(self):
         liste = [outil("web_search"), outil("rappeler_resultat_outil", "Relit un resultat.")]
         restants, texte = ro.differer_outils_forces(liste, ["rappeler_resultat_outil"])
         self.assertEqual(noms(restants), ["web_search"])
         self.assertIn("rappeler_resultat_outil : Relit un resultat.", texte)
         self.assertIn("appeler_outil(nom, arguments)", texte)
-        self.assertIn('"required":["x"]', texte)  # le schema reel est dans la fiche
+        self.assertIn('"required":["libelle_activite","x"]', texte)  # le schema reel est dans la fiche, libelle compris
 
     def test_la_liste_ne_depend_plus_des_outils_forces(self):
         # le point du correctif : avec ou sans outil force, la liste envoyee est la meme
@@ -64,7 +70,7 @@ class DifferrerOutilsForces(unittest.TestCase):
         self.assertEqual(ro.differer_outils_forces(None, None), (None, ""))
 
     def test_la_fiche_porte_le_libelle_comme_demander_outils(self):
-        _, texte = ro.differer_outils_forces([outil("gerer_skill")], ["gerer_skill"])
+        _, texte = ro.differer_outils_forces([outil("lire_media_conversation")], ["lire_media_conversation"])
         self.assertIn("libelle", texte.lower())
 
     def test_la_liste_d_origine_n_est_pas_modifiee(self):

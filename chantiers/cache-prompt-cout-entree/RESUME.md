@@ -1,7 +1,7 @@
 # Coût d'entrée du modèle : cache de prompt
 
-- **Statut** : en cours. Deux correctifs sont prêts sur deux branches du backend, testés en local, pas encore essayés sur le staging, pas fusionnés. Seconde piste (résultats d'outils lourds) : Bourama a validé l'architecture le 29/11 et demandé la phase 1 (couches 1, 2 et 4). Elle est écrite et testée sur la branche `feat/journal-outils-paliers` (commit `5e17e27`), pas encore essayée sur le staging, pas fusionnée dans `main`.
-- **Dernière mise à jour** : 2026-11-29 (phase 1 écrite)
+- **Statut** : en cours. Les deux correctifs de cache (mode cours, outils forcés) sont dans `main` depuis le 01/12, à vérifier en production avec les lignes `[USAGE]`. Seconde piste (résultats d'outils lourds) : phase 1 écrite sur la branche `feat/journal-outils-paliers` (commit `5e17e27`), pas encore essayée sur le staging, pas fusionnée dans `main`.
+- **Dernière mise à jour** : 2026-12-01 (correctifs de cache fusionnés dans `main`)
 - **Dépôts concernés** : classinus-backend (le frontend n'est pas touché jusqu'ici)
 - **Branche(s)** : `fix/cache-mode-cours-partie-variable` (commit c95fc47) et `fix/cache-outils-forces-comme-demander-outils` (commit 311f1e1), toutes deux basées sur `main` au commit 678ee65. Elles se fusionnent ensemble sans conflit.
 
@@ -25,6 +25,13 @@ Mesures dans les logs de production (Coolify, `classinus-prod`), modèle glm-5.3
 Correctifs prêts :
 1. `fix/cache-mode-cours-partie-variable` : le texte « MODE COURS : ACTIF ou inactif » passe après le marqueur, donc la tête ne change plus quand un code est rattaché ou détaché. Un test vérifie que la tête est identique dans les deux cas (il échoue sans le correctif).
 2. `fix/cache-outils-forces-comme-demander-outils` : les outils forcés par le contexte sortent de la liste d'outils. Ils restent envoyés automatiquement, mais comme un outil trouvé par `demander_outils` : fiche à la fin du prompt, appel par `appeler_outil`, exécution via la table de routage. Les outils choisis par Bourama avec le bouton Outils restent dans la liste. Nouvelle fonction `differer_outils_forces` dans `core/routage_outils.py`, 7 tests.
+
+## Fusion dans `main` (01/12)
+- Demande de Bourama du 01/12 au sujet de l'invite d'environ 22 000 tokens sans cache : « corrige cela dans main ».
+- Fusionnées : `fix/cache-mode-cours-partie-variable` et `fix/cache-outils-forces-comme-demander-outils`, sans passage préalable par le staging.
+- Changement ajouté à la fusion : `gerer_base_connaissance`, `gerer_skill` et `activer_canal_en_direct` restent dans la liste d'outils (`OUTILS_FORCES_CONSTANTS`), car ils accompagnent presque chaque message ; les sortir les aurait fait payer au prix plein à chaque fois.
+- Tests : aucun nouvel échec par rapport à `main` (62 tests échouaient déjà avant, non étudiés).
+- Pas encore mesuré en réel. Les points 1 à 3 ci-dessous se vérifient maintenant en production. Les points 1 et 7 sont dépassés pour la fusion ; les deux branches n'ont pas été supprimées.
 
 ## Ce qui reste à faire
 1. Mettre les deux branches sur le staging et rejouer un test sur un modèle Vultr : un message avec une grosse boucle d'outils, puis un message suivant, puis un troisième. Relire les lignes `[USAGE]` (les 500 dernières lignes de Coolify seulement : relire dans les deux minutes). Attendu : une seule chute, puis un retour à un taux élevé.

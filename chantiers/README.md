@@ -32,7 +32,7 @@ Un travail fini, fusionné et vérifié n'est plus un chantier : on le retire de
 
 Les ajouter ici au fur et à mesure, une ligne chacun, avec le lien vers son sous-dossier.
 
-- [Coût d'entrée du modèle : cache de prompt](cache-prompt-cout-entree/RESUME.md) : deux correctifs prêts sur des branches du backend, à essayer sur le staging ; seconde piste (résultats d'outils lourds) analysée le 29/11, architecture validée le 29/11, phase 1 écrite sur la branche `feat/journal-outils-paliers`, à essayer sur le staging ; garde-fou proposé (taux de répétition) et phase 2 comparée le 29/11.
+- [Coût d'entrée du modèle : cache de prompt](cache-prompt-cout-entree/RESUME.md) : deux correctifs fusionnés dans `main` le 01/12, à vérifier en production ; seconde piste (résultats d'outils lourds) analysée le 29/11, architecture validée le 29/11, phase 1 écrite sur la branche `feat/journal-outils-paliers`, à essayer sur le staging ; garde-fou proposé (taux de répétition) et phase 2 comparée le 29/11.
 - [Permissions des outils : autoriser, demander, bloquer](permissions-outils/RESUME.md) : fondations du backend poussées sur `feat/permissions-outils`, table Supabase créée, reste les routes, l'interface et la documentation.
 - [Page bambara : images et vidéos façon Google (côté backend)](page-bambara-visuels/RESUME.md) : en cours (recherche multi-sources et règle de quantité dans staging ; reste à décider du commit « affichage progressif »).
 - [Document joint perdu au second message](document-joint-perdu-au-second-message/RESUME.md) : correctif sur main le 30/11, à tester en réel par Bourama.

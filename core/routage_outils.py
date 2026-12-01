@@ -538,6 +538,13 @@ def fiches_des_outils(outils):
     return "\n".join(fiches)
 
 
+# 01/12/2026 (cache de prompt) : outils forces qui accompagnent presque CHAQUE message d'une meme
+# personne (base de connaissance, skills, activation du canal tant qu'il est coupe). Ils ne font pas
+# bouger la liste d'un message a l'autre : ils y restent et sont relus depuis le cache. Les sortir les
+# ferait au contraire repayer au prix plein a la fin du prompt, a chaque message.
+OUTILS_FORCES_CONSTANTS = ("gerer_base_connaissance", "gerer_skill", "activer_canal_en_direct")
+
+
 def differer_outils_forces(outils_mcp, noms_forces, noms_choisis_par_utilisateur=None):
     """
     16/11/2026, demande Bourama (cache de prompt) : les outils forces par le contexte (code actif,
@@ -549,12 +556,13 @@ def differer_outils_forces(outils_mcp, noms_forces, noms_choisis_par_utilisateur
 
     Renvoie (outils_mcp sans les outils forces, texte de fiches a ajouter a la FIN du prompt
     systeme, c'est-a-dire dans sa partie variable). Les outils que l'utilisateur a choisis lui-meme
-    (bouton Outils) ne sont pas touches : ils restent dans la liste. Un outil force absent de
+    (bouton Outils) ne sont pas touches : ils restent dans la liste, comme ceux de
+    OUTILS_FORCES_CONSTANTS. Un outil force absent de
     outils_mcp (non autorise pour cet agent) est ignore. L'appel se fait par appeler_outil (voir
     deballer_appels_appeler_outil) ou directement par son nom, les deux sont executes, car la
     table de routage garde l'outil.
     """
-    a_differer = set(noms_forces or []) - set(noms_choisis_par_utilisateur or [])
+    a_differer = set(noms_forces or []) - set(noms_choisis_par_utilisateur or []) - set(OUTILS_FORCES_CONSTANTS)
     differes = [o for o in (outils_mcp or []) if o["function"]["name"] in a_differer]
     if not differes:
         return outils_mcp, ""
