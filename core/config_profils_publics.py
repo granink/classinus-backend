@@ -30,7 +30,9 @@ SLUGS_RESERVES = frozenset({
     # fichiers techniques et dossiers du site
     "api", "static", "public", "robots", "sitemap", "manifest", "llms", "maame", "maame-llms",
     "maame-robots", "favicon", "icon", "apple-icon", "opengraph-image", "sw", "polices",
-    "polices-lecture", "fonts", "placeholder",
+    "polices-lecture", "fonts", "placeholder", "foliate-js", "guide-classinus-thonny",
+    "guide-clovis-claude", "icones-fournisseurs", "logos-connecteurs", "logos-entreprises",
+    "logos-paiement", "marque", "pdf-worker", "pyodide-worker",
     # marque et mots qui prêtent à confusion
     "classinus", "clovis", "claude", "anthropic", "support", "aide", "help", "contact", "legal",
     "mentions-legales", "login", "signup", "logout", "app", "www", "mail", "email", "root",

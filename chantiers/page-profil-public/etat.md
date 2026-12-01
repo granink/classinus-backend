@@ -26,7 +26,12 @@ Demande de Bourama, 30/11/2026. Poussé tel quel sur la branche `feat/page-profi
 - Email et WhatsApp apparaissent en clair sur la page publique quand ils sont remplis.
 - Les propositions « titre court », « bouton Me contacter » à la place de l'email, « code QR », « autres réseaux » ne sont PAS faites.
 
+## Fait le 01/12/2026
+- Migration appliquée et vérifiée sur la base staging (Classinus Staging). Production : PAS appliquée. La colonne email_contact existait déjà (vide partout), aucune donnée exposée.
+- Tests exécutés : 19 sur 19 passent. Fichiers modifiés compilent. Route branchée dans api/main.py.
+- Liste des adresses réservées complétée avec les dossiers publics du site (marque, logos-*, guide-*, etc.).
+
 ## Reste à faire
-- Appliquer la migration sur staging, vérifier, puis production.
-- Exécuter les tests, vérifier en staging que l'ajout de GitHub marche de bout en bout.
+- Vérifier en staging, de bout en bout, l'ajout de GitHub (une fois le code fusionné dans staging).
+- Migration en production, sur ordre de Bourama.
 - Anciens profils : leur adresse actuelle ne suit le nom qu'à leur prochain enregistrement du nom ou de la visibilité.
