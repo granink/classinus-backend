@@ -58,6 +58,7 @@ from constantes_agent import (
     MAX_PASSAGES_CASCADE, ROUTEUR_OUTILS_AUTO_DESACTIVE,
 )
 from moderation_message import _verifier_message_utilisateur
+from core.reglages_agent import lire_reglage_agent
 from filtre_texte_streaming import _ressemble_a_du_json_casse  # réexporté pour core/proactivite.py (05/09/2026)
 from lecture_urls_externes import _construire_parts_gemini, _enrichir_message_avec_urls, _telecharger_image
 from ocr_pages_scannees import ocr_tesseract_image_fiable
@@ -1262,14 +1263,9 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # comme si l'utilisateur avait force ces outils lui-meme --
             # aucune confirmation cliquee. Les autres agents gardent le
             # comportement bouton normal (return ci-dessous inchange).
-            try:
-                agent_ligne = (
-                    supabase.table("agents").select("routeur_outils_auto").eq("id", agent_id).maybe_single().execute()
-                )
-                routeur_auto = bool((agent_ligne.data or {}).get("routeur_outils_auto"))
-            except Exception as e:
-                logging.error(f"ERREUR lecture routeur_outils_auto agent={agent_id} : {e}")
-                routeur_auto = False
+            # 02/12/2026, regle "le chat n'attend rien" (CLAUDE.md) : reglage garde en memoire
+            # du serveur (core/reglages_agent.py), jamais relu en bloquant le message.
+            routeur_auto = bool(lire_reglage_agent(agent_id, "routeur_outils_auto", defaut=False))
 
             if routeur_auto:
                 # Prompt optimiste invalide (calculé avec outil_force=None) :

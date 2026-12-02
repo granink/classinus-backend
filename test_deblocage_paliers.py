@@ -291,11 +291,8 @@ class TestVerificationDuChat(unittest.TestCase):
     def resoudre(self, palier_personne, modele_id):
         from api import chat
 
-        agent = MagicMock()
-        agent.table.return_value.select.return_value.eq.return_value.maybe_single.return_value.execute.return_value = MagicMock(
-            data={"distributeur_debloque": "claude"}
-        )
-        with patch.object(chat, "supabase", agent), patch.object(chat, "palier_pour_modeles", return_value=palier_personne), \
+        # 02/12/2026 : le reglage de l'agent vient de la memoire du serveur (core/reglages_agent.py).
+        with patch.object(chat, "lire_reglage_agent", return_value="claude"), patch.object(chat, "palier_pour_modeles", return_value=palier_personne), \
                 patch.dict(os.environ, CLES_DEEPSEEK_SEULE, clear=True):
             return chat._resoudre_modele_force("agent-unique", modele_id, "a@b.c", UUID_A)
 

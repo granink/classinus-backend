@@ -1,6 +1,7 @@
 """
 Charge et met en cache le system prompt central depuis Notion.
-Rechargement automatique toutes les 5 minutes.
+Rechargement toutes les 24 h, toujours en arrière plan : un message du chat n'attend jamais Notion
+(voir core/cache_arriere_plan.py).
 
 Généralisé multi-agents : le NOTION_PAGE_ID n'est plus une variable globale
 codée en dur. Chaque agent (ex: "tutorat-maths", "telecom-ia") a sa propre
@@ -15,6 +16,7 @@ import logging
 from supabase import create_client, ClientOptions
 from client_http_supabase import nouveau_client_http_supabase
 import requests
+from core.cache_arriere_plan import CacheArrierePlan
 
 
 def get_secret(key):
@@ -46,22 +48,8 @@ def _get_supabase():
     return _supabase
 
 
-# Cache en mémoire, keyé par agent_id (au cas où plusieurs agents seraient
-# utilisés dans le même process, ex: tests ou futur usage multi-agent
-# dans une seule app).
-_cache = {}
-
-CACHE_DUREE = 86400  # 24h (Clovis, 12/08 -- demande Bourama : prompt de base rechargé une fois par jour ou sur forçage explicite via forcer_rechargement(), plus à chaque expiration de 5 min comme avant)
+CACHE_DUREE = 86400  # 24h (Clovis, 12/08 -- demande Bourama : prompt de base rechargé une fois par jour ou sur forçage explicite via forcer_rechargement())
 BACKOFF_ECHEC = 30  # secondes : pause avant de retenter après un échec de chargement
-
-
-def _cache_expire(agent_id):
-    entree = _cache.get(agent_id)
-    if entree is None:
-        return True
-
-    duree = CACHE_DUREE if entree["succes"] else BACKOFF_ECHEC
-    return time.time() - entree["timestamp"] > duree
 
 
 def _recuperer_notion_page_id(agent_id):
@@ -85,38 +73,25 @@ def _recuperer_notion_page_id(agent_id):
         return None
 
 
-def _echec(agent_id, garder_ancien_prompt=True):
-    """
-    Enregistre un échec de chargement dans le cache, avec le timestamp
-    courant, pour déclencher le backoff (au lieu de rien écrire, ce qui
-    ferait retenter Notion/Supabase à CHAQUE message tant que la panne dure).
-
-    Si un prompt valide existait déjà (chargé avec succès avant la panne),
-    on le garde tel quel dans "prompt" -> les étudiants continuent d'avoir
-    un system prompt fonctionnel pendant la panne, juste pas rafraîchi.
-    """
-    ancien = _cache.get(agent_id)
-    prompt_a_garder = ancien["prompt"] if (garder_ancien_prompt and ancien) else None
-    _cache[agent_id] = {"prompt": prompt_a_garder, "timestamp": time.time(), "succes": False}
-
-
 def _charger_depuis_notion(agent_id):
     """
     Classinus (12/08) : source unique, notion_page_id. Un seul bloc déjà
     entièrement construit dans la page Notion (comportement, outils
     disponibles, formats enrichis, arbitrage calcul, contexte invisible --
     tout écrit une fois pour toutes) -- plus aucun assemblage ici, juste
-    un chargement + mise en cache.
+    un chargement.
+
+    Renvoie le texte. LÈVE en cas d'échec : le cache garde alors l'ancien
+    prompt valide (voir core/cache_arriere_plan.py), les personnes continuent
+    d'avoir un prompt fonctionnel pendant la panne, juste pas rafraîchi.
     """
     notion_page_id = _recuperer_notion_page_id(agent_id)
 
     if not NOTION_TOKEN or not notion_page_id:
-        logging.error(
+        raise RuntimeError(
             f"NOTION_TOKEN ou notion_page_id manquant pour agent_id={agent_id} "
             "(vérifie la table `agents`, colonne notion_page_id)."
         )
-        _echec(agent_id)
-        return
 
     url = f"https://api.notion.com/v1/blocks/{notion_page_id}/children?page_size=100"
     headers = {
@@ -124,20 +99,11 @@ def _charger_depuis_notion(agent_id):
         "Notion-Version": "2022-06-28"
     }
 
-    try:
-        response = requests.get(url, headers=headers, timeout=15)
-    except Exception as e:
-        logging.error(f"ERREUR NOTION (requête impossible) : {e}")
-        _echec(agent_id)
-        return
+    response = requests.get(url, headers=headers, timeout=15)
 
     if response.status_code != 200:
         # Cas classique : token invalide (401) ou page non partagée avec l'intégration (404)
-        logging.error(
-            f"ERREUR NOTION {response.status_code} : {response.text[:500]}"
-        )
-        _echec(agent_id)
-        return
+        raise RuntimeError(f"ERREUR NOTION {response.status_code} : {response.text[:500]}")
 
     data = response.json()
     blocks = data.get("results", [])
@@ -159,19 +125,24 @@ def _charger_depuis_notion(agent_id):
             "(peut-être du contenu dans des toggles, colonnes, ou sous-pages non gérées ici)."
         )
 
-    _cache[agent_id] = {"prompt": texte, "timestamp": time.time(), "succes": True}
+    return texte
+
+
+# Cache en mémoire, par agent_id. À l'expiration, le chat reçoit l'ancien prompt tout de
+# suite et Notion est relu à côté (règle "le chat n'attend rien", CLAUDE.md, 01/12/2026).
+# Seul le tout premier chargement après un démarrage attend, faute de prompt connu.
+_cache_prompt = CacheArrierePlan(
+    "prompt_notion", _charger_depuis_notion, lambda: CACHE_DUREE, attente_apres_echec=BACKOFF_ECHEC
+)
 
 
 def get_system_prompt(agent_id=None):
     agent_id = agent_id or AGENT_ID
-    if _cache_expire(agent_id):
-        _charger_depuis_notion(agent_id)
-    entree = _cache.get(agent_id)
-    return entree["prompt"] if entree else None
+    return _cache_prompt.obtenir(agent_id, defaut=None)
 
 
 def forcer_rechargement(agent_id=None):
+    """Rechargement explicite demandé par un humain : celui-ci peut attendre, pas un message du chat."""
     agent_id = agent_id or AGENT_ID
-    _cache.pop(agent_id, None)
+    _cache_prompt.vider(agent_id)
     return get_system_prompt(agent_id)
-

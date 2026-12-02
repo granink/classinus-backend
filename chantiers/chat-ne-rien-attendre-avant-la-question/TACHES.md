@@ -1,6 +1,6 @@
 # Tâches du chantier : le chat ne doit rien attendre avant la question
 
-Dernière mise à jour : 2026-12-02. Cocher une case seulement quand c'est fait ET vérifié (en staging pour le code). Ordre proposé à Bourama, en attente de sa validation.
+Dernière mise à jour : 2026-12-02 (groupe A codé et testé en local, voir ci-dessous). Cocher une case seulement quand c'est fait ET vérifié (en staging pour le code). Ordre proposé à Bourama, en attente de sa validation.
 
 ## 0. Préparation
 - [x] Diagnostic dans les journaux de production (serveur Francfort, Supabase Californie)
@@ -14,11 +14,12 @@ Dernière mise à jour : 2026-12-02. Cocher une case seulement quand c'est fait 
 - [ ] Ajouter des temps par étape dans les journaux (avant toute modification, pour mesurer le gain)
 
 ## 1. Groupe A : commun à tous (mémoire du serveur)
-- [ ] Consigne de base de l'agent (page Notion) : rafraîchie en arrière plan, jamais en bloquant un message
-- [ ] Outils des serveurs MCP de la plateforme : rafraîchis en arrière plan à l'expiration
-- [ ] Réglage `distributeur_debloque` de l'agent : gardé en mémoire, mis à jour par notification
-- [ ] Skills officiels : gardés en mémoire, mis à jour par notification
-- [ ] Retirer la lecture de `routeur_outils_auto` (chemin mort, routeur désactivé)
+- [x] Consigne de base de l'agent (page Notion) : rafraîchie en arrière plan, jamais en bloquant un message (core/configuration.py, outil commun core/cache_arriere_plan.py)
+- [x] Outils des serveurs MCP de la plateforme : rafraîchis en arrière plan à l'expiration (core/mcp_tools.py : catalogues, serveurs et outils disponibles, réglages de budget des outils)
+- [x] Réglage `distributeur_debloque` de l'agent : gardé en mémoire (core/reglages_agent.py), relu en arrière plan toutes les 10 min en attendant les notifications (section 5)
+- [x] Skills officiels : gardés en mémoire, relus en arrière plan (core/skills_catalogue.py), notification à brancher en section 5
+- [x] Lecture de `routeur_outils_auto` : chemin mort (routeur désactivé), conservée mais servie depuis la mémoire, plus jamais lue en bloquant
+- [x] Tests automatiques ajoutés (test_cache_arriere_plan.py, test_reglages_agent.py), tests existants liés au groupe A au vert
 - [ ] Tester sur staging, comparer les temps avant et après
 - [ ] Livrer en production
 

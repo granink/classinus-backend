@@ -1,7 +1,7 @@
 # Le chat ne doit rien attendre avant d'envoyer la question
 
-- **Statut** : en attente d'une décision de Bourama. Diagnostic terminé, plan proposé, aucun code de ce chantier écrit.
-- **Dernière mise à jour** : 2026-12-01
+- **Statut** : groupe A codé et testé en local le 02/12 (pas encore poussé ni vérifié en staging). Les groupes C, B, l'appel d'échauffement et les notifications restent à faire.
+- **Dernière mise à jour** : 2026-12-02
 - **Dépôts concernés** : classinus-backend (chat, config des modèles), Supabase (surveillance des changements), Coolify/Vultr (serveur de production). Le frontend sera concerné par l'appel d'échauffement à l'ouverture de l'appli.
 - **Branche(s)** : aucune pour l'instant. Le dernier correctif livré sur main est b54e957.
 
@@ -15,6 +15,9 @@ Vérifié dans les journaux de production (Coolify, classinus-prod, api.classinu
 
 ## Le constat (voir MESURES.md)
 Une question prend environ 7 secondes de préparation avant de partir au modèle, puis environ 2,2 s côté modèle. Cause principale : le serveur est à Francfort, la base Supabase (production et staging) est à `us-west-1` (Californie). Chaque lecture coûte environ 0,2 s, et il y en a une quarantaine sur le chemin d'un message. Les correctifs précédents retiraient les lectures une par une ; le principe de départ, "au moment du message on va tout chercher", n'avait pas changé.
+
+## Groupe A, fait le 02/12/2026
+À l'expiration d'une valeur gardée en mémoire, le chat sert l'ancienne tout de suite et la nouvelle se recharge à côté (outil commun `core/cache_arriere_plan.py`). Appliqué à : la consigne de base Notion, les outils MCP de la plateforme (catalogues, serveurs et outils disponibles, réglages de budget), le réglage `distributeur_debloque` et la lecture `routeur_outils_auto` (nouveau `core/reglages_agent.py`), les skills officiels. Seul le tout premier chargement après un démarrage attend encore (sera traité par l'appel d'échauffement, section 3). Les relectures de secours restent en arrière plan en attendant les notifications Supabase (section 5).
 
 ## Ce qui reste à faire
 La liste à cocher détaillée est dans TACHES.md ; la liste des lectures est dans LISTE_LECTURES.md.

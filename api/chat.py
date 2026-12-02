@@ -46,6 +46,7 @@ from erreur_tour import classer_erreur
 from core.libelles_outils_anglais import traduire_libelle_outil
 from fournisseurs_llm import modele_id_est_autorise
 from core.deblocage_paliers import palier_pour_modeles  # 25/11/2026, palier de la personne
+from core.reglages_agent import lire_reglage_agent  # 02/12/2026, reglages de l'agent gardes en memoire
 from core.outils_page_bambara import effort_reflexion_page
 
 logging.basicConfig(level=logging.INFO)
@@ -344,6 +345,9 @@ class EnvoyerMessagePayload(BaseModel):
         return valeurs
 
 
+_REGLAGE_ABSENT = object()
+
+
 def _resoudre_modele_force(agent_id, modele_demande, email=None, user_id=None):
     """
     Revalide `modele_demande` (envoye par le frontend) contre ce que
@@ -357,20 +361,13 @@ def _resoudre_modele_force(agent_id, modele_demande, email=None, user_id=None):
     """
     if not modele_demande or not agent_id:
         return None
-    try:
-        res = (
-            supabase.table("agents")
-            .select("distributeur_debloque")
-            .eq("id", agent_id)
-            .maybe_single()
-            .execute()
-        )
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (verification modele premium, agent {agent_id}) : {e}")
+    # 02/12/2026, regle "le chat n'attend rien" (CLAUDE.md) : le reglage de l'agent est garde
+    # en memoire du serveur, jamais relu en bloquant le message (core/reglages_agent.py).
+    # Agent introuvable ou lecture impossible : None, repli silencieux comme avant.
+    distributeur = lire_reglage_agent(agent_id, "distributeur_debloque", defaut=_REGLAGE_ABSENT)
+    if distributeur is _REGLAGE_ABSENT:
         return None
-    if not res or not res.data:
-        return None
-    ligne = res.data
+    ligne = {"distributeur_debloque": distributeur}
     # 25/11/2026 : le palier est celui de la PERSONNE (un seul agent), pas celui de l'agent.
     if modele_id_est_autorise(modele_demande, ligne.get("distributeur_debloque"), palier_pour_modeles(user_id), email):
         return modele_demande
