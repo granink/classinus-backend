@@ -41,7 +41,7 @@ Découverte du 02/12 : pas de route ni de changement d'appli à faire. Le serveu
 - [x] Préchauffage à l'arrivée étendu (palier, commun) et au démarrage du serveur (commun)
 - [x] Sommaire de la mémoire préchauffé à l'arrivée
 - [x] Skills de la personne (02/12, poussé sur main, à mesurer) : catalogue, préférence « ne plus proposer » et mises à jour de skills publics gardés en mémoire par identifiant d'utilisateur (core/cache_skills_personne.py, skills_catalogue.py, skills_publics.py), préchauffés à l'arrivée, oubliés à chaque création, modification, suppression, ajout d'une copie, mise à jour d'une copie et changement de préférence, sur la copie qui agit ; autre copie au plus tard après 120 s ; l'écran et l'outil des mises à jour relisent la base. Tests test_skills_personne_en_memoire.py. Les échecs vus en lot large (test_synchro_skills_demarrage, test_video_reessayer, test_skills_publics en isolation) existent aussi sans ce changement.
-- [ ] Reste à préchauffer, car sans mémoire aujourd'hui : préférence « ne plus proposer », comportements de l'étudiant (il faut d'abord les garder en mémoire avec une mise à jour à chaque écriture)
+- [ ] Reste à préchauffer, car sans mémoire aujourd'hui : comportements de l'étudiant (il faut d'abord les garder en mémoire avec une mise à jour à chaque écriture)
 - [ ] Route backend d'échauffement par utilisateur (charge tout ce qui le concerne, ne bloque rien)
 - [ ] Frontend : l'appeler dès que l'utilisateur ouvre l'appli (web, PC, mobile natif, les trois versions)
 - [ ] Cas du message envoyé avant la fin de l'échauffement : la question part avec ce qui est prêt
