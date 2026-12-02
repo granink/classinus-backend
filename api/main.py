@@ -506,6 +506,9 @@ async def _lifespan(app: FastAPI):
         from profils_agents import prechauffer_noms_agents
         from taches_fond import lancer_en_fond
         lancer_en_fond(prechauffer_noms_agents, nom="prechauffage_noms_agents")
+        # Catalogue Vultr lu des le demarrage (01/12/2026) : aucun message ne l'attend.
+        from adaptateur_vultr import prechauffer_catalogue_vultr
+        lancer_en_fond(prechauffer_catalogue_vultr, nom="prechauffage_catalogue_vultr")
         yield
         tache_synchro_skills.cancel()
         tache_suivi_higgsfield.cancel()
