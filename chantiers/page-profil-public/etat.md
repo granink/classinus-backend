@@ -33,5 +33,11 @@ Demande de Bourama, 30/11/2026. Poussé tel quel sur la branche `feat/page-profi
 
 ## Reste à faire
 - Vérifier en staging, de bout en bout, l'ajout de GitHub (une fois le code fusionné dans staging).
-- Migration en production, sur ordre de Bourama.
 - Anciens profils : leur adresse actuelle ne suit le nom qu'à leur prochain enregistrement du nom ou de la visibilité.
+
+## Fait le 02/12/2026 : reprise dans main
+- Les commits de la page profil ont été repris dans main (sans le reste de staging, qui a beaucoup divergé). Deux conflits résolus en gardant main : `api/main.py` (ajout de la route des profils seulement) et, côté site, `lib/erreurs.ts` et `app/sitemap.ts`.
+- Migration `2026_11_30_profil_public_page.sql` appliquée et vérifiée sur la base de production (Classinus) : 4 colonnes sur `profiles`, table `profils_slugs_anciens` avec sécurité par ligne active, 48 profils intacts, aucune donnée exposée.
+- Liste des noms réservés complétée avec les pages et fichiers de main arrivés après le départ de staging (communaute, perso, editeur, logos, icônes). À recompléter à chaque nouvelle page à la racine du site.
+- Tests : 19 sur 19 passent. L'application démarre et expose les 3 routes `/api/profils-publics`.
+- Les codes d'erreur des produits publics présents sur staging n'ont PAS été repris (ils ne font pas partie de la page profil).
