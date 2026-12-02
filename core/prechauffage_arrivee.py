@@ -9,7 +9,12 @@ lira :
 
 - ses serveurs MCP personnalises (une lecture, partagee par la liste d'outils, les categories et les
   etats) puis la decouverte de leurs outils ;
-- l'etat de ses connexions (Google, Microsoft, Netlify...).
+- l'etat de ses connexions (Google, Microsoft, Netlify...) ;
+- son palier de deblocage des modeles (02/12/2026, chantier chat-ne-rien-attendre-avant-la-question :
+  il appartient a la personne, il n'a rien a voir avec le message) ;
+- ce qui est commun a tous (preparer_commun) : consigne de base, skills officiels, outils de la
+  plateforme, reglage de l'agent. Chargee aussi au demarrage du serveur (api/main.py), donc le premier
+  message apres un deploiement ne l'attend plus.
 
 Aucune de ces taches ne touche a une autorisation (barriere de securite, relue a chaque tour).
 Le declenchement ne fait jamais attendre la requete en cours et ne leve jamais d'exception. Une
@@ -46,6 +51,46 @@ def _connexions(user_id):
     etat_connexions.etats_connexions(user_id)
 
 
+def _palier(user_id):
+    # Meme module que celui lu par le chat (api/chat.py importe "core.deblocage_paliers") : meme cache.
+    from core.deblocage_paliers import prechauffer_palier
+
+    prechauffer_palier(user_id)
+
+
+def preparer_commun():
+    """Charge en memoire ce qui est commun a tous : chaque element est independant, un echec n'arrete pas les autres.
+
+    Les noms d'import sont ceux du chat (voir core/main.py et core/construction_system_prompt.py) : un
+    autre nom de module creerait une seconde copie avec son propre cache, que les messages ne liraient jamais.
+    """
+    def _consigne_base():
+        from configuration import get_system_prompt
+
+        get_system_prompt()
+
+    def _skills_officiels():
+        from core.skills_catalogue import lister_skills_officiels
+
+        lister_skills_officiels()
+
+    def _outils_plateforme():
+        from core import mcp_tools
+
+        mcp_tools._serveurs_disponibles()
+        mcp_tools._outils_generation_disponibles()
+        mcp_tools.parametres_outils()
+
+    def _reglage_agent():
+        from configuration import AGENT_ID
+        from core.reglages_agent import lire_reglage_agent
+
+        lire_reglage_agent(AGENT_ID, "distributeur_debloque")
+
+    for tache in (_consigne_base, _skills_officiels, _outils_plateforme, _reglage_agent):
+        lancer_en_fond(tache, nom="prechauffage_commun_" + tache.__name__.lstrip("_"))
+
+
 def declencher_prechauffage(user_id):
     """Lance le prechauffage de cette personne si elle ne l'a pas eu recemment. Rend la main tout de suite."""
     if not user_id:
@@ -61,6 +106,8 @@ def declencher_prechauffage(user_id):
                     _derniers.pop(cle, None)
         lancer_en_fond(_serveurs_perso, user_id, nom="prechauffage_serveurs_perso")
         lancer_en_fond(_connexions, user_id, nom="prechauffage_connexions")
+        lancer_en_fond(_palier, user_id, nom="prechauffage_palier")
+        preparer_commun()
         return True
     except Exception as e:
         logging.error(f"ERREUR (declenchement du prechauffage) : {type(e).__name__} : {e}")

@@ -22,7 +22,10 @@ import logging
 import uuid
 from datetime import datetime, timezone
 
+import os
+
 from api.auth import supabase
+from core.cache_arriere_plan import CacheArrierePlan
 from core.fournisseurs_llm import ordre_des_paliers
 
 SOURCES = ("manuel", "paiement")
@@ -123,8 +126,8 @@ def _resume(ligne: dict) -> dict:
     }
 
 
-def deblocages_actifs(user_id: str) -> list[dict]:
-    """Les deblocages actifs de la personne (non revoques et non expires), tels qu'ils sont en base."""
+def _lignes_non_revoquees(user_id: str) -> list[dict]:
+    """Les lignes non revoquees de la personne, telles qu'elles sont en base. Leve ErreurDeblocage si la base ne repond pas."""
     try:
         res = (
             supabase.table("deblocages_paliers")
@@ -136,13 +139,51 @@ def deblocages_actifs(user_id: str) -> list[dict]:
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (lecture des deblocages de {user_id}) : {e}")
         raise ErreurDeblocage("DEBLOCAGE_ECHEC", 500)
+    return list(res.data or [])
+
+
+def _seulement_actifs(lignes: list[dict]) -> list[dict]:
+    """Garde les lignes dont la date de fin n'est pas passee. Calcule a chaque appel, jamais garde."""
     maintenant = _maintenant()
     actifs = []
-    for ligne in res.data or []:
+    for ligne in lignes:
         fin = _lire_date(ligne.get("expire_le"))
         if fin is None or fin > maintenant:
             actifs.append(ligne)
     return actifs
+
+
+def deblocages_actifs(user_id: str) -> list[dict]:
+    """Les deblocages actifs de la personne (non revoques et non expires), tels qu'ils sont en base."""
+    return _seulement_actifs(_lignes_non_revoquees(user_id))
+
+
+# 02/12/2026, chantier chat-ne-rien-attendre-avant-la-question : le palier appartient a la PERSONNE et n'a
+# rien a voir avec le message. Il est garde en memoire du serveur, charge des l'arrivee dans l'appli
+# (core/prechauffage_arrivee.py), et le chat ne le relit jamais en bloquant. Seules les lignes non
+# revoquees sont gardees : la date de fin est recalculee a chaque appel, un deblocage expire ne donne
+# donc rien meme si la valeur gardee est ancienne. Une action admin (debloquer, revoquer) oublie la
+# valeur de cette personne tout de suite. Sur un serveur en plusieurs copies, une autre copie voit le
+# changement au plus tard apres PALIERS_CACHE_SECONDES (120 par defaut), en attendant les notifications
+# Supabase (section 5 du chantier).
+def _duree_cache_paliers() -> int:
+    try:
+        valeur = int(os.getenv("PALIERS_CACHE_SECONDES", "120"))
+    except (TypeError, ValueError):
+        return 120
+    return valeur if valeur >= 0 else 120
+
+
+_cache_lignes = CacheArrierePlan(
+    "deblocages_paliers", lambda user_id: _lignes_non_revoquees(user_id), _duree_cache_paliers, max_entrees=5000
+)
+_INCONNU = object()
+
+
+def prechauffer_palier(user_id: str | None) -> None:
+    """Charge le palier de la personne en memoire (appele a son arrivee dans l'appli). Ne leve jamais."""
+    if user_id:
+        _cache_lignes.obtenir(user_id, defaut=_INCONNU)
 
 
 def _plus_haut_palier(lignes: list[dict], user_id: str) -> str | None:
@@ -176,10 +217,10 @@ def palier_pour_modeles(user_id: str | None) -> str | None:
     """
     if not user_id:
         return None
-    try:
-        return palier_debloque_de(user_id)
-    except ErreurDeblocage:
+    lignes = _cache_lignes.obtenir(user_id, defaut=_INCONNU)
+    if lignes is _INCONNU:
         return None
+    return _plus_haut_palier(_seulement_actifs(lignes), user_id)
 
 
 def debloquer(
@@ -216,6 +257,7 @@ def debloquer(
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (deblocage du palier {palier} pour {user_id}) : {e}")
         raise ErreurDeblocage("DEBLOCAGE_ECHEC", 500)
+    _cache_lignes.vider(user_id)
     cree = (res.data or [{}])[0] if res is not None else {}
     return _resume({**ligne, **cree})
 
@@ -234,6 +276,7 @@ def revoquer(user_id: str) -> dict:
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (revocation des deblocages de {user_id}) : {e}")
         raise ErreurDeblocage("DEBLOCAGE_ECHEC", 500)
+    _cache_lignes.vider(user_id)
     return {"revoques": len(res.data or []) if res is not None else 0}
 
 

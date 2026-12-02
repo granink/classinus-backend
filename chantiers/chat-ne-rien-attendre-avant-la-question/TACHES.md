@@ -37,6 +37,9 @@ Déjà livré sur main par une autre session (commit cdc5ec5, 02/12 02h00) : `co
 - [ ] Livrer en production
 
 ## 3. Appel d'échauffement à l'ouverture de l'appli
+Découverte du 02/12 : pas de route ni de changement d'appli à faire. Le serveur préchauffe déjà dès la première requête connectée d'une série (api/auth.py, core/prechauffage_arrivee.py), donc les trois versions de l'appli en profitent sans rien changer. Étendu le 02/12 : palier de la personne, et le commun à tous (consigne de base, skills officiels, outils de la plateforme, réglage de l'agent), chargé aussi au démarrage du serveur.
+- [x] Préchauffage à l'arrivée étendu (palier, commun) et au démarrage du serveur (commun)
+- [ ] Restent à préchauffer, car sans mémoire aujourd'hui : sommaire de la mémoire, skills de la personne, préférence « ne plus proposer », comportements de l'étudiant (il faut d'abord les garder en mémoire avec une mise à jour à chaque écriture)
 - [ ] Route backend d'échauffement par utilisateur (charge tout ce qui le concerne, ne bloque rien)
 - [ ] Frontend : l'appeler dès que l'utilisateur ouvre l'appli (web, PC, mobile natif, les trois versions)
 - [ ] Cas du message envoyé avant la fin de l'échauffement : la question part avec ce qui est prêt
@@ -45,7 +48,7 @@ Déjà livré sur main par une autre session (commit cdc5ec5, 02/12 02h00) : `co
 
 ## 4. Groupe B : propre à la personne (précautions maximales)
 - [ ] Mémoire strictement rangée par identifiant d'utilisateur, avec un test qui prouve qu'une personne ne voit jamais les données d'une autre
-- [ ] Palier de déblocage des modèles : il est propre à la PERSONNE et n'a rien à voir avec le message. À charger à l'ouverture de l'appli (échauffement), gardé en mémoire par identifiant d'utilisateur, mis à jour par les actions de déblocage. Aujourd'hui `_resoudre_modele_force` le relit à chaque message, sans mémoire : c'est une des lectures à enlever du chemin de la question
+- [x] Palier de déblocage des modèles (02/12, poussé sur main, à mesurer) : gardé en mémoire par identifiant d'utilisateur (core/deblocage_paliers.py), chargé à l'arrivée par le préchauffage, la date de fin est recalculée à chaque appel, oublié tout de suite par debloquer et revoquer sur la copie qui agit, autre copie au plus tard après 120 s. Tests test_deblocage_paliers.py. Détail de départ : il est propre à la PERSONNE et n'a rien à voir avec le message. À charger à l'ouverture de l'appli (échauffement), gardé en mémoire par identifiant d'utilisateur, mis à jour par les actions de déblocage. Aujourd'hui `_resoudre_modele_force` le relit à chaque message, sans mémoire : c'est une des lectures à enlever du chemin de la question
 - [ ] Skills de la personne, préférence "ne plus proposer", mises à jour de skills publics
 - [x] Connexions et MCP personnalisés : déjà couverts par le préchauffage de main (cdc5ec5), à mesurer
 - [ ] Comportements de l'étudiant (la configuration seulement : les comportements reçus par code sont désactivés, hors chantier)

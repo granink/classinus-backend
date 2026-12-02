@@ -33,24 +33,37 @@ def _attendre(condition, delai=3.0):
     return False
 
 
+_VRAI_COMMUN = pre.preparer_commun
+_VRAI_PALIER = pre._palier
+
+
 def setup_function(_):
     with pre._verrou:
         pre._derniers.clear()
+    # Aucun test ne doit toucher au reseau : le palier et le commun sont neutralises sauf quand un test les veut.
+    pre._palier = lambda user_id: None
+    pre.preparer_commun = lambda: None
 
 
-def test_le_declenchement_rend_la_main_et_lance_les_deux_taches():
+def teardown_function(_):
+    pre._palier = _VRAI_PALIER
+    pre.preparer_commun = _VRAI_COMMUN
+
+
+def test_le_declenchement_rend_la_main_et_lance_les_trois_taches_de_la_personne():
     vus = []
 
     def _lent(user_id):
         time.sleep(0.5)
         vus.append(user_id)
 
-    with patch.object(pre, "_serveurs_perso", _lent), patch.object(pre, "_connexions", _lent):
+    with patch.object(pre, "_serveurs_perso", _lent), patch.object(pre, "_connexions", _lent), \
+            patch.object(pre, "_palier", _lent), patch.object(pre, "preparer_commun", lambda: None):
         debut = time.time()
         assert pre.declencher_prechauffage("u1") is True
         assert time.time() - debut < 0.2
-        assert _attendre(lambda: len(vus) == 2)
-    assert vus == ["u1", "u1"]
+        assert _attendre(lambda: len(vus) == 3)
+    assert vus == ["u1", "u1", "u1"]
 
 
 def test_une_personne_n_est_prechauffee_qu_une_fois_par_delai():
@@ -109,3 +122,21 @@ def test_l_authentification_ne_leve_jamais():
     with patch.object(pre, "declencher_prechauffage", _casse):
         auth._prechauffer_si_arrivee(SimpleNamespace(url=SimpleNamespace(path="/api/skills")), SimpleNamespace(id="u7"))
     auth._prechauffer_si_arrivee(SimpleNamespace(), None)
+
+
+def test_le_commun_est_lance_a_l_arrivee_et_un_echec_n_arrete_pas_les_autres():
+    # preparer_commun lance chaque chargement a part : un qui echoue ne doit pas empecher les autres.
+    lances = []
+    import taches_fond
+
+    def _faux_lancer(fonction, *args, nom=None, **kw):
+        lances.append(nom)
+
+    with patch.object(pre, "lancer_en_fond", _faux_lancer):
+        _VRAI_COMMUN()
+    assert lances == [
+        "prechauffage_commun_consigne_base",
+        "prechauffage_commun_skills_officiels",
+        "prechauffage_commun_outils_plateforme",
+        "prechauffage_commun_reglage_agent",
+    ]

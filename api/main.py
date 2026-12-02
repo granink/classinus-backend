@@ -510,6 +510,11 @@ async def _lifespan(app: FastAPI):
         # Catalogue Vultr lu des le demarrage (01/12/2026) : aucun message ne l'attend.
         from adaptateur_vultr import prechauffer_catalogue_vultr
         lancer_en_fond(prechauffer_catalogue_vultr, nom="prechauffage_catalogue_vultr")
+        # Ce qui est commun a tous (consigne de base, skills officiels, outils de la plateforme, reglage
+        # de l'agent) charge des le demarrage (02/12/2026, chantier chat-ne-rien-attendre-avant-la-question) :
+        # le premier message apres un deploiement ne l'attend plus.
+        from prechauffage_arrivee import preparer_commun
+        preparer_commun()
         yield
         tache_synchro_skills.cancel()
         tache_suivi_higgsfield.cancel()

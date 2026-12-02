@@ -188,6 +188,8 @@ class TestPalierPourModeles(unittest.TestCase):
         p = patch("core.deblocage_paliers.ordre_des_paliers", return_value=ORDRE_AVEC_ACCES_ANTICIPE)
         p.start()
         self.addCleanup(p.stop)
+        d._cache_lignes.vider()
+        self.addCleanup(d._cache_lignes.vider)
 
     def test_un_visiteur_sans_compte_a_le_palier_le_plus_bas(self):
         # None veut dire "le plus bas" pour modeles_disponibles_pour_agent.
@@ -221,6 +223,59 @@ class TestPalierPourModeles(unittest.TestCase):
 
     def test_une_ligne_specialise_deja_en_base_ne_donne_rien(self):
         client, _ = faux_supabase(lignes=[{"id": "1", "palier": "specialise", "expire_le": None}])
+        with patch("core.deblocage_paliers.supabase", client):
+            self.assertIsNone(d.palier_pour_modeles(UUID_A))
+
+
+class TestPalierGardeEnMemoire(unittest.TestCase):
+    """02/12/2026, chantier chat-ne-rien-attendre-avant-la-question : le palier ne se relit pas a chaque message."""
+
+    def setUp(self):
+        p = patch("core.deblocage_paliers.ordre_des_paliers", return_value=ORDRE_AVEC_ACCES_ANTICIPE)
+        p.start()
+        self.addCleanup(p.stop)
+        d._cache_lignes.vider()
+        self.addCleanup(d._cache_lignes.vider)
+
+    def test_une_seule_lecture_pour_plusieurs_messages(self):
+        client, _ = faux_supabase(lignes=[{"id": "1", "palier": "pro", "expire_le": None}])
+        with patch("core.deblocage_paliers.supabase", client):
+            for _ in range(5):
+                self.assertEqual(d.palier_pour_modeles(UUID_A), "pro")
+        self.assertEqual(client.table.call_count, 1)
+
+    def test_le_prechauffage_charge_le_palier_avant_le_message(self):
+        client, _ = faux_supabase(lignes=[{"id": "1", "palier": "max", "expire_le": None}])
+        with patch("core.deblocage_paliers.supabase", client):
+            d.prechauffer_palier(UUID_A)
+            self.assertEqual(client.table.call_count, 1)
+            self.assertEqual(d.palier_pour_modeles(UUID_A), "max")
+        self.assertEqual(client.table.call_count, 1)
+
+    def test_un_deblocage_expire_ne_donne_rien_meme_si_la_valeur_est_gardee(self):
+        client, _ = faux_supabase(lignes=[{"id": "1", "palier": "max", "expire_le": dans(3)}])
+        with patch("core.deblocage_paliers.supabase", client):
+            self.assertEqual(d.palier_pour_modeles(UUID_A), "max")
+            # Meme valeur gardee, mais la date de fin est maintenant passee.
+            d._cache_lignes.mettre(UUID_A, [{"id": "1", "palier": "max", "expire_le": dans(-1)}])
+            self.assertIsNone(d.palier_pour_modeles(UUID_A))
+
+    def test_deux_personnes_ne_se_melangent_jamais(self):
+        d._cache_lignes.mettre(UUID_A, [{"id": "1", "palier": "max", "expire_le": None}])
+        d._cache_lignes.mettre(UUID_ADMIN, [])
+        self.assertEqual(d.palier_pour_modeles(UUID_A), "max")
+        self.assertIsNone(d.palier_pour_modeles(UUID_ADMIN))
+
+    def test_revoquer_et_debloquer_oublient_la_valeur_de_cette_personne(self):
+        d._cache_lignes.mettre(UUID_A, [{"id": "1", "palier": "max", "expire_le": None}])
+        client, _ = faux_supabase(lignes=[])
+        with patch("core.deblocage_paliers.supabase", client):
+            d.revoquer(UUID_A)
+            self.assertIsNone(d.palier_pour_modeles(UUID_A))
+
+    def test_base_en_panne_au_premier_chargement_palier_le_plus_bas(self):
+        client = MagicMock()
+        client.table.side_effect = Exception("boom")
         with patch("core.deblocage_paliers.supabase", client):
             self.assertIsNone(d.palier_pour_modeles(UUID_A))
 
