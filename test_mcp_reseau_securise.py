@@ -139,6 +139,8 @@ class TestRedirectionsRefusees(unittest.TestCase):
 
 class TestCacheEtLenteur(unittest.TestCase):
     def setUp(self):
+        mcp._SERVEURS_DU_COMPTE.clear()
+        mcp._RELECTURES_SERVEURS_EN_COURS.clear()
         mcp._CACHE_OUTILS.clear()
         mcp._CACHE_ECHECS.clear()
         mcp._CHARGEMENTS_EN_COURS.clear()
@@ -149,6 +151,9 @@ class TestCacheEtLenteur(unittest.TestCase):
                 return self
 
             def eq(self, *_):
+                return self
+
+            def order(self, *_args, **_kwargs):
                 return self
 
             def execute(self):

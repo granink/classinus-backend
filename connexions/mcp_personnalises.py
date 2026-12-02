@@ -28,6 +28,7 @@ from supabase import create_client, ClientOptions
 from client_http_supabase import nouveau_client_http_supabase
 
 from api.auth import utilisateur_courant
+from taches_fond import lancer_en_fond
 from core.erreurs import erreur_api
 from connexions.mcp_reseau_securise import (
     creer_client_http_mcp,
@@ -453,10 +454,7 @@ def categories_pour_utilisateur(user_id: str) -> list[dict]:
     if not user_id:
         return []
     try:
-        lignes = (
-            _SUPABASE.table("mcp_personnalises").select("nom,actif")
-            .eq("user_id", user_id).eq("actif", True).order("created_at", desc=False).execute().data or []
-        )
+        lignes = [ligne for ligne in _serveurs_du_compte(user_id) if ligne.get("actif") is True]
     except Exception as exc:
         logging.warning("Catégories des MCP personnels illisibles pour l'assistant (%s).", type(exc).__name__)
         return []
@@ -615,6 +613,83 @@ def _avec_routes(serveur: dict, user_id: str, outils: list[dict]) -> list[dict]:
     return resultat
 
 
+DUREE_CACHE_SERVEURS_COMPTE_SECONDES = _nombre_env("MCP_PERSO_CACHE_SERVEURS_SECONDES", 30)
+
+_SERVEURS_DU_COMPTE: dict = {}
+_VERROU_SERVEURS_DU_COMPTE = threading.Lock()
+_RELECTURES_SERVEURS_EN_COURS: set = set()
+
+
+def _lire_serveurs_du_compte_en_base(user_id: str) -> list[dict]:
+    """Toutes les lignes de serveurs de la personne (actifs ou non), dans l'ordre d'ajout. Leve l'erreur de la base."""
+    return (
+        _SUPABASE.table("mcp_personnalises").select("*")
+        .eq("user_id", user_id).order("created_at", desc=False).execute().data or []
+    )
+
+
+def _relire_serveurs_du_compte(user_id: str):
+    try:
+        lignes = _lire_serveurs_du_compte_en_base(user_id)
+        with _VERROU_SERVEURS_DU_COMPTE:
+            _SERVEURS_DU_COMPTE[user_id] = (lignes, time.time() + DUREE_CACHE_SERVEURS_COMPTE_SECONDES)
+    except Exception as exc:
+        logging.warning("Relecture des MCP personnels en arrière-plan impossible (%s).", type(exc).__name__)
+    finally:
+        with _VERROU_SERVEURS_DU_COMPTE:
+            _RELECTURES_SERVEURS_EN_COURS.discard(user_id)
+
+
+def _serveurs_du_compte(user_id: str) -> list[dict]:
+    """
+    Lignes de serveurs de la personne, pour le chat. Leve l'erreur de la base seulement si rien
+    n'est connu (première lecture).
+
+    Une seule lecture sert la liste des outils, les catégories et les états du tour (01/12/2026,
+    ordre de Bourama : la réponse du chat n'attend jamais ce dont elle n'a pas besoin). Une liste
+    connue sert tout de suite, même après `DUREE_CACHE_SERVEURS_COMPTE_SECONDES` : sa relecture part
+    en arrière-plan. Toute modification faite par l'API (ajout, réglage, état, suppression) vide
+    l'entrée aussitôt. L'exécution d'un outil relit toujours le serveur et refuse un serveur retiré
+    ou désactivé (preparer_appel_personnalise) : une liste un peu périmée ne contourne rien.
+    """
+    with _VERROU_SERVEURS_DU_COMPTE:
+        connu = _SERVEURS_DU_COMPTE.get(user_id)
+        if connu is not None:
+            if connu[1] <= time.time() and user_id not in _RELECTURES_SERVEURS_EN_COURS:
+                _RELECTURES_SERVEURS_EN_COURS.add(user_id)
+                lancer = True
+            else:
+                lancer = False
+        else:
+            lancer = False
+    if connu is not None:
+        if lancer:
+            lancer_en_fond(_relire_serveurs_du_compte, user_id, nom="serveurs_mcp_perso")
+        return connu[0]
+    lignes = _lire_serveurs_du_compte_en_base(user_id)
+    with _VERROU_SERVEURS_DU_COMPTE:
+        _SERVEURS_DU_COMPTE[user_id] = (lignes, time.time() + DUREE_CACHE_SERVEURS_COMPTE_SECONDES)
+    return lignes
+
+
+def _oublier_serveurs_du_compte(user_id: str):
+    """Vide l'entrée de cette personne : la prochaine lecture ira en base (après une modification)."""
+    with _VERROU_SERVEURS_DU_COMPTE:
+        _SERVEURS_DU_COMPTE.pop(user_id, None)
+
+
+def prechauffer_serveurs_du_compte(user_id: str):
+    """Lit les serveurs de la personne à l'avance (à son arrivée dans l'appli). Ne lève jamais d'exception."""
+    if not user_id:
+        return
+    try:
+        lignes = _lire_serveurs_du_compte_en_base(user_id)
+        with _VERROU_SERVEURS_DU_COMPTE:
+            _SERVEURS_DU_COMPTE[user_id] = (lignes, time.time() + DUREE_CACHE_SERVEURS_COMPTE_SECONDES)
+    except Exception as exc:
+        logging.warning("Préchauffage des MCP personnels impossible (%s).", type(exc).__name__)
+
+
 def lister_outils_pour_utilisateur(user_id: str, attente_max: float = ATTENTE_MAX_CHAT) -> list[dict]:
     """Catalogue personnalisé et routes pour le chat.
 
@@ -629,10 +704,7 @@ def lister_outils_pour_utilisateur(user_id: str, attente_max: float = ATTENTE_MA
     if not user_id:
         return []
     try:
-        serveurs = (
-            _SUPABASE.table("mcp_personnalises").select("*")
-            .eq("user_id", user_id).eq("actif", True).execute().data or []
-        )
+        serveurs = [ligne for ligne in _serveurs_du_compte(user_id) if ligne.get("actif") is True]
     except Exception as exc:
         logging.error("Lecture des MCP personnels impossible pour l’assistant (%s).", type(exc).__name__)
         return []
@@ -671,10 +743,7 @@ def etats_serveurs_pour_llm(user_id: str) -> list[dict]:
     if not user_id:
         return []
     try:
-        lignes = (
-            _SUPABASE.table("mcp_personnalises").select("id,nom,url,actif,updated_at")
-            .eq("user_id", user_id).order("created_at", desc=False).execute().data or []
-        )
+        lignes = _serveurs_du_compte(user_id)
     except Exception as exc:
         logging.warning("États des MCP personnels illisibles pour l'assistant (%s).", type(exc).__name__)
         return []
@@ -1088,6 +1157,7 @@ def ajouter_serveur(payload: ServeurPayload, utilisateur=Depends(utilisateur_cou
             "bearer_token": token, "actif": True, "updated_at": datetime.now(timezone.utc).isoformat(),
             "autoriser_non_sensibles": bool(payload.autoriser_non_sensibles),
         }).execute().data or []
+        _oublier_serveurs_du_compte(utilisateur.id)
         if not lignes:
             _erreur("MCP_ENREGISTREMENT_ECHOUE", "Le serveur MCP n’a pas pu être enregistré.", 503)
         if outils_reseau is not None:
@@ -1151,6 +1221,7 @@ def modifier_serveur(serveur_id: str, payload: ServeurPayload, utilisateur=Depen
         if url != precedent.get("url") or payload.auth_type != precedent.get("auth_type"):
             _SUPABASE.table("mcp_personnalises_oauth_connections").delete().eq("server_id", serveur_id).eq("user_id", utilisateur.id).execute()
         _invalider_cache_serveur(serveur_id)
+        _oublier_serveurs_du_compte(utilisateur.id)
         mis_a_jour = _serveur_pour_utilisateur(serveur_id, utilisateur.id)
         return {"serveur": _config_publique(mis_a_jour, utilisateur.id)}
     except HTTPException:
@@ -1168,6 +1239,7 @@ def definir_actif(serveur_id: str, payload: ActifPayload, utilisateur=Depends(ut
             "actif": payload.actif, "updated_at": datetime.now(timezone.utc).isoformat(),
         }).eq("id", serveur_id).eq("user_id", utilisateur.id).execute()
         _invalider_cache_serveur(serveur_id)
+        _oublier_serveurs_du_compte(utilisateur.id)
         return {"actif": payload.actif}
     except Exception as exc:
         logging.error("Modification de l’état d’un MCP impossible (%s).", type(exc).__name__)
@@ -1199,6 +1271,7 @@ def supprimer_serveur(serveur_id: str, utilisateur=Depends(utilisateur_courant))
     try:
         _SUPABASE.table("mcp_personnalises").delete().eq("id", serveur_id).eq("user_id", utilisateur.id).execute()
         _invalider_cache_serveur(serveur_id)
+        _oublier_serveurs_du_compte(utilisateur.id)
         return {"supprime": True}
     except Exception as exc:
         logging.error("Suppression d’un MCP personnalisé impossible (%s).", type(exc).__name__)
