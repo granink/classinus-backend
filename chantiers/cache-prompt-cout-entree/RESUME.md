@@ -1,7 +1,7 @@
 # Coût d'entrée du modèle : cache de prompt
 
-- **Statut** : en cours. Les deux correctifs de cache (mode cours, outils forcés) sont dans `main` depuis le 01/12, à vérifier en production avec les lignes `[USAGE]`. Seconde piste (résultats d'outils lourds) : phase 1 écrite sur la branche `feat/journal-outils-paliers` (commit `5e17e27`), pas encore essayée sur le staging, pas fusionnée dans `main`.
-- **Dernière mise à jour** : 2026-12-01 (correctifs de cache fusionnés dans `main`)
+- **Statut** : en cours. Les deux correctifs de cache (mode cours, outils forcés) sont dans `main` depuis le 01/12, à vérifier en production avec les lignes `[USAGE]`. Seconde piste (résultats d'outils lourds) : phase 1 (journal des outils par paliers) dans `main` depuis le 02/12, sans essai préalable sur le staging, avec le plafond du dernier message désactivé par défaut. Gain de coût attendu faible tant que ce plafond n'est pas activé.
+- **Dernière mise à jour** : 2026-12-02 (phase 1 du journal par paliers fusionnée dans `main`)
 - **Dépôts concernés** : classinus-backend (le frontend n'est pas touché jusqu'ici)
 - **Branche(s)** : `fix/cache-mode-cours-partie-variable` (commit c95fc47) et `fix/cache-outils-forces-comme-demander-outils` (commit 311f1e1), toutes deux basées sur `main` au commit 678ee65. Elles se fusionnent ensemble sans conflit.
 
@@ -79,7 +79,7 @@ Règle de base : le résultat complet est toujours stocké, le modèle le voit e
 5. Phase 2 : outil « relis ce résultat en répondant à cette question » (le grand modèle interroge le petit) ; journal en ajout seulement pour le cache (risqué à cause de GLM, seulement si les mesures le justifient).
 Garde-fous : seuils réglables par variables d'environnement avec retour arrière, branche puis staging, rejeu de vraies conversations longues (58 à 114 messages) avec et sans le changement pour chaque modèle utilisé, comparaison des réponses et des lignes `[USAGE]`, fusion dans `main` seulement après validation de Bourama.
 
-### Phase 1 réalisée (29/11), branche `feat/journal-outils-paliers`
+### Phase 1 réalisée (29/11), fusionnée dans `main` le 02/12 (ancienne branche `feat/journal-outils-paliers`, commit `5e17e27`)
 Fichiers : `core/historique_outils.py`, `core/plafonds_reglables.py`, `core/outils_rappel_resultats.py`, tests dans `test_journal_outils_paliers.py` (30 tests au total avec `test_historique_outils_complet.py`, tous verts en local), doc dans `docs/IA_ET_RAG.fr.md` et `docs/IA_ET_RAG.md`. Les autres tests du dépôt n'ont pas pu tourner ici (paquet `supabase` absent, pas de réseau pour l'installer).
 - Rappel : une ligne par résultat remplacé (nom, taille, début des arguments), une phrase unique en tête du journal pour expliquer comment redemander. L'extrait du début est coupé par défaut (0).
 - Paliers : l'historique est rejoué message par message, seuil haut 12 000 caractères (l'ancien seuil), seuil bas deux tiers du haut, un résultat remplacé le reste.
@@ -95,6 +95,14 @@ Mesure sur 3 vraies conversations d'agent de la production (8fb4cd86, 0f879633, 
 - Limite de la mesure : tailles en caractères, pas en tokens facturés ; contenu rejoué synthétiquement ; trois conversations seulement.
 
 Constat honnête : le journal est placé après l'historique, donc les paliers ne produisent aucun gain de cache dans la disposition actuelle. Ils rendent le journal stable et ne le font pas grossir. Le vrai gain vient de l'allègement du dernier message (plafond) et des couches suivantes (résumé des gros vieux résultats par un petit modèle, ou journal en ajout seulement).
+
+### Fusion de la phase 1 dans `main` (02/12)
+- Demande de Bourama du 02/12 : « met le dans main », après avoir compris que la phase 1 rend l'allègement plus sûr mais ne baisse pas la facture à elle seule.
+- Le commit `5e17e27` a été repris sur `main` (82e1792) sans conflit, sans passage par le staging. L'ancienne branche `feat/journal-outils-paliers` n'est pas supprimée.
+- Tests : 63 réussis en local (`test_prompt_cache.py`, `test_outils_forces_differes.py`, `test_demander_outils_boucle.py`, `test_consignes_outils.py`, `test_journal_outils_paliers.py`, `test_historique_outils_complet.py`), après installation de `requirements.txt`.
+- Effet attendu avec les réglages par défaut : journal 4 à 13 % plus gros que l'ancien, aucun gain de cache. Le vrai gain demande le plafond de 60 000 caractères sur le dernier message (non activé, décision de Bourama en attente) ou la phase 2.
+- Retour arrière immédiat : `CLASSINUS_CHAT_JOURNAL_OUTILS_PALIERS=0`.
+- À faire ensuite, un par un : mesurer en production avec les lignes `[USAGE]` et le taux de répétition (3,1 % avant), puis phase 2 morceau 1 (outil « relire avec une question »).
 
 ### Garde-fou et comparaison avec Claude (29/11)
 - Risque soulevé par Bourama : si l'IA ne voit plus un résultat, elle peut refaire le même travail. Mesure actuelle (production, 30 jours, avec le seuil de 12 000 caractères) : 157 appels d'outils sur 5 038 (3,1 %) sont identiques (même outil, mêmes arguments) à un appel déjà fait plus tôt dans la même conversation. Ce taux inclut des relectures légitimes (après une modification, par exemple). `rappeler_resultat_outil` a été appelé 32 fois sur la même période. Ce taux de répétition est proposé comme garde-fou : le mesurer avant et après sur le staging, et desserrer les réglages s'il monte. Requête : appels dont (conversation, outil, empreinte des arguments) a déjà paru dans un message assistant plus ancien, hors `demander_outils`, `garder_outils`, `commenter`, `rappeler_resultat_outil`.
@@ -130,7 +138,7 @@ Constat honnête : le journal est placé après l'historique, donc les paliers n
 - Faut-il aussi passer les outils de mémoire toujours disponibles par ce chemin ? Pour l'instant ils restent dans la liste, car cette liste est constante.
 
 ## Pour l'IA qui reprend ce chantier
-- Seconde piste (résultats d'outils) : la phase 1 est écrite sur la branche `feat/journal-outils-paliers`, non fusionnée. Ne pas la fusionner ni passer à la couche 3 sans la validation de Bourama, et ne jamais tronquer un résultat que le modèle n'a pas encore utilisé. Refaire les mesures Supabase avant de se fier aux chiffres du 29/11, et relire des lignes `[USAGE]` réelles dès qu'un chat tourne en production ou sur le staging.
+- Seconde piste (résultats d'outils) : la phase 1 est dans `main` depuis le 02/12 (demande de Bourama : « met le dans main »). Ne pas passer à la couche 3 ni activer le plafond du dernier message sans sa validation, et ne jamais tronquer un résultat que le modèle n'a pas encore utilisé. Refaire les mesures Supabase avant de se fier aux chiffres du 29/11, et relire des lignes `[USAGE]` réelles dès qu'un chat tourne en production ou sur le staging.
 - Vérifier d'abord que les deux branches existent toujours et où en est `main` (il bouge vite) ; rebaser si besoin.
 - Lancer les tests avec `PYTHONPATH=.:core` : `test_prompt_cache.py`, `test_outils_forces_differes.py`, `test_demander_outils_boucle.py`, `test_consignes_outils.py`, `test_historique_outils_complet.py`. `test_boucle_adaptateurs.py`, `test_completion_outils.py` et `test_outils_memoire_eleve.py` échouaient aussi sur `main` dans l'environnement de la session précédente (non investigué).
 - Ne pas affirmer que le cache fonctionne ou non pour un fournisseur sans lignes `[USAGE]` réelles de ce fournisseur.
