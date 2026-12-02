@@ -33,8 +33,10 @@ from core.catalogue_public_rag import (
 )
 from core.file_attente_vectorisation import (
     vectoriser_maintenant_publique as _vectoriser_maintenant_publique,
+    necessite_vectorisation_fichier_privee as _necessite_vectorisation_fichier_privee,
     supabase as _supabase,
 )
+from core.dedoublonnage_stockage import calculer_hash as _calculer_hash
 from core.codes_partage import (
     propager_fichier_range_dossier as _propager_fichier_range_dossier,
     profs_autorises_recherche_bibliotheque as _profs_autorises_recherche_bibliotheque,
@@ -90,6 +92,99 @@ def _phrase_autres_origines(autres: dict) -> str:
         "(Correspondent aussi, non inclus ci-dessus : " + " et ".join(morceaux)
         + ". Rappelle 'chercher' avec l'origine indiquée seulement si les documents trouvés ne suffisent pas.)"
     )
+
+
+def _preferer_genere(lignes: list) -> dict | None:
+    """Parmi plusieurs lignes correspondantes, prend en priorité celle générée par l'IA."""
+    if not lignes:
+        return None
+    for ligne in lignes:
+        if ligne.get("origine") == "ia_generee":
+            return ligne
+    return lignes[0]
+
+
+def _retrouver_fichier_perso(fichier_id: str, lien: str, user_id: str) -> dict | None:
+    """
+    Retrouve la ligne d'un fichier de CET utilisateur (jamais celui d'un
+    autre), soit par son identifiant, soit par un lien vu dans la
+    conversation. Le modèle ne connaît pas l'identifiant d'un fichier qu'il
+    vient de générer, il ne voit que le lien : d'où cette recherche par lien.
+
+    Le lien affiché dans le chat peut être celui du service de génération et
+    non celui de la ligne rangée en bibliothèque (le fichier est copié dans
+    le stockage de la bibliothèque après la génération). Si aucune ligne ne
+    porte exactement ce lien, on télécharge le fichier et on compare son
+    empreinte (hash_contenu), la même que celle calculée à l'enregistrement.
+    Renvoie None si rien ne correspond chez cet utilisateur.
+    """
+    colonnes = "id, user_id, nom_fichier, description, type_mime, origine, created_at"
+    table = _supabase_memoire.table("fichiers_uploades")
+
+    fichier_id_val = (fichier_id or "").strip()
+    if fichier_id_val:
+        res = table.select(colonnes).eq("id", fichier_id_val).eq("user_id", user_id).limit(1).execute()
+        return res.data[0] if res.data else None
+
+    lien_val = (lien or "").strip()
+    if not lien_val:
+        return None
+
+    candidats = [lien_val]
+    sans_requete = lien_val.split("#")[0].split("?")[0]
+    if sans_requete and sans_requete != lien_val:
+        candidats.append(sans_requete)
+    for candidat in candidats:
+        res = (
+            _supabase_memoire.table("fichiers_uploades")
+            .select(colonnes)
+            .eq("user_id", user_id)
+            .eq("url_publique", candidat)
+            .order("created_at", desc=True)
+            .limit(5)
+            .execute()
+        )
+        ligne = _preferer_genere(res.data or [])
+        if ligne:
+            return ligne
+
+    try:
+        reponse = requests.get(lien_val, timeout=30)
+        reponse.raise_for_status()
+        empreinte = _calculer_hash(reponse.content)
+    except Exception as e:
+        logging.error(f"ERREUR recherche de fichier par contenu (lien {lien_val[:120]}) : {e}")
+        return None
+    res = (
+        _supabase_memoire.table("fichiers_uploades")
+        .select(colonnes)
+        .eq("user_id", user_id)
+        .eq("hash_contenu", empreinte)
+        .order("created_at", desc=True)
+        .limit(5)
+        .execute()
+    )
+    return _preferer_genere(res.data or [])
+
+
+def _resoudre_fichier_id(fichier_id: str, lien: str, user_id: str) -> tuple[str, str]:
+    """
+    Renvoie (fichier_id, message_erreur). Si un identifiant est donné il est
+    gardé tel quel (les contrôles de propriété restent ceux de l'appelant).
+    Sinon on le retrouve à partir du lien. message_erreur est vide si tout va bien.
+    """
+    if (fichier_id or "").strip():
+        return fichier_id, ""
+    if not (lien or "").strip():
+        return "", "Erreur : fournis fichier_id ou url_fichier (le lien du fichier vu dans la conversation)."
+    try:
+        ligne = _retrouver_fichier_perso("", lien, user_id)
+    except Exception as e:
+        logging.error(f"ERREUR gerer_document_bibliotheque (recherche du fichier par lien) : {e}")
+        return "", "Erreur : impossible de retrouver ce fichier, réessaie."
+    if not ligne:
+        return "", "Ce fichier est introuvable dans ta bibliothèque : aucun fichier de ton compte ne correspond à ce lien."
+    return ligne["id"], ""
 
 
 @mcp_generation.tool()
@@ -262,7 +357,12 @@ def gerer_document_bibliotheque(
     - "ajouter_lien" : ajoute un lien. Paramètres : `url`, `titre`.
     - "ajouter_texte" : ajoute une note de texte libre. Paramètres :
       `contenu`, `titre`.
-    - "ajouter_fichier" : ajoute un fichier (PDF, image, audio ou vidéo).
+    - "ajouter_fichier" : ajoute un fichier de N'IMPORTE QUEL type (PDF,
+      image, audio, vidéo, Word, Excel, PowerPoint, markdown, HTML, CSV,
+      JSON, code, archive ZIP, modèle 3D, etc.), aucun type n'est refusé :
+      ne réponds jamais que tu ne peux pas à cause du type du fichier.
+      Pour un fichier que TU as généré, utilise plutôt
+      "ajouter_a_ma_bibliotheque" ci-dessous.
       Paramètres : `nom_fichier`, `type_mime` (obligatoires, à déduire
       TOI-MÊME du contexte -- ne jamais les demander à l'utilisateur, ce
       sont des détails techniques qu'il n'a pas à connaître : reprends le
@@ -277,16 +377,32 @@ def gerer_document_bibliotheque(
       JOINT dans cette conversation : n'appelle PAS cette action, dis
       simplement à l'utilisateur d'uploader/joindre le fichier (bouton
       trombone). Limite : 50 Mo.
+    - "ajouter_a_ma_bibliotheque" : fait passer dans la bibliothèque
+      personnelle de l'utilisateur un fichier que TU as généré (n'importe
+      quel type : document, image, audio, vidéo, code, 3D, archive...), qui
+      est enregistré automatiquement dans l'onglet "Généré par l'IA". Après
+      cette action il est traité comme un fichier ajouté par l'utilisateur
+      lui-même (même onglet que ses propres documents). À utiliser dès que
+      l'utilisateur demande d'ajouter, garder ou enregistrer un fichier
+      généré dans sa bibliothèque, que ce soit dans le message de la
+      génération ou dans un message plus tard. Paramètre : `url_fichier`
+      (le lien du fichier tel que tu l'as donné dans la conversation, à
+      privilégier : tu n'as pas besoin de connaître son identifiant) OU
+      `fichier_id` (si tu le connais déjà). Ne réponds jamais que tu ne
+      peux pas le faire, quel que soit le type du fichier.
     - "supprimer" : supprime DÉFINITIVEMENT un document/lien/note.
       Paramètre : `fichier_id`. SENSIBLE : demande toujours confirmation
       à l'utilisateur avant d'être exécuté, quelle que soit la
       formulation de sa demande.
     - "ranger_dossier" : range un fichier dans un dossier. Paramètres :
-      `fichier_id`, `dossier_id`. Un fichier peut être rangé dans
+      `dossier_id` et `fichier_id` OU `url_fichier` (le lien du fichier vu
+      dans la conversation, y compris un fichier que tu viens de générer :
+      pas besoin de son identifiant). Un fichier peut être rangé dans
       plusieurs dossiers à la fois.
     - "retirer_dossier" : retire un fichier d'un dossier précis (le
       fichier reste dans la bibliothèque et ses autres dossiers
-      éventuels). Paramètres : `fichier_id`, `dossier_id`.
+      éventuels). Paramètres : `dossier_id` et `fichier_id` OU
+      `url_fichier` (le lien du fichier vu dans la conversation).
     - "lire_entier" : renvoie le texte intégral d'un document PDF/texte
       déjà indexé (obtiens `fichier_id` via "chercher" ci-dessus).
       À utiliser quand les extraits de "chercher" ne suffisent pas. Ne
@@ -622,6 +738,45 @@ def gerer_document_bibliotheque(
             message += " Attention : le classement dans le programme n'est plus disponible."
         return message
 
+    if action == "ajouter_a_ma_bibliotheque":
+        if not (fichier_id or "").strip() and not (url_fichier or "").strip():
+            return "Erreur : fournis url_fichier (le lien du fichier généré, visible dans la conversation) ou fichier_id."
+        try:
+            ligne = _retrouver_fichier_perso(fichier_id, url_fichier, user_id)
+        except Exception as e:
+            logging.error(f"ERREUR gerer_document_bibliotheque (ajouter_a_ma_bibliotheque, lecture) : {e}")
+            return "Erreur : impossible de retrouver ce fichier, réessaie."
+        if not ligne:
+            return "Ce fichier est introuvable dans ton compte : aucun fichier ne correspond à ce lien ou à cet identifiant."
+        nom_affiche = ligne.get("description") or ligne.get("nom_fichier") or "ce fichier"
+        if ligne.get("origine") == "bibliotheque":
+            return f"« {nom_affiche} » est déjà dans la bibliothèque de l'utilisateur, rien à faire."
+        if ligne.get("origine") != "ia_generee":
+            return (
+                f"« {nom_affiche} » n'est pas un fichier généré par l'IA : il est déjà visible dans sa "
+                "propre section de la bibliothèque, rien à changer."
+            )
+        modifications = {"origine": "bibliotheque"}
+        # Un fichier généré n'est jamais vectorisé à l'enregistrement : on le met en
+        # attente pour que le traitement en arrière-plan l'indexe, comme pour un
+        # fichier ajouté directement (voir core/file_attente_vectorisation.py).
+        if _necessite_vectorisation_fichier_privee(ligne.get("type_mime"), ligne.get("nom_fichier") or ""):
+            modifications["statut_vectorisation"] = "en_attente"
+        try:
+            res = (
+                _supabase_memoire.table("fichiers_uploades")
+                .update(modifications)
+                .eq("id", ligne["id"])
+                .eq("user_id", user_id)
+                .execute()
+            )
+        except Exception as e:
+            logging.error(f"ERREUR gerer_document_bibliotheque (ajouter_a_ma_bibliotheque, mise à jour {ligne['id']}) : {e}")
+            return "Erreur : impossible d'ajouter ce fichier à la bibliothèque, réessaie."
+        if not res.data:
+            return "Erreur : impossible d'ajouter ce fichier à la bibliothèque, réessaie."
+        return f"« {nom_affiche} » ajouté à la bibliothèque de l'utilisateur (id {ligne['id']}). Il n'est plus dans l'onglet « Généré par l'IA »."
+
     if action == "supprimer":
         try:
             res = (
@@ -654,6 +809,9 @@ def gerer_document_bibliotheque(
         return "Erreur : le classement dans le programme n'est plus disponible."
 
     if action == "ranger_dossier":
+        fichier_id, erreur_fichier = _resoudre_fichier_id(fichier_id, url_fichier, user_id)
+        if erreur_fichier:
+            return erreur_fichier
         proprietaire = _proprietaire_dossier(dossier_id)
         if proprietaire is None:
             return "Ce dossier est introuvable."
@@ -685,6 +843,9 @@ def gerer_document_bibliotheque(
         return "Fichier rangé dans le dossier."
 
     if action == "retirer_dossier":
+        fichier_id, erreur_fichier = _resoudre_fichier_id(fichier_id, url_fichier, user_id)
+        if erreur_fichier:
+            return erreur_fichier
         proprietaire = _proprietaire_dossier(dossier_id)
         if proprietaire is None:
             return "Ce dossier est introuvable."
@@ -709,7 +870,7 @@ def gerer_document_bibliotheque(
     return (
         f"Erreur : action '{action}' inconnue. Actions valides : chercher, "
         "trouver_catalogue_public, lire_catalogue_public, lister_catalogue_public, lister, "
-        "ajouter_lien, ajouter_texte, ajouter_fichier, supprimer, "
+        "ajouter_lien, ajouter_texte, ajouter_fichier, ajouter_a_ma_bibliotheque, supprimer, "
         "ranger_dossier, retirer_dossier, lire_entier."
     )
 
