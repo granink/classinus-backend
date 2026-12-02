@@ -33,6 +33,10 @@ SLUGS_RESERVES = frozenset({
     "polices-lecture", "fonts", "placeholder", "foliate-js", "guide-classinus-thonny",
     "guide-clovis-claude", "icones-fournisseurs", "logos-connecteurs", "logos-entreprises",
     "logos-paiement", "marque", "pdf-worker", "pyodide-worker",
+    # ajoutés à la reprise dans main : pages et fichiers du site arrivés après le départ de staging
+    "communaute", "perso", "editeur", "clovis-logo", "logo-classinus", "logo-classinus-sans-fond",
+    "dj-anti-flash-theme", "icone-48", "icone-72", "icone-96", "icone-128", "icone-144", "icone-192",
+    "icone-192-maskable", "icone-512", "icone-512-maskable",
     # marque et mots qui prêtent à confusion
     "classinus", "clovis", "claude", "anthropic", "support", "aide", "help", "contact", "legal",
     "mentions-legales", "login", "signup", "logout", "app", "www", "mail", "email", "root",
