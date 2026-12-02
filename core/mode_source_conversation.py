@@ -23,20 +23,36 @@ si l'eleve revient explicitement sur "Aucun" apres avoir choisi un mode
 (meme upsert que persona_pedagogique_conversation.py).
 """
 import logging
-import time
 
 from api.auth import supabase
+from core.cache_arriere_plan import CacheArrierePlan
 
-# Cache court, meme principe et meme duree que
-# core/persona_pedagogique_conversation.py (demande Bourama : pas de
-# lecture base a chaque message si evitable). Invalide immediatement des
-# qu'un changement est ecrit (voir definir_mode_source), TTL de secours
-# sinon. LIMITE CONNUE (meme limite que les autres caches courts de ce
-# type) : cache en memoire par process. Si Railway fait tourner
-# plusieurs instances, un changement fait via une instance n'invalide pas
-# le cache des autres avant l'expiration du TTL.
+# 02/12/2026, regle "le chat n'attend rien" (CLAUDE.md, chantier chat-ne-rien-attendre-avant-la-question,
+# groupe C) : la valeur est gardee en memoire du serveur par (conversation, personne). Le clic qui la change
+# la met a jour tout de suite (voir definir_*), donc le message suivant n'a rien a relire. A l'expiration du
+# delai de secours, le chat sert l'ancienne valeur et la base est relue a cote, en arriere plan
+# (core/cache_arriere_plan.py). Seule la premiere lecture d'une conversation apres un demarrage attend.
 _DUREE_CACHE_SECONDES = 5 * 60
-_cache_mode_source = {}  # conversation_id -> {"valeur": str | None, "expire_a": ts}
+_NB_MAX_CONVERSATIONS_GARDEES = 20000
+
+
+def _lire_mode_source(cle):
+    conversation_id, user_id = cle
+    res = (
+        supabase.table("conversation_mode_source")
+        .select("mode_source")
+        .eq("conversation_id", conversation_id)
+        .eq("user_id", user_id)
+        .maybe_single()
+        .execute()
+    )
+    return res.data["mode_source"] if (res and res.data) else None
+
+
+_cache_mode_source = CacheArrierePlan(
+    "mode_source_conversation", _lire_mode_source, _DUREE_CACHE_SECONDES,
+    attente_apres_echec=5, max_entrees=_NB_MAX_CONVERSATIONS_GARDEES,
+)
 
 MODES_SOURCE_VALIDES = ("recherche", "sur_pieces")
 
@@ -46,25 +62,7 @@ def obtenir_mode_source(conversation_id: str, user_id: str) -> str | None:
     l'eleve n'a encore rien choisi (equivaut a "Aucun", comportement
     actuel inchange). Pas de valeur par defaut implicite : None reste
     None jusqu'au premier choix explicite de l'eleve."""
-    maintenant = time.time()
-    entree = _cache_mode_source.get(conversation_id)
-    if entree is not None and entree["expire_a"] > maintenant:
-        return entree["valeur"]
-    try:
-        res = (
-            supabase.table("conversation_mode_source")
-            .select("mode_source")
-            .eq("conversation_id", conversation_id)
-            .eq("user_id", user_id)
-            .maybe_single()
-            .execute()
-        )
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (lecture mode source {conversation_id}) : {e}")
-        return None
-    valeur = res.data["mode_source"] if (res and res.data) else None
-    _cache_mode_source[conversation_id] = {"valeur": valeur, "expire_a": maintenant + _DUREE_CACHE_SECONDES}
-    return valeur
+    return _cache_mode_source.obtenir((conversation_id, user_id), defaut=None)
 
 
 def definir_mode_source(conversation_id: str, user_id: str, mode_source: str | None) -> dict | None:
@@ -91,8 +89,7 @@ def definir_mode_source(conversation_id: str, user_id: str, mode_source: str | N
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (definition mode source {conversation_id}) : {e}")
         raise
-    # Cache invalide immediatement : le prochain message de cette
-    # conversation doit voir le nouveau mode tout de suite, jamais
-    # attendre l'expiration du cache court d'obtenir_mode_source.
-    _cache_mode_source.pop(conversation_id, None)
+    # Valeur gardee mise a jour tout de suite : le prochain message de cette conversation voit le
+    # nouveau mode sans rien relire en base (02/12/2026).
+    _cache_mode_source.mettre((conversation_id, user_id), mode_source)
     return res.data[0] if res.data else ligne

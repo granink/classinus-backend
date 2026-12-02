@@ -7,6 +7,7 @@ import logging
 from groq import Groq
 from constantes_agent import get_secret, supabase, MODELE_ROUTEUR_OUTILS, MODELE_ROUTEUR_OUTILS_REPLI, DELAI_MAX_PAR_APPEL
 from taches_fond import lancer_en_fond_ordonne
+from core.cache_arriere_plan import CacheArrierePlan
 from core.mcp_tools import lister_outils_autorises_pour_agent
 from registre_outils import NOMS_CATEGORIES_PROPOSEES_A_L_IA, INDEX_CATEGORIES_OUTILS, OUTILS_TOUJOURS_PRESENTS
 from libelles_activite_ia import (
@@ -44,6 +45,34 @@ def _resume_description_outil(description, max_caracteres=200):
 NOM_OUTIL_GARDER_OUTILS = "garder_outils"
 
 
+def _lire_outils_retenus_en_base(conversation_id):
+    res = (
+        supabase.table("outils_retenus_conversation")
+        .select("outils")
+        .eq("conversation_id", conversation_id)
+        .maybe_single()
+        .execute()
+    )
+    # maybe_single().execute() peut renvoyer None directement (pas un
+    # objet avec .data) quand 0 ligne correspond, selon la version de
+    # postgrest-py -- d'ou le crash 'NoneType' object has no attribute
+    # 'data' observe en logs. On tolere les deux comportements.
+    return ((res.data if res else None) or {}).get("outils") or []
+
+
+# 02/12/2026, regle "le chat n'attend rien" (CLAUDE.md, chantier chat-ne-rien-attendre-avant-la-question,
+# groupe C) : les outils retenus au tour precedent sont gardes en memoire du serveur, par conversation.
+# La fin de chaque tour les met a jour tout de suite (voir _ecrire_outils_retenus), donc le message
+# suivant ne relit rien. Delai de secours court, car cette valeur change a chaque tour et une autre
+# copie du serveur peut avoir ecrit entre-temps : a l'expiration l'ancienne valeur sert et la base est
+# relue en arriere plan (core/cache_arriere_plan.py).
+_DUREE_CACHE_OUTILS_RETENUS_SECONDES = 60
+_cache_outils_retenus = CacheArrierePlan(
+    "outils_retenus_conversation", lambda conversation_id: _lire_outils_retenus_en_base(conversation_id),
+    _DUREE_CACHE_OUTILS_RETENUS_SECONDES, attente_apres_echec=5, max_entrees=20000,
+)
+
+
 def _lire_outils_retenus(conversation_id):
     """
     Outils que le grand modele avait explicitement decide de garder au
@@ -54,22 +83,7 @@ def _lire_outils_retenus(conversation_id):
     """
     if not conversation_id:
         return []
-    try:
-        res = (
-            supabase.table("outils_retenus_conversation")
-            .select("outils")
-            .eq("conversation_id", conversation_id)
-            .maybe_single()
-            .execute()
-        )
-        # maybe_single().execute() peut renvoyer None directement (pas un
-        # objet avec .data) quand 0 ligne correspond, selon la version de
-        # postgrest-py -- d'ou le crash 'NoneType' object has no attribute
-        # 'data' observe en logs. On tolere les deux comportements.
-        return ((res.data if res else None) or {}).get("outils") or []
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (lecture outils_retenus_conversation) : {e}")
-        return []
+    return list(_cache_outils_retenus.obtenir(conversation_id, defaut=[]))
 
 
 def _ecrire_outils_retenus(conversation_id, outils):
@@ -86,6 +100,8 @@ def _ecrire_outils_retenus(conversation_id, outils):
     # requete. Elle est ordonnee par conversation, pour qu'une ecriture ancienne ne passe jamais
     # apres une plus recente (la derniere valeur lancee est toujours la derniere ecrite).
     valeur = list(dict.fromkeys(outils or []))
+    # Valeur gardee mise a jour tout de suite : le tour suivant la lit sans attendre l'ecriture en base.
+    _cache_outils_retenus.mettre(conversation_id, valeur)
     lancer_en_fond_ordonne(
         conversation_id, _ecrire_outils_retenus_maintenant, conversation_id, valeur,
         nom="outils_retenus_conversation",

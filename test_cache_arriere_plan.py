@@ -128,3 +128,17 @@ class TestCacheArrierePlan(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestLimiteDEntrees(unittest.TestCase):
+    def test_les_plus_anciennes_sont_oubliees(self):
+        cache = CacheArrierePlan("t", lambda cle: f"v-{cle}", 60, max_entrees=2)
+        for cle in ("a", "b", "c"):
+            cache.obtenir(cle)
+        appels = []
+        cache._chargeur = lambda cle: appels.append(cle) or f"v-{cle}"
+        cache.obtenir("c")
+        cache.obtenir("b")
+        self.assertEqual(appels, [], "les deux plus recentes restent gardees")
+        cache.obtenir("a")
+        self.assertEqual(appels, ["a"], "la plus ancienne a ete oubliee et se recharge")

@@ -32,26 +32,61 @@ un appelant lire ce dict comme un bool, l'ancien comportement `if
 guide_actif:` planterait silencieusement sur une valeur toujours "truthy".
 """
 import logging
-import time
 
 from api.auth import supabase
+from core.cache_arriere_plan import CacheArrierePlan
 from core.fonctions_desactivees import articles_masques
 
-# Cache court, meme principe et meme duree que
-# core/persona_pedagogique_conversation.py (demande Bourama : pas de
-# lecture base a chaque message si evitable). Invalide immediatement des
-# qu'un changement est ecrit (voir definir_guide_actif), TTL de secours
-# sinon. LIMITE CONNUE (meme limite que les autres caches courts de ce
-# type) : cache en memoire par process -- si Railway fait tourner
-# plusieurs instances, un changement fait via une instance n'invalide pas
-# le cache des autres avant l'expiration du TTL.
+# 02/12/2026, regle "le chat n'attend rien" (CLAUDE.md, chantier chat-ne-rien-attendre-avant-la-question,
+# groupe C) : la valeur est gardee en memoire du serveur par (conversation, personne). Le clic qui la change
+# la met a jour tout de suite (voir definir_guide_actif), donc le message suivant n'a rien a relire. A
+# l'expiration du delai de secours, le chat sert l'ancienne valeur et la base est relue a cote, en arriere
+# plan (core/cache_arriere_plan.py). Seule la premiere lecture apres un demarrage attend.
 _DUREE_CACHE_SECONDES = 5 * 60
-_cache_guide = {}  # conversation_id -> {"valeur": bool, "expire_a": ts}
+_NB_MAX_CONVERSATIONS_GARDEES = 20000
 
-# Cache separe pour le referentiel des sections (table guide_sections,
-# etape 1) : contenu global, pas par conversation, meme duree de cache
-# que le reste de ce module.
-_cache_sections_guide = {}  # "valeur" -> {"valeur": list[dict], "expire_a": ts}
+_SOUS_MODE_PAR_DEFAUT = "textuel"
+_SOUS_MODES_VALIDES = ("textuel", "visuel", "demo")
+
+
+def _lire_guide_actif(cle):
+    conversation_id, user_id = cle
+    res = (
+        supabase.table("conversation_guide_actif")
+        .select("actif, sous_mode")
+        .eq("conversation_id", conversation_id)
+        .eq("user_id", user_id)
+        .maybe_single()
+        .execute()
+    )
+    if res and res.data:
+        return {
+            "actif": bool(res.data["actif"]),
+            "sous_mode": res.data.get("sous_mode") or _SOUS_MODE_PAR_DEFAUT,
+        }
+    return {"actif": False, "sous_mode": _SOUS_MODE_PAR_DEFAUT}
+
+
+_cache_guide = CacheArrierePlan(
+    "guide_actif_conversation", _lire_guide_actif, _DUREE_CACHE_SECONDES,
+    attente_apres_echec=5, max_entrees=_NB_MAX_CONVERSATIONS_GARDEES,
+)
+
+
+def _lire_sections_guide(_cle):
+    res = (
+        supabase.table("guide_sections")
+        .select("nom_article, libelle_utilisateur, accroche_courte, ordre")
+        .order("ordre")
+        .execute()
+    )
+    masques = articles_masques()
+    return [s for s in (res.data or []) if s.get("nom_article") not in masques]
+
+
+# Referentiel des sections (table guide_sections) : contenu global, pas par conversation. A
+# l'expiration, la liste connue reste servie et se relit en arriere plan.
+_cache_sections_guide = CacheArrierePlan("guide_sections", _lire_sections_guide, _DUREE_CACHE_SECONDES)
 
 
 def obtenir_sections_guide() -> list:
@@ -62,28 +97,7 @@ def obtenir_sections_guide() -> list:
     Bourama), donc jamais recopie en dur dans le code. Renvoie une liste
     vide en cas d'erreur, jamais une exception propagee (meme principe
     defensif qu'obtenir_guide_actif ci-dessous)."""
-    maintenant = time.time()
-    entree = _cache_sections_guide.get("valeur")
-    if entree is not None and entree["expire_a"] > maintenant:
-        return entree["valeur"]
-    try:
-        res = (
-            supabase.table("guide_sections")
-            .select("nom_article, libelle_utilisateur, accroche_courte, ordre")
-            .order("ordre")
-            .execute()
-        )
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (lecture guide_sections) : {e}")
-        return []
-    masques = articles_masques()
-    valeur = [s for s in (res.data or []) if s.get("nom_article") not in masques]
-    _cache_sections_guide["valeur"] = {"valeur": valeur, "expire_a": maintenant + _DUREE_CACHE_SECONDES}
-    return valeur
-
-
-_SOUS_MODE_PAR_DEFAUT = "textuel"
-_SOUS_MODES_VALIDES = ("textuel", "visuel", "demo")
+    return _cache_sections_guide.obtenir(None, defaut=[])
 
 
 def obtenir_guide_actif(conversation_id: str, user_id: str) -> dict:
@@ -94,31 +108,7 @@ def obtenir_guide_actif(conversation_id: str, user_id: str) -> dict:
     que l'utilisateur n'a rien active explicitement. sous_mode vaut
     toujours "textuel" quand actif est False (valeur sans consequence
     dans ce cas, jamais lue par construire_instruction_guide)."""
-    maintenant = time.time()
-    entree = _cache_guide.get(conversation_id)
-    if entree is not None and entree["expire_a"] > maintenant:
-        return entree["valeur"]
-    try:
-        res = (
-            supabase.table("conversation_guide_actif")
-            .select("actif, sous_mode")
-            .eq("conversation_id", conversation_id)
-            .eq("user_id", user_id)
-            .maybe_single()
-            .execute()
-        )
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (lecture guide actif {conversation_id}) : {e}")
-        return {"actif": False, "sous_mode": _SOUS_MODE_PAR_DEFAUT}
-    if res and res.data:
-        valeur = {
-            "actif": bool(res.data["actif"]),
-            "sous_mode": res.data.get("sous_mode") or _SOUS_MODE_PAR_DEFAUT,
-        }
-    else:
-        valeur = {"actif": False, "sous_mode": _SOUS_MODE_PAR_DEFAUT}
-    _cache_guide[conversation_id] = {"valeur": valeur, "expire_a": maintenant + _DUREE_CACHE_SECONDES}
-    return valeur
+    return _cache_guide.obtenir((conversation_id, user_id), defaut={"actif": False, "sous_mode": _SOUS_MODE_PAR_DEFAUT})
 
 
 def definir_guide_actif(conversation_id: str, user_id: str, actif: bool, sous_mode: str = _SOUS_MODE_PAR_DEFAUT) -> dict:
@@ -146,8 +136,7 @@ def definir_guide_actif(conversation_id: str, user_id: str, actif: bool, sous_mo
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (definition guide actif {conversation_id}) : {e}")
         raise
-    # Cache invalide immediatement : le prochain message de cette
-    # conversation doit voir le nouvel etat tout de suite, jamais attendre
-    # l'expiration du cache court d'obtenir_guide_actif.
-    _cache_guide.pop(conversation_id, None)
+    # Valeur gardee mise a jour tout de suite : le prochain message de cette conversation voit le
+    # nouvel etat sans rien relire en base (02/12/2026).
+    _cache_guide.mettre((conversation_id, user_id), {"actif": bool(actif), "sous_mode": sous_mode})
     return res.data[0] if res.data else ligne

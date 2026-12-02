@@ -26,11 +26,12 @@ class CacheArrierePlan:
     pour qu'une durée réglable soit relue à chaque fois.
     """
 
-    def __init__(self, nom, chargeur, duree, attente_apres_echec=_ATTENTE_APRES_ECHEC_SECONDES):
+    def __init__(self, nom, chargeur, duree, attente_apres_echec=_ATTENTE_APRES_ECHEC_SECONDES, max_entrees=None):
         self._nom = nom
         self._chargeur = chargeur
         self._duree = duree
         self._attente_apres_echec = attente_apres_echec
+        self._max_entrees = max_entrees  # None = sans limite ; sinon les plus anciennes sont oubliees
         self._verrou = threading.Lock()
         self._entrees = {}  # cle -> {"valeur", "expire", "en_cours"}
         self._premiers_chargements = {}  # cle -> verrou propre à la clé
@@ -73,12 +74,19 @@ class CacheArrierePlan:
 
     def _ecrire(self, cle, valeur):
         with self._verrou:
+            self._entrees.pop(cle, None)  # reinsere en dernier : l'ordre suit la derniere ecriture
             self._entrees[cle] = {
                 "valeur": valeur,
                 "expire": time.monotonic() + self._duree_secondes(),
                 "en_cours": False,
             }
             self._echecs.pop(cle, None)
+            if self._max_entrees is not None:
+                while len(self._entrees) > self._max_entrees:
+                    plus_ancienne = next(iter(self._entrees))
+                    if plus_ancienne == cle:
+                        break
+                    del self._entrees[plus_ancienne]
 
     def _lancer_rechargement(self, cle, arguments):
         fil = threading.Thread(

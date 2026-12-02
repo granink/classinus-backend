@@ -1,6 +1,6 @@
 # Le chat ne doit rien attendre avant d'envoyer la question
 
-- **Statut** : en cours, travail directement sur main (décision de Bourama le 02/12). Groupe A livré sur main le 02/12 (commit 6184ecd), pas encore vérifié en staging ni en production. Temps par étape dans les journaux et retrait d'une lecture inutile du rattachement actif écrits le 02/12. Restent : groupe C, appel d'échauffement (déjà commencé par le préchauffage de main), groupe B, notifications.
+- **Statut** : en cours, travail directement sur main (décision de Bourama le 02/12). Groupes A (commit 6184ecd) et C livrés sur main le 02/12, pas encore vérifiés en staging ni mesurés en production. Temps par étape dans les journaux et retrait d'une lecture inutile du rattachement actif écrits le 02/12. Restent : appel d'échauffement (déjà commencé par le préchauffage de main), groupe B, notifications.
 - **Dernière mise à jour** : 2026-12-02
 - **Dépôts concernés** : classinus-backend (chat, config des modèles), Supabase (surveillance des changements), Coolify/Vultr (serveur de production). Le frontend sera concerné par l'appel d'échauffement à l'ouverture de l'appli.
 - **Branche(s)** : main. L'ancienne branche `chantiers/chat-attente` (partie de b54e957) ne sert plus : le dossier du chantier est sur main.
@@ -20,6 +20,9 @@ Une question prend environ 7 secondes de préparation avant de partir au modèle
 
 ## Groupe A, fait le 02/12/2026
 À l'expiration d'une valeur gardée en mémoire, le chat sert l'ancienne tout de suite et la nouvelle se recharge à côté (outil commun `core/cache_arriere_plan.py`). Appliqué à : la consigne de base Notion, les outils MCP de la plateforme (catalogues, serveurs et outils disponibles, réglages de budget), le réglage `distributeur_debloque` et la lecture `routeur_outils_auto` (nouveau `core/reglages_agent.py`), les skills officiels. Seul le tout premier chargement après un démarrage attend encore (sera traité par l'appel d'échauffement, section 3). Les relectures de secours restent en arrière plan en attendant les notifications Supabase (section 5).
+
+## Groupe C, fait le 02/12/2026
+Mode actif, mode pédagogique, mode source, guide actif, sections du guide et outils retenus sont gardés en mémoire du serveur, par conversation et par personne. Le clic (ou la fin du tour pour les outils retenus) met la valeur à jour tout de suite, donc le message suivant ne relit rien. À l'expiration du délai de secours, la valeur connue sert et la base est relue en arrière plan. Seul le premier message d'une conversation, après un démarrage du serveur, lit encore la base.
 
 ## Ce qui reste à faire
 La liste à cocher détaillée est dans TACHES.md ; la liste des lectures est dans LISTE_LECTURES.md.

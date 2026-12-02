@@ -29,9 +29,10 @@ Déjà livré sur main par une autre session (commit cdc5ec5, 02/12 02h00) : `co
 - [ ] Livrer en production
 
 ## 2. Groupe C : propre à la conversation
-- [ ] Mode actif, persona pédagogique, guide actif, mode source : chargés à l'ouverture de la conversation, mis à jour par le clic qui les change
-- [ ] Outils retenus au tour précédent : gardés en mémoire, mis à jour à la fin de chaque tour (en arrière plan)
-- [ ] Plus aucune relecture bloquante à l'expiration d'un cache
+(Codé et testé le 02/12/2026 : test_conversation_sans_attente.py. Limite connue : si le serveur tourne en plusieurs copies, un clic fait sur une copie n'arrive aux autres qu'à l'expiration du délai de secours ; les notifications de la section 5 règleront cela.)
+- [x] Mode actif, persona pédagogique, guide actif, mode source : gardés en mémoire par conversation et par personne, mis à jour par le clic qui les change, relus en arrière plan à l'expiration (le tout premier message d'une conversation lit encore la base ; le chargement à l'ouverture viendra avec l'appel d'échauffement, section 3). Sections du guide (`guide_sections`) : même principe
+- [x] Outils retenus au tour précédent : gardés en mémoire, mis à jour à la fin de chaque tour (core/routage_outils.py), relecture de secours en arrière plan toutes les 60 s
+- [x] Plus aucune relecture bloquante à l'expiration d'un cache (groupes A et C ; restent ceux du groupe B)
 - [ ] Tester sur staging, comparer les temps avant et après
 - [ ] Livrer en production
 

@@ -13,22 +13,36 @@ dans historique_conversations), donc pas de colonne existante où
 accrocher cette information.
 """
 import logging
-import time
 
 from api.auth import supabase
+from core.cache_arriere_plan import CacheArrierePlan
 
-# Cache court (11/09/2026, demande Bourama : "pas à chaque message si ça
-# peut être évité") : le mode actif d'une conversation ne change que
-# lorsque l'utilisateur le change lui-même explicitement (definir_mode_actif
-# ci-dessous), jamais entre deux messages du même échange -- pas besoin de
-# relire la base à chaque message pour la même conversation. Invalidé
-# immédiatement dès qu'un changement est écrit (voir definir_mode_actif),
-# TTL de secours sinon. LIMITE CONNUE (même limite que le cache 24h des
-# outils MCP, voir core/mcp_tools.py) : cache en mémoire par process --
-# si Railway fait tourner plusieurs instances, un changement fait via une
-# instance n'invalide pas le cache des autres avant l'expiration du TTL.
+# 02/12/2026, regle "le chat n'attend rien" (CLAUDE.md, chantier chat-ne-rien-attendre-avant-la-question,
+# groupe C) : la valeur est gardee en memoire du serveur par (conversation, personne). Le clic qui la change
+# la met a jour tout de suite (voir definir_*), donc le message suivant n'a rien a relire. A l'expiration du
+# delai de secours, le chat sert l'ancienne valeur et la base est relue a cote, en arriere plan
+# (core/cache_arriere_plan.py). Seule la premiere lecture d'une conversation apres un demarrage attend.
 _DUREE_CACHE_SECONDES = 5 * 60
-_cache_mode_actif = {}  # conversation_id -> {"valeur": dict | None, "expire_a": ts}
+_NB_MAX_CONVERSATIONS_GARDEES = 20000
+
+
+def _lire_mode_actif(cle):
+    conversation_id, user_id = cle
+    res = (
+        supabase.table("conversation_mode_actif")
+        .select("conversation_id, rattachement_id, updated_at")
+        .eq("conversation_id", conversation_id)
+        .eq("user_id", user_id)
+        .maybe_single()
+        .execute()
+    )
+    return res.data if res else None
+
+
+_cache_mode_actif = CacheArrierePlan(
+    "mode_actif_conversation", _lire_mode_actif, _DUREE_CACHE_SECONDES,
+    attente_apres_echec=5, max_entrees=_NB_MAX_CONVERSATIONS_GARDEES,
+)
 
 # Sentinelle (11/09/2026, demande Bourama : ajout d'un vrai "Aucun mode",
 # jusqu'ici impossible à choisir dans le sélecteur) -- distingue "aucun
@@ -48,25 +62,7 @@ def obtenir_mode_actif(conversation_id: str, user_id: str) -> dict | None:
     """Rattachement actuellement actif pour cette conversation, ou None
     si l'utilisateur n'a encore rien choisi (pas de défaut implicite --
     Point 3 : c'est un choix explicite de l'utilisateur)."""
-    maintenant = time.time()
-    entree = _cache_mode_actif.get(conversation_id)
-    if entree is not None and entree["expire_a"] > maintenant:
-        return entree["valeur"]
-    try:
-        res = (
-            supabase.table("conversation_mode_actif")
-            .select("conversation_id, rattachement_id, updated_at")
-            .eq("conversation_id", conversation_id)
-            .eq("user_id", user_id)
-            .maybe_single()
-            .execute()
-        )
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (lecture mode actif {conversation_id}) : {e}")
-        return None
-    valeur = res.data if res else None
-    _cache_mode_actif[conversation_id] = {"valeur": valeur, "expire_a": maintenant + _DUREE_CACHE_SECONDES}
-    return valeur
+    return _cache_mode_actif.obtenir((conversation_id, user_id), defaut=None)
 
 
 def rattachement_actif_pour_prompt(conversation_id: str | None, user_id: str) -> str | None:
@@ -128,8 +124,8 @@ def definir_mode_actif(conversation_id: str, user_id: str, rattachement_id: str 
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (définition mode actif {conversation_id}) : {e}")
         raise
-    # Cache invalidé immédiatement (11/09/2026) : le prochain message de
-    # cette conversation doit voir le nouveau mode tout de suite, jamais
-    # attendre l'expiration du cache court d'obtenir_mode_actif ci-dessus.
-    _cache_mode_actif.pop(conversation_id, None)
-    return res.data[0] if res.data else ligne
+    # Valeur gardee mise a jour tout de suite (11/09/2026, puis 02/12/2026) : le prochain message
+    # de cette conversation voit le nouveau mode sans rien relire en base.
+    retour = res.data[0] if res.data else ligne
+    _cache_mode_actif.mettre((conversation_id, user_id), retour)
+    return retour
