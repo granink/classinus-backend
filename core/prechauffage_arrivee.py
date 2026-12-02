@@ -12,6 +12,7 @@ lira :
 - l'etat de ses connexions (Google, Microsoft, Netlify...) ;
 - son palier de deblocage des modeles (02/12/2026, chantier chat-ne-rien-attendre-avant-la-question :
   il appartient a la personne, il n'a rien a voir avec le message) ;
+- le sommaire de sa memoire (meme principe : il lui appartient, pas au message) ;
 - ce qui est commun a tous (preparer_commun) : consigne de base, skills officiels, outils de la
   plateforme, reglage de l'agent. Chargee aussi au demarrage du serveur (api/main.py), donc le premier
   message apres un deploiement ne l'attend plus.
@@ -56,6 +57,13 @@ def _palier(user_id):
     from core.deblocage_paliers import prechauffer_palier
 
     prechauffer_palier(user_id)
+
+
+def _sommaire_memoire(user_id):
+    # Meme module que celui lu par le chat (core/main.py importe "core.memoire_eleve") : meme cache.
+    from core.memoire_eleve import prechauffer_sommaire
+
+    prechauffer_sommaire(user_id)
 
 
 def preparer_commun():
@@ -107,6 +115,7 @@ def declencher_prechauffage(user_id):
         lancer_en_fond(_serveurs_perso, user_id, nom="prechauffage_serveurs_perso")
         lancer_en_fond(_connexions, user_id, nom="prechauffage_connexions")
         lancer_en_fond(_palier, user_id, nom="prechauffage_palier")
+        lancer_en_fond(_sommaire_memoire, user_id, nom="prechauffage_sommaire_memoire")
         preparer_commun()
         return True
     except Exception as e:

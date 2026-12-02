@@ -28,7 +28,7 @@ from pydantic import BaseModel
 from api.auth import utilisateur_courant, supabase
 from api.journal import journaliser
 from core.erreurs import erreur_api
-from core.memoire_eleve import RUBRIQUES, nettoyer_lignes
+from core.memoire_eleve import RUBRIQUES, nettoyer_lignes, oublier_sommaire
 
 router = APIRouter(prefix="/api/memoire-eleve", tags=["memoire_eleve"])
 
@@ -137,7 +137,9 @@ def modifier_un_fichier(
         )
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (edition memoire_fichiers {fichier_id} user={utilisateur.id}) : {e}")
+        oublier_sommaire(utilisateur.id)
         raise erreur_api(500, "MEMOIRE_ELEVE_EDITION_ECHEC")
+    oublier_sommaire(utilisateur.id)
     if not res.data:
         raise erreur_api(404, "MEMOIRE_ELEVE_LIGNE_INTROUVABLE")
 
@@ -164,7 +166,9 @@ def oublier_un_fichier(fichier_id: UUID, request: Request, utilisateur=Depends(u
         )
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (delete memoire_fichiers {fichier_id} user={utilisateur.id}) : {e}")
+        oublier_sommaire(utilisateur.id)
         raise erreur_api(500, "MEMOIRE_ELEVE_EFFACEMENT_ECHEC")
+    oublier_sommaire(utilisateur.id)
 
     journaliser(
         action="memoire.fichier_efface_par_user",
@@ -182,7 +186,9 @@ def tout_oublier(request: Request, utilisateur=Depends(utilisateur_courant)):
         supabase.table(_TABLE).delete().eq("user_id", utilisateur.id).execute()
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (delete memoire_fichiers user={utilisateur.id}) : {e}")
+        oublier_sommaire(utilisateur.id)
         raise erreur_api(500, "MEMOIRE_ELEVE_EFFACEMENT_ECHEC")
+    oublier_sommaire(utilisateur.id)
 
     journaliser(
         action="memoire.effacee_par_user",

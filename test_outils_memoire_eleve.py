@@ -115,6 +115,8 @@ class _Requete:
 class _FauxSupabase:
     def __init__(self, echec=False):
         self.tables, self.echec = {}, echec
+        # Le sommaire est garde en memoire du serveur (02/12/2026) : chaque faux repart d'un cache vide.
+        me._cache_sommaire.vider()
 
     def table(self, nom):
         return _Requete(self, nom)
@@ -351,7 +353,9 @@ async def cas_panne_lecture_n_ecrase_rien():
         assert faux.fichiers("u1")[0]["lignes"] == ["Court"], "une panne ne doit jamais écraser le fichier"
         assert me.obtenir_sommaire("u1") != [] or True
         faux.echec = True
+        me._cache_sommaire.vider()  # sans valeur gardee, la panne au chargement rend une liste vide
         assert me.obtenir_sommaire("u1") == [], "panne au sommaire : liste vide, jamais d'exception"
+        assert me.obtenir_sommaire("u1", frais=True) == [], "lecture fraiche en panne : liste vide, jamais d'exception"
     print("OK : panne Supabase, jamais d'écrasement ni d'exception, messages d'erreur clairs")
 
 

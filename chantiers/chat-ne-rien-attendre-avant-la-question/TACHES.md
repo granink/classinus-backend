@@ -39,7 +39,8 @@ Déjà livré sur main par une autre session (commit cdc5ec5, 02/12 02h00) : `co
 ## 3. Appel d'échauffement à l'ouverture de l'appli
 Découverte du 02/12 : pas de route ni de changement d'appli à faire. Le serveur préchauffe déjà dès la première requête connectée d'une série (api/auth.py, core/prechauffage_arrivee.py), donc les trois versions de l'appli en profitent sans rien changer. Étendu le 02/12 : palier de la personne, et le commun à tous (consigne de base, skills officiels, outils de la plateforme, réglage de l'agent), chargé aussi au démarrage du serveur.
 - [x] Préchauffage à l'arrivée étendu (palier, commun) et au démarrage du serveur (commun)
-- [ ] Restent à préchauffer, car sans mémoire aujourd'hui : sommaire de la mémoire, skills de la personne, préférence « ne plus proposer », comportements de l'étudiant (il faut d'abord les garder en mémoire avec une mise à jour à chaque écriture)
+- [x] Sommaire de la mémoire préchauffé à l'arrivée
+- [ ] Restent à préchauffer, car sans mémoire aujourd'hui : skills de la personne, préférence « ne plus proposer », comportements de l'étudiant (il faut d'abord les garder en mémoire avec une mise à jour à chaque écriture)
 - [ ] Route backend d'échauffement par utilisateur (charge tout ce qui le concerne, ne bloque rien)
 - [ ] Frontend : l'appeler dès que l'utilisateur ouvre l'appli (web, PC, mobile natif, les trois versions)
 - [ ] Cas du message envoyé avant la fin de l'échauffement : la question part avec ce qui est prêt
@@ -53,7 +54,7 @@ Découverte du 02/12 : pas de route ni de changement d'appli à faire. Le serveu
 - [x] Connexions et MCP personnalisés : déjà couverts par le préchauffage de main (cdc5ec5), à mesurer
 - [ ] Comportements de l'étudiant (la configuration seulement : les comportements reçus par code sont désactivés, hors chantier)
 - [x] Code actif et rattachements de l'élève : désactivés (`codes` masqué), plus rien à charger
-- [ ] Sommaire de la mémoire (prévenir à chaque écriture)
+- [x] Sommaire de la mémoire (02/12, poussé sur main, à mesurer) : gardé en mémoire par identifiant d'utilisateur (core/memoire_eleve.py), chargé à l'arrivée, oublié à chaque écriture (modèle, écran Ma mémoire, suppression) sur la copie qui agit, autre copie au plus tard après 120 s. L'outil memoire_sommaire relit toujours la base. Tests test_memoire_sommaire_en_memoire.py
 - [ ] Libérer la mémoire des utilisateurs inactifs
 - [ ] Tester sur staging, puis livrer
 

@@ -61,7 +61,7 @@ def memoire_sommaire(ctx: Context) -> str:
     if not user_id:
         return _ERREUR_UTILISATEUR
     try:
-        lignes = _obtenir_sommaire(user_id)
+        lignes = _obtenir_sommaire(user_id, frais=True)
     except Exception as e:
         logging.error(f"ERREUR outil memoire_sommaire : {e}")
         return "Erreur : impossible de consulter la mémoire, réessaie."
