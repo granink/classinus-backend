@@ -17,6 +17,8 @@ Vérifié dans les journaux de production (Coolify, classinus-prod, api.classinu
 Une question prend environ 7 secondes de préparation avant de partir au modèle, puis environ 2,2 s côté modèle. Cause principale : le serveur est à Francfort, la base Supabase (production et staging) est à `us-west-1` (Californie). Chaque lecture coûte environ 0,2 s, et il y en a une quarantaine sur le chemin d'un message. Les correctifs précédents retiraient les lectures une par une ; le principe de départ, "au moment du message on va tout chercher", n'avait pas changé.
 
 ## Ce qui reste à faire
+La liste à cocher détaillée est dans TACHES.md ; la liste des lectures est dans LISTE_LECTURES.md.
+
 1. Faire la liste exacte de tout ce que le chat lit avant d'envoyer la question, et classer chaque élément : ne change jamais, change rarement, change à chaque message.
 2. Ce qui change rarement : garder en mémoire du serveur, chargé à l'ouverture de l'appli (appel d'échauffement du frontend), mis à jour par les notifications Supabase (Realtime) et par les actions qui modifient la donnée. Données personnelles rangées strictement par identifiant d'utilisateur ; seuls les catalogues communs sont partagés.
 3. Ce qui change à chaque message : le sortir du chemin de la question, en arrière plan.
