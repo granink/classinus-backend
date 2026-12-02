@@ -92,6 +92,7 @@ from api.minuteurs import router_minuteurs
 from api.liste_attente import router_liste_attente  # 16/11/2026, liste d'attente des modèles Bientôt
 from api.deblocage_paliers import router_deblocage_paliers  # 25/11/2026, déblocage de palier par personne
 from api.deblocage_modeles import router_deblocage_modeles  # 26/11/2026, déblocage d'un modèle (tous ou liste d'adresses)
+from api.exposition_externe import router_exposition_externe  # 02/12/2026, interrupteur d'exposition externe des outils
 from api.webhooks_github import router as webhooks_github_router
 from api.dossiers_designes import router as dossiers_designes_router
 from api.programme_notions import router as programme_notions_router
@@ -148,7 +149,13 @@ from core.vectorisation_documents_agent import traiter_documents_a_vectoriser_un
 from core.serveur_mcp_github import mcp_github
 from core.serveur_mcp_public import mcp_public
 from core.serveur_mcp_espace import mcp_espace
+from core.exposition_externe import installer_exposition_externe  # 02/12/2026, interrupteur d'exposition externe des outils
+from core.mcp_auth_public import user_id_depuis_contexte as _user_id_verifie_externe
 from core.erreurs import erreur_api
+
+# Les outils du serveur interne (mcp_generation) deviennent disponibles sur le serveur externe (mcp_espace)
+# par un simple interrupteur, sans etre reecrits. Tout est ferme tant que l'interrupteur n'est pas ouvert.
+installer_exposition_externe(mcp_generation, mcp_espace, identifier=_user_id_verifie_externe)
 
 logging.basicConfig(level=logging.INFO)
 
@@ -1053,6 +1060,7 @@ app.include_router(router_minuteurs)
 app.include_router(router_liste_attente)
 app.include_router(router_deblocage_paliers)
 app.include_router(router_deblocage_modeles)
+app.include_router(router_exposition_externe)
 app.include_router(dossiers_designes_router, dependencies=_coupe("telephone"))
 app.include_router(webhooks_github_router)
 app.include_router(programme_notions_router, dependencies=_coupe("bureau"))
