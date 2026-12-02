@@ -24,8 +24,10 @@ def _catalogue(noms):
 class Catalogue(unittest.TestCase):
     def test_les_outils_masques_sont_retires_et_les_autres_gardes(self):
         gardes = ["gerer_minuteur", "lire_ecran_telephone", "marquer_ecran_telephone",
-                  "changer_mode_conversation", "lire_reponses_qcm"]
-        outils, table = f.filtrer_catalogue(*_catalogue([*gardes, "planifier_rappel", "explorer_dossier"]))
+                  "lire_reponses_qcm"]
+        outils, table = f.filtrer_catalogue(
+            *_catalogue([*gardes, "planifier_rappel", "explorer_dossier", "changer_mode_conversation"])
+        )
         self.assertEqual([o["function"]["name"] for o in outils], gardes)
         self.assertEqual(list(table), gardes)
 
@@ -45,6 +47,31 @@ class Catalogue(unittest.TestCase):
         declares = set(re.findall(r'name="(clovis_[a-z_]+)"', source))
         for noms in f.OUTILS_MCP_PUBLIC_PAR_FONCTION.values():
             self.assertTrue(set(noms) <= declares, set(noms) - declares)
+
+
+class ModesConversation(unittest.TestCase):
+    """Chantier chat-attente, groupe C (02/12/2026) : le chat ne lit plus ces réglages avant la question."""
+
+    def test_la_partie_est_masquee_et_son_outil_retire(self):
+        self.assertTrue(f.est_desactivee("modes_conversation"))
+        self.assertIn("changer_mode_conversation", f.outils_desactives())
+
+    def test_rouvrir_la_partie_rend_l_outil(self):
+        with mock.patch.dict(f.MASQUAGE, {"modes_conversation": False}):
+            self.assertNotIn("changer_mode_conversation", f.outils_desactives())
+
+    def test_les_trois_routes_sont_coupees(self):
+        source = (RACINE / "api" / "main.py").read_text(encoding="utf-8")
+        for routeur in ("router_persona_pedagogique", "router_mode_source", "router_guide_conversation"):
+            self.assertIn(f'app.include_router({routeur}, dependencies=_coupe("modes_conversation"))', source)
+
+    def test_le_chat_ne_lance_plus_les_trois_lectures(self):
+        source = (RACINE / "core" / "main.py").read_text(encoding="utf-8")
+        for lecture in ("obtenir_persona_pedagogique", "obtenir_guide_actif", "obtenir_mode_source"):
+            self.assertIn(
+                f'executor.submit({lecture}, conversation_id, user_id) if conversation_id and not est_desactivee("modes_conversation") else None',
+                source,
+            )
 
 
 class Routes(unittest.TestCase):

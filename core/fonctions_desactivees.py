@@ -29,6 +29,11 @@ MASQUAGE: dict[str, bool] = {
     "accessibilite": True,
     # Rappels : écran, planification par l'IA et envoi. Les minuteurs restent en service.
     "rappels": True,
+    # Mode pédagogique, mode ressources (source) et guide de découverte d'une conversation
+    # (02/12/2026, demande de Bourama, chantier chat-attente groupe C). Leurs réglages n'existent plus
+    # dans l'interface : le chat ne les lit plus avant la question, leurs routes sont refusées et
+    # l'outil changer_mode_conversation n'est plus proposé. Rien n'est effacé en base.
+    "modes_conversation": True,
 }
 
 # Outils proposés à l'IA du chat qui appartiennent à une partie masquable.
@@ -47,6 +52,7 @@ OUTILS_PAR_FONCTION: dict[str, tuple[str, ...]] = {
     # gerer_action_mobile : ancien nom, encore listé dans la catégorie telephone_etudiant.
     "telephone": ("gerer_dossier_telephone", "explorer_dossier", "gerer_action_mobile"),
     "rappels": ("planifier_rappel",),
+    "modes_conversation": ("changer_mode_conversation",),
 }
 
 

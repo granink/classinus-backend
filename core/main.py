@@ -863,7 +863,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # Persona pédagogique (jonction items 1+8+9, 14/09/2026) : ne
             # dépend d'aucun des deux autres, lancé dans le même lot
             # parallèle -- même principe que la lecture des comportements.
-            f_persona_pedagogique = executor.submit(obtenir_persona_pedagogique, conversation_id, user_id) if conversation_id else None
+            f_persona_pedagogique = executor.submit(obtenir_persona_pedagogique, conversation_id, user_id) if conversation_id and not est_desactivee("modes_conversation") else None
             # Guide de decouverte (etape 3, 16/09/2026, demande Bourama) :
             # meme principe que persona_pedagogique juste au-dessus, ne
             # depend d'aucun des autres, lance dans le meme lot parallele.
@@ -871,12 +871,12 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # (chantier "demo + guide visuel", 20/09/2026, voir
             # core/guide_conversation.py) -- le nom de variable ne change
             # pas pour limiter le remaniement, mais ce n'est plus un bool.
-            f_guide_actif = executor.submit(obtenir_guide_actif, conversation_id, user_id) if conversation_id else None
+            f_guide_actif = executor.submit(obtenir_guide_actif, conversation_id, user_id) if conversation_id and not est_desactivee("modes_conversation") else None
             # Mode source (chantier "mode source", 16/09/2026, demande
             # Bourama) : Aucun/Recherche/Sur pieces, ne depend d'aucun des
             # autres, lance dans le meme lot parallele que persona_pedagogique
             # et guide_actif juste au-dessus.
-            f_mode_source = executor.submit(obtenir_mode_source, conversation_id, user_id) if conversation_id else None
+            f_mode_source = executor.submit(obtenir_mode_source, conversation_id, user_id) if conversation_id and not est_desactivee("modes_conversation") else None
             # Sommaire de la mémoire : indépendant des autres lectures, lancé dans le même lot
             # parallèle pour ne rien ajouter au temps d'attente.
             f_sommaire_memoire = executor.submit(obtenir_sommaire_memoire, user_id)
