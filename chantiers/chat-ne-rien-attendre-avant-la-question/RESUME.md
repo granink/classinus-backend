@@ -5,6 +5,8 @@
 - **Dépôts concernés** : classinus-backend (chat, config des modèles), Supabase (surveillance des changements), Coolify/Vultr (serveur de production). Le frontend sera concerné par l'appel d'échauffement à l'ouverture de l'appli.
 - **Branche(s)** : main. L'ancienne branche `chantiers/chat-attente` (partie de b54e957) ne sert plus : le dossier du chantier est sur main.
 - **Code désactivé** : `codes` est masqué (`core/fonctions_desactivees.py`), donc le code actif et les comportements reçus par code ne sont plus lus. Seule la configuration de l'étudiant est utilisée. Ces éléments sont sortis du groupe B.
+- **Choix des comportements pertinents (ex groupe D)** : désactivé, Bourama l'a précisé le 02/12. Il sort du chantier. Le groupe D ne garde que les notions pertinentes et la lecture des liens du message.
+- **Palier de la personne** : il n'a rien à voir avec le message. Il appartient au groupe B (chargé à l'ouverture de l'appli, gardé en mémoire par identifiant d'utilisateur), pas au chemin de la question.
 - **Deux sessions sur le même chantier** : le 02/12, une autre session a poussé le groupe A sur main pendant que celle-ci mesurait et nettoyait. Toujours faire `git fetch` sur main avant de reprendre.
 
 ## Le but, en langage clair

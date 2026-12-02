@@ -23,7 +23,7 @@
 - Lecture de `routeur_outils_auto` dans main.py : chemin mort tant que le routeur est désactivé, à retirer ou à ignorer.
 
 ### B. Propre à la personne, change rarement : à charger à l'ouverture de l'appli
-- Palier de la personne (deblocages_paliers), sans cache.
+- Palier de la personne (deblocages_paliers), sans cache. Il ne dépend pas du message : il doit être chargé à l'ouverture de l'appli et gardé en mémoire par identifiant d'utilisateur, jamais relu à chaque message.
 - Skills de la personne, préférence "ne plus proposer les officiels", mises à jour de skills publics.
 - Connexions et MCP personnalisés (bloc des connexions).
 - Comportements de l'étudiant et comportements reçus par code (cache 2 min : à l'expiration, relecture bloquante).
@@ -37,7 +37,7 @@
 ### D. Dépend du message : ne peut pas être préparé d'avance
 - Modération d'entrée (sécurité, parallèle, légitime).
 - Notions pertinentes (calcul sur le message), signalements pertinents.
-- Choix des comportements pertinents (à vérifier si c'est un appel de modèle).
+- Choix des comportements pertinents : DÉSACTIVÉ (précision de Bourama le 02/12), hors chantier.
 - Enrichissement des liens du message.
 
 ## À vérifier avant de coder

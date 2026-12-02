@@ -45,7 +45,7 @@ Déjà livré sur main par une autre session (commit cdc5ec5, 02/12 02h00) : `co
 
 ## 4. Groupe B : propre à la personne (précautions maximales)
 - [ ] Mémoire strictement rangée par identifiant d'utilisateur, avec un test qui prouve qu'une personne ne voit jamais les données d'une autre
-- [ ] Palier de déblocage des modèles
+- [ ] Palier de déblocage des modèles : il est propre à la PERSONNE et n'a rien à voir avec le message. À charger à l'ouverture de l'appli (échauffement), gardé en mémoire par identifiant d'utilisateur, mis à jour par les actions de déblocage. Aujourd'hui `_resoudre_modele_force` le relit à chaque message, sans mémoire : c'est une des lectures à enlever du chemin de la question
 - [ ] Skills de la personne, préférence "ne plus proposer", mises à jour de skills publics
 - [x] Connexions et MCP personnalisés : déjà couverts par le préchauffage de main (cdc5ec5), à mesurer
 - [ ] Comportements de l'étudiant (la configuration seulement : les comportements reçus par code sont désactivés, hors chantier)
@@ -63,6 +63,8 @@ Déjà livré sur main par une autre session (commit cdc5ec5, 02/12 02h00) : `co
 - [ ] Tester : modifier une ligne directement dans Supabase, le serveur la voit sans relecture au message
 
 ## 6. Ce qui dépend du message (groupe D)
+Précision de Bourama le 02/12 : le choix des comportements pertinents (petit modèle) est DÉSACTIVÉ, il n'existe plus en pratique, il sort du chantier et ne doit pas être traité. Ce que le code montre encore au commit e54edb2 : l'appel `choisir_comportements_pertinents` est toujours écrit dans `core/main.py`, mais il ne fait aucun appel de modèle quand il n'y a aucun candidat (procédures et comportements de la configuration). À confirmer en mesurant avec les temps par étape (ligne `choix_comportements`).
+- [x] Choix des comportements pertinents : désactivé, hors chantier
 - [ ] Notions pertinentes et signalements : sortis du chemin de la question si possible, sinon prouver que l'attente est nécessaire
 - [ ] Lecture des liens du message : seulement s'il y en a, sans rien ajouter sinon
 - [ ] Modération d'entrée : confirmer qu'elle reste parallèle et n'attend que devant la révélation
