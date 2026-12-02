@@ -27,6 +27,7 @@ from typing import Dict, List, Optional, Literal
 
 from api.auth import utilisateur_optionnel, supabase
 from core.erreurs import erreur_api
+from core.chrono_etapes import ChronoEtapes
 from core.video_workspaces import chemin_video, lire_metadonnees_video, workspace_dir
 from core.arret_tour import autres_tours_en_cours, demander_arret_utilisateur, fermer_arret, ouvrir_arret
 from core.canal_agent_applicatif import (
@@ -437,7 +438,10 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
                 erreurs_typees=bool(payload.erreurs_typees),
             )
         else:
+            chrono_avant_chat = ChronoEtapes("avant_chat")
             modele_force_tour = _resoudre_modele_force(payload.agent_id, payload.modele, email_utilisateur, user_id)
+            chrono_avant_chat.marquer("modele_force")
+            chrono_avant_chat.ecrire()
             generateur = chat_generateur(
                 message_utilisateur=payload.message,
                 historique=[m.model_dump() for m in payload.historique],

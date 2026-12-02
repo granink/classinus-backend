@@ -1,17 +1,22 @@
 # Tâches du chantier : le chat ne doit rien attendre avant la question
 
-Dernière mise à jour : 2026-12-02 (groupe A codé et testé en local, voir ci-dessous). Cocher une case seulement quand c'est fait ET vérifié (en staging pour le code). Ordre proposé à Bourama, en attente de sa validation.
+Dernière mise à jour : 2026-12-02 (groupe A livré sur main, temps par étape écrits). Cocher une case seulement quand c'est fait ET vérifié. Travail fait directement sur main (décision de Bourama le 02/12).
+
+Décisions de Bourama du 02/12 : go sur l'ordre A et C, puis échauffement, puis B. Le code actif et les comportements reçus par code sont désactivés (`codes` masqué dans `core/fonctions_desactivees.py`) : ils sortent du groupe B, seule la configuration (règles, styles, procédures et comportements de l'étudiant) reste utilisée.
+
+Déjà livré sur main par une autre session (commit cdc5ec5, 02/12 02h00) : `core/prechauffage_arrivee.py`, qui prépare à l'arrivée les serveurs MCP personnalisés et l'état des connexions. Cela couvre ces deux lignes de la section 3 et du groupe B.
 
 ## 0. Préparation
 - [x] Diagnostic dans les journaux de production (serveur Francfort, Supabase Californie)
 - [x] Chantier créé dans le dépôt (RESUME.md, MESURES.md)
 - [x] Étape 1 : liste de tout ce que le chat lit avant la question (LISTE_LECTURES.md)
-- [ ] Bourama valide l'ordre de travail (groupes A et C d'abord, puis B)
-- [ ] Vérifier le coût de `choisir_comportements_pertinents` (appel de modèle ou non)
-- [ ] Vérifier la source de `obtenir_sections_guide` et `obtenir_etat_editeur`
+- [x] Bourama valide l'ordre de travail (groupes A et C d'abord, puis B), 02/12
+- [x] Vérifié : `choisir_comportements_pertinents` est un appel de modèle (Groq, petit modèle, délai maximum 10 s), bloquant, appelé à chaque message dès qu'il reste au moins un candidat avec description (procédures et comportements de la configuration). À sortir du chemin de la question (groupe D).
+- [x] Vérifié : `obtenir_sections_guide` lit la table `guide_sections` (cache 5 min, relecture bloquante à l'expiration, pas d'invalidation en dehors du délai). `obtenir_etat_editeur` ne lit que la mémoire du serveur, aucune lecture de base : rien à faire.
+- [x] Retiré : la lecture du rattachement actif (`rattachement_actif_pour_prompt`) quand `codes` est masqué. Elle ne servait qu'au code actif, aux comportements reçus et aux notions de programme, qui rendent tous vide sans lire la base. Une lecture Supabase en moins par message (cache 5 min).
 - [ ] Faire l'inventaire des invalidations de cache déjà existantes (ex. comportements reçus)
 - [ ] Vérifier les limites du plan Supabase pour les notifications en direct (connexions, messages)
-- [ ] Ajouter des temps par étape dans les journaux (avant toute modification, pour mesurer le gain)
+- [ ] Ajouter des temps par étape dans les journaux (avant toute modification, pour mesurer le gain). Écrit le 02/12 (`core/chrono_etapes.py`, lignes `TEMPS_ETAPES avant_chat` et `TEMPS_ETAPES chat`, test `test_chrono_etapes.py` passé). Reste à cocher quand la ligne apparaît dans les journaux de production après déploiement.
 
 ## 1. Groupe A : commun à tous (mémoire du serveur)
 - [x] Consigne de base de l'agent (page Notion) : rafraîchie en arrière plan, jamais en bloquant un message (core/configuration.py, outil commun core/cache_arriere_plan.py)
@@ -41,9 +46,9 @@ Dernière mise à jour : 2026-12-02 (groupe A codé et testé en local, voir ci-
 - [ ] Mémoire strictement rangée par identifiant d'utilisateur, avec un test qui prouve qu'une personne ne voit jamais les données d'une autre
 - [ ] Palier de déblocage des modèles
 - [ ] Skills de la personne, préférence "ne plus proposer", mises à jour de skills publics
-- [ ] Connexions et MCP personnalisés
-- [ ] Comportements de l'étudiant et comportements reçus par code
-- [ ] Code actif et rattachements de l'élève
+- [x] Connexions et MCP personnalisés : déjà couverts par le préchauffage de main (cdc5ec5), à mesurer
+- [ ] Comportements de l'étudiant (la configuration seulement : les comportements reçus par code sont désactivés, hors chantier)
+- [x] Code actif et rattachements de l'élève : désactivés (`codes` masqué), plus rien à charger
 - [ ] Sommaire de la mémoire (prévenir à chaque écriture)
 - [ ] Libérer la mémoire des utilisateurs inactifs
 - [ ] Tester sur staging, puis livrer

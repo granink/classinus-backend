@@ -1,9 +1,11 @@
 # Le chat ne doit rien attendre avant d'envoyer la question
 
-- **Statut** : groupe A codé et testé en local le 02/12 (pas encore poussé ni vérifié en staging). Les groupes C, B, l'appel d'échauffement et les notifications restent à faire.
+- **Statut** : en cours, travail directement sur main (décision de Bourama le 02/12). Groupe A livré sur main le 02/12 (commit 6184ecd), pas encore vérifié en staging ni en production. Temps par étape dans les journaux et retrait d'une lecture inutile du rattachement actif écrits le 02/12. Restent : groupe C, appel d'échauffement (déjà commencé par le préchauffage de main), groupe B, notifications.
 - **Dernière mise à jour** : 2026-12-02
 - **Dépôts concernés** : classinus-backend (chat, config des modèles), Supabase (surveillance des changements), Coolify/Vultr (serveur de production). Le frontend sera concerné par l'appel d'échauffement à l'ouverture de l'appli.
-- **Branche(s)** : aucune pour l'instant. Le dernier correctif livré sur main est b54e957.
+- **Branche(s)** : main. L'ancienne branche `chantiers/chat-attente` (partie de b54e957) ne sert plus : le dossier du chantier est sur main.
+- **Code désactivé** : `codes` est masqué (`core/fonctions_desactivees.py`), donc le code actif et les comportements reçus par code ne sont plus lus. Seule la configuration de l'étudiant est utilisée. Ces éléments sont sortis du groupe B.
+- **Deux sessions sur le même chantier** : le 02/12, une autre session a poussé le groupe A sur main pendant que celle-ci mesurait et nettoyait. Toujours faire `git fetch` sur main avant de reprendre.
 
 ## Le but, en langage clair
 Bourama veut que la question de l'utilisateur parte au modèle tout de suite, sans rien attendre devant. Tout ce qui sert à préparer la réponse (profil, persona, outils, réglages, catalogues, textes) doit être prêt avant, chargé dès que l'utilisateur ouvre l'appli, et mis à jour seulement quand la donnée change. La règle est déjà dans `CLAUDE.md` (section "The chat answer never waits for anything it does not need") ; ce chantier la met en pratique sur la chaîne qui reste.

@@ -6,6 +6,8 @@ from groq import Groq
 from google import genai
 from google.genai import types
 from core.skills_catalogue import lister_catalogue_complet
+from core.chrono_etapes import ChronoEtapes
+from core.fonctions_desactivees import est_desactivee
 from core.lecture_media_conversation import media_joint_present
 from core.lecture_document_conversation import document_joint_present
 from core.lecture_zip_conversation import archive_jointe_presente
@@ -722,6 +724,10 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     if historique is None:
         historique = []
 
+    # Temps par etape (02/12/2026, chantier "le chat ne doit rien attendre") : une seule ligne
+    # TEMPS_ETAPES dans les journaux, ecrite juste avant l'appel au modele. Ne change aucun comportement.
+    chrono = ChronoEtapes("chat")
+
     # Perf (10/08, demande Bourama : "dis-moi tout ce qui se passe") : la
     # modération d'entrée (juste en dessous) est elle-même un appel LLM
     # complet -- un modèle DE RAISONNEMENT (gpt-oss-safeguard-20b), pas un
@@ -848,7 +854,11 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         # l'ordre d'attente change (aucun changement de fraicheur des
         # donnees).
         with concurrent.futures.ThreadPoolExecutor() as executor:
-            f_rattachement_actif = executor.submit(rattachement_actif_pour_prompt, conversation_id, user_id) if conversation_id else None
+            # 02/12/2026 : codes masques (core/fonctions_desactivees.py) = aucun code actif, aucun comportement
+            # recu, aucune notion de programme. Le rattachement ne sert qu'a ces trois lectures, qui rendent
+            # toutes vide sans lire la base quand "codes" est masque. Le lire quand meme coutait une lecture
+            # Supabase (environ 0,2 s) que le message attendait pour rien.
+            f_rattachement_actif = executor.submit(rattachement_actif_pour_prompt, conversation_id, user_id) if conversation_id and not est_desactivee("codes") else None
             f_comportements_etudiant = executor.submit(lister_comportements_etudiant, agent_id, user_id)
             # Persona pédagogique (jonction items 1+8+9, 14/09/2026) : ne
             # dépend d'aucun des deux autres, lancé dans le même lot
@@ -888,6 +898,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # paie pas cette liste). Simple lecture en memoire, pas besoin du
             # lot parallele.
             actions_ecran = obtenir_actions_disponibles(user_id) if canal_en_direct else None
+        chrono.marquer("vague1_contexte")
 
         # rattachement_id_actif (voir core/mode_actif_conversation.py) vaut :
         # - None si conversation_id est absent ou si aucun mode actif n'a
@@ -912,6 +923,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             notions_programme_pertinentes = f_notions.result()
             comportements_recus = f_comportements_recus.result()
             code_actif = f_code_actif.result()
+        chrono.marquer("vague2_notions_codes")
 
         code_id_actif = code_actif["id"] if code_actif and not isinstance(code_actif, list) else None
         if code_id_actif:
@@ -934,6 +946,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         candidats_niveau1, _ = separer_comportements_par_niveau(tous_comportements)
         config_retenue, _ = separer_config_retenue(choisir_comportements_pertinents(message_utilisateur, candidats_niveau1))
         configuration_etudiant = {"regles": regles_actives, "styles": styles_actifs, "retenus": config_retenue}
+        chrono.marquer("choix_comportements")
 
     # mes_programmes toujours vide désormais -- fonctionnalité "Programme"
     # désactivée le 29/08/2026, voir
@@ -1321,7 +1334,9 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             catalogue_complet, table_routage_complet = lister_outils_autorises_pour_agent(get_secret, user_id, agent_id, conversation_id, origine=origine, contexte_video=bool(contexte_video), client=client)
             outils_mcp, table_routage = filtrer_catalogue_par_outil_force(catalogue_complet, table_routage_complet, outil_force)
             outil_force_verifie = [o["function"]["name"] for o in outils_mcp] if outil_force else outil_force
+        chrono.marquer("decouverte_outils")
         system_final = _construire_system_prompt(message_utilisateur, agent_id, user_id, longueur_reponse, fuseau_horaire, recherche_forcee, outil_force_verifie, sans_enseignant, mes_programmes, notions_programme_pertinentes, signalements_pertinents, code_id_actif is not None, persona_pedagogique, guide_actif, mode_source, actions_ecran, reponses_qcm_recentes, etat_editeur, configuration_etudiant, sommaire_memoire, client=client, libelles_client=libelles_client, origine=origine, langue_interface=langue_interface, skills_catalogue=skills_catalogue, bloc_connexions=bloc_connexions)
+        chrono.marquer("construction_consigne")
 
         # PERF (10/08) : second (et dernier) point de vérification --
         # couvre tous les chemins qui ne passent PAS par le premier
@@ -1432,7 +1447,9 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # ICI, sur le message pour le modèle uniquement -- message_utilisateur
     # (brut, sans le contenu des liens) reste ce qui est sauvegardé dans
     # l'historique via _sauvegarder_echange plus bas.
+    chrono.marquer("fin_construction_et_moderation")
     message_pour_modele = _enrichir_message_avec_urls(message_utilisateur, user_id, urls_a_ignorer=toutes_les_urls_images)
+    chrono.marquer("liens_du_message")
 
     # Chantier 15/09/2026 (demande Bourama) : reinjecte les resultats
     # d'outils des tours precedents (lecture de bibliotheque, skill,
@@ -1772,6 +1789,9 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 "type": "zip",
                 "job_id": job_id,
             })
+
+    chrono.marquer("preparation_historique")
+    chrono.ecrire()
 
     if modele_force:
         # Modele premium (Claude/GPT/Gemini/DeepSeek), voir docstring de
