@@ -26,7 +26,7 @@ SLUGS_RESERVES = frozenset({
     "rappels", "signalements", "skills", "skills-publics", "tableau-de-bord", "agent-superposition",
     "bambara", "cgu", "confidentialite", "connexion", "copyright", "decouvrir", "dev-demo-question",
     "inscription", "invitation", "mon-espace", "mot-de-passe-oublie", "oauth",
-    "reinitialiser-mot-de-passe", "telecharger", "profil", "profils", "moi", "me", "u",
+    "reinitialiser-mot-de-passe", "telecharger", "profil", "profils", "moi", "me", "u", "blog",
     # fichiers techniques et dossiers du site
     "api", "static", "public", "robots", "sitemap", "manifest", "llms", "maame", "maame-llms",
     "maame-robots", "favicon", "icon", "apple-icon", "opengraph-image", "sw", "polices",
