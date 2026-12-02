@@ -9,31 +9,21 @@ from concurrent.futures import ThreadPoolExecutor
 from api.auth import supabase
 from core import config_skills
 from core.cache_arriere_plan import CacheArrierePlan
+from core.cache_skills_personne import duree_secondes, enregistrer
 from core.skills_publics import mises_a_jour_disponibles
 
 
-def lister_catalogue_skills(user_id: str | None) -> dict:
-    """Renvoie {"skills": [{id, nom, description}], "total": int} pour les skills actifs.
-
-    Toute erreur est consignée et donne un catalogue vide : le chat ne doit jamais
-    échouer parce que cette lecture a échoué.
-    """
-    vide = {"skills": [], "total": 0}
-    if not user_id:
-        return vide
-    try:
-        res = (
-            supabase.table("skills")
-            .select("id,nom,description", count="exact")
-            .eq("owner_id", user_id)
-            .eq("actif", True)
-            .order("nom")
-            .limit(config_skills.CATALOGUE_NB_MAX)
-            .execute()
-        )
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (catalogue skills {user_id}) : {e}")
-        return vide
+def _lire_catalogue_compte(user_id: str) -> dict:
+    """Lecture en base du catalogue de la personne. LEVE une exception si la base ne repond pas."""
+    res = (
+        supabase.table("skills")
+        .select("id,nom,description", count="exact")
+        .eq("owner_id", user_id)
+        .eq("actif", True)
+        .order("nom")
+        .limit(config_skills.CATALOGUE_NB_MAX)
+        .execute()
+    )
     lignes = res.data or []
     maximum = config_skills.CATALOGUE_DESCRIPTION_MAX
     skills = []
@@ -44,6 +34,23 @@ def lister_catalogue_skills(user_id: str | None) -> dict:
         skills.append({"id": ligne["id"], "nom": ligne.get("nom") or "", "description": description})
     total = getattr(res, "count", None)
     return {"skills": skills, "total": total if isinstance(total, int) else len(skills)}
+
+
+# 02/12/2026 : gardé en mémoire par personne (voir core/cache_skills_personne.py).
+_cache_compte = enregistrer(CacheArrierePlan("skills_compte", _lire_catalogue_compte, duree_secondes, max_entrees=2000))
+
+
+def lister_catalogue_skills(user_id: str | None) -> dict:
+    """Renvoie {"skills": [{id, nom, description}], "total": int} pour les skills actifs.
+
+    Gardé en mémoire du serveur par personne, jamais relu en bloquant un message. Toute erreur est
+    consignée et donne un catalogue vide : le chat ne doit jamais échouer parce que cette lecture a
+    échoué (et une erreur n'est jamais gardée comme une valeur).
+    """
+    vide = {"skills": [], "total": 0}
+    if not user_id:
+        return vide
+    return dict(_cache_compte.obtenir(user_id, defaut=vide))
 
 
 # Skills officiels de Classinus (02/11/2026) : fournis par l'entreprise, identiques pour tous les
@@ -95,22 +102,40 @@ def lister_skills_officiels() -> list[dict]:
     return _cache_officiels.obtenir(None, defaut=[])
 
 
+def _lire_preference_officiels(user_id: str) -> bool:
+    """Lecture en base de la préférence. LEVE une exception si la base ne repond pas."""
+    res = (
+        supabase.table("preferences_skills_officiels")
+        .select("ne_plus_proposer")
+        .eq("user_id", user_id)
+        .maybe_single()
+        .execute()
+    )
+    return bool(res and res.data and res.data.get("ne_plus_proposer"))
+
+
+_cache_preference = enregistrer(
+    CacheArrierePlan("skills_preference_officiels", _lire_preference_officiels, duree_secondes, max_entrees=2000)
+)
+
+
 def ne_plus_proposer_officiels(user_id: str | None) -> bool:
-    """Vrai si l'utilisateur a demandé de ne plus lui signaler les skills officiels équivalents aux siens."""
+    """Vrai si l'utilisateur a demandé de ne plus lui signaler les skills officiels équivalents aux siens.
+
+    Gardé en mémoire du serveur par personne ; une panne de la base rend Faux sans être gardée.
+    """
     if not user_id:
         return False
-    try:
-        res = (
-            supabase.table("preferences_skills_officiels")
-            .select("ne_plus_proposer")
-            .eq("user_id", user_id)
-            .maybe_single()
-            .execute()
-        )
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (préférence skills officiels {user_id}) : {e}")
-        return False
-    return bool(res and res.data and res.data.get("ne_plus_proposer"))
+    return bool(_cache_preference.obtenir(user_id, defaut=False))
+
+
+def prechauffer_skills_personne(user_id: str | None) -> None:
+    """Charge en mémoire tout ce qui concerne les skills de la personne (appelé à son arrivée). Ne lève jamais."""
+    if not user_id:
+        return
+    lister_catalogue_skills(user_id)
+    ne_plus_proposer_officiels(user_id)
+    mises_a_jour_disponibles(user_id)
 
 
 def lister_catalogue_complet(user_id: str | None) -> dict:

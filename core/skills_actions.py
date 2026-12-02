@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 from api import skills as _api
 from core import config_skills
+from core.cache_skills_personne import oublier
 from core.skills_entete import lire_entete
 
 ACTIONS = (
@@ -257,6 +258,7 @@ def _definir_preference_officiels(user_id: str, ne_plus_proposer: bool) -> str:
         [{"user_id": user_id, "ne_plus_proposer": ne_plus_proposer, "updated_at": datetime.now(timezone.utc).isoformat()}],
         on_conflict="user_id",
     ).execute()
+    oublier(user_id)
     if ne_plus_proposer:
         return (
             "C'est noté et mémorisé : ne signale plus à cet utilisateur qu'un skill officiel de Classinus existe "

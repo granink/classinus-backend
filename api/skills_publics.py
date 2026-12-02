@@ -94,7 +94,7 @@ def rechercher_skills_publics(q: str | None = None, utilisateur=Depends(utilisat
 # Déclarée avant /{identifiant}, sinon "mises-a-jour" serait lu comme un identifiant de skill.
 @router.get("/mises-a-jour", response_model=list[MiseAJourDisponible])
 def lister_mises_a_jour(utilisateur=Depends(utilisateur_courant)):
-    return skills_publics.mises_a_jour_disponibles(utilisateur.id)
+    return skills_publics.mises_a_jour_disponibles(utilisateur.id, frais=True)
 
 
 @router.get("/{identifiant}", response_model=SkillPublicDetail)

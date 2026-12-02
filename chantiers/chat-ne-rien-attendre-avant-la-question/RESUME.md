@@ -1,7 +1,7 @@
 # Le chat ne doit rien attendre avant d'envoyer la question
 
 - **Statut** : en cours, travail directement sur main (décision de Bourama le 02/12). Groupes A (commit 6184ecd) et C livrés sur main le 02/12, pas encore vérifiés en staging ni mesurés en production. Temps par étape dans les journaux et retrait d'une lecture inutile du rattachement actif écrits le 02/12. Restent : appel d'échauffement (déjà commencé par le préchauffage de main), groupe B, notifications.
-- **Dernière mise à jour** : 2026-12-02 (échauffement : palier et sommaire de la mémoire en mémoire par personne, commun préchargé au démarrage, poussés sur main)
+- **Dernière mise à jour** : 2026-12-02 (échauffement : palier, sommaire de la mémoire et skills de la personne en mémoire par personne, commun préchargé au démarrage, poussés sur main)
 - **Dépôts concernés** : classinus-backend (chat, config des modèles), Supabase (surveillance des changements), Coolify/Vultr (serveur de production). Le frontend sera concerné par l'appel d'échauffement à l'ouverture de l'appli.
 - **Branche(s)** : main. L'ancienne branche `chantiers/chat-attente` (partie de b54e957) ne sert plus : le dossier du chantier est sur main.
 - **Code désactivé** : `codes` est masqué (`core/fonctions_desactivees.py`), donc le code actif et les comportements reçus par code ne sont plus lus. Seule la configuration de l'étudiant est utilisée. Ces éléments sont sortis du groupe B.
