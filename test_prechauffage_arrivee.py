@@ -37,6 +37,7 @@ _VRAI_COMMUN = pre.preparer_commun
 _VRAI_PALIER = pre._palier
 _VRAI_SOMMAIRE = pre._sommaire_memoire
 _VRAI_SKILLS = pre._skills_personne
+_VRAI_COMPORTEMENTS = pre._comportements
 
 
 def setup_function(_):
@@ -46,6 +47,7 @@ def setup_function(_):
     pre._palier = lambda user_id: None
     pre._sommaire_memoire = lambda user_id: None
     pre._skills_personne = lambda user_id: None
+    pre._comportements = lambda user_id: None
     pre.preparer_commun = lambda: None
 
 
@@ -53,10 +55,11 @@ def teardown_function(_):
     pre._palier = _VRAI_PALIER
     pre._sommaire_memoire = _VRAI_SOMMAIRE
     pre._skills_personne = _VRAI_SKILLS
+    pre._comportements = _VRAI_COMPORTEMENTS
     pre.preparer_commun = _VRAI_COMMUN
 
 
-def test_le_declenchement_rend_la_main_et_lance_les_cinq_taches_de_la_personne():
+def test_le_declenchement_rend_la_main_et_lance_les_six_taches_de_la_personne():
     vus = []
 
     def _lent(user_id):
@@ -64,13 +67,13 @@ def test_le_declenchement_rend_la_main_et_lance_les_cinq_taches_de_la_personne()
         vus.append(user_id)
 
     with patch.object(pre, "_serveurs_perso", _lent), patch.object(pre, "_connexions", _lent), \
-            patch.object(pre, "_palier", _lent), patch.object(pre, "_sommaire_memoire", _lent), patch.object(pre, "_skills_personne", _lent), \
+            patch.object(pre, "_palier", _lent), patch.object(pre, "_sommaire_memoire", _lent), patch.object(pre, "_skills_personne", _lent), patch.object(pre, "_comportements", _lent), \
             patch.object(pre, "preparer_commun", lambda: None):
         debut = time.time()
         assert pre.declencher_prechauffage("u1") is True
         assert time.time() - debut < 0.2
-        assert _attendre(lambda: len(vus) == 5)
-    assert vus == ["u1", "u1", "u1", "u1", "u1"]
+        assert _attendre(lambda: len(vus) == 6)
+    assert vus == ["u1"] * 6
 
 
 def test_une_personne_n_est_prechauffee_qu_une_fois_par_delai():

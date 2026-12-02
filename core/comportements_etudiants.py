@@ -35,28 +35,56 @@ import json
 import logging
 import os
 import re
+import sys
 import time
 import unicodedata
 
 from groq import Groq
 from supabase import create_client, ClientOptions
 from client_http_supabase import nouveau_client_http_supabase
+try:
+    from core.cache_arriere_plan import CacheArrierePlan
+except ImportError:  # lance avec le dossier core/ seul sur le chemin
+    from cache_arriere_plan import CacheArrierePlan
 from codes_partage import invalider_cache_recus_pour_comportement as _invalider_cache_recus_pour_comportement
 from codes_partage import ids_comportements_lies_a_un_code
 
-# Cache court (11/09/2026, demande Bourama : "pas à chaque message si ça
-# peut être évité") : "Mes comportements" ne change que quand l'étudiant
-# ajoute/modifie/supprime/active-désactive/attache un skill lui-même
-# (voir les fonctions d'écriture plus bas, qui invalident ce cache
-# immédiatement) -- pas de raison de relire 2 à 4 requêtes en base à
-# chaque message pour la même liste. TTL de secours si jamais une écriture
-# passait par un chemin non couvert ci-dessous.
+# Anticorruption double import (02/12/2026) : le chat (core/main.py) importait ce module sous le nom court
+# "comportements_etudiants" et l'API / les outils sous "core.comportements_etudiants" : deux copies, donc
+# deux caches, et une ecriture n'oubliait jamais la valeur lue par le chat. Meme motif que
+# core/canal_temps_reel.py : les deux noms designent maintenant le meme module.
+try:
+    _ce_module = sys.modules[__name__]
+    sys.modules.setdefault("comportements_etudiants", _ce_module)
+    sys.modules.setdefault("core.comportements_etudiants", _ce_module)
+except Exception:
+    pass
+
+# Gardes en memoire du serveur par (agent, personne) (02/12/2026, chantier
+# chat-ne-rien-attendre-avant-la-question) : "Mes comportements" appartient a la PERSONNE et n'a rien a
+# voir avec le message. Charges des l'arrivee dans l'appli (core/prechauffage_arrivee.py), rafraichis en
+# arriere-plan, jamais relus en bloquant un message. Les fonctions d'ecriture plus bas (ajouter, modifier,
+# supprimer, activer-desactiver, attacher, portee) les oublient tout de suite (11/09/2026, demande de
+# Bourama : "pas a chaque message si ca peut etre evite"). Sur un serveur en plusieurs copies, une autre
+# copie voit le changement au plus tard apres _DUREE_CACHE_SECONDES, en attendant les notifications
+# Supabase (section 5 du chantier).
 _DUREE_CACHE_SECONDES = 2 * 60
-_cache_comportements = {}  # (agent_id, etudiant_id) -> {"valeur": list, "expire_a": ts}
+_cache_comportements = CacheArrierePlan(
+    "comportements_etudiant",
+    lambda cle: _lire_comportements(cle[0], cle[1]),
+    _DUREE_CACHE_SECONDES,
+    max_entrees=2000,
+)
 
 
 def _invalider_cache_comportements(agent_id: str, etudiant_id: str) -> None:
-    _cache_comportements.pop((agent_id, etudiant_id), None)
+    _cache_comportements.vider((agent_id, etudiant_id))
+
+
+def prechauffer_comportements(agent_id: str, etudiant_id: str | None) -> None:
+    """Charge les comportements de la personne en memoire (appele a son arrivee dans l'appli). Ne leve jamais."""
+    if agent_id and etudiant_id:
+        _cache_comportements.obtenir((agent_id, etudiant_id), defaut=[])
 
 
 def get_secret(key):
@@ -270,7 +298,7 @@ def _generer_skill(texte: str) -> dict:
         return _skill_repli(texte)
 
 
-def lister_comportements(agent_id: str, etudiant_id: str) -> list[dict]:
+def lister_comportements(agent_id: str, etudiant_id: str, frais: bool = False) -> list[dict]:
     """Liste ordonnée (plus ancien -> plus récent) des instructions
     perso de cet étudiant pour cet agent. Liste vide si rien
     d'enregistré -- jamais None, pour simplifier les appelants (endpoint
@@ -292,25 +320,33 @@ def lister_comportements(agent_id: str, etudiant_id: str) -> list[dict]:
     matière") : ajoute matiere_id/matiere_nom pour les skills liés à un
     CHAPITRE -- résolus en 2 requêtes groupées (chapitres puis matieres),
     jamais une requête par ligne, pour ne pas exploser en N+1 sur les
-    dizaines de skills d'audit par chapitre."""
-    maintenant = time.time()
-    cle = (agent_id, etudiant_id)
-    entree = _cache_comportements.get(cle)
-    if entree is not None and entree["expire_a"] > maintenant:
-        return entree["valeur"]
+    dizaines de skills d'audit par chapitre.
 
-    try:
-        res = (
-            supabase.table("comportements_etudiants")
-            .select("id, texte, description, nom, lien_type, lien_id, actif, depuis_audit, categorie, portee")
-            .eq("agent_id", agent_id)
-            .eq("etudiant_id", etudiant_id)
-            .order("created_at")
-            .execute()
-        )
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (lecture comportements {agent_id}/{etudiant_id}) : {e}")
-        return []
+    02/12/2026 : la liste est gardee en memoire du serveur (voir _cache_comportements) et rafraichie en
+    arriere-plan ; une panne de la base rend une liste vide sans etre gardee. `frais=True` relit la base
+    (jamais pour le chemin de la question)."""
+    cle = (agent_id, etudiant_id)
+    if frais:
+        try:
+            valeur = _lire_comportements(agent_id, etudiant_id)
+        except Exception as e:
+            logging.error(f"ERREUR SUPABASE (lecture comportements {agent_id}/{etudiant_id}) : {e}")
+            return []
+        _cache_comportements.mettre(cle, valeur)
+        return valeur
+    return _cache_comportements.obtenir(cle, defaut=[])
+
+
+def _lire_comportements(agent_id: str, etudiant_id: str) -> list[dict]:
+    """Lecture en base de la liste. LEVE une exception si la requete principale echoue (jamais gardee)."""
+    res = (
+        supabase.table("comportements_etudiants")
+        .select("id, texte, description, nom, lien_type, lien_id, actif, depuis_audit, categorie, portee")
+        .eq("agent_id", agent_id)
+        .eq("etudiant_id", etudiant_id)
+        .order("created_at")
+        .execute()
+    )
 
     lignes = [ligne for ligne in (res.data or []) if ligne.get("texte", "").strip()]
 
@@ -377,7 +413,6 @@ def lister_comportements(agent_id: str, etudiant_id: str) -> list[dict]:
                 "portee": ligne.get("portee") or "deux",
             }
         )
-    _cache_comportements[cle] = {"valeur": resultat, "expire_a": maintenant + _DUREE_CACHE_SECONDES}
     return resultat
 
 
