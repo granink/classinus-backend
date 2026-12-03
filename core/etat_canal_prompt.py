@@ -6,7 +6,7 @@ le canal les cartes de videos et d'images ne s'affichent pas d'elles-memes : il 
 lien.
 
 Depuis le 08/11/2026, les outils de recherche de videos et d'images disent au modele que rien ne
-s'affiche automatiquement : seul ce qu'il ecrit dans sa reponse est vu (en markdown dans le chat
+s'affiche automatiquement : seul ce qu'il ecrit dans sa reponse est vu (en markdown dans la conversation
 normal). Dans la bulle du canal le markdown ne s'affiche pas en carte : ce bloc, ajoute en fin de
 prompt, precise donc la regle pour le canal actif (lien complet en clair).
 """
@@ -16,7 +16,7 @@ TEXTE_CANAL_ACTIF = (
     "Le canal en direct est activé pour ce message : tu vois l'écran de l'utilisateur et tu peux agir "
     "dessus avec tes outils.\n"
     "Les cartes de vidéos et d'images ne s'affichent pas d'elles-mêmes dans le canal : le format "
-    "markdown que décrivent les outils de recherche ne vaut que pour le chat normal. "
+    "markdown que décrivent les outils de recherche ne vaut que pour la conversation normale. "
     "Chaque fois que tu proposes une vidéo ou une image, écris son titre puis son lien complet en "
     "clair (l'adresse qui commence par https://), sinon l'utilisateur ne la verra pas."
 )

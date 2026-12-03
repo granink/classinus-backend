@@ -102,7 +102,7 @@ def gerer_configuration(
         return "Erreur : impossible d'identifier l'étudiant ou l'agent."
 
     try:
-        elements = [c for c in _lister_comportements(agent_id, user_id) if c.get("categorie") in _LIBELLES_CATEGORIES]
+        elements = [c for c in _lister_comportements(agent_id, user_id, frais=True) if c.get("categorie") in _LIBELLES_CATEGORIES]
     except Exception as e:
         logging.error(f"ERREUR gerer_configuration ({action}) : {e}")
         return "Erreur : impossible de lire la configuration, réessaie."

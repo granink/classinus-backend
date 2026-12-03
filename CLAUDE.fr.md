@@ -130,3 +130,11 @@ infrastructure qui la viole l'a mal construite.
   Supabase en plein chemin du chat, chaque minute, si bien qu'un message par
   minute l'attendait. Une configuration qui change rarement ne doit jamais
   être lue sur le chemin d'un message.
+
+## Classinus est l'IA et le chat : ne jamais dire « le chat de Classinus »
+
+Décision de Bourama du 3 décembre 2026. Classinus est l'IA, et Classinus est le chat. Il n'existe pas de « chat de Classinus » séparé.
+
+- Dans tout texte lu par une personne ou par le modèle (erreurs, libellés, consignes, documentation), dire « Classinus » ou « la conversation », jamais « le chat de Classinus ».
+- La règle d'identité donnée au modèle est `REGLE_IDENTITE_CLASSINUS` dans `core/profils_agents.py`. La conserver.
+- Les noms internes (fichiers, tables, variables) qui contiennent « chat » restent tels quels.

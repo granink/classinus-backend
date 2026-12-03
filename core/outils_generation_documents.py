@@ -73,7 +73,7 @@ def generer_document_word(titre: str, contenu_markdown: str, ctx: Context) -> st
     (| a | b | avec ligne |---|---|), citations (> ), blocs de code (```),
     séparateurs (---). Page A4 avec numéros de page. Pas d'images.
     Renvoie l'URL publique du fichier, et si possible un aperçu PDF prêt
-    à afficher directement dans le chat.
+    à afficher directement dans la conversation.
     """
     try:
         resultat = _generer_docx(titre, contenu_markdown)
@@ -126,7 +126,7 @@ def generer_document_powerpoint(
     est réparti sur plusieurs diapositives. `couleur_principale` : couleur
     hexadécimale facultative, ex. "1F4E79". Pas d'images. Renvoie l'URL
     publique du fichier, et si possible un aperçu PDF prêt à afficher
-    directement dans le chat. Si une ligne "Attention" suit l'URL, une
+    directement dans la conversation. Si une ligne "Attention" suit l'URL, une
     partie demandée n'a pas pu être ajoutée : corrige-la et régénère.
     """
     try:
@@ -168,7 +168,7 @@ def generer_document_latex(titre: str, contenu_latex: str, ctx: Context) -> str:
     """
     Génère un fichier LaTeX (.tex) téléchargeable -- distinct de
     l'affichage à l'écran (les formules $...$/$$...$$ rendues en KaTeX
-    dans le chat) : ici un vrai fichier source réutilisable dans
+    dans la conversation) : ici un vrai fichier source réutilisable dans
     Overleaf ou un éditeur LaTeX. `contenu_latex` : le corps du document
     (formules, texte, éventuellement \\ce{...} pour la chimie), OU un
     document complet si tu inclus toi-même \\documentclass (sinon un
@@ -229,7 +229,7 @@ def calculer_symbolique(
     `expression` : notation naturelle acceptee (ex: "2x^2 + 3x - 5",
     "sin(x)*cos(x)"), pas besoin de syntaxe Python stricte.
 
-    Renvoie le resultat en LaTeX (rendu automatiquement dans le chat,
+    Renvoie le resultat en LaTeX (rendu automatiquement dans la conversation,
     entoure de $$...$$) suivi de sa forme texte brute.
     """
     try:

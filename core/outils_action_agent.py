@@ -334,7 +334,7 @@ async def dire_a_l_etudiant(
     de l'etudiant, en texte brut (pas de mise en forme). Ne pas repeter la
     description de l'action en cours (l'application l'affiche deja), ne pas
     commenter chaque clic, ne pas s'en servir pour la reponse finale : celle-ci
-    reste dans ta reponse normale du chat.
+    reste dans ta reponse normale.
 
     `duree_secondes` : combien de temps la bulle reste affichee (3 a 60),
     a regler d'apres la longueur de ton message, environ 1 seconde pour 15
@@ -403,7 +403,7 @@ async def ouvrir_canal_en_direct(ctx: Context) -> str:
     """
     Demo uniquement (decision Bourama du 20/09/2026) : ouvre le canal en
     direct (curseur qui bouge et clique, bulle de dialogue) pour pouvoir
-    le DEMONTRER. La demo tourne dans le chat normal, ou tu n'as pas les
+    le DEMONTRER. La demo tourne dans la conversation normale, ou tu n'as pas les
     outils de clic : cet outil est le seul moyen de les obtenir.
 
     A appeler UNIQUEMENT en mode demo, quand l'utilisateur choisit de voir
@@ -436,7 +436,7 @@ async def ouvrir_canal_en_direct(ctx: Context) -> str:
 async def activer_canal_en_direct(ctx: Context) -> str:
     """
     Active le canal en direct (curseur qui bouge et clique dans l'application,
-    bulle de dialogue) depuis le chat normal. Demande Bourama du 02/10/2026 :
+    bulle de dialogue) depuis la conversation normale. Demande Bourama du 02/10/2026 :
     tu peux l'activer toi-meme.
 
     A appeler quand l'utilisateur te demande d'activer ou d'ouvrir le canal en
@@ -603,7 +603,7 @@ async def ecrire_dans_editeur(mode: str, texte: str, ctx: Context, ligne_debut: 
     """
     Écrit directement dans l'éditeur de code de l'utilisateur, avec une frappe
     visible : il voit le code apparaître, en plein écran comme en petit.
-    À utiliser à la place d'un bloc de code dans le chat quand l'éditeur
+    À utiliser à la place d'un bloc de code dans la conversation quand l'éditeur
     est ouvert.
 
     Trois modes :

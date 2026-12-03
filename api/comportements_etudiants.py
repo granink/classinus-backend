@@ -180,7 +180,7 @@ def lire_mes_comportements(agent_id: str, categorie: str | None = None, utilisat
     en mémoire après coup ne coûte rien de notable.
     `categorie` absent/None -> comportement inchangé, "Mes skills"
     classique (categorie NULL en base uniquement)."""
-    tous = [_avec_libelle(c) for c in lister_comportements(agent_id, utilisateur.id)]
+    tous = [_avec_libelle(c) for c in lister_comportements(agent_id, utilisateur.id, frais=True)]
     if categorie is None:
         retenus = [c for c in tous if not c.get("categorie")]
     else:

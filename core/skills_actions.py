@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 from api import skills as _api
 from core import config_skills
+from core.cache_skills_personne import oublier
 from core.skills_entete import lire_entete
 
 ACTIONS = (
@@ -54,7 +55,7 @@ def _charger_complet(skill_id: str, user_id: str) -> tuple[dict, dict[str, str]]
     for item in _api._files(skill_id, True):
         if item.get("binaire"):
             raise _Refus(
-                f"Le fichier {item['chemin']} n'est pas du texte : le modifier depuis le chat "
+                f"Le fichier {item['chemin']} n'est pas du texte : le modifier ici "
                 "l'effacerait. Aucune modification n'a été faite."
             )
         fichiers[item["chemin"]] = item["contenu"]
@@ -257,6 +258,7 @@ def _definir_preference_officiels(user_id: str, ne_plus_proposer: bool) -> str:
         [{"user_id": user_id, "ne_plus_proposer": ne_plus_proposer, "updated_at": datetime.now(timezone.utc).isoformat()}],
         on_conflict="user_id",
     ).execute()
+    oublier(user_id)
     if ne_plus_proposer:
         return (
             "C'est noté et mémorisé : ne signale plus à cet utilisateur qu'un skill officiel de Classinus existe "
@@ -301,7 +303,7 @@ def executer(
         if action == "exporter_zip":
             if (skill_id or "").strip() and _skill_officiel(skill_id) is not None:
                 raise _Refus(
-                    "ce skill est un skill officiel de Classinus : il n'est pas exportable depuis le chat. "
+                    "ce skill est un skill officiel de Classinus : il n'est pas exportable ici. "
                     "Tu peux le lire avec l'action consulter."
                 )
             return _exporter_zip(user_id, skill_id)
@@ -314,7 +316,7 @@ def executer(
         if action in _ACTIONS_ECRITURE and _skill_officiel(skill_id) is not None:
             raise _Refus(
                 "ce skill est un skill officiel de Classinus : il est en lecture seule, personne ne peut le "
-                "modifier ni le supprimer depuis le chat. Si l'utilisateur veut une variante, crée un skill "
+                "modifier ni le supprimer ici. Si l'utilisateur veut une variante, crée un skill "
                 "à lui (action creer) en t'inspirant de son contenu."
             )
         if action == "consulter":

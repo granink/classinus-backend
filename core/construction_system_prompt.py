@@ -6,7 +6,7 @@ import logging
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from configuration import get_system_prompt
-from profils_agents import INSTRUCTIONS_FORMATS_AFFICHAGE, INSTRUCTIONS_ARBITRAGE_CALCUL, REGLE_CONTEXTE_INVISIBLE, REGLE_ETAT_APPLICATION_TAIRE, REGLE_VISION_ECRAN, REGLE_MEMOIRE_ELEVE, INSTRUCTIONS_LONGUEUR_REPONSE, MODES_PEDAGOGIQUES, REGLE_BASCULE_MODE_PEDAGOGIQUE, construire_instruction_guide, construire_instruction_guide_visuel, construire_instruction_demo, MODES_SOURCE
+from profils_agents import INSTRUCTIONS_FORMATS_AFFICHAGE, INSTRUCTIONS_ARBITRAGE_CALCUL, REGLE_CONTEXTE_INVISIBLE, REGLE_IDENTITE_CLASSINUS, REGLE_ETAT_APPLICATION_TAIRE, REGLE_VISION_ECRAN, REGLE_MEMOIRE_ELEVE, INSTRUCTIONS_LONGUEUR_REPONSE, MODES_PEDAGOGIQUES, REGLE_BASCULE_MODE_PEDAGOGIQUE, construire_instruction_guide, construire_instruction_guide_visuel, construire_instruction_demo, MODES_SOURCE
 from registre_outils import OUTILS_TOUJOURS_PRESENTS
 from guide_conversation import obtenir_sections_guide
 from core.canal_agent_applicatif import obtenir_etat_editeur
@@ -50,7 +50,7 @@ def _regle_priorite_workspace_code():
         "Les changements restent dans le workspace tant qu'ils ne sont pas publiés. "
         "Pour les opérations distantes GitHub (branche, commit, Pull Request, issue), utilise les outils "
         "GitHub prévus et conserve leurs confirmations explicites. Si le dépôt privé ne peut pas être "
-        "cloné avec les accès disponibles, n'invente pas de jeton et n'en demande jamais un dans le chat : "
+        "cloné avec les accès disponibles, n'invente pas de jeton et n'en demande jamais un dans la conversation : "
         "explique le blocage ou utilise le connecteur GitHub uniquement en solution de repli.\n"
         "</priorite_workspace_code>"
     )
@@ -211,7 +211,7 @@ def _texte_editeur(etat):
         "- ecrire_dans_editeur : écris ou modifie son code, il te voit taper. Trois modes : tout remplacer, remplacer des lignes, insérer après une ligne.\n"
         "- Parle-lui avec dire_a_l_etudiant pendant que tu montres ou écris : la bulle reste visible en plein écran.\n"
         "- Selon la conversation, tu écris directement quand il te l'a demandé ou l'a accepté, ou tu lui demandes d'abord dans ta réponse si tu juges plus prudent de confirmer, surtout avant de remplacer un code qu'il a écrit lui-même. Dis toujours ce que tu changes. Il peut annuler avec Ctrl+Z (Cmd+Z sur Mac).\n"
-        "- Les boutons de l'éditeur (Exécuter, Ouvrir, Enregistrer, Vers le chat, plein écran) sont dans la liste des éléments à l'écran.\n"
+        "- Les boutons de l'éditeur (Exécuter, Ouvrir, Enregistrer, Vers Classinus, plein écran) sont dans la liste des éléments à l'écran.\n"
     )
 
 # Separation du prompt en deux parties (07/11/2026, demande Bourama : l'entree coutait beaucoup
@@ -278,7 +278,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
     if client_thonny:
         system_final = prompt_thonny.blocs_plateforme(bool(user_id)) + prompt_thonny.consignes(libelles_client)
     else:
-        system_final = INSTRUCTIONS_FORMATS_AFFICHAGE + INSTRUCTIONS_ARBITRAGE_CALCUL + REGLE_CONTEXTE_INVISIBLE + REGLE_ETAT_APPLICATION_TAIRE + REGLE_VISION_ECRAN + (REGLE_MEMOIRE_ELEVE if user_id else "")
+        system_final = INSTRUCTIONS_FORMATS_AFFICHAGE + INSTRUCTIONS_ARBITRAGE_CALCUL + REGLE_CONTEXTE_INVISIBLE + REGLE_IDENTITE_CLASSINUS + REGLE_ETAT_APPLICATION_TAIRE + REGLE_VISION_ECRAN + (REGLE_MEMOIRE_ELEVE if user_id else "")
     system_final += "\n\n" + (get_system_prompt(agent_id) or "")
 
     # Mécanisme "à la skill" (13/08/2026) : le texte long n'est plus

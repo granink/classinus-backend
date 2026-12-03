@@ -22,6 +22,8 @@ from datetime import datetime, timezone
 
 from api import skills as _api
 from core import config_skills
+from core.cache_arriere_plan import CacheArrierePlan
+from core.cache_skills_personne import duree_secondes, enregistrer, oublier
 from core.erreurs import erreur_api
 
 # skill_files(count) : nombre de fichiers de chaque skill, compté par la base dans la même requête.
@@ -257,7 +259,9 @@ def activer(identifiant: str, user_id: str) -> dict:
         _api.supabase.table("skills").insert(ligne).execute()
         _api.supabase.table("skill_files").insert(lignes_fichiers).execute()
         _api.supabase.table("skill_activations").insert(activation).execute()
+        oublier(user_id)
     except Exception as e:
+        oublier(user_id)
         logging.error(f"ERREUR ajout skill public {source['id']} pour {user_id} : {e}")
         _api._supprimer_cles([r["cle_stockage"] for r in lignes_fichiers], "annulation ajout skill public")
         try:
@@ -284,29 +288,21 @@ def activer(identifiant: str, user_id: str) -> dict:
 
 # --- Mises à jour -------------------------------------------------------------------------------
 
-def mises_a_jour_disponibles(user_id: str | None) -> list[dict]:
-    """Copies de l'utilisateur dont l'original public a une version plus récente.
-
-    Renvoie [{copie_id, source_id, nom, modifiee_localement}]. Une erreur donne une liste vide :
-    le chat ne doit jamais échouer à cause de cette lecture.
-    """
+def _lire_mises_a_jour(user_id: str) -> list[dict]:
+    """Lecture en base. LEVE une exception si la base ne repond pas (jamais gardee comme une valeur)."""
     if not user_id:
         return []
-    try:
-        activations = (
-            _api.supabase.table("skill_activations").select("copie_id,skill_source_id,version_copiee,synchronise_le")
-            .eq("active_par", user_id).execute().data or []
-        )
-        activations = [a for a in activations if a.get("skill_source_id")]
-        if not activations:
-            return []
-        ids = list({a["skill_source_id"] for a in activations} | {a["copie_id"] for a in activations})
-        lignes = {r["id"]: r for r in (
-            _api.supabase.table("skills").select("id,nom,version_publique,visibilite,updated_at").in_("id", ids).execute().data or []
-        )}
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (mises à jour de skills publics {user_id}) : {e}")
+    activations = (
+        _api.supabase.table("skill_activations").select("copie_id,skill_source_id,version_copiee,synchronise_le")
+        .eq("active_par", user_id).execute().data or []
+    )
+    activations = [a for a in activations if a.get("skill_source_id")]
+    if not activations:
         return []
+    ids = list({a["skill_source_id"] for a in activations} | {a["copie_id"] for a in activations})
+    lignes = {r["id"]: r for r in (
+        _api.supabase.table("skills").select("id,nom,version_publique,visibilite,updated_at").in_("id", ids).execute().data or []
+    )}
     resultat = []
     for a in activations:
         source, copie = lignes.get(a["skill_source_id"]), lignes.get(a["copie_id"])
@@ -320,6 +316,32 @@ def mises_a_jour_disponibles(user_id: str | None) -> list[dict]:
             "modifiee_localement": bool(modifiee and reference and modifiee > reference),
         })
     return resultat
+
+
+# 02/12/2026 : gardées en mémoire par personne (voir core/cache_skills_personne.py). Une nouvelle
+# version publiée par un autre auteur arrive au plus tard après la durée du cache.
+_cache_mises_a_jour = enregistrer(CacheArrierePlan("skills_mises_a_jour", _lire_mises_a_jour, duree_secondes, max_entrees=2000))
+
+
+def mises_a_jour_disponibles(user_id: str | None, frais: bool = False) -> list[dict]:
+    """Copies de l'utilisateur dont l'original public a une version plus récente.
+
+    Renvoie [{copie_id, source_id, nom, modifiee_localement}]. Gardée en mémoire du serveur par
+    personne ; une erreur donne une liste vide et n'est jamais gardée : le chat ne doit jamais
+    échouer ni attendre à cause de cette lecture. `frais=True` relit la base (écran et outil, jamais
+    le chemin de la question).
+    """
+    if not user_id:
+        return []
+    if frais:
+        try:
+            valeur = _lire_mises_a_jour(user_id)
+        except Exception as e:
+            logging.error(f"ERREUR SUPABASE (mises à jour de skills publics {user_id}) : {e}")
+            return []
+        _cache_mises_a_jour.mettre(user_id, valeur)
+        return list(valeur)
+    return list(_cache_mises_a_jour.obtenir(user_id, defaut=[]))
 
 
 def mettre_a_jour_copie(copie_id: str, user_id: str) -> dict:
@@ -380,7 +402,9 @@ def mettre_a_jour_copie(copie_id: str, user_id: str) -> dict:
             {"version_copiee": version, "synchronise_le": maintenant}
         ).eq("copie_id", copie_id).execute()
     except Exception as e:
+        oublier(user_id)
         logging.error(f"ERREUR SUPABASE (fin de la mise à jour de la copie {copie_id}) : {e}")
         raise erreur_api(500, "IMPOSSIBLE_DE_METTRE_A_JOUR_SKILL")
+    oublier(user_id)
     _api._supprimer_cles([r["cle_stockage"] for r in anciennes], "anciens fichiers de la copie")
     return {"copie_id": copie_id, "nom": source["nom"], "version": version, "ancien_nom": copie.get("nom")}

@@ -163,11 +163,16 @@ class TestActionsSkills(unittest.TestCase):
             self.assertNotIn("--", t.replace("---\n", ""))
 
 
+from core.cache_skills_personne import vider_tout as vider_tout_skills  # noqa: E402
+
+
 class TestCatalogue(unittest.TestCase):
     def setUp(self):
         faux = mock.patch.object(C, "supabase", base)
         faux.start(); self.addCleanup(faux.stop)
         base.tables.clear(); base.echec_sur = None
+        # Les skills d'une personne sont gardes en memoire du serveur (02/12/2026) : chaque test repart vide.
+        vider_tout_skills(); self.addCleanup(vider_tout_skills)
 
     def _ligne(self, i, owner=U1, actif=True, description="d"):
         base.tables.setdefault("skills", []).append({"id": f"id{i}", "owner_id": owner, "nom": f"S{i}", "description": description, "actif": actif})

@@ -390,7 +390,7 @@ async def explorer_dossier(
       dis clairement à l'utilisateur que ce n'est pas encore possible mais
       que ça arrivera plus tard, n'essaie pas de contourner.
     - "donner_fichier" : ENVOIE le fichier lui-même en pièce jointe dans
-      le chat (pas juste son contenu/résumé, voir "lire_fichier" pour
+      la conversation (pas juste son contenu/résumé, voir "lire_fichier" pour
       ça), identifié par `chemin` (même convention que "lire_fichier" --
       DOIT venir d'un listing/recherche précédent, ne devine jamais).
       Utilise cette action dès que l'utilisateur demande explicitement le
@@ -398,7 +398,7 @@ async def explorer_dossier(
       mon téléphone"), ou quand le contexte l'indique clairement. Le
       fichier est transféré depuis le téléphone puis ajouté à la
       bibliothèque personnelle de l'utilisateur au passage (comme tout
-      fichier qui transite par le chat) : son lien y est visible ensuite
+      fichier qui transite par la conversation) : son lien y est visible ensuite
       via gerer_document_bibliotheque (action "lister" ou "chercher"),
       redonnable directement dans ta réponse sans redemander au
       téléphone. Limite de taille : 50 Mo (plus large que "lire_fichier",

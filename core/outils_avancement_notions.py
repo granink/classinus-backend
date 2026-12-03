@@ -51,7 +51,7 @@ def gerer_avancement_notions(
     codes") -- Point 1 du document de vision, briques B et C.
 
     Utilise cet outil dès que l'utilisateur (le propriétaire d'un code,
-    pas un élève rattaché) dit dans le chat ce qui a été vu en classe
+    pas un élève rattaché) dit dans la conversation ce qui a été vu en classe
     ("on a fini les dérivées", "on attaque le chapitre sur les suites"),
     ou veut régler le comportement de l'IA face à une notion pas encore
     vue. NE DEVINE JAMAIS quel code cibler si l'utilisateur en possède

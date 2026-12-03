@@ -5,6 +5,7 @@
 # repetes en boucle.
 import json
 import logging
+import httpx
 from groq import Groq
 from core.mcp_tools import parametres_outils, PARAMETRE_DELAI_OUTIL
 from libelles_activite_ia import PARAMETRE_LIBELLE_OUTIL, arguments_sans_libelle, outils_avec_libelle
@@ -17,7 +18,7 @@ try:
 except ImportError:
     from core.reserve_tokens_sortie import reserve_tokens_sortie
 from efforts_modeles import effort_valide_pour_modele, est_modele_avec_adaptateur
-from adaptateur_commun import CLE_ETAT_FOURNISSEUR
+from adaptateur_commun import CLE_ETAT_FOURNISSEUR, DELAI_APPEL_FOURNISSEUR_SECONDES
 from usage_llm import empreintes_de_la_requete, journaliser_usage
 from fournisseurs_llm import CONSIGNE_LANGUE_REFLEXION, DEEPSEEK_REASONING_EFFORT, ajouter_consigne_langue_reflexion, normaliser_effort_reflexion
 from execution_outils import _AttenteConfirmation, _traiter_appels, cle_autorisation_appel
@@ -308,6 +309,25 @@ def _lire_raisonnement(delta):
     return getattr(delta, "reasoning", None) or getattr(delta, "reasoning_content", None)
 
 
+def _delai_appel_modele(client):
+    """
+    Delai a donner a un appel au modele (02/12/2026, demande de Bourama : un modele qui travaille
+    ne doit jamais etre compte comme inactif).
+
+    Groq (cascade gratuite) garde les 10 s : bascule vite sur le modele suivant. Les autres
+    fournisseurs (DeepSeek en tete) ne sont coupes que s'ils n'envoient plus RIEN : le delai de
+    lecture se remet a zero a chaque morceau recu, y compris la reflexion et les arguments d'un
+    appel d'outil en cours d'ecriture, comme un fichier. Seule la connexion reste courte, pour
+    basculer vite quand le fournisseur est injoignable.
+    """
+    if isinstance(client, Groq):
+        return DELAI_MAX_PAR_APPEL
+    return httpx.Timeout(
+        DELAI_APPEL_FOURNISSEUR_SECONDES,
+        connect=DELAI_MAX_PAR_APPEL, write=DELAI_MAX_PAR_APPEL, pool=DELAI_MAX_PAR_APPEL,
+    )
+
+
 def _generer_conclusion_forcee(client_groq, messages_agent, outils_mcp, modele, kwargs_reasoning, timeout,
                                erreur_si_vide=False):
     """
@@ -571,7 +591,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
             max_completion_tokens=reserve_tokens,
             tools=outils_avec_libelle(outils_mcp, obligatoire=not isinstance(client_groq, Groq)) if outils_mcp else None,
             stream=True,
-            timeout=DELAI_MAX_PAR_APPEL,
+            timeout=_delai_appel_modele(client_groq),
             **kwargs_reasoning,
             **kwargs_tool_choice,
         )
@@ -810,7 +830,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                     "Ne retente pas cette même action telle quelle."
                 ),
             })
-            for event in _generer_conclusion_forcee(client_groq, messages_agent, outils_mcp, modele, kwargs_reasoning, DELAI_MAX_PAR_APPEL, erreur_si_vide=erreur_si_vide):
+            for event in _generer_conclusion_forcee(client_groq, messages_agent, outils_mcp, modele, kwargs_reasoning, _delai_appel_modele(client_groq), erreur_si_vide=erreur_si_vide):
                 yield event
             yield _evenement_reprise_agent("repetition_detectee", messages_agent, outils_mcp, table_routage, modele, reasoning_effort, agent_nom)
             return
@@ -1169,7 +1189,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
             "poursuivre le travail."
         ),
     })
-    for event in _generer_conclusion_forcee(client_groq, messages_agent, outils_mcp, modele, kwargs_reasoning, DELAI_MAX_PAR_APPEL, erreur_si_vide=erreur_si_vide):
+    for event in _generer_conclusion_forcee(client_groq, messages_agent, outils_mcp, modele, kwargs_reasoning, _delai_appel_modele(client_groq), erreur_si_vide=erreur_si_vide):
         yield event
     yield _evenement_reprise_agent("limite_outils_atteinte", messages_agent, outils_mcp, table_routage, modele, reasoning_effort, agent_nom)
     logging.info(f"Réponse via GROQ (avec outil, plafond_absolu={plafond_absolu} atteint): {modele}")

@@ -5,7 +5,7 @@ description: "Official Classinus method for creating or editing a readable Power
 
 # PowerPoint presentations (.pptx)
 
-Use this skill when the user wants a PowerPoint file created or modified. If they only need a presentation outline to read in chat, do not create a file.
+Use this skill when the user wants a PowerPoint file created or modified. If they only need a presentation outline to read in the reply, do not create a file.
 
 [English version] · [Français](SKILL.fr.md)
 

@@ -13,6 +13,8 @@ lira :
 - son palier de deblocage des modeles (02/12/2026, chantier chat-ne-rien-attendre-avant-la-question :
   il appartient a la personne, il n'a rien a voir avec le message) ;
 - le sommaire de sa memoire (meme principe : il lui appartient, pas au message) ;
+- ses comportements (la configuration : procedures, regles, styles, comportements) ;
+- ses skills : son catalogue, sa preference "ne plus proposer les officiels", ses mises a jour de skills publics ;
 - ce qui est commun a tous (preparer_commun) : consigne de base, skills officiels, outils de la
   plateforme, reglage de l'agent. Chargee aussi au demarrage du serveur (api/main.py), donc le premier
   message apres un deploiement ne l'attend plus.
@@ -66,6 +68,21 @@ def _sommaire_memoire(user_id):
     prechauffer_sommaire(user_id)
 
 
+def _skills_personne(user_id):
+    # Meme module que celui lu par le chat (core/main.py importe "core.skills_catalogue") : meme cache.
+    from core.skills_catalogue import prechauffer_skills_personne
+
+    prechauffer_skills_personne(user_id)
+
+
+def _comportements(user_id):
+    # Meme module que celui lu par le chat (alias de module dans core/comportements_etudiants.py) : meme cache.
+    from configuration import AGENT_ID
+    from core.comportements_etudiants import prechauffer_comportements
+
+    prechauffer_comportements(AGENT_ID, user_id)
+
+
 def preparer_commun():
     """Charge en memoire ce qui est commun a tous : chaque element est independant, un echec n'arrete pas les autres.
 
@@ -116,6 +133,8 @@ def declencher_prechauffage(user_id):
         lancer_en_fond(_connexions, user_id, nom="prechauffage_connexions")
         lancer_en_fond(_palier, user_id, nom="prechauffage_palier")
         lancer_en_fond(_sommaire_memoire, user_id, nom="prechauffage_sommaire_memoire")
+        lancer_en_fond(_skills_personne, user_id, nom="prechauffage_skills_personne")
+        lancer_en_fond(_comportements, user_id, nom="prechauffage_comportements")
         preparer_commun()
         return True
     except Exception as e:

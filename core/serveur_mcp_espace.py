@@ -1760,7 +1760,7 @@ def lister_comportements(ctx: Context, limit: int = 20, offset: int = 0) -> str:
     limit = max(1, min(limit, 100))
     offset = max(0, offset)
     try:
-        comportements = _lister_comportements(AGENT_ID_ESPACE, user_id)
+        comportements = _lister_comportements(AGENT_ID_ESPACE, user_id, frais=True)
     except Exception as e:
         logging.error(f"ERREUR outil lister_comportements : {e}")
         return "Erreur : impossible de lister les comportements, réessaie."

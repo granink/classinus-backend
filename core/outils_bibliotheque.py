@@ -111,7 +111,7 @@ def _retrouver_fichier_perso(fichier_id: str, lien: str, user_id: str) -> dict |
     conversation. Le modèle ne connaît pas l'identifiant d'un fichier qu'il
     vient de générer, il ne voit que le lien : d'où cette recherche par lien.
 
-    Le lien affiché dans le chat peut être celui du service de génération et
+    Le lien affiché dans la conversation peut être celui du service de génération et
     non celui de la ligne rangée en bibliothèque (le fichier est copié dans
     le stockage de la bibliothèque après la génération). Si aucune ligne ne
     porte exactement ce lien, on télécharge le fichier et on compare son

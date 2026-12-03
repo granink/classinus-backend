@@ -86,3 +86,11 @@ Bourama's order from 1 December 2026. It is a rule that is never skipped, not a 
 - A slow, broken or unreachable service (a database read, an MCP server, a provider) must never delay or stop a reply. The chat continues without it and the problem goes to the logs.
 - Before delivering any change that sits on the path of a chat message, trace what the message waits for, and prove that every wait is needed. If you find a wait that is not, remove it or move it to the background in the same delivery, or tell Bourama about it clearly. Never leave it silently.
 - Example found on 1 December 2026: the model configuration (`core/fournisseurs_llm.py`, function `_config_modeles`) was read from Supabase in the middle of the chat path, every minute, so that one message out of each minute waited for it. Configuration that rarely changes must never be read on the path of a message.
+
+## Classinus is the AI and the chat: never say "the Classinus chat"
+
+Bourama's decision from 3 December 2026. Classinus is the AI, and Classinus is the chat. There is no separate "chat of Classinus".
+
+- In any text a person or the model reads (errors, labels, prompts, documentation), say "Classinus" or "the conversation", never "the Classinus chat" or "Classinus's chat".
+- The identity rule given to the model is `REGLE_IDENTITE_CLASSINUS` in `core/profils_agents.py`. Keep it.
+- Internal names (files, tables, variables) that contain "chat" stay as they are.

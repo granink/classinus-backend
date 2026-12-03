@@ -21,7 +21,7 @@ Les agents Classinus peuvent exécuter du code et piloter un vrai navigateur web
 ### Parcours d'une demande
 
 ```
-Personne -> chat Classinus -> API backend -> Vultr Serverless Inference (le modèle choisit l'outil)
+Personne -> Classinus (l'IA elle-même) -> API backend -> Vultr Serverless Inference (le modèle choisit l'outil)
                                    |
                                    v
                     service de boîtes sur le serveur Vultr
