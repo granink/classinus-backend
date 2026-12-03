@@ -203,7 +203,7 @@ def lire_document_bibliotheque_en_entier(fichier_id: str, user_id: str) -> str |
             .eq("id", fichier_id)
             .eq("user_id", user_id)
         )
-        if contenus_recus_masques():
+        if contenus_recus_masques(user_id):
             requete_meta = requete_meta.neq("origine", ORIGINE_RECUE_PAR_CODE)
         meta = requete_meta.maybe_single().execute()
     except Exception as e:
@@ -321,7 +321,7 @@ def chercher_bibliotheque(
         logging.error("chercher_bibliotheque appelé sans user_id : renvoie vide.")
         return []
 
-    if contenus_recus_masques():
+    if contenus_recus_masques(user_id):
         # Liste vide : la fonction SQL ne garde que les documents déposés par user_id lui-même.
         profs_autorises = []
 
@@ -393,7 +393,7 @@ def chercher_bibliotheque_combinee(
         logging.error("chercher_bibliotheque_combinee appelé sans user_id : renvoie vide.")
         return []
 
-    if contenus_recus_masques():
+    if contenus_recus_masques(user_id):
         profs_autorises = []
 
     resultats: list[dict] = []

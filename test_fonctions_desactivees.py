@@ -68,10 +68,97 @@ class ModesConversation(unittest.TestCase):
     def test_le_chat_ne_lance_plus_les_trois_lectures(self):
         source = (RACINE / "core" / "main.py").read_text(encoding="utf-8")
         for lecture in ("obtenir_persona_pedagogique", "obtenir_guide_actif", "obtenir_mode_source"):
-            self.assertIn(
-                f'executor.submit({lecture}, conversation_id, user_id) if conversation_id and not est_desactivee("modes_conversation") else None',
+            self.assertRegex(
                 source,
+                rf'executor\.submit\(_si_visible, "modes_conversation", user_id, .+, {lecture}, conversation_id, user_id\) if conversation_id else None',
             )
+
+
+class ModePedagogique(unittest.TestCase):
+    """02/12/2026, demande de Bourama : un réglage personnel rouvre le bureau, les codes et les modes du chat."""
+
+    def setUp(self):
+        f._memoire_mode_pedagogique.clear()
+
+    def _avec_mode(self, actif):
+        return mock.patch.object(f, "mode_pedagogique_actif", return_value=actif)
+
+    def test_sans_utilisateur_le_masquage_general_repond(self):
+        with self._avec_mode(True):
+            self.assertTrue(f.est_desactivee("bureau"))
+            self.assertTrue(f.est_desactivee("codes", None))
+
+    def test_mode_eteint_rien_ne_change(self):
+        with self._avec_mode(False):
+            for fonction in f.MASQUAGE:
+                self.assertTrue(f.est_desactivee(fonction, "u1"), fonction)
+
+    def test_mode_allume_rouvre_seulement_bureau_codes_et_modes_du_chat(self):
+        with self._avec_mode(True):
+            for fonction in ("bureau", "codes", "modes_conversation"):
+                self.assertFalse(f.est_desactivee(fonction, "u1"), fonction)
+            for fonction in ("concentration", "telephone", "accessibilite", "rappels"):
+                self.assertTrue(f.est_desactivee(fonction, "u1"), fonction)
+
+    def test_les_outils_reviennent_pour_cet_utilisateur_seulement(self):
+        outils = ["verifier_consignes_code_actif", "changer_mode_conversation", "consulter_signalement",
+                  "planifier_rappel", "gerer_session_concentration", "lire_reponses_qcm"]
+        toujours_retires = {
+            nom
+            for fonction, noms in f.OUTILS_PAR_FONCTION.items()
+            if fonction not in f.FONCTIONS_REVELABLES
+            for nom in noms
+        }
+        with self._avec_mode(True):
+            self.assertEqual(f.outils_desactives("u1"), toujours_retires)
+            pour_lui, _ = f.filtrer_catalogue(*_catalogue(outils), "u1")
+        self.assertEqual(
+            [o["function"]["name"] for o in pour_lui],
+            ["verifier_consignes_code_actif", "changer_mode_conversation", "consulter_signalement", "lire_reponses_qcm"],
+        )
+        # Sans utilisateur (ou mode éteint) : comme avant, seuls les outils de la partie ouverte restent.
+        pour_tous, _ = f.filtrer_catalogue(*_catalogue(outils))
+        self.assertEqual([o["function"]["name"] for o in pour_tous], ["lire_reponses_qcm"])
+
+    def test_les_fiches_et_les_contenus_recus_reviennent(self):
+        with self._avec_mode(True):
+            self.assertEqual(f.articles_masques("u1"), {"11-telephone.md", "15-concentration.md"})
+            self.assertFalse(f.contenus_recus_masques("u1"))
+        self.assertTrue(f.contenus_recus_masques())
+        self.assertIn("09-bureau-enseignant.md", f.articles_masques())
+
+    def test_le_serveur_mcp_public_ne_suit_pas_le_reglage(self):
+        """Il n'a pas d'utilisateur au démarrage : ses outils du bureau restent retirés pour tous."""
+        serveur = mock.Mock()
+        with self._avec_mode(True):
+            f.retirer_du_serveur_mcp(serveur)
+        retires = {appel.args[0] for appel in serveur.remove_tool.call_args_list}
+        self.assertIn("clovis_lister_signalements_prof", retires)
+
+    def test_la_lecture_est_gardee_quelques_secondes_puis_effacee_au_changement(self):
+        res = mock.Mock()
+        res.data = {"mode_pedagogique_actif": True}
+        client = mock.Mock()
+        client.table.return_value.select.return_value.eq.return_value.maybe_single.return_value.execute.return_value = res
+        faux_auth = mock.Mock(supabase=client)
+        with mock.patch.dict("sys.modules", {"api.auth": faux_auth}):
+            self.assertTrue(f.mode_pedagogique_actif("u2"))
+            self.assertTrue(f.mode_pedagogique_actif("u2"))
+            self.assertEqual(client.table.call_count, 1)
+            f.oublier_mode_pedagogique("u2")
+            self.assertTrue(f.mode_pedagogique_actif("u2"))
+            self.assertEqual(client.table.call_count, 2)
+
+    def test_une_lecture_qui_echoue_laisse_tout_masque(self):
+        client = mock.Mock()
+        client.table.side_effect = RuntimeError("base indisponible")
+        with mock.patch.dict("sys.modules", {"api.auth": mock.Mock(supabase=client)}):
+            self.assertFalse(f.mode_pedagogique_actif("u3"))
+            self.assertTrue(f.est_desactivee("bureau", "u3"))
+
+    def test_la_boucle_d_audit_ne_vise_que_les_profs_qui_ont_active_le_mode(self):
+        source = (RACINE / "core" / "audit_hebdomadaire_corrections.py").read_text(encoding="utf-8")
+        self.assertIn('if not est_desactivee("bureau", p)', source)
 
 
 class Routes(unittest.TestCase):

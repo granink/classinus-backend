@@ -249,10 +249,12 @@ def gerer_base_connaissance(
     """
     requete = ctx.request_context.request
     agent_id = requete.query_params.get("agent_id")
+    # 02/12/2026, mode pédagogique : les fiches du bureau reviennent pour qui a activé son réglage.
+    user_id = requete.query_params.get("user_id")
 
     if action == "chercher":
         try:
-            candidats = _chercher_candidats(question, agent_id=agent_id)
+            candidats = _chercher_candidats(question, agent_id=agent_id, user_id=user_id)
             morceaux = [c["contenu"] for c in candidats.get("prompts", [])] + [
                 c["contenu"] for c in candidats.get("documents", [])
             ]
@@ -271,7 +273,7 @@ def gerer_base_connaissance(
                 .eq("agent_id", agent_id)
                 .execute()
             )
-            noms = sorted({r["nom"] for r in (res.data or [])} - articles_masques())
+            noms = sorted({r["nom"] for r in (res.data or [])} - articles_masques(user_id))
             if not noms:
                 return "Aucun article dans la base de connaissances pour l'instant."
             return "\n".join(noms)
@@ -280,7 +282,7 @@ def gerer_base_connaissance(
             return "Erreur : la liste des articles a échoué, réessaie."
 
     if action == "lire_article":
-        if nom in articles_masques():
+        if nom in articles_masques(user_id):
             return f"Aucun article nommé '{nom}' trouvé dans la base de connaissances."
         try:
             res = (

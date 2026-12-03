@@ -90,9 +90,9 @@ def _ids_dossiers_recus(filtre_colonne: str, valeur: str) -> set[str]:
     return {ligne["dossier_miroir_id"] for ligne in (res.data or [])}
 
 
-def dossier_recu_masque(dossier_id: str) -> bool:
-    """True si ce dossier a été reçu par code et que les codes sont masqués."""
-    if not contenus_recus_masques():
+def dossier_recu_masque(dossier_id: str, user_id: str | None = None) -> bool:
+    """True si ce dossier a été reçu par code et que les codes sont masqués pour cet utilisateur."""
+    if not contenus_recus_masques(user_id):
         return False
     return bool(_ids_dossiers_recus("dossier_miroir_id", dossier_id))
 
@@ -104,7 +104,7 @@ def lister_dossiers_visibles(user_id: str) -> list:
     Réservé à l'affichage : la suppression et la propagation gardent la liste complète.
     """
     dossiers = lister_dossiers(user_id)
-    if not contenus_recus_masques():
+    if not contenus_recus_masques(user_id):
         return dossiers
     masques = _ids_dossiers_recus("receveur_id", user_id)
     return [
@@ -114,10 +114,10 @@ def lister_dossiers_visibles(user_id: str) -> list:
     ]
 
 
-def lister_fichiers_ids_visibles(dossier_id: str) -> list:
+def lister_fichiers_ids_visibles(dossier_id: str, user_id: str | None = None) -> list:
     """Comme lister_fichiers_ids_dossier, sans les documents reçus par code quand les codes sont masqués."""
     ids = lister_fichiers_ids_dossier(dossier_id)
-    if not ids or not contenus_recus_masques():
+    if not ids or not contenus_recus_masques(user_id):
         return ids
     res = (
         supabase.table("fichiers_uploades")
@@ -145,7 +145,7 @@ def obtenir_dossier(dossier_id: str) -> dict | None:
     return res.data if res else None
 
 
-def lister_sous_dossiers(dossier_id: str) -> list:
+def lister_sous_dossiers(dossier_id: str, user_id: str | None = None) -> list:
     """Renvoie les sous-dossiers directs (id, nom) d'un dossier donné,
     SANS filtre propriétaire, même principe que obtenir_dossier :
     utilisé par la consultation en lecture seule via lien de partage
@@ -158,7 +158,7 @@ def lister_sous_dossiers(dossier_id: str) -> list:
         .order("created_at")
         .execute()
     )
-    return [d for d in res.data if not dossier_recu_masque(d["id"])]
+    return [d for d in res.data if not dossier_recu_masque(d["id"], user_id)]
 
 
 def lister_fichiers_ids_dossier(dossier_id: str) -> list:

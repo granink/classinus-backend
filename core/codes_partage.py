@@ -450,7 +450,7 @@ def propager_dossier_vers_receveur(dossier_racine_id: str, receveur_id: str, pro
     un code qui partage déjà des dossiers). Non bloquant, chaque erreur
     individuelle est juste loguée, jamais de blocage sur un fichier
     cassé."""
-    if est_desactivee("codes"):
+    if est_desactivee("codes", receveur_id):
         return
     tous_dossiers = lister_dossiers(proprietaire_id)
     par_id = {d["id"]: d for d in tous_dossiers}
@@ -510,7 +510,7 @@ def propager_fichier_range_dossier(fichier_id: str, dossier_id: str, proprietair
     est partagé via un ou plusieurs codes actifs, copie ce fichier chez
     chaque receveur de ces codes, rangé dans le dossier miroir
     correspondant. Non bloquant."""
-    if est_desactivee("codes"):
+    if est_desactivee("codes", proprietaire_id):
         return
     # Ajoute le 02/09/2026, Bourama : centre de notifications (bouton
     # cloche) -- nom du fichier pour un texte lisible, une seule lecture
@@ -797,7 +797,7 @@ def lister_mes_rattachements(receveur_id: str) -> list[dict]:
     si un propriétaire désactive son code, ses receveurs cessent de voir
     son contenu (mais le rattachement lui-même reste en base, pas
     supprimé, au cas où il le réactive)."""
-    if est_desactivee("codes"):
+    if est_desactivee("codes", receveur_id):
         return []
     try:
         res = (
@@ -884,7 +884,7 @@ def profs_autorises_recherche_bibliotheque(receveur_id: str, rattachement_id: st
     Le tri personnel/prof se fait ensuite côté appelant en comparant
     `uploade_par` à receveur_id lui-même (toujours inclus) et à cette
     liste (voir core/bibliotheque_rag.py)."""
-    if est_desactivee("codes"):
+    if est_desactivee("codes", receveur_id):
         # Liste vide et non None : seuls les documents personnels sont cherchés.
         return []
     rattachements = lister_mes_rattachements(receveur_id)
@@ -1009,7 +1009,7 @@ def lister_comportements_recus(receveur_id: str, rattachement_id: str | None = N
     par l'outil MCP de vérification quand le modèle pense que
     l'injection automatique est périmée -- ne jamais passer True par
     défaut, sinon ça annule l'intérêt du cache."""
-    if est_desactivee("codes"):
+    if est_desactivee("codes", receveur_id):
         return []
 
     if rattachement_id is None or rattachement_id == MODE_DESACTIVE:
@@ -1079,7 +1079,7 @@ def obtenir_comportement_skill_recu(receveur_id: str, id_recu: str) -> str | Non
     (via un code qui le référence) avant de le lire -- jamais de fuite
     vers un comportement qu'on n'a pas/plus. Lecture EN DIRECT sur
     comportements_etudiants (référence vivante)."""
-    if est_desactivee("codes") or not id_recu.startswith("recu:"):
+    if est_desactivee("codes", receveur_id) or not id_recu.startswith("recu:"):
         return None
     comportement_id = id_recu[len("recu:"):]
     rattachements = lister_mes_rattachements(receveur_id)

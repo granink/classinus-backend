@@ -11,9 +11,20 @@ Ce que la coupure fait côté serveur :
 - leurs tâches de fond ne démarrent plus (api/main.py) ;
 - plus rien n'est reçu par code (core/codes_partage.py).
 
-Module volontairement sans accès à Supabase ni à aucun autre module métier, pour pouvoir être
-importé de partout sans cycle.
+Mode pédagogique (02/12/2026, demande de Bourama) : un réglage personnel de chaque utilisateur
+(profiles.mode_pedagogique_actif, éteint par défaut) réaffiche pour lui seul le bureau, les codes et les
+modes du chat. Les quatre autres parties (concentration, téléphone, accessibilité, rappels) ne bougent
+pas. Les fonctions de ce module acceptent donc un `user_id` facultatif : sans lui, c'est le masquage
+général qui répond, comme avant.
+
+Module volontairement sans import de Supabase ni d'aucun module métier au chargement, pour pouvoir
+être importé de partout sans cycle : la lecture du réglage ne se fait qu'au moment de l'appel.
 """
+import logging
+import time
+
+from fastapi import Request
+
 from core.erreurs import erreur_api
 
 MASQUAGE: dict[str, bool] = {
@@ -86,24 +97,71 @@ ARTICLES_CONNAISSANCE_PAR_FONCTION: dict[str, tuple[str, ...]] = {
 }
 
 
-def est_desactivee(fonction: str) -> bool:
-    """True si cette partie est masquée. Un nom inconnu lève une erreur, pour ne pas ouvrir par faute de frappe."""
-    return MASQUAGE[fonction]
+# Parties que le mode pédagogique réaffiche. Les autres restent masquées pour tout le monde.
+FONCTIONS_REVELABLES: tuple[str, ...] = ("bureau", "codes", "modes_conversation")
+
+# Mémoire courte du réglage de chaque utilisateur : le chat le lit à chaque message, une lecture de
+# profil à chaque fois serait du temps perdu. Quinze secondes au plus, et effacée dès que l'utilisateur
+# change son réglage (oublier_mode_pedagogique).
+DUREE_MEMOIRE_MODE_PEDAGOGIQUE = 15.0
+_memoire_mode_pedagogique: dict[str, tuple[float, bool]] = {}
 
 
-def outils_desactives() -> set[str]:
-    """Noms des outils du chat qui ne doivent plus être proposés."""
+def mode_pedagogique_actif(user_id: str | None) -> bool:
+    """True si cet utilisateur a activé le mode pédagogique. Sans identifiant, ou si la lecture échoue : False."""
+    if not user_id:
+        return False
+    maintenant = time.monotonic()
+    connu = _memoire_mode_pedagogique.get(user_id)
+    if connu and maintenant - connu[0] < DUREE_MEMOIRE_MODE_PEDAGOGIQUE:
+        return connu[1]
+    try:
+        from api.auth import supabase  # import tardif : ce module doit rester importable de partout
+
+        res = (
+            supabase.table("profiles")
+            .select("mode_pedagogique_actif")
+            .eq("user_id", user_id)
+            .maybe_single()
+            .execute()
+        )
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (lecture mode_pedagogique_actif {user_id}) : {e}")
+        return False
+    actif = bool(res.data.get("mode_pedagogique_actif")) if res and res.data else False
+    _memoire_mode_pedagogique[user_id] = (maintenant, actif)
+    return actif
+
+
+def oublier_mode_pedagogique(user_id: str) -> None:
+    """À appeler quand le réglage d'un utilisateur change : la prochaine lecture repart de la base."""
+    _memoire_mode_pedagogique.pop(user_id, None)
+
+
+def est_desactivee(fonction: str, user_id: str | None = None) -> bool:
+    """
+    True si cette partie est masquée pour cet utilisateur (ou pour tout le monde sans `user_id`).
+    Un nom inconnu lève une erreur, pour ne pas ouvrir par faute de frappe.
+    """
+    masquee = MASQUAGE[fonction]
+    if masquee and user_id and fonction in FONCTIONS_REVELABLES and mode_pedagogique_actif(user_id):
+        return False
+    return masquee
+
+
+def outils_desactives(user_id: str | None = None) -> set[str]:
+    """Noms des outils du chat qui ne doivent plus être proposés à cet utilisateur."""
     return {
         nom
         for fonction, noms in OUTILS_PAR_FONCTION.items()
-        if est_desactivee(fonction)
+        if est_desactivee(fonction, user_id)
         for nom in noms
     }
 
 
-def filtrer_catalogue(outils_pour_llm: list, table_routage: dict) -> tuple[list, dict]:
+def filtrer_catalogue(outils_pour_llm: list, table_routage: dict, user_id: str | None = None) -> tuple[list, dict]:
     """Retire du catalogue (liste pour le modèle et table de routage) les outils des parties masquées."""
-    retires = outils_desactives()
+    retires = outils_desactives(user_id)
     if not retires:
         return outils_pour_llm, table_routage
     return (
@@ -113,36 +171,54 @@ def filtrer_catalogue(outils_pour_llm: list, table_routage: dict) -> tuple[list,
 
 
 def retirer_du_serveur_mcp(serveur) -> None:
-    """Retire d'un serveur MCP public les outils des parties masquées (à appeler après leur déclaration)."""
+    """
+    Retire d'un serveur MCP public les outils des parties masquées (à appeler après leur déclaration).
+    Ce serveur n'a pas d'utilisateur au démarrage : le mode pédagogique ne le rouvre pas.
+    """
     for fonction, noms in OUTILS_MCP_PUBLIC_PAR_FONCTION.items():
         if est_desactivee(fonction):
             for nom in noms:
                 serveur.remove_tool(nom)
 
 
-def contenus_recus_masques() -> bool:
+def contenus_recus_masques(user_id: str | None = None) -> bool:
     """True quand tout ce qui a été reçu par code doit disparaître (écran, recherche, IA). Rien n'est effacé."""
-    return est_desactivee("codes")
+    return est_desactivee("codes", user_id)
 
 
-def articles_masques() -> set[str]:
-    """Noms des fiches de connaissance à ne plus montrer."""
+def articles_masques(user_id: str | None = None) -> set[str]:
+    """Noms des fiches de connaissance à ne plus montrer à cet utilisateur."""
     return {
         nom
         for fonction, noms in ARTICLES_CONNAISSANCE_PAR_FONCTION.items()
-        if est_desactivee(fonction)
+        if est_desactivee(fonction, user_id)
         for nom in noms
     }
 
 
 def refuser_si_desactive(*fonctions: str):
     """
-    Dépendance FastAPI : refuse la route quand TOUTES les parties qui s'en servent sont masquées.
+    Dépendance FastAPI : refuse la route quand TOUTES les parties qui s'en servent sont masquées pour
+    l'utilisateur qui l'appelle (mode pédagogique éteint, ou sans compte).
     Utilisation : app.include_router(router, dependencies=[Depends(refuser_si_desactive("codes"))]).
     """
 
-    def verifier() -> None:
-        if all(est_desactivee(f) for f in fonctions):
-            raise erreur_api(403, "FONCTION_INDISPONIBLE")
+    def verifier(request: Request) -> None:
+        if not all(est_desactivee(f) for f in fonctions):
+            return
+        # Seules les parties révélables peuvent s'ouvrir pour un utilisateur : inutile de le chercher sinon.
+        if all(f in FONCTIONS_REVELABLES for f in fonctions) and fonctions:
+            try:
+                from api.auth import utilisateur_optionnel  # import tardif, voir mode_pedagogique_actif
+
+                utilisateur = utilisateur_optionnel(request, request.headers.get("authorization"))
+            except Exception as e:
+                # En cas de doute la route reste fermée : mieux vaut refuser que d'ouvrir à tort.
+                logging.error(f"ERREUR lecture de l'utilisateur pour {fonctions} : {e}")
+                utilisateur = None
+            user_id = getattr(utilisateur, "id", None)
+            if not all(est_desactivee(f, user_id) for f in fonctions):
+                return
+        raise erreur_api(403, "FONCTION_INDISPONIBLE")
 
     return verifier

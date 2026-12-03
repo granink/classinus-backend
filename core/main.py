@@ -205,6 +205,17 @@ def _messages_agent_avec_locale(messages_agent, langue_interface):
     return messages
 
 
+def _si_visible(fonction, user_id, valeur_masquee, lecture, *args):
+    """
+    Lance `lecture(*args)` seulement si cette partie de l'appli est visible pour cet utilisateur (voir
+    core/fonctions_desactivees.py : masquée par défaut, rouverte par le mode pédagogique). Sinon renvoie
+    `valeur_masquee`, la valeur que le chat utilise quand la lecture n'a pas lieu, sans toucher à la base.
+    """
+    if est_desactivee(fonction, user_id):
+        return valeur_masquee
+    return lecture(*args)
+
+
 def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, agent_id=None, conversation_id=None, longueur_reponse="moyenne", image_url=None, image_urls=None, localisation=None, fuseau_horaire=None, images_base64=None, recherche_forcee=False, outil_force=None, ignorer_suggestion_outils=False, modele_force=None, sans_enseignant=False, natif=False, canal_en_direct=False, message_automatique=False, parent_id=None, regenerer=False, zips_en_attente=None, etat_editeur=None, effort_reflexion=None, arret_tour=None, message_enregistre=None, client=None, libelles_client=None, origine=None, langue_interface="fr", contexte_video=None, erreurs_typees=False, utilisateur_autorisations=None):
     """
     Generateur d'evenements. Chaque element produit est un dictionnaire :
@@ -858,12 +869,15 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # recu, aucune notion de programme. Le rattachement ne sert qu'a ces trois lectures, qui rendent
             # toutes vide sans lire la base quand "codes" est masque. Le lire quand meme coutait une lecture
             # Supabase (environ 0,2 s) que le message attendait pour rien.
-            f_rattachement_actif = executor.submit(rattachement_actif_pour_prompt, conversation_id, user_id) if conversation_id and not est_desactivee("codes") else None
+            # 02/12/2026, mode pédagogique : "codes" et les modes du chat se rouvrent pour l'utilisateur qui a
+            # activé son réglage. La vérification se fait DANS le lot parallèle (_si_visible) : la lecture du
+            # réglage se fait pendant que les autres lectures tournent, elle ne retarde pas le message.
+            f_rattachement_actif = executor.submit(_si_visible, "codes", user_id, None, rattachement_actif_pour_prompt, conversation_id, user_id) if conversation_id else None
             f_comportements_etudiant = executor.submit(lister_comportements_etudiant, agent_id, user_id)
             # Persona pédagogique (jonction items 1+8+9, 14/09/2026) : ne
             # dépend d'aucun des deux autres, lancé dans le même lot
             # parallèle -- même principe que la lecture des comportements.
-            f_persona_pedagogique = executor.submit(obtenir_persona_pedagogique, conversation_id, user_id) if conversation_id and not est_desactivee("modes_conversation") else None
+            f_persona_pedagogique = executor.submit(_si_visible, "modes_conversation", user_id, None, obtenir_persona_pedagogique, conversation_id, user_id) if conversation_id else None
             # Guide de decouverte (etape 3, 16/09/2026, demande Bourama) :
             # meme principe que persona_pedagogique juste au-dessus, ne
             # depend d'aucun des autres, lance dans le meme lot parallele.
@@ -871,12 +885,12 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # (chantier "demo + guide visuel", 20/09/2026, voir
             # core/guide_conversation.py) -- le nom de variable ne change
             # pas pour limiter le remaniement, mais ce n'est plus un bool.
-            f_guide_actif = executor.submit(obtenir_guide_actif, conversation_id, user_id) if conversation_id and not est_desactivee("modes_conversation") else None
+            f_guide_actif = executor.submit(_si_visible, "modes_conversation", user_id, {"actif": False, "sous_mode": "textuel"}, obtenir_guide_actif, conversation_id, user_id) if conversation_id else None
             # Mode source (chantier "mode source", 16/09/2026, demande
             # Bourama) : Aucun/Recherche/Sur pieces, ne depend d'aucun des
             # autres, lance dans le meme lot parallele que persona_pedagogique
             # et guide_actif juste au-dessus.
-            f_mode_source = executor.submit(obtenir_mode_source, conversation_id, user_id) if conversation_id and not est_desactivee("modes_conversation") else None
+            f_mode_source = executor.submit(_si_visible, "modes_conversation", user_id, None, obtenir_mode_source, conversation_id, user_id) if conversation_id else None
             # Sommaire de la mémoire : indépendant des autres lectures, lancé dans le même lot
             # parallèle pour ne rien ajouter au temps d'attente.
             f_sommaire_memoire = executor.submit(obtenir_sommaire_memoire, user_id)

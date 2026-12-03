@@ -494,9 +494,9 @@ async def _lifespan(app: FastAPI):
             ]
         tache_description_skills = asyncio.create_task(_boucle_description_skills())
         tache_reessai_echecs_description = asyncio.create_task(_boucle_reessai_echecs_description())
-        tache_audit_corrections = None
-        if not est_desactivee("bureau"):
-            tache_audit_corrections = asyncio.create_task(_boucle_planificateur_audit_corrections())
+        # 02/12/2026, mode pédagogique : la boucle tourne toujours, c'est l'envoi qui ne vise que les profs
+        # ayant activé leur réglage (voir verifier_audits_hebdomadaires).
+        tache_audit_corrections = asyncio.create_task(_boucle_planificateur_audit_corrections())
         tache_vectorisation_documents_agent = asyncio.create_task(_boucle_vectorisation_documents_agent())
         tache_pause_sandboxes_execution_code = asyncio.create_task(_boucle_pause_sandboxes_execution_code())
         tache_suivi_higgsfield = asyncio.create_task(_boucle_suivi_higgsfield())

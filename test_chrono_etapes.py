@@ -53,6 +53,7 @@ def test_aucune_exception_meme_avec_un_etat_casse():
 
 
 def test_la_lecture_du_rattachement_est_sautee_quand_les_codes_sont_masques():
-    # Le garde se lit dans core/main.py : aucun code actif ne peut exister quand "codes" est masque.
+    # Le garde se lit dans core/main.py : aucun code actif ne peut exister quand "codes" est masque pour
+    # cet utilisateur (_si_visible, lancee dans le lot parallele, ne lit la base que si "codes" est visible).
     source = open(os.path.join(RACINE, "core", "main.py"), encoding="utf-8").read()
-    assert 'if conversation_id and not est_desactivee("codes") else None' in source
+    assert 'executor.submit(_si_visible, "codes", user_id, None, rattachement_actif_pour_prompt, conversation_id, user_id) if conversation_id else None' in source

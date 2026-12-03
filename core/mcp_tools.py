@@ -865,7 +865,8 @@ def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, 
     from core.outils_page_bambara import filtrer_catalogue_par_client
     outils_pour_llm, table_routage = filtrer_catalogue_par_client(outils_pour_llm, table_routage, client)
     # Parties masquees (28/11/2026) : leurs outils ne sont proposes a personne, sur aucun appareil.
-    return fonctions_desactivees.filtrer_catalogue(outils_pour_llm, table_routage)
+    # 02/12/2026 : le mode pédagogique de l'utilisateur rouvre le bureau, les codes et les modes du chat pour lui seul.
+    return fonctions_desactivees.filtrer_catalogue(outils_pour_llm, table_routage, user_id)
 
 
 def filtrer_catalogue_par_outil_force(outils_pour_llm, table_routage, outil_force=None):

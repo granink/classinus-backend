@@ -78,7 +78,7 @@ def lister(utilisateur=Depends(utilisateur_courant)):
     dossiers = lister_dossiers_visibles(utilisateur.id)
     recus = lister_dossiers_recus(utilisateur.id)
     for d in dossiers:
-        d["fichier_ids"] = lister_fichiers_ids_visibles(d["id"])
+        d["fichier_ids"] = lister_fichiers_ids_visibles(d["id"], utilisateur.id)
         d["recu_de"] = recus.get(d["id"])
     return dossiers
 
@@ -97,11 +97,11 @@ def consulter(dossier_id: str, utilisateur=Depends(utilisateur_courant)):
     de récursion : chaque sous-dossier est consulté séparément quand
     on clique dessus, même logique que le reste de la bibliothèque)."""
     dossier = obtenir_dossier(dossier_id)
-    if dossier is None or dossier_recu_masque(dossier_id):
+    if dossier is None or dossier_recu_masque(dossier_id, utilisateur.id):
         raise erreur_api(404, "DOSSIER_INTROUVABLE")
-    fichier_ids = lister_fichiers_ids_visibles(dossier_id)
-    dossier["fichiers"] = obtenir_fichiers_par_ids(fichier_ids)
-    dossier["sous_dossiers"] = lister_sous_dossiers(dossier_id)
+    fichier_ids = lister_fichiers_ids_visibles(dossier_id, utilisateur.id)
+    dossier["fichiers"] = obtenir_fichiers_par_ids(fichier_ids, utilisateur.id)
+    dossier["sous_dossiers"] = lister_sous_dossiers(dossier_id, utilisateur.id)
     return dossier
 
 

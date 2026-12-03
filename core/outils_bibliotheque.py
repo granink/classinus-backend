@@ -938,20 +938,20 @@ def gerer_dossier_bibliotheque(
         for d in dossiers:
             parent = par_id.get(d["dossier_parent_id"])
             chemin = f"{parent['nom']} > {d['nom']}" if parent else d["nom"]
-            nb_fichiers = len(_lister_fichiers_ids_dossier(d["id"]))
+            nb_fichiers = len(_lister_fichiers_ids_dossier(d["id"], user_id))
             lignes.append(f"- {chemin} [id: {d['id']}] ({nb_fichiers} fichier(s) direct(s))")
         return "\n".join(lignes)
 
     if action == "consulter":
         proprietaire = _proprietaire_dossier(dossier_id)
-        if proprietaire is None or _dossier_recu_masque(dossier_id):
+        if proprietaire is None or _dossier_recu_masque(dossier_id, user_id):
             return "Ce dossier est introuvable."
         if proprietaire != user_id:
             return "Ce dossier ne t'appartient pas."
         try:
             dossiers = _lister_dossiers(user_id)
             sous_dossiers = [d for d in dossiers if d["dossier_parent_id"] == dossier_id]
-            fichier_ids = _lister_fichiers_ids_dossier(dossier_id)
+            fichier_ids = _lister_fichiers_ids_dossier(dossier_id, user_id)
         except Exception as e:
             logging.error(f"ERREUR gerer_dossier_bibliotheque (consulter) : {e}")
             return "Erreur : impossible de consulter ce dossier, réessaie."

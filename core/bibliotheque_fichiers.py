@@ -247,9 +247,9 @@ def indexer_fichier_existant(
     return insertion.data[0]
 
 
-def _sans_recus_masques(requete):
-    """Écarte de la requête les documents reçus par code quand les codes sont masqués."""
-    if contenus_recus_masques():
+def _sans_recus_masques(requete, user_id=None):
+    """Écarte de la requête les documents reçus par code quand les codes sont masqués pour cet utilisateur."""
+    if contenus_recus_masques(user_id):
         return requete.neq("origine", ORIGINE_RECUE_PAR_CODE)
     return requete
 
@@ -288,7 +288,7 @@ def chercher_fichiers(recherche: str, agent_id: str = None, user_id: str = None,
     if origine:
         requete = requete.eq("origine", origine)
 
-    resultat = _sans_recus_masques(requete).execute()
+    resultat = _sans_recus_masques(requete, user_id).execute()
 
     # Filtre applicatif : "agent" ne doit remonter que les fichiers du
     # bon agent, "utilisateur" que ceux du bon user -- .in_("niveau",...)
@@ -348,7 +348,7 @@ def lister_fichiers(
         requete = requete.eq("origine", origine)
     if exclut_origine:
         requete = requete.neq("origine", exclut_origine)
-    requete = _sans_recus_masques(requete).order("created_at", desc=True)
+    requete = _sans_recus_masques(requete, user_id).order("created_at", desc=True)
 
     if limite is None:
         return requete.execute().data
@@ -358,7 +358,7 @@ def lister_fichiers(
     return {"fichiers": reponse.data or [], "total": total}
 
 
-def obtenir_fichier(fichier_id: str) -> dict | None:
+def obtenir_fichier(fichier_id: str, user_id: str | None = None) -> dict | None:
     """Un fichier de la bibliothèque perso par son id, SANS filtre
     propriétaire, utilisé par la consultation en lecture seule via
     lien de partage direct (11/09/2026, demande Bourama : chaque fichier
@@ -370,11 +370,11 @@ def obtenir_fichier(fichier_id: str) -> dict | None:
         .select("id, nom_fichier, description, type_mime, taille_octets, url_publique")
         .eq("id", fichier_id)
     )
-    res = _sans_recus_masques(requete).maybe_single().execute()
+    res = _sans_recus_masques(requete, user_id).maybe_single().execute()
     return res.data if res else None
 
 
-def obtenir_fichiers_par_ids(fichier_ids: list[str]) -> list[dict]:
+def obtenir_fichiers_par_ids(fichier_ids: list[str], user_id: str | None = None) -> list[dict]:
     """Plusieurs fichiers par leurs ids, mêmes champs que obtenir_fichier
     ci-dessus, utilisé pour afficher le contenu d'un dossier consulté
     via lien (core/dossiers_bibliotheque.py::obtenir_dossier_consultation)."""
@@ -385,7 +385,7 @@ def obtenir_fichiers_par_ids(fichier_ids: list[str]) -> list[dict]:
         .select("id, nom_fichier, description, type_mime, taille_octets, url_publique")
         .in_("id", fichier_ids)
     )
-    res = _sans_recus_masques(requete).execute()
+    res = _sans_recus_masques(requete, user_id).execute()
     return res.data or []
 
 

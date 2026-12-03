@@ -329,7 +329,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
             "avoir besoin pour cette question précise. Ce n'est pas une option laissée à ton jugement : "
             "tant que le mode cours est actif, c'est un passage obligatoire avant toute réponse."
         )
-    elif not est_desactivee("codes"):
+    elif not est_desactivee("codes", user_id):
         bloc_mode_cours = "\n\nMODE COURS : inactif pour cette conversation (aucun code rattaché ou aucun mode choisi)."
 
     # 25/10/2026, demande Bourama : catalogue des skills avec dossier et fichiers
@@ -470,11 +470,11 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
     if guide_actif["actif"] and not client_thonny:
         sous_mode_decouverte = guide_actif.get("sous_mode") or "textuel"
         if sous_mode_decouverte == "visuel":
-            system_final += construire_instruction_guide_visuel(obtenir_sections_guide())
+            system_final += construire_instruction_guide_visuel(obtenir_sections_guide(user_id))
         elif sous_mode_decouverte == "demo":
             system_final += construire_instruction_demo()
         else:
-            system_final += construire_instruction_guide(obtenir_sections_guide())
+            system_final += construire_instruction_guide(obtenir_sections_guide(user_id))
 
     # Chantier "mode source" (voir contexte-mode-source-clovis.md),
     # 16/09/2026, demande Bourama. mode_source vient de

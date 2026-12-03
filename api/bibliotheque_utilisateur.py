@@ -574,7 +574,7 @@ def consulter(fichier_id: str, utilisateur=Depends(utilisateur_optionnel)):
     principe que la bibliothèque publique -- utilisateur_optionnel au
     lieu de utilisateur_courant, valeur de `utilisateur` jamais utilisée
     ici de toute façon."""
-    fichier = obtenir_fichier(fichier_id)
+    fichier = obtenir_fichier(fichier_id, getattr(utilisateur, "id", None))
     if fichier is None:
         raise erreur_api(404, "FICHIER_INTROUVABLE")
     return fichier

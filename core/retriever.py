@@ -45,12 +45,12 @@ if not SUPABASE_URL or not SUPABASE_SECRET:
 supabase = create_client(SUPABASE_URL, SUPABASE_SECRET, options=ClientOptions(httpx_client=nouveau_client_http_supabase()))
 
 
-def _sans_articles_masques(extraits, agent_id):
+def _sans_articles_masques(extraits, agent_id, user_id=None):
     """
     Écarte les extraits des fiches consacrées à une partie masquée (28/11/2026). La fonction SQL ne renvoie
     que le texte : on le compare à celui des fiches masquées.
     """
-    masques = articles_masques()
+    masques = articles_masques(user_id)
     if not extraits or not masques:
         return extraits
     try:
@@ -70,7 +70,7 @@ def _sans_articles_masques(extraits, agent_id):
     return [e for e in extraits if e.get("contenu") not in textes]
 
 
-def chercher_candidats(question, agent_id=AGENT_ID_PAR_DEFAUT):
+def chercher_candidats(question, agent_id=AGENT_ID_PAR_DEFAUT, user_id=None):
     if not agent_id:
         # Un agent_id vide/None filtrerait la RPC sur p_agent_id = NULL et
         # renverrait silencieusement 0 résultat partout : on préfère
@@ -111,7 +111,7 @@ def chercher_candidats(question, agent_id=AGENT_ID_PAR_DEFAUT):
 
     resultat = {
         "prompts": f_prompts.result() or [],
-        "documents": _sans_articles_masques(f_documents.result() or [], agent_id),
+        "documents": _sans_articles_masques(f_documents.result() or [], agent_id, user_id),
     }
     logging.info(
         f"RAG (agent_id={agent_id}) -> prompts:{len(resultat['prompts'])} "

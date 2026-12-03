@@ -28,6 +28,7 @@ from core import config_skills, profils_publics, stockage_r2
 from core.limitation_debit import limiteur
 from core.purge_compte import purger_donnees_compte
 from core.erreurs import erreur_api
+from core.fonctions_desactivees import oublier_mode_pedagogique
 
 logging.basicConfig(level=logging.INFO)
 
@@ -212,6 +213,10 @@ class MonStatutReponse(BaseModel):
     # du compte puis modifiable dans Paramètres ("fr" ou "en"). None = jamais
     # choisie (le frontend garde alors la langue de l'appareil et l'enregistre).
     langue_interface: Optional[str] = None
+    # 02/12/2026, demande Bourama : réglage personnel "Mode pédagogique" (Paramètres > Préférences).
+    # True = le bureau, les codes et les modes du chat, masqués par défaut, réapparaissent pour cet
+    # utilisateur seulement (voir core/fonctions_desactivees.py). Jamais exposé sur le profil public.
+    mode_pedagogique_actif: bool = False
 
 
 @router.get("/moi/statut", response_model=MonStatutReponse)
@@ -221,7 +226,8 @@ def mon_statut(utilisateur=Depends(utilisateur_courant)):
             supabase.table("profiles")
             .select(
                 "est_createur, est_majeur, est_professeur, "
-                "langue_cible_erreurs, traduction_auto_erreurs, modele_prefere, langue_interface"
+                "langue_cible_erreurs, traduction_auto_erreurs, modele_prefere, langue_interface, "
+                "mode_pedagogique_actif"
             )
             .eq("user_id", utilisateur.id)
             .maybe_single()
@@ -252,6 +258,7 @@ def mon_statut(utilisateur=Depends(utilisateur_courant)):
         traduction_auto_erreurs=traduction_auto_erreurs,
         modele_prefere=modele_prefere,
         langue_interface=langue_interface,
+        mode_pedagogique_actif=bool(donnees.get("mode_pedagogique_actif")),
     )
 
 
@@ -431,6 +438,8 @@ class MettreAJourProfilPayload(BaseModel):
     # 22/10/2026, voir MonStatutReponse.langue_interface. None = champ omis,
     # ne rien changer. Seules "fr" et "en" sont acceptées.
     langue_interface: Optional[Literal["fr", "en"]] = None
+    # 02/12/2026, voir MonStatutReponse.mode_pedagogique_actif. None = champ omis, ne rien changer.
+    mode_pedagogique_actif: Optional[bool] = None
     # 30/11/2026, page profil publique : contacts facultatifs. None = champ omis, chaîne vide = effacer.
     # Le compte GitHub n'est jamais envoyé ici : il vient de la connexion (api/profils_publics.py).
     lien_linkedin: Optional[str] = Field(default=None, max_length=300)
@@ -511,6 +520,8 @@ def mettre_a_jour_mon_profil(
         ligne["modele_prefere"] = payload.modele_prefere.strip() or None
     if payload.langue_interface is not None:
         ligne["langue_interface"] = payload.langue_interface
+    if payload.mode_pedagogique_actif is not None:
+        ligne["mode_pedagogique_actif"] = payload.mode_pedagogique_actif
     ligne.update(profils_publics.valider_contacts(payload.lien_linkedin, payload.whatsapp, payload.email_contact))
 
     try:
@@ -581,6 +592,11 @@ def mettre_a_jour_mon_profil(
             except Exception as e_update:
                 logging.error(f"ERREUR SUPABASE (update de repli profil {utilisateur.id}) : {e_update}")
                 raise erreur_api(500, "IMPOSSIBLE_DE_METTRE_A_JOUR_LE")
+
+    if "mode_pedagogique_actif" in ligne:
+        # Le chat et les routes lisent ce réglage avec une mémoire de quelques secondes : on l'efface
+        # pour que le changement vaille tout de suite sur ce serveur.
+        oublier_mode_pedagogique(utilisateur.id)
 
     try:
         res = (

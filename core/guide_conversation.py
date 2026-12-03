@@ -80,8 +80,9 @@ def _lire_sections_guide(_cle):
         .order("ordre")
         .execute()
     )
-    masques = articles_masques()
-    return [s for s in (res.data or []) if s.get("nom_article") not in masques]
+    # La liste est gardée entière : le filtre des fiches masquées se fait à la lecture (obtenir_sections_guide),
+    # parce qu'il dépend de l'utilisateur (mode pédagogique).
+    return list(res.data or [])
 
 
 # Referentiel des sections (table guide_sections) : contenu global, pas par conversation. A
@@ -89,7 +90,7 @@ def _lire_sections_guide(_cle):
 _cache_sections_guide = CacheArrierePlan("guide_sections", _lire_sections_guide, _DUREE_CACHE_SECONDES)
 
 
-def obtenir_sections_guide() -> list:
+def obtenir_sections_guide(user_id: str | None = None) -> list:
     """Referentiel des sections du guide (table guide_sections, etape 1),
     trie par ordre croissant. Utilise pour construire l'instruction du
     mode guide (construire_instruction_guide, core/profils_agents.py) --
@@ -97,7 +98,8 @@ def obtenir_sections_guide() -> list:
     Bourama), donc jamais recopie en dur dans le code. Renvoie une liste
     vide en cas d'erreur, jamais une exception propagee (meme principe
     defensif qu'obtenir_guide_actif ci-dessous)."""
-    return _cache_sections_guide.obtenir(None, defaut=[])
+    masques = articles_masques(user_id)
+    return [s for s in _cache_sections_guide.obtenir(None, defaut=[]) if s.get("nom_article") not in masques]
 
 
 def obtenir_guide_actif(conversation_id: str, user_id: str) -> dict:
