@@ -20,5 +20,6 @@ Décision de Bourama : on ne dit plus « le chat de Classinus ». Classinus est 
 - Consignes données à l'IA et à la voix : « dans le chat » devient « dans la conversation » ou « à l'écran », bouton de l'éditeur « Vers Classinus » (aligné sur le frontend), messages des skills (« ici »).
 - Supabase (prod et staging) : table guide_sections, « Le chat » devient « Parler à Classinus » et « Utilitaires du chat » devient « Utilitaires » ; le nom de section cité dans core/profils_agents.py a été aligné.
 - Laissé tel quel : les commentaires et docstrings internes, les noms de fichiers et de tables (zip_chat.py, tours_chat_persistes, etc.), Google Chat (produit tiers), les conversations des utilisateurs.
-- Pas encore fait : les articles de la base de connaissance (table documents, 17 articles qui parlent du Chat comme d'un espace), le prompt principal qui vit dans Notion, les skills de plateforme, les articles du blog.
+- Fait ensuite le même jour : skills de plateforme (SKILL.md et SKILL.fr.md de 7 skills, « dans le chat » devient « dans la réponse » ou « à la conversation », synchronisés vers Supabase au prochain démarrage du backend) et prompt principal Notion (« Tu es l'assistant de Classinus » devient « Tu es Classinus. Classinus est l'IA, et c'est toi qui es le chat »). Les articles de la base de connaissance et le blog ont été faits par Bourama.
+- Reste : rien de connu côté backend.
 - Non exécuté ici : les tests Python (fastapi absent et installation bloquée dans cet environnement). Un test a été mis à jour (test_etat_connexions.py).

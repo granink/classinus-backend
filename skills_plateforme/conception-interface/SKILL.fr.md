@@ -7,7 +7,7 @@ description: "Méthode officielle Classinus pour concevoir une page web, un site
 
 # Conception d'interface
 
-À utiliser quand l'utilisateur veut une page web, une page d'accueil, un site, un tableau de bord, un écran d'application ou un petit outil réalisé en HTML, CSS et JavaScript. Ne l'utilise pas pour un court extrait de code que tu expliques seulement dans le chat.
+À utiliser quand l'utilisateur veut une page web, une page d'accueil, un site, un tableau de bord, un écran d'application ou un petit outil réalisé en HTML, CSS et JavaScript. Ne l'utilise pas pour un court extrait de code que tu expliques seulement dans la réponse.
 
 ## 1. Cadrer avant de coder
 
