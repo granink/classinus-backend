@@ -16,6 +16,7 @@ migration Supabase `pivot_social_etape_b_tables`).
 import asyncio
 import logging
 import mimetypes
+import re
 import uuid
 import base64
 import os
@@ -576,6 +577,13 @@ PHRASES_HALLUCINEES_WHISPER = {
     "www.tvsubtitles.net",
     "merci.",
     "sous-titres",
+    # Équivalents anglais, ajoutés le 03/12/2026 avec la détection automatique
+    # de la langue (voir _langue_whisper) : sur un audio silencieux, Whisper
+    # sort aussi ces phrases en anglais.
+    "thank you",
+    "thank you for watching",
+    "thanks for watching",
+    "you",
 }
 
 
@@ -613,9 +621,36 @@ def _transcription_vraisemblable(texte):
     return nettoye not in PHRASES_HALLUCINEES_WHISPER
 
 
+# Langue de la transcription (03/12/2026, demande de Bourama : la dictée doit
+# marcher dans n'importe quelle langue). Sans le champ `langue`, le français
+# reste forcé comme avant, pour tous les appelants existants (plugin Thonny,
+# dictée des maths, audio joint). La dictée de la barre de saisie envoie
+# "auto" : Whisper détecte alors la langue lui-même.
+LANGUE_PAR_DEFAUT_AUDIO = "fr"
+LANGUE_AUTO_AUDIO = "auto"
+
+
+def _langue_whisper(langue):
+    """
+    Renvoie le code de langue à passer à Whisper, ou None pour le laisser
+    détecter la langue. Une valeur absente ou invalide garde le français, le
+    comportement d'avant : mieux vaut le comportement connu qu'une langue
+    devinée sur une valeur inattendue.
+    """
+    if langue is None:
+        return LANGUE_PAR_DEFAUT_AUDIO
+    langue = langue.strip().lower()
+    if langue == LANGUE_AUTO_AUDIO:
+        return None
+    if re.fullmatch(r"[a-z]{2,3}", langue):
+        return langue
+    return LANGUE_PAR_DEFAUT_AUDIO
+
+
 @router.post("/audio-chat")
 async def uploader_audio_chat(
     fichier: UploadFile = File(...),
+    langue: str | None = Form(None),
     utilisateur=Depends(utilisateur_courant),
 ):
     """
@@ -627,6 +662,13 @@ async def uploader_audio_chat(
     de vérification de content-type ici (un blob MediaRecorder n'a pas
     toujours un type MIME standard), Whisper gère le format lui-même ou
     échoue proprement.
+
+    Champ optionnel `langue` : absent, le français est forcé (comportement
+    historique) ; "auto", Whisper détecte la langue ; un code à deux ou trois
+    lettres ("en", "es"...), cette langue est imposée. La dictée de la barre de
+    saisie l'appelle plusieurs fois par dictée (aperçu en direct, puis
+    transcription finale), avec "auto", sous le nom "dictee-apercu.webm" ou
+    "dictee.webm" : rien n'est enregistré (voir PREFIXE_NOM_DICTEE).
     """
     contenu = await fichier.read()
     if len(contenu) > TAILLE_MAX_AUDIO_OCTETS:
@@ -635,16 +677,18 @@ async def uploader_audio_chat(
         raise erreur_api(400, "FICHIER_AUDIO_VIDE")
 
     nom_fichier = fichier.filename or "audio.webm"
+    langue_whisper = _langue_whisper(langue)
 
     # Les appels Groq et Supabase/R2 sont bloquants : lancés directement dans
     # cette route async, ils gelaient le serveur entier (les autres requêtes
     # attendaient la fin de la transcription). On les envoie dans un fil à part.
     def _transcrire():
-        return _client_groq().audio.transcriptions.create(
-            file=(nom_fichier, contenu),
-            model="whisper-large-v3",
-            language="fr",
-        )
+        parametres = {"file": (nom_fichier, contenu), "model": "whisper-large-v3"}
+        # Pas de paramètre `language` du tout quand la langue est détectée :
+        # le client Groq enverrait sinon une valeur vide.
+        if langue_whisper:
+            parametres["language"] = langue_whisper
+        return _client_groq().audio.transcriptions.create(**parametres)
 
     try:
         transcription = await asyncio.to_thread(_transcrire)
