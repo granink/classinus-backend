@@ -60,6 +60,7 @@ from filtre_texte_streaming import (
     _traiter_fragment_raisonnement,
 )
 from profils_agents import _nom_lisible_appel, _nom_lisible
+from ecriture_outils import SuiviEcritureOutils
 
 # Plafond de notes de l'outil interne commenter par tour (25/11/2026, demande de Bourama) : assez pour
 # commenter un long travail, assez bas pour qu'une IA qui n'appellerait plus que cet outil s'arrete.
@@ -618,6 +619,8 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         etat_raisonnement = _nouvel_etat_filtre_raisonnement()
         dernier_finish_reason = None
         dernier_usage = None
+        # Ecriture des arguments des outils montree des le premier morceau (voir core/ecriture_outils.py).
+        suivi_ecriture = SuiviEcritureOutils(noms_ignores=(NOM_OUTIL_DEMANDER_OUTILS,), nom_lisible_appel=_nom_lisible_appel)
 
         for chunk in completion:
             # Arrêt demandé : on lâche le flux du modèle tout de suite (12/10/2026).
@@ -679,6 +682,11 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                             etat["name"] += fragment.function.name
                         if fragment.function.arguments:
                             etat["arguments"] += fragment.function.arguments
+                    for evenement in suivi_ecriture.fragment(fragment.index, etat):
+                        yield evenement
+
+        for evenement in suivi_ecriture.terminer():
+            yield evenement
 
         # Une ligne [USAGE] par appel au modele : c'est elle qui dit d'ou vient la facture d'entree
         # (voir core/usage_llm.py). messages et outils donnent la taille de ce qui a ete renvoye.
@@ -1296,8 +1304,12 @@ def _capturer_reponse(generateur, accumulateur, meta=None, fichiers_generes_accu
             entree_outils = dict(entree_meta)
             if event.get("arguments"):
                 entree_outils["arguments"] = event["arguments"]
+            if event.get("arguments_affiches"):
+                entree_outils["argumentsAffiches"] = event["arguments_affiches"]
             if event.get("resultat_complet"):
                 entree_outils["resultatComplet"] = event["resultat_complet"]
+            if event.get("resultat_taille"):
+                entree_outils["resultatTaille"] = event["resultat_taille"]
             meta.setdefault("outils", []).append(entree_outils)
             meta.setdefault("segments", []).append({"type": "outil", **entree_meta})
         elif meta is not None and event["type"] == "sources" and meta.get("outils"):

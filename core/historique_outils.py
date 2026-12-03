@@ -39,6 +39,7 @@ memes pointeurs de rappel : seul l'endroit et la presentation changent.
 import json
 
 from constantes_agent import SEUIL_CARACTERES_OUTILS_HISTORIQUE
+from masquage_arguments import masquer_arguments
 from core.plafonds_reglables import (
     PLAFOND_ARGUMENTS_OUTIL_HISTORIQUE,
     PLAFOND_RESULTAT_OUTIL_HISTORIQUE,
@@ -114,10 +115,19 @@ def champs_historique_outil(arguments, resultat_brut, resultat_affiche):
         texte_arguments = (arguments or "").strip()
     if texte_arguments and texte_arguments not in ("{}", "null"):
         champs["arguments"] = _couper(texte_arguments, PLAFOND_ARGUMENTS_OUTIL_HISTORIQUE)
+        # Version a montrer a la personne (bloc "Requete" du chat) : seulement quand un champ
+        # sensible (token, cle, mot de passe, autorisation) a ete masque. Sinon le frontend
+        # affiche `arguments`, pour ne pas envoyer ni stocker deux fois le meme texte. Les
+        # arguments d'origine restent inchanges pour le modele.
+        affiches, masque = masquer_arguments(texte_arguments)
+        if masque:
+            champs["arguments_affiches"] = _couper(affiches, PLAFOND_ARGUMENTS_OUTIL_HISTORIQUE)
     if not isinstance(resultat_brut, str):
         resultat_brut = str(resultat_brut)
     if resultat_brut != resultat_affiche:
         champs["resultat_complet"] = _couper(resultat_brut, PLAFOND_RESULTAT_OUTIL_HISTORIQUE)
+        # Taille reelle du resultat, pour la mention "tronque, X sur Y caracteres" du frontend.
+        champs["resultat_taille"] = len(resultat_brut)
     return champs
 
 
