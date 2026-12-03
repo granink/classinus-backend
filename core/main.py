@@ -44,6 +44,10 @@ from registre_outils import CATEGORIES_OUTILS
 from fournisseurs_llm import generer_reponse_premium, creer_client_deepseek
 from identite_modele import message_systeme, systeme_avec_identite
 from clients_outils_llm import client_avec_outils, modele_a_des_outils
+import prompt_thonny
+
+# Outils de l'éditeur de code, donnés au chat dès que l'éditeur est monté, canal actif ou non.
+GROUPES_OUTILS_EDITEUR = ["lire_editeur", "montrer_dans_editeur", "ecrire_dans_editeur"]
 
 # 05/09/2026 (demande Bourama) : main.py decoupe en plusieurs fichiers pour
 # ne plus avoir un seul fichier de presque 4000 lignes -- voir
@@ -1068,6 +1072,12 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # doit le supposer en dur.
     if canal_en_direct:
         outils_forces_contexte += CATEGORIES_OUTILS.get("agent_applicatif", []) + ["dire_a_l_etudiant"]
+    elif isinstance(etat_editeur, dict) and not prompt_thonny.est_client_thonny(client):
+        # Editeur de code connecte au chat meme canal inactif (02/12/2026, demande de
+        # Bourama : le bouton du canal est masque, l'editeur ne repondait plus au chat).
+        # L'editeur est monte a l'ecran (etat_editeur envoye avec ce message) : ses trois
+        # outils sont donnes, sans les autres outils du canal.
+        outils_forces_contexte += GROUPES_OUTILS_EDITEUR + ["dire_a_l_etudiant"]
 
     # Lecture de l'ecran PC lancee en parallele de la preparation du tour (04/10/2026) :
     # voir core/ecran_pc_continu.py. Remplie par _tache_prompt_optimiste, reprise plus bas.
@@ -1132,6 +1142,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # où le canal était actif.
     if not canal_en_direct:
         outils_agent_applicatif = set(CATEGORIES_OUTILS.get("agent_applicatif", [])) | {"dire_a_l_etudiant"}
+        if isinstance(etat_editeur, dict):
+            outils_agent_applicatif -= set(GROUPES_OUTILS_EDITEUR) | {"dire_a_l_etudiant"}
         outils_retenus_precedents = [o for o in (outils_retenus_precedents or []) if o not in outils_agent_applicatif]
 
     def _fusionner_outils(liste_base, extra):
