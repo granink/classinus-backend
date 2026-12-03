@@ -286,7 +286,7 @@ def texte_serveur_inconnu(aucun_outil=True):
         "laisse url vide. N'invente jamais une adresse ni un lien. "
         "3) Classinus teste lui-même l'adresse, vérifie si elle vient du site officiel et dit à l'utilisateur si un "
         "jeton est nécessaire. C'est l'utilisateur qui clique pour ajouter le serveur : tu n'ajoutes jamais rien "
-        "toi-même et tu ne demandes jamais de jeton dans le chat."
+        "toi-même et tu ne demandes jamais de jeton dans la conversation."
     )
 
 

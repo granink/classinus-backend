@@ -67,7 +67,7 @@ CONSIGNES_PAR_DEFAUT = (
     "3. Quand le cerveau de Classinus a répondu, lis sa réponse à voix haute en entier, "
     "naturellement, sans la résumer ni rien ajouter. Pour ce qui ne peut pas se lire à voix "
     "haute (code, tableau, lien, image, carte, fichier), dis seulement en une phrase de quoi "
-    "il s'agit et que c'est écrit dans le chat.\n"
+    "il s'agit et que c'est écrit à l'écran.\n"
     "4. Si l'outil renvoie une erreur, dis-le simplement et propose de réessayer.\n"
     "Pour une salutation très courte ou une simple politesse, tu peux répondre directement. "
     "Parle toujours dans la langue de l'utilisateur, de façon naturelle et brève.\n"
@@ -147,11 +147,11 @@ RELANCE_ATTENTE_PAR_DEFAUT = (
 # la réponse écrite de Classinus s'affiche dans le chat et la voix la lit en
 # entier. Ce message précède le texte de la réponse envoyé à la voix.
 ANNONCE_REPONSE_PAR_DEFAUT = (
-    "Classinus vient de répondre par écrit à un message que l'utilisateur a tapé dans le chat. "
+    "Classinus vient de répondre par écrit à un message que l'utilisateur lui a écrit. "
     "N'appelle pas l'outil. Lis sa réponse à voix haute en entier, naturellement, sans la "
     "résumer ni rien ajouter. Pour ce qui ne peut pas se lire à voix haute (code, tableau, "
     "lien, image, carte, fichier), dis seulement en une phrase de quoi il s'agit et que c'est "
-    "écrit dans le chat. Voici la réponse de Classinus :"
+    "écrit à l'écran. Voici la réponse de Classinus :"
 )
 # Canal en direct : quand la voix est allumée, tout ce que Classinus dit dans sa
 # bulle (ses commentaires et ses réponses) est lu à voix haute. Ce message

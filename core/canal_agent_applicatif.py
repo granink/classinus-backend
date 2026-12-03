@@ -593,7 +593,7 @@ async def demander_pointage_action(user_id: str, action_id: str, on_statut=None)
     Chantier G (mode guidage). Diffuse {montrer_action_id} : demande
     UNIQUEMENT de deplacer le curseur virtuel vers l'element de
     `action_id`, sans jamais l'executer -- pour que Classinus puisse
-    montrer une nouveaute a l'utilisateur en l'expliquant dans le chat,
+    montrer une nouveaute a l'utilisateur en l'expliquant dans la conversation,
     sans agir a sa place. Jamais de confirmation cote frontend pour ce
     cas (voir lib/canalAgentApplicatif.ts) : un pointage visuel n'a
     aucun effet sur les donnees de l'utilisateur.

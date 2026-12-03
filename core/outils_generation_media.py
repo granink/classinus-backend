@@ -271,7 +271,7 @@ if sam_disponible():
     def detourer_objet_image(image_url: str, consigne: str, titre: str, ctx: Context = None) -> str:
         """
         Detoure un objet dans une image et renvoie un PNG sur fond
-        transparent, affiche dans le chat et enregistre en bibliotheque.
+        transparent, affiche dans la conversation et enregistre en bibliotheque.
 
         `image_url` : lien reel de l'image jointe au message, donne dans
         le contexte du message (jamais invente). Si l'etudiant donne une

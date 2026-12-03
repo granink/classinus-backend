@@ -205,7 +205,7 @@ MESSAGES_FR: dict[str, str] = {
     "LIMITE_CHAMP_DEPASSEE": "Le champ « {champ} » dépasse la limite autorisée ({maximum}). Réduis son contenu puis réessaie.",
     "LIMITE_CHAMP_DEPASSEE_SANS_MAXIMUM": "Le champ « {champ} » dépasse la limite autorisée. Réduis son contenu puis réessaie.",
     # Limites de fréquence (429) : une famille de codes par fonctionnalité, plafond en valeurs brutes (maximum, secondes).
-    "LIMITE_DEBIT_CHAT": "Tu as atteint la limite de {maximum} demandes toutes les {secondes} secondes pour le chat. Attends avant de réessayer.",
+    "LIMITE_DEBIT_CHAT": "Tu as atteint la limite de {maximum} demandes toutes les {secondes} secondes. Attends avant de réessayer.",
     "LIMITE_DEBIT_GENERATION": "Tu as atteint la limite de {maximum} demandes toutes les {secondes} secondes pour la génération de contenu. Attends avant de réessayer.",
     "LIMITE_DEBIT_HIGGSFIELD": "Tu as atteint la limite de {maximum} demandes toutes les {secondes} secondes pour les générations Higgsfield. Attends avant de réessayer.",
     "LIMITE_DEBIT_PROFIL": "Tu as atteint la limite de {maximum} demandes toutes les {secondes} secondes pour les opérations de profil. Attends avant de réessayer.",
@@ -625,7 +625,7 @@ MESSAGES_EN: dict[str, str] = {
     "LIMITE_CHAMP_OUTILS_CHOISIS": "You can select at most {maximum} tools for a single message.",
     "LIMITE_CHAMP_DEPASSEE": "The field « {champ} » exceeds the allowed limit ({maximum}). Reduce its content and try again.",
     "LIMITE_CHAMP_DEPASSEE_SANS_MAXIMUM": "The field « {champ} » exceeds the allowed limit. Reduce its content and try again.",
-    "LIMITE_DEBIT_CHAT": "You have reached the limit of {maximum} requests every {secondes} seconds for the chat. Wait before trying again.",
+    "LIMITE_DEBIT_CHAT": "You have reached the limit of {maximum} requests every {secondes} seconds. Wait before trying again.",
     "LIMITE_DEBIT_GENERATION": "You have reached the limit of {maximum} requests every {secondes} seconds for content generation. Wait before trying again.",
     "LIMITE_DEBIT_HIGGSFIELD": "You have reached the limit of {maximum} requests every {secondes} seconds for Higgsfield generations. Wait before trying again.",
     "LIMITE_DEBIT_PROFIL": "You have reached the limit of {maximum} requests every {secondes} seconds for profile operations. Wait before trying again.",

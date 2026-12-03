@@ -69,16 +69,16 @@ MODULES_NON_EXPOSABLES = {
 # Texte lisible (francais, anglais) de chaque raison de blocage.
 RAISONS = {
     "CHAT_SEULEMENT": (
-        "Outil réservé au chat de Classinus (décision déjà prise).",
-        "Tool reserved for the Classinus chat (decision already made).",
+        "Outil réservé à Classinus lui-même (décision déjà prise).",
+        "Tool reserved for Classinus itself (decision already made).",
     ),
     "APPAREIL_A_DECIDER": (
         "Outil qui agit sur l'écran, l'application ou l'appareil de la personne (canal en direct). Il reste fermé tant qu'une décision explicite ne l'autorise pas.",
         "Tool that acts on the person's screen, app or device (live channel). It stays closed until an explicit decision allows it.",
     ),
     "LIE_A_UNE_CONVERSATION": (
-        "Cet outil agit sur la conversation en cours du chat, qui n'existe pas côté externe.",
-        "This tool acts on the current chat conversation, which does not exist externally.",
+        "Cet outil agit sur la conversation en cours avec Classinus, qui n'existe pas côté externe.",
+        "This tool acts on the current conversation with Classinus, which does not exist externally.",
     ),
     "CONTEXTE_INCONNU": (
         "Cet outil lit une information de contexte que le serveur externe ne fournit pas.",

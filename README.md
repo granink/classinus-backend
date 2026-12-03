@@ -23,7 +23,7 @@ Classinus agents can run code and drive a real web browser. To keep the blast ra
 ### How a request flows
 
 ```
-Person -> Classinus chat -> backend API -> Vultr Serverless Inference (model decides which tool to call)
+Person -> Classinus (the AI itself) -> backend API -> Vultr Serverless Inference (model decides which tool to call)
                                    |
                                    v
                     sandbox service on the Vultr server

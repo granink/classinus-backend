@@ -162,7 +162,7 @@ class TextesPourLIA(unittest.TestCase):
         self.assertIn("```serveurmcp", texte)
         self.assertIn("site officiel", texte)
         self.assertIn("tu n'ajoutes jamais rien", texte)
-        self.assertIn("ne demandes jamais de jeton dans le chat", texte)
+        self.assertIn("ne demandes jamais de jeton dans la conversation", texte)
         self.assertNotIn("--", texte)
 
     def test_quand_proposer_un_serveur_mcp(self):

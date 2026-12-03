@@ -958,7 +958,7 @@ REGISTRE_AFFICHAGE_OUTILS = {
     # pièces jointes de conversation (origine="chat"), pas cliquable
     # manuellement (onglet=None), même logique que les autres outils
     # consolidés par action.
-    "gerer_fichier_conversation": {"label": "Fichiers du chat", "icone": "Paperclip", "onglet": None},
+    "gerer_fichier_conversation": {"label": "Fichiers de la conversation", "icone": "Paperclip", "onglet": None},
     # Ajouté 26/10/2026 : lecture, à la demande du modèle, d'une vidéo ou d'un audio joint.
     "lire_media_conversation": {"label": "Lecture d'une vidéo ou d'un audio joint", "icone": "FileSearch", "onglet": "rechercher"},
     # Ajouté 27/10/2026 : lecture, à la demande du modèle, d'un document joint.
@@ -1848,7 +1848,7 @@ INDEX_CATEGORIES_OUTILS = (
     + ("" if _categorie_entierement_masquee("telephone_etudiant")
        else "telephone_etudiant (mobile, écran, concentration), ")
     + "historique "
-    "(conversations passées), agent_applicatif (actions dans l'appli), minuteur (minuteurs dans le chat), diagnostic_classtech (diagnostic téléphone et PC)."
+    "(conversations passées), agent_applicatif (actions dans l'appli), minuteur (minuteurs dans la conversation), diagnostic_classtech (diagnostic téléphone et PC)."
 )
 
 

@@ -65,7 +65,7 @@ LIBELLES_OUTILS_EN: dict[str, str] = {
     "Ajout d'un commentaire public": "Add a public comment",
     "Suppression d'un commentaire public": "Delete a public comment",
     "Ma bibliothèque": "My library",
-    "Fichiers du chat": "Chat files",
+    "Fichiers de la conversation": "Conversation files",
     "Catalogue public": "Public catalog",
     "Aide Classinus": "Classinus help",
     "Dépôt GitHub": "GitHub repository",
