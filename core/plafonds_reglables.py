@@ -104,9 +104,12 @@ JOURNAL_OUTILS_PROTEGES = _texte_liste_env(
 # 27 a 62 %. 0 : pas de borne.
 JOURNAL_OUTILS_PROTEGES_MAX = _entier_ou_zero_env("CLASSINUS_CHAT_JOURNAL_OUTILS_PROTEGES_MAX", 2)
 # Dernier message qui porte des outils (le travail en cours) : volume maximal (en caracteres) de ses
-# resultats gardes entiers, du plus recent au plus ancien. 0 : aucun plafond, tout reste entier (comportement
-# d'avant la phase 1, valeur par defaut tant que Bourama n'a pas decide).
-JOURNAL_OUTILS_DERNIER_MESSAGE_PLAFOND = _entier_ou_zero_env("CLASSINUS_CHAT_JOURNAL_OUTILS_DERNIER_MESSAGE_PLAFOND", 0)
+# resultats gardes entiers, du plus recent au plus ancien. 60000 par defaut depuis le 02/12/2026
+# (decision de Bourama) : c'est le seul reglage de la phase 1 qui reduit vraiment la taille du journal
+# (7 a 20 % en moyenne sur trois vraies conversations d'agent). A surveiller avec le taux d'appels
+# repetes de rappeler_resultat_outil (3,1 % avant). 0 : aucun plafond, tout reste entier (comportement
+# d'avant). Retour arriere : CLASSINUS_CHAT_JOURNAL_OUTILS_DERNIER_MESSAGE_PLAFOND=0.
+JOURNAL_OUTILS_DERNIER_MESSAGE_PLAFOND = _entier_ou_zero_env("CLASSINUS_CHAT_JOURNAL_OUTILS_DERNIER_MESSAGE_PLAFOND", 60000)
 # Taille (en caracteres) des arguments de l'appel montres dans un rappel, et de l'extrait du debut du
 # resultat (0 : pas d'extrait). Sur de vraies conversations d'agent (15 appels d'outils par message en
 # moyenne), ce sont les centaines de rappels qui pesent le plus : un rappel court est donc la regle.

@@ -178,13 +178,38 @@ class OutilsProteges(unittest.TestCase):
 
 
 class DernierMessage(unittest.TestCase):
-    def test_par_defaut_tout_le_dernier_message_reste_entier(self):
+    def test_le_plafond_par_defaut_est_de_60000(self):
+        self.assertEqual(h.JOURNAL_OUTILS_DERNIER_MESSAGE_PLAFOND, 60000)
+
+    def test_sous_le_plafond_par_defaut_le_dernier_message_reste_entier(self):
         historique = _historique(_tour("o", 3000, lettre="a"))
         historique[-1]["outils"] = [
             {"nomOutil": "o", "nomLisible": "o", "resultat": c * 9000} for c in "bcdefg"
         ]
         blocs, remplace = h._blocs_a_envoyer_paliers(historique)
         self.assertFalse(any(remplace))
+
+    def test_au_dessus_du_plafond_par_defaut_les_plus_anciens_sont_remplaces(self):
+        historique = _historique(_tour("o", 3000, lettre="a"))
+        historique[-1]["outils"] = [
+            {"nomOutil": "o", "nomLisible": "o", "resultat": c * 9000} for c in "bcdefghij"
+        ]
+        blocs, remplace = h._blocs_a_envoyer_paliers(historique)
+        self.assertFalse(remplace[-1])
+        self.assertTrue(remplace[1])
+
+    def test_plafond_a_zero_garde_tout_le_dernier_message(self):
+        ancien = h.JOURNAL_OUTILS_DERNIER_MESSAGE_PLAFOND
+        h.JOURNAL_OUTILS_DERNIER_MESSAGE_PLAFOND = 0
+        try:
+            historique = _historique(_tour("o", 3000, lettre="a"))
+            historique[-1]["outils"] = [
+                {"nomOutil": "o", "nomLisible": "o", "resultat": c * 9000} for c in "bcdefghij"
+            ]
+            blocs, remplace = h._blocs_a_envoyer_paliers(historique)
+            self.assertFalse(any(remplace))
+        finally:
+            h.JOURNAL_OUTILS_DERNIER_MESSAGE_PLAFOND = ancien
 
     def test_avec_un_plafond_les_plus_anciens_du_dernier_message_sont_remplaces(self):
         ancien = h.JOURNAL_OUTILS_DERNIER_MESSAGE_PLAFOND
