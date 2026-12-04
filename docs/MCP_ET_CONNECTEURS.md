@@ -93,3 +93,12 @@ Tests: `test_ressources_ui.py`, `test_widgets_appel_outil.py`.
 4. Add the required migrations and verify access policies.
 5. Add tests for connection, refresh, and failure cases.
 6. Expose the tool to the AI engine only after verifying permissions and sensitive-operation controls.
+
+## Code execution tool: pushing to GitHub and publishing a page
+
+Added on 4 December 2026. Two actions of `gerer_execution_code` (`core/outils_execution_code.py`) give Classinus the same abilities as a coding assistant with a workspace:
+
+- **`pousser_github`** (`core/push_workspace_github.py`): sends everything that changed in a repository cloned in the workspace to GitHub **in one commit**, after one confirmation. The backend reads the changed files from the clone and calls the GitHub Git Data API (blobs, tree, commit, reference) with the OAuth token of the connected person. The token never enters the workspace. Parameters: `path` (clone folder), `repo`, `branch`, `mode` (`direct` or `branche_pr`), `commit_message`. In `direct` mode, the push is refused if the branch moved since the clone, so parallel work is never overwritten. Secret files (`.env`, private keys) are never pushed. Limits come from the execution configuration in the database (`max_files_per_push`, `max_push_bytes`, `max_push_file_bytes`), with fallbacks in the module.
+- **`publier_page`** (`core/publication_page_workspace.py`): publishes an `.html` page of the workspace and returns a public link served by Classinus itself, through the existing link sharing (`core/partages_visuels.py`, page `/partage/<id>`). No platform key and no third-party account are needed. Local stylesheets, scripts and images are inlined into the page. Passing the `share_id` returned by the first publication republishes at the same address (`mettre_a_jour_partage`). The link base address can be set with `URL_SITE_PUBLIC` (default `https://classinus.com`).
+
+Both actions are in `OUTILS_SENSIBLES`, so they always ask for confirmation. `deployer_site` (Vercel, gated by `VERCEL_API_TOKEN`) is unchanged.

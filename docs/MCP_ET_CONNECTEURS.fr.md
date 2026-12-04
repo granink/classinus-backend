@@ -93,3 +93,12 @@ Tests : `test_ressources_ui.py`, `test_widgets_appel_outil.py`.
 4. Ajouter les migrations nécessaires et vérifier les politiques d’accès.
 5. Ajouter les tests de connexion, de renouvellement et d’échec.
 6. N’exposer l’outil au moteur IA qu’après vérification des autorisations et des opérations sensibles.
+
+## Outil d'exécution de code : pousser vers GitHub et publier une page
+
+Ajouté le 4 décembre 2026. Deux actions de `gerer_execution_code` (`core/outils_execution_code.py`) donnent à Classinus les mêmes capacités qu'un assistant de code avec un workspace :
+
+- **`pousser_github`** (`core/push_workspace_github.py`) : envoie vers GitHub tout ce qui a changé dans un dépôt cloné dans le workspace, **en un seul commit**, après une seule confirmation. Le backend lit les fichiers modifiés dans le clone et appelle l'API Git de GitHub (blobs, arbre, commit, référence) avec le jeton OAuth de la personne connectée. Le jeton n'entre jamais dans le workspace. Paramètres : `path` (dossier du clone), `repo`, `branch`, `mode` (`direct` ou `branche_pr`), `commit_message`. En mode `direct`, l'envoi est refusé si la branche a avancé depuis le clone, pour ne jamais écraser un travail parallèle. Les fichiers secrets (`.env`, clés privées) ne sont jamais poussés. Les limites viennent de la configuration d'exécution en base (`max_files_per_push`, `max_push_bytes`, `max_push_file_bytes`), avec des valeurs de repli dans le module.
+- **`publier_page`** (`core/publication_page_workspace.py`) : publie une page `.html` du workspace et renvoie un lien public servi par Classinus lui-même, grâce au partage par lien déjà en place (`core/partages_visuels.py`, page `/partage/<id>`). Aucune clé de plateforme et aucun compte tiers. Les feuilles de style, scripts et images locaux sont fondus dans la page. Redonner le `share_id` renvoyé à la première publication republie à la même adresse (`mettre_a_jour_partage`). L'adresse de base du lien se règle avec `URL_SITE_PUBLIC` (par défaut `https://classinus.com`).
+
+Les deux actions sont dans `OUTILS_SENSIBLES` : elles demandent toujours une confirmation. `deployer_site` (Vercel, conditionné par `VERCEL_API_TOKEN`) ne change pas.

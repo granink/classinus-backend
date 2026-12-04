@@ -713,6 +713,10 @@ OUTILS_SENSIBLES = {
     # 25/10/2026 (demande Bourama) : ouvrir un domaine du réseau du workspace d'exécution de code
     # n'est jamais automatique, l'élève doit confirmer. Valable pour la conversation seulement.
     "gerer_execution_code:demander_acces_reseau",
+    # 04/12/2026 (demande Bourama) : pousser tout un clone vers GitHub en un commit, et publier une page avec un
+    # lien public, sont des actions au nom de la personne : TOUJOURS confirmées, comme modifier_fichier.
+    "gerer_execution_code:pousser_github",
+    "gerer_execution_code:publier_page",
     # 04/11/2026 (hackathon Vultr, étape 6) : l'action finale dans le navigateur (envoyer, payer,
     # supprimer, publier) n'est jamais automatique : la personne confirme après avoir vu la capture.
     "gerer_navigateur:submit",
@@ -895,6 +899,8 @@ REGISTRE_AFFICHAGE_OUTILS = {
     "gerer_navigateur:demander_acces_reseau": {"label": "Accès à un site", "icone": "Globe", "onglet": None},
     "gerer_navigateur:close": {"label": "Fermeture du site", "icone": "Power", "onglet": None},
     "gerer_execution_code:close": {"label": "Fin de l'espace", "icone": "Power", "onglet": None},
+    "gerer_execution_code:pousser_github": {"label": "Envoi vers GitHub", "icone": "Upload", "onglet": None},
+    "gerer_execution_code:publier_page": {"label": "Publication d'une page", "icone": "Rocket", "onglet": None},
     "generer_site_zip": {"label": "Génération d'un site (zip)", "icone": "Package", "onglet": "generer"},
     "generer_bundle": {"label": "Génération d'une archive", "icone": "Archive", "onglet": "generer"},
     "generer_image": {"label": "Génération d'une image", "icone": "Image", "onglet": "generer"},

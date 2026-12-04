@@ -212,3 +212,52 @@ def retirer_partage(client, user_id: str, partage_id) -> None:
     except Exception as e:
         logging.error("ERREUR SUPABASE (arrêt partage visuel %s pour %s) : %s", identifiant, user_id, e)
         raise ErreurPartageVisuel("PARTAGE_VISUEL_INDISPONIBLE")
+
+
+def mettre_a_jour_partage(client, user_id: str, partage_id, code, titre=None) -> dict:
+    """Remplace le code d'un lien déjà créé, sans changer l'adresse (04/12/2026, demande de Bourama : republier une
+    page au même endroit, comme le fait Claude). Seul le propriétaire le peut, et seulement sur un lien actif : pour
+    tout autre cas, le lien « n'existe pas ». Le type du lien ne change pas."""
+    identifiant = _identifiant(partage_id)
+    if not isinstance(code, str) or not code.strip():
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_VIDE")
+    if len(code) > taille_max_code():
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_TROP_GRAND")
+    try:
+        lignes = (
+            client.table("partages_visuels")
+            .select("id,type,titre")
+            .eq("id", identifiant)
+            .eq("user_id", user_id)
+            .is_("retire_a", "null")
+            .limit(1)
+            .execute()
+            .data
+        )
+    except Exception as e:
+        logging.error("ERREUR SUPABASE (lecture partage visuel %s pour mise à jour) : %s", identifiant, e)
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_INDISPONIBLE")
+    if not lignes:
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_INTROUVABLE")
+    type_ = lignes[0]["type"]
+    champs = {"code": code, "empreinte": _empreinte(type_, code)}
+    nouveau_titre = _nettoyer_titre(titre)
+    if nouveau_titre:
+        champs["titre"] = nouveau_titre
+    try:
+        (
+            client.table("partages_visuels")
+            .update(champs)
+            .eq("id", identifiant)
+            .eq("user_id", user_id)
+            .is_("retire_a", "null")
+            .execute()
+        )
+    except Exception as e:
+        # L'index unique refuse deux liens actifs du même compte avec le même contenu.
+        autre = _partage_actif_existant(client, user_id, type_, champs["empreinte"])
+        if autre and autre["id"] != identifiant:
+            raise ErreurPartageVisuel("PARTAGE_VISUEL_DOUBLON")
+        logging.error("ERREUR SUPABASE (mise à jour partage visuel %s pour %s) : %s", identifiant, user_id, e)
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_INDISPONIBLE")
+    return {"id": identifiant, "type": type_}

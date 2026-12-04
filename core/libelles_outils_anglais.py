@@ -32,6 +32,8 @@ LIBELLES_OUTILS_EN: dict[str, str] = {
     "Recherche fichiers": "Find files",
     "Export de fichiers": "Export files",
     "Fin de l'espace": "End of workspace",
+    "Envoi vers GitHub": "Push to GitHub",
+    "Publication d'une page": "Publish a page",
     "Génération d'un site (zip)": "Generate a website archive",
     "Génération d'une archive": "Generate an archive",
     "Génération d'une image": "Generate an image",
