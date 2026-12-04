@@ -6,7 +6,7 @@ import logging
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from configuration import get_system_prompt
-from profils_agents import INSTRUCTIONS_FORMATS_AFFICHAGE, INSTRUCTIONS_ARBITRAGE_CALCUL, REGLE_CONTEXTE_INVISIBLE, REGLE_ETAT_APPLICATION_TAIRE, REGLE_VISION_ECRAN, REGLE_MEMOIRE_ELEVE, INSTRUCTIONS_LONGUEUR_REPONSE, MODES_PEDAGOGIQUES, REGLE_BASCULE_MODE_PEDAGOGIQUE, construire_instruction_guide, construire_instruction_guide_visuel, construire_instruction_demo, MODES_SOURCE
+from profils_agents import INSTRUCTIONS_FORMATS_AFFICHAGE, INSTRUCTIONS_ARBITRAGE_CALCUL, REGLE_CONTEXTE_INVISIBLE, REGLE_ETAT_APPLICATION_TAIRE, REGLE_VISION_ECRAN, REGLE_DROIT_AUTEUR, REGLE_MEMOIRE_ELEVE, INSTRUCTIONS_LONGUEUR_REPONSE, MODES_PEDAGOGIQUES, REGLE_BASCULE_MODE_PEDAGOGIQUE, construire_instruction_guide, construire_instruction_guide_visuel, construire_instruction_demo, MODES_SOURCE
 from registre_outils import OUTILS_TOUJOURS_PRESENTS
 from guide_conversation import obtenir_sections_guide
 from core.canal_agent_applicatif import obtenir_etat_editeur
@@ -278,6 +278,8 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
         system_final = prompt_thonny.blocs_plateforme(bool(user_id)) + prompt_thonny.consignes(libelles_client)
     else:
         system_final = INSTRUCTIONS_FORMATS_AFFICHAGE + INSTRUCTIONS_ARBITRAGE_CALCUL + REGLE_CONTEXTE_INVISIBLE + REGLE_ETAT_APPLICATION_TAIRE + REGLE_VISION_ECRAN + (REGLE_MEMOIRE_ELEVE if user_id else "")
+    # Droit d'auteur (04/12/2026, demande Bourama) : regle commune a tous les clients, y compris Thonny.
+    system_final += REGLE_DROIT_AUTEUR
     system_final += "\n\n" + (get_system_prompt(agent_id) or "")
 
     # Mécanisme "à la skill" (13/08/2026) : le texte long n'est plus
