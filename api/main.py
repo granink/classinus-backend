@@ -93,6 +93,7 @@ from api.minuteurs import router_minuteurs
 from api.liste_attente import router_liste_attente  # 16/11/2026, liste d'attente des modèles Bientôt
 from api.deblocage_paliers import router_deblocage_paliers  # 25/11/2026, déblocage de palier par personne
 from api.deblocage_modeles import router_deblocage_modeles  # 26/11/2026, déblocage d'un modèle (tous ou liste d'adresses)
+from api.articles_blog_admin import router_articles_blog_admin  # 03/12/2026, écriture des articles du blog par l'admin
 from api.exposition_externe import router_exposition_externe  # 02/12/2026, interrupteur d'exposition externe des outils
 from api.webhooks_github import router as webhooks_github_router
 from api.dossiers_designes import router as dossiers_designes_router
@@ -1062,6 +1063,7 @@ app.include_router(router_minuteurs)
 app.include_router(router_liste_attente)
 app.include_router(router_deblocage_paliers)
 app.include_router(router_deblocage_modeles)
+app.include_router(router_articles_blog_admin)
 app.include_router(router_exposition_externe)
 app.include_router(dossiers_designes_router, dependencies=_coupe("telephone"))
 app.include_router(webhooks_github_router)
