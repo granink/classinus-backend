@@ -1,0 +1,151 @@
+diff --git a/README.md b/README.md
+index d3c2896..b1e7834 100644
+--- a/README.md
++++ b/README.md
+@@ -278,7 +278,7 @@ Pour vérifier chaque fournisseur avec ses vraies clés (texte, appel d'outil al
+ | `CLASSINUS_PC_ACTIONS_CONTROLEES` / `CLASSINUS_PC_APPLICATIONS_SENSIBLES` / `CLASSINUS_PC_MOTS_TITRE_SENSIBLES` / `CLASSINUS_PC_MESSAGE_RISQUE` / `CLASSINUS_PC_MESSAGE_RISQUE_ACTION` | même fichier — conditions et textes du bloc d'autorisation (listes séparées par des virgules), lus seulement quand `CLASSINUS_PC_AUTORISATION_ACTIVE` vaut `true`. Facultatives : valeurs de départ dans le code (actions `lire,ecrire,ouvrir,cliquer`), textes absents = texte de secours de l'application PC |
+ | `CLASSINUS_PC_APPLICATIONS_PROTEGEES` / `CLASSINUS_PC_DELAI_AUTORISATION_MS` | même fichier — programmes Windows pour lesquels taper au clavier ou ouvrir demande l'accord de l'étudiant (liste de départ dans le code), et durée de l'attente de cet accord (60000 ms par défaut) |
+ | `CLASSINUS_PC_DELAI_APRES_CLIC_S` / `CLASSINUS_PC_DELAI_APRES_CLAVIER_S` / `CLASSINUS_PC_DELAI_APRES_OUVERTURE_S` | même fichier — secondes d'attente avant que le backend relise l'écran après un clic (0.8), une frappe (0.5) ou l'ouverture d'une application (2.0) |
+-| `CLASSINUS_CHAT_MAX_OUTILS_PAR_MESSAGE` / `CLASSINUS_CHAT_MAX_IMAGES_JOINTES` / `CLASSINUS_CHAT_MAX_ZIPS_JOINTS` | `core/plafonds_reglables.py`, lus par `api/chat.py` — nombre maximum d'outils par message de l'historique (50 par défaut), d'images jointes (30) et de fichiers ZIP joints (20) pour une requête du chat. Facultatives ; une valeur absente, non numérique ou ≤ 0 retombe sur la valeur par défaut |
++| `CLASSINUS_CHAT_MAX_OUTILS_PAR_MESSAGE` / `CLASSINUS_CHAT_MAX_IMAGES_JOINTES` / `CLASSINUS_CHAT_MAX_ZIPS_JOINTS` | `core/plafonds_reglables.py`, lus par `api/chat.py` — nombre maximum d'outils par message de l'historique (10000 par défaut, sans troncature), d'images jointes (30) et de fichiers ZIP joints (20) pour une requête du chat. Facultatives ; une valeur absente, non numérique ou ≤ 0 retombe sur la valeur par défaut |
+ | `CLASSINUS_CHAT_TAILLE_MAX_REQUETE_MO` | `core/plafond_taille_requete.py`, branché dans `api/main.py` — taille totale maximale d'une requête vers `/api/chat`, en Mo (100 par défaut). Au-delà : erreur 413 `REQUETE_TROP_VOLUMINEUSE`, sans lire la requête quand son `Content-Length` est déjà trop grand. Protège la mémoire du serveur, jamais le contenu |
+ | `CLASSINUS_TACHE_PERIMEE_HEURES` | `core/taches_file_attente.py` — au bout de combien d'heures une tâche d'arrière-plan restée « en cours » est considérée abandonnée et remise en attente (2 par défaut) |
+ 
+diff --git a/api/chat.py b/api/chat.py
+index a1ef355..d489915 100644
+--- a/api/chat.py
++++ b/api/chat.py
+@@ -55,28 +55,17 @@ class OutilHistorique(BaseModel):
+     (voir core/historique_outils.py) -- même forme que meta.outils déjà
+     sauvegardé pour l'affichage (nomOutil/nomLisible/resultat, sans
+     sources/images : inutiles pour le modèle, uniquement pour l'UI)."""
+-    nomOutil: str = Field(max_length=120)
+-    nomLisible: str = Field(max_length=160)
++    nomOutil: str
++    nomLisible: str
+     resultat: str
+ 
+     # Correctif 31/10/2026 (conversation bloquee apres la limite d'outils) :
+-    # un libelle trop long ou un resultat non textuel ne doit pas faire
+-    # refuser TOUT l'envoi en 422 -- l'historique est renvoye a chaque
+-    # message, la conversation restait donc bloquee pour toujours, avec
+-    # "modifie ton message" alors que le texte tape n'y etait pour rien.
+-    # On tronque/convertit au lieu de refuser, meme regle que le frontend
+-    # (ChatIA.tsx:outilsPourHistorique), mais cote serveur pour couvrir
+-    # aussi les clients qui ne tronquent pas.
+-    @field_validator("nomOutil", mode="before")
+-    @classmethod
+-    def _tronquer_nom_outil(cls, valeur):
+-        return valeur[:120] if isinstance(valeur, str) else valeur
+-
+-    @field_validator("nomLisible", mode="before")
+-    @classmethod
+-    def _tronquer_nom_lisible(cls, valeur):
+-        return valeur[:160] if isinstance(valeur, str) else valeur
+-
++    # un resultat non textuel ne doit pas faire refuser TOUT l'envoi en 422 --
++    # l'historique est renvoye a chaque message, la conversation restait donc
++    # bloquee pour toujours, avec "modifie ton message" alors que le texte
++    # tape n'y etait pour rien. On convertit au lieu de refuser. Aucune
++    # troncature : ni les libelles ni la liste d'outils ne sont coupes
++    # (demande Bourama 31/10/2026, plafond releve a 10000).
+     @field_validator("resultat", mode="before")
+     @classmethod
+     def _resultat_en_texte(cls, valeur):
+@@ -98,15 +87,6 @@ class MessageHistorique(BaseModel):
+     # message assistant sans outil, comportement inchangé dans ce cas.
+     outils: Optional[List[OutilHistorique]] = Field(default=None, max_length=PLAFOND_OUTILS_PAR_MESSAGE)
+ 
+-    # Meme correctif que OutilHistorique ci-dessus : au-dela du plafond, on
+-    # garde les outils les plus recents au lieu de refuser tout l'envoi.
+-    @field_validator("outils", mode="before")
+-    @classmethod
+-    def _tronquer_outils(cls, valeur):
+-        if isinstance(valeur, list) and len(valeur) > PLAFOND_OUTILS_PAR_MESSAGE:
+-            return valeur[-PLAFOND_OUTILS_PAR_MESSAGE:]
+-        return valeur
+-
+ 
+ class Localisation(BaseModel):
+     latitude: float
+diff --git a/core/plafonds_reglables.py b/core/plafonds_reglables.py
+index 6910f6e..a213a44 100644
+--- a/core/plafonds_reglables.py
++++ b/core/plafonds_reglables.py
+@@ -32,7 +32,7 @@ def _entier_positif_env(nom: str, defaut: int) -> int:
+ 
+ 
+ # Nombre de pieces par message du chat (api/chat.py).
+-PLAFOND_OUTILS_PAR_MESSAGE = _entier_positif_env("CLASSINUS_CHAT_MAX_OUTILS_PAR_MESSAGE", 50)
++PLAFOND_OUTILS_PAR_MESSAGE = _entier_positif_env("CLASSINUS_CHAT_MAX_OUTILS_PAR_MESSAGE", 10000)
+ PLAFOND_IMAGES_JOINTES = _entier_positif_env("CLASSINUS_CHAT_MAX_IMAGES_JOINTES", 30)
+ PLAFOND_ZIPS_JOINTS = _entier_positif_env("CLASSINUS_CHAT_MAX_ZIPS_JOINTS", 20)
+ 
+diff --git a/test_erreur_tour.py b/test_erreur_tour.py
+index cb1c7ac..7e594a8 100644
+--- a/test_erreur_tour.py
++++ b/test_erreur_tour.py
+@@ -227,22 +227,26 @@ class HistoriqueOutilsTropGros(unittest.TestCase):
+     """Bug 31/10/2026 : un historique avec plus d'outils que le plafond
+     refusait tout l'envoi en 422, conversation bloquee pour toujours."""
+ 
+-    def test_trop_d_outils_tronques_pas_refuses(self):
++    def test_beaucoup_d_outils_gardes_en_entier(self):
++        # Demande Bourama 31/10/2026 : plafond releve a 10000, aucune
++        # troncature -- les 500 outils sont gardes tels quels, dans l'ordre.
+         from api.chat import MessageHistorique
+ 
+-        outils = [{"nomOutil": "o", "nomLisible": "O", "resultat": "r"} for _ in range(60)]
++        outils = [{"nomOutil": f"o{i}", "nomLisible": "O", "resultat": "r"} for i in range(500)]
+         message = MessageHistorique(role="assistant", content="ok", outils=outils)
+-        self.assertEqual(len(message.outils), 50)
++        self.assertEqual(len(message.outils), 500)
++        self.assertEqual(message.outils[0].nomOutil, "o0")
++        self.assertEqual(message.outils[-1].nomOutil, "o499")
+ 
+-    def test_libelles_trop_longs_tronques(self):
++    def test_libelles_longs_gardes_en_entier(self):
+         from api.chat import MessageHistorique
+ 
+         message = MessageHistorique(
+             role="assistant", content="ok",
+             outils=[{"nomOutil": "n" * 200, "nomLisible": "l" * 200, "resultat": "r"}],
+         )
+-        self.assertEqual(len(message.outils[0].nomOutil), 120)
+-        self.assertEqual(len(message.outils[0].nomLisible), 160)
++        self.assertEqual(len(message.outils[0].nomOutil), 200)
++        self.assertEqual(len(message.outils[0].nomLisible), 200)
+ 
+ 
+ class ReprisePayload(unittest.TestCase):
+diff --git a/test_plafond_taille_requete.py b/test_plafond_taille_requete.py
+index 1b440d3..0d163ec 100644
+--- a/test_plafond_taille_requete.py
++++ b/test_plafond_taille_requete.py
+@@ -32,7 +32,7 @@ class ReglagesParVariable(unittest.TestCase):
+         r = self._recharger()
+         self.assertEqual(
+             (r.PLAFOND_OUTILS_PAR_MESSAGE, r.PLAFOND_IMAGES_JOINTES, r.PLAFOND_ZIPS_JOINTS, r.TAILLE_MAX_REQUETE_CHAT_MO),
+-            (50, 30, 20, 100),
++            (10000, 30, 20, 100),
+         )
+         self.assertEqual(r.AGE_TACHE_PERIMEE.total_seconds(), 2 * 3600)
+ 
+diff --git a/test_plafonds_chat.py b/test_plafonds_chat.py
+index 3cc688f..27afa48 100644
+--- a/test_plafonds_chat.py
++++ b/test_plafonds_chat.py
+@@ -65,9 +65,10 @@ class PlafondsDeNombre(unittest.TestCase):
+         with self.assertRaises(Exception):
+             self.P(message="a", **kw)
+ 
+-    def test_outils_par_message_50(self):
+-        self._accepte(historique=[{"role": "assistant", "content": "a", "outils": _outils(50)}])
+-        self._refuse(historique=[{"role": "assistant", "content": "a", "outils": _outils(51)}])
++    def test_outils_par_message_10000(self):
++        self._accepte(historique=[{"role": "assistant", "content": "a", "outils": _outils(500)}])
++        self._accepte(historique=[{"role": "assistant", "content": "a", "outils": _outils(10000)}])
++        self._refuse(historique=[{"role": "assistant", "content": "a", "outils": _outils(10001)}])
+ 
+     def test_images_jointes_30(self):
+         self._accepte(image_urls=["u"] * 30)
