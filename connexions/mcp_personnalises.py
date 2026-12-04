@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from mcp import ClientSession, types as types_mcp
 from mcp.client.streamable_http import streamable_http_client
+from mcp.shared.exceptions import MCPError
 from supabase import create_client, ClientOptions
 from client_http_supabase import nouveau_client_http_supabase
 
@@ -37,6 +38,12 @@ from connexions.mcp_reseau_securise import (
     verifier_ip_publique,
 )
 from connexions.mcp_site_officiel import adresse_du_site_officiel, hote_de
+from connexions.mcp_connexions_reutilisees import (
+    appeler_avec_connexion_reutilisee,
+    connexions_reutilisees_actives,
+    oublier_serveur as oublier_connexions_serveur,
+    session_terminee,
+)
 
 router = APIRouter(prefix="/api/mcp-personnalises", tags=["MCP personnalisés"])
 _SUPABASE = create_client(
@@ -281,8 +288,29 @@ def _lister_outils_reseau(url: str, headers: dict | None, delai: float = DELAI_D
         raise ValueError("Impossible de joindre ce serveur MCP. Vérifie son URL, son accessibilité et son authentification.")
 
 
-async def appeler_outil_personnalise_async(url: str, nom_outil: str, arguments: dict, headers: dict | None = None):
-    """Appelle un outil d'un serveur personnalisé, avec les mêmes protections réseau que la découverte."""
+async def appeler_outil_personnalise_async(
+    url: str, nom_outil: str, arguments: dict, headers: dict | None = None, proprietaire: tuple | None = None,
+):
+    """Appelle un outil d'un serveur personnalisé, avec les mêmes protections réseau que la découverte.
+
+    `proprietaire` est (id du compte, id du serveur). Donné, l'appel réutilise la connexion gardée ouverte
+    pour ce compte et ce serveur (voir connexions/mcp_connexions_reutilisees.py). Absent, ou réutilisation
+    coupée par MCP_PERSO_CONNEXIONS_REUTILISEES=0, une connexion neuve est ouverte puis fermée, comme avant.
+    """
+    if proprietaire and all(proprietaire) and connexions_reutilisees_actives():
+        async def _action(session):
+            if nom_outil in _OUTILS_INTERNES_PAR_MARQUEUR:
+                erreurs: list = []
+                texte = await _appeler_outil_interne(session, nom_outil, arguments, erreurs)
+                # Une panne de connexion ou une session perdue ne doit pas rester un simple texte :
+                # la réserve doit le savoir pour jeter la connexion (ou refaire l'appel).
+                if erreurs and (not isinstance(erreurs[0], MCPError) or session_terminee(erreurs[0])):
+                    raise erreurs[0]
+                return texte
+            resultat = await session.call_tool(nom_outil, arguments=arguments)
+            return texte_depuis_resultat_personnalise(resultat)
+
+        return await appeler_avec_connexion_reutilisee(proprietaire, url, headers, _action)
     async with creer_client_http_mcp(headers=headers) as client:
         async with streamable_http_client(url, http_client=client) as (read, write):
             async with ClientSession(read, write) as session:
@@ -392,8 +420,11 @@ async def _toutes_les_pages(appel, champ: str) -> tuple[list, bool]:
     return elements[:RESSOURCES_MAX_LISTEES], True
 
 
-async def _appeler_outil_interne(session, marqueur: str, arguments) -> str:
-    """Exécute un des outils ressources et prompts. Une erreur du serveur est rendue en texte."""
+async def _appeler_outil_interne(session, marqueur: str, arguments, erreurs: list | None = None) -> str:
+    """Exécute un des outils ressources et prompts. Une erreur du serveur est rendue en texte.
+
+    `erreurs`, si donnée, reçoit l'exception rendue en texte (l'appelant peut ainsi savoir que la connexion est en cause).
+    """
     arguments = arguments if isinstance(arguments, dict) else {}
     try:
         if marqueur == "__classinus_lister_ressources":
@@ -470,6 +501,8 @@ async def _appeler_outil_interne(session, marqueur: str, arguments) -> str:
             return texte if texte.startswith('{"images"') else _couper(texte or "Ce modèle de consigne est vide.", TAILLE_MAX_TEXTE_RESSOURCE)
     except Exception as exc:
         logging.info("Outil interne MCP %s en erreur (%s).", marqueur, type(exc).__name__)
+        if erreurs is not None:
+            erreurs.append(exc)
         return _message_erreur_serveur(exc)
     return ""
 
@@ -751,6 +784,8 @@ def _invalider_cache_serveur(serveur_id: str):
             for cle in list(table):
                 if cle and cle[0] == serveur_id:
                     table.pop(cle, None)
+    # Serveur modifié, désactivé, supprimé, déconnecté ou jeton renouvelé : la connexion gardée n'est plus la bonne.
+    oublier_connexions_serveur(serveur_id)
 
 
 def _cle_cache(serveur: dict, user_id: str) -> tuple:

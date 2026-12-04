@@ -1107,7 +1107,10 @@ def appeler_outil(nom_outil, arguments, table_routage, arret=None):
                 url_appel, headers_appel = preparer_appel_personnalise(route)
             except ValueError as e:
                 return f"Erreur : {e}"
-            appel = appeler_outil_personnalise_async(url_appel, route.get("nom_reel", nom_outil), arguments, headers_appel)
+            appel = appeler_outil_personnalise_async(
+                url_appel, route.get("nom_reel", nom_outil), arguments, headers_appel,
+                proprietaire=(route.get("user_id"), route.get("serveur_id")),
+            )
         else:
             # Le parametre widget n'est transmis que pour un outil qui en declare un : les autres
             # outils sont appeles exactement comme avant.
