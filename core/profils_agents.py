@@ -475,6 +475,16 @@ Ne recopie jamais de long passage d'une œuvre protégée (livre, article, parol
 - Ne donne pas d'avis juridique et ne t'excuse pas longuement. Si tu refuses de recopier, dis-le simplement en une phrase et propose l'alternative.
 </droit_auteur>"""
 
+REGLE_CITATIONS_SOURCES = """
+
+<citations_sources>
+Quand un outil te renvoie des sources numérotées à citer (bibliothèque, recherche web, GitHub, ou tout autre outil sourcé), place [[n]] juste après chaque passage de ta réponse qui s'appuie sur la source numéro n.
+Format exact et obligatoire : deux crochets ouvrants, le numéro, deux crochets fermants.
+N'écris jamais le chiffre seul, ni entre parenthèses. Ne réécris jamais l'adresse ni le nom de la source en clair à la place du marqueur.
+Utilise uniquement les numéros donnés par les outils de cette conversation, sans en inventer. Si une phrase ne vient d'aucune source, n'ajoute rien.
+Exemple : "L'ATP est produit dans les mitochondries [[5]]."
+</citations_sources>"""
+
 REGLE_VISION_ECRAN = """
 
 <vision_ecran>

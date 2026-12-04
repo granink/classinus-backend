@@ -17,9 +17,6 @@ from historique_outils import champs_historique_outil
 from core import captures_modele
 from core.ressources_ui import marquer_source, separer_ressources_ui, NOTE_POUR_LE_MODELE
 
-# Longueur maximale du texte de page gardé avec chaque source web (puces de sources du chat).
-LONGUEUR_MAX_EXTRAIT_SOURCE_WEB = 1500
-
 class _AttenteConfirmation(Exception):
     """
     Levee des qu'un outil sensible (ecriture) est rencontre, AVANT de
@@ -100,14 +97,7 @@ def _sources_depuis_json_generique(resultat_brut):
     sources = []
     for r in resultats:
         if isinstance(r, dict) and r.get("url"):
-            source = {"titre": r.get("title") or r["url"], "url": r["url"]}
-            # Texte de la page renvoyé par l'outil (Tavily : content ou raw_content).
-            # Sert à l'appli pour placer la puce de la source à côté de la phrase
-            # qui s'appuie dessus, et à montrer le passage au survol.
-            extrait = r.get("content") or r.get("raw_content")
-            if isinstance(extrait, str) and extrait.strip():
-                source["extrait"] = " ".join(extrait.split())[:LONGUEUR_MAX_EXTRAIT_SOURCE_WEB]
-            sources.append(source)
+            sources.append({"titre": r.get("title") or r["url"], "url": r["url"]})
     return sources
 
 
@@ -779,12 +769,21 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
                     for n, s in zip(range(debut_numero, compteur_sources[0] + 1), sources):
                         s["numero"] = n
                     yield {"type": "sources", "sources": sources}
-                    # 2026-09-02 (demande Bourama) : citation inline [[n]]
-                    # au fil du texte desactivee -- on ne dit plus au
-                    # modele d'inserer de marqueur. La liste de sources en
-                    # bas (evenement SSE "sources" ci-dessus, avec le
-                    # `numero` deja attache a chaque source) reste
-                    # inchangee et continue de s'afficher normalement.
+                    # Citations dans le texte (04/12/2026, demande Bourama :
+                    # c'est l'IA qui place les marqueurs, pas l'appli). Le
+                    # modele voit le RESULTAT BRUT, pas l'evenement SSE qui
+                    # va direct au frontend : on lui donne donc ici les
+                    # numeros a utiliser pour [[n]], voir <citations_sources>
+                    # (REGLE_CITATIONS_SOURCES dans profils_agents.py).
+                    lignes_sources = "\n".join(
+                        f"{n}: {s['titre']}" + (f", {s['reperage']}" if s.get("reperage") else "")
+                        for n, s in zip(range(debut_numero, compteur_sources[0] + 1), sources)
+                    )
+                    contenu_pour_modele = (
+                        f"{contenu_pour_modele}\n\n[Sources a citer. Apres chaque passage de ta "
+                        f"reponse qui s'appuie sur l'une d'elles, ecris son marqueur [[n]] :\n"
+                        f"{lignes_sources}\n]"
+                    )
                     # Vaut pour TOUT outil sourcé (bibliotheque,
                     # tavily_*/notion-search via _sources_depuis_json_generique,
                     # gerer_depot_github via _sources_github_depuis_arguments,
