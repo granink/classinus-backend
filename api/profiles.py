@@ -688,6 +688,7 @@ def exporter_mes_donnees(request: Request, utilisateur=Depends(utilisateur_coura
         ("bambara_profils", "bambara_profils", "user_id"),
         ("bambara_conversations", "bambara_conversations", "user_id"),
         ("bambara_gardes", "bambara_gardes", "user_id"),
+        ("partages_visuels", "partages_visuels", "user_id"),
     )
     for cle_export, table, colonne in tables_par_colonne_simple:
         try:

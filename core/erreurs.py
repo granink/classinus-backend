@@ -504,6 +504,13 @@ MESSAGES_FR: dict[str, str] = {
     "AVATAR_NAPSTER_NON_CONFIGURE": "L'avatar n'est pas branché pour le moment.",
     "AVATAR_NAPSTER_INDISPONIBLE": "L'avatar ne répond pas pour le moment, réessaie dans un instant.",
     "AVATAR_NAPSTER_TROP_RAPIDE": "Patiente quelques secondes avant de relancer l'avatar.",
+    # 22/11/2026, partage par lien d'un widget, d'une animation ou d'un dessin svg (core/partages_visuels.py). Codes à garder synchronisés avec lib/erreurs.ts
+    "PARTAGE_VISUEL_INTROUVABLE": "Ce visuel n'existe plus ou son partage a été arrêté.",
+    "PARTAGE_VISUEL_TYPE_INVALIDE": "Ce type de contenu ne peut pas être partagé par lien.",
+    "PARTAGE_VISUEL_VIDE": "Il n'y a rien à partager.",
+    "PARTAGE_VISUEL_TROP_GRAND": "Ce contenu est trop volumineux pour être partagé par lien.",
+    "PARTAGE_VISUEL_TROP_DE_PARTAGES": "Tu as atteint le nombre maximum de liens actifs. Arrête un partage pour en créer un nouveau.",
+    "PARTAGE_VISUEL_INDISPONIBLE": "Le partage par lien ne répond pas pour le moment, réessaie dans un instant.",
 }
 
 
@@ -1004,6 +1011,12 @@ MESSAGES_EN: dict[str, str] = {
     "AVATAR_NAPSTER_NON_CONFIGURE": "The avatar is not connected right now.",
     "AVATAR_NAPSTER_INDISPONIBLE": "The avatar is not responding right now, try again in a moment.",
     "AVATAR_NAPSTER_TROP_RAPIDE": "Wait a few seconds before starting the avatar again.",
+    "PARTAGE_VISUEL_INTROUVABLE": "This visual no longer exists or its sharing was stopped.",
+    "PARTAGE_VISUEL_TYPE_INVALIDE": "This type of content can't be shared by link.",
+    "PARTAGE_VISUEL_VIDE": "There is nothing to share.",
+    "PARTAGE_VISUEL_TROP_GRAND": "This content is too large to share by link.",
+    "PARTAGE_VISUEL_TROP_DE_PARTAGES": "You've reached the maximum number of active links. Stop sharing one to create a new one.",
+    "PARTAGE_VISUEL_INDISPONIBLE": "Sharing by link is not responding right now, try again in a moment.",
 }
 
 def erreur_api(status_code: int, code: str, message: str | None = None, **kwargs) -> HTTPException:

@@ -1,0 +1,78 @@
+"""Partage par lien d'un widget, d'une animation ou d'un dessin svg du chat (22/11/2026, demande de Bourama).
+
+La logique est dans core/partages_visuels.py. Créer et arrêter un partage sont réservés au compte connecté (et
+limités à ses propres partages). Ouvrir un lien est public : aucun compte n'est demandé, et la réponse ne contient
+que le type, le titre et le code du visuel.
+"""
+from fastapi import APIRouter, Depends, Request, Response
+from pydantic import BaseModel, Field
+
+from api.auth import utilisateur_courant
+from core.erreurs import erreur_api
+from core.limitation_debit import limiteur
+from core.outils_generation_commun import _supabase_memoire
+from core.partages_visuels import (
+    ErreurPartageVisuel,
+    creer_partage,
+    obtenir_partage_public,
+    retirer_partage,
+)
+
+router = APIRouter(prefix="/api/partages-visuels", tags=["partages_visuels"])
+
+_STATUT_HTTP = {
+    "PARTAGE_VISUEL_TYPE_INVALIDE": 400,
+    "PARTAGE_VISUEL_VIDE": 400,
+    "PARTAGE_VISUEL_TROP_GRAND": 413,
+    "PARTAGE_VISUEL_TROP_DE_PARTAGES": 400,
+    "PARTAGE_VISUEL_INTROUVABLE": 404,
+    "PARTAGE_VISUEL_INDISPONIBLE": 503,
+}
+
+# Garde-fou de lecture de la requête : la vraie limite, réglable, est dans core/partages_visuels.py
+# (PARTAGES_VISUELS_TAILLE_MAX) et renvoie une erreur traduite. Ceci évite seulement d'avaler un corps énorme.
+_PLAFOND_CORPS_CARACTERES = 1_000_000
+
+
+def _erreur(e: ErreurPartageVisuel):
+    return erreur_api(_STATUT_HTTP.get(e.code, 503), e.code)
+
+
+class DemandePartage(BaseModel):
+    type: str = Field(..., min_length=1, max_length=20)
+    code: str = Field(..., min_length=1, max_length=_PLAFOND_CORPS_CARACTERES)
+    titre: str | None = Field(default=None, max_length=500)
+
+
+@router.post("", status_code=201)
+@limiteur.limit("20/minute")
+def partager(request: Request, demande: DemandePartage, utilisateur=Depends(utilisateur_courant)):
+    try:
+        return creer_partage(_supabase_memoire, utilisateur.id, demande.type, demande.code, demande.titre)
+    except ErreurPartageVisuel as e:
+        raise _erreur(e)
+
+
+@router.get("/{partage_id}")
+@limiteur.limit("120/minute")
+def ouvrir(request: Request, response: Response, partage_id: str):
+    """Public : ouvre un lien partagé, sans compte."""
+    try:
+        resultat = obtenir_partage_public(_supabase_memoire, partage_id)
+    except ErreurPartageVisuel as e:
+        raise _erreur(e)
+    # Du contenu écrit par un utilisateur : jamais dans un moteur de recherche, jamais gardé en cache partagé,
+    # pour qu'un partage arrêté cesse de marcher tout de suite.
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    response.headers["Cache-Control"] = "no-store"
+    return resultat
+
+
+@router.delete("/{partage_id}", status_code=204)
+@limiteur.limit("30/minute")
+def arreter(request: Request, partage_id: str, utilisateur=Depends(utilisateur_courant)):
+    try:
+        retirer_partage(_supabase_memoire, utilisateur.id, partage_id)
+    except ErreurPartageVisuel as e:
+        raise _erreur(e)
+    return Response(status_code=204)

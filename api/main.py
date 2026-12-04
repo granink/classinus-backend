@@ -89,6 +89,7 @@ from api.gemini_live import router as gemini_live_router
 from api.voix_bambara import router as voix_bambara_router  # 13/11/2026, relais du mode vocal bambara
 from api.bambara_profils import router as bambara_profils_router  # 18/11/2026, profils, historique et gardés de la page bambara
 from api.bambara_audios import router as bambara_audios_router  # 22/11/2026, messages audio des conversations de la page bambara
+from api.partages_visuels import router as partages_visuels_router  # 22/11/2026, partage par lien d'un widget, d'une animation ou d'un dessin svg
 from api.avatar_napster import router as avatar_napster_router  # 16/11/2026, avatar Napster du mode vocal
 from api.minuteurs import router_minuteurs
 from api.liste_attente import router_liste_attente  # 16/11/2026, liste d'attente des modèles Bientôt
@@ -1030,6 +1031,7 @@ app.include_router(gemini_live_router)
 app.include_router(voix_bambara_router)  # 13/11/2026, relais du mode vocal bambara
 app.include_router(bambara_profils_router)  # 18/11/2026, profils, historique et gardés de la page bambara
 app.include_router(bambara_audios_router)  # 22/11/2026, messages audio des conversations de la page bambara
+app.include_router(partages_visuels_router)  # 22/11/2026, partage par lien d'un widget, d'une animation ou d'un dessin svg
 app.include_router(avatar_napster_router)  # 16/11/2026, avatar Napster du mode vocal
 app.include_router(router_minuteurs)
 app.include_router(router_liste_attente)
