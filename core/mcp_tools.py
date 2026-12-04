@@ -1039,6 +1039,11 @@ def _appeler_outil_telephone_via_app(nom_outil, arguments, route, delai, arret):
         return _message_erreur_technique_outil(nom_outil)
 
 
+# Délai de transport de l'appel MCP vers l'exécution de code et le navigateur (04/12/2026 : 180 -> 300 s,
+# la commande peut maintenant durer 180 s en plus du démarrage de la boîte).
+DELAI_APPEL_EXECUTION_CODE_SECONDES = 300
+
+
 def appeler_outil(nom_outil, arguments, table_routage, arret=None):
     """
     Execute un outil par son nom, quel que soit le serveur MCP qui
@@ -1054,9 +1059,10 @@ def appeler_outil(nom_outil, arguments, table_routage, arret=None):
     # Phrase de la timeline (23/10/2026) : réservée à l'affichage, jamais transmise à l'outil.
     arguments.pop(PARAMETRE_LIBELLE_OUTIL, None)
     if nom_outil in ("gerer_execution_code", "gerer_navigateur"):
-        # La création ou la reprise d'un sandbox (ou le démarrage du navigateur) peut dépasser 60 secondes.
-        # Ce délai transporte l'appel MCP, sans élargir la durée d'une commande.
-        delai = 180
+        # La création ou la reprise d'un sandbox (ou le démarrage du navigateur) peut dépasser 60 secondes,
+        # puis la commande peut durer jusqu'à 180 secondes (04/12/2026). Ce délai transporte l'appel MCP,
+        # sans élargir la durée d'une commande : démarrage 60 s + commande 180 s + marge.
+        delai = DELAI_APPEL_EXECUTION_CODE_SECONDES
     else:
         delai = _delai_demande(delai_demande)
     if nom_outil == "gerer_execution_code":
