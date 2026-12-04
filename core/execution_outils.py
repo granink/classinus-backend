@@ -17,6 +17,9 @@ from historique_outils import champs_historique_outil
 from core import captures_modele
 from core.ressources_ui import marquer_source, separer_ressources_ui, NOTE_POUR_LE_MODELE
 
+# Longueur maximale du texte de page gardé avec chaque source web (puces de sources du chat).
+LONGUEUR_MAX_EXTRAIT_SOURCE_WEB = 1500
+
 class _AttenteConfirmation(Exception):
     """
     Levee des qu'un outil sensible (ecriture) est rencontre, AVANT de
@@ -97,7 +100,14 @@ def _sources_depuis_json_generique(resultat_brut):
     sources = []
     for r in resultats:
         if isinstance(r, dict) and r.get("url"):
-            sources.append({"titre": r.get("title") or r["url"], "url": r["url"]})
+            source = {"titre": r.get("title") or r["url"], "url": r["url"]}
+            # Texte de la page renvoyé par l'outil (Tavily : content ou raw_content).
+            # Sert à l'appli pour placer la puce de la source à côté de la phrase
+            # qui s'appuie dessus, et à montrer le passage au survol.
+            extrait = r.get("content") or r.get("raw_content")
+            if isinstance(extrait, str) and extrait.strip():
+                source["extrait"] = " ".join(extrait.split())[:LONGUEUR_MAX_EXTRAIT_SOURCE_WEB]
+            sources.append(source)
     return sources
 
 
