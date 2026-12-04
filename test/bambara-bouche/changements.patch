@@ -1,0 +1,1277 @@
+diff --git a/bambara-bouche/Dockerfile b/bambara-bouche/Dockerfile
+new file mode 100644
+index 0000000..57039cd
+--- /dev/null
++++ b/bambara-bouche/Dockerfile
+@@ -0,0 +1,10 @@
++FROM python:3.12-slim-bookworm
++ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 HF_HOME=/data/hf
++WORKDIR /app
++RUN pip install torch --index-url https://download.pytorch.org/whl/cpu
++COPY requirements.txt .
++RUN pip install -r requirements.txt
++COPY app.py voix.py ./
++COPY static ./static
++EXPOSE 8000
++CMD ["sh", "-c", "uvicorn app:app --host 0.0.0.0 --port ${PORT:-8000}"]
+diff --git a/bambara-bouche/app.py b/bambara-bouche/app.py
+new file mode 100644
+index 0000000..bc2d365
+--- /dev/null
++++ b/bambara-bouche/app.py
+@@ -0,0 +1,77 @@
++"""Test des voix bambara : serveur et page dans un seul déploiement (dossier isolé).
++
++Même principe que bambara-ecoute : un dossier autonome, sans lien avec le reste du backend,
++sans base de données ni compte. Un déploiement Coolify unique sert la page et les voix,
++donc une seule origine : pas de CORS, pas de contenu mixte.
++
++Protection facultative : si TEST_ACCESS_TOKEN est défini, /voix et /synthese exigent le
++jeton, que la page lit dans l'adresse (?token=VALEUR) et envoie dans l'en-tête X-Test-Token.
++"""
++import os
++import secrets
++import threading
++from pathlib import Path
++
++from fastapi import FastAPI, Header
++from fastapi.responses import FileResponse, JSONResponse, Response
++from pydantic import BaseModel
++
++import voix
++
++DOSSIER = Path(__file__).parent
++app = FastAPI(title="Test des voix bambara")
++
++
++def _precharger() -> None:
++    for voix_id in voix.voix_actives():
++        voix.charger(voix_id)
++
++
++if os.environ.get("PRECHARGER", "1") != "0":
++    threading.Thread(target=_precharger, daemon=True).start()
++
++
++def _refus(x_test_token: str | None):
++    attendu = os.environ.get("TEST_ACCESS_TOKEN", "")
++    if attendu and not secrets.compare_digest(x_test_token or "", attendu):
++        return JSONResponse({"erreur": "Accès refusé : ajoute ?token=VALEUR à l'adresse."}, status_code=401)
++    return None
++
++
++class Demande(BaseModel):
++    voix: str
++    texte: str
++    locuteur: int = 0
++
++
++@app.get("/")
++def accueil():
++    return FileResponse(DOSSIER / "static" / "index.html")
++
++
++@app.get("/etat")
++def etat():
++    return {
++        "protege": bool(os.environ.get("TEST_ACCESS_TOKEN")),
++        "voix": voix.etat_voix(),
++    }
++
++
++@app.get("/voix")
++def lister(x_test_token: str | None = Header(default=None)):
++    refus = _refus(x_test_token)
++    if refus:
++        return refus
++    return {"voix": voix.lister_voix(), "texte_max": voix.texte_max()}
++
++
++@app.post("/synthese")
++def synthese(demande: Demande, x_test_token: str | None = Header(default=None)):
++    refus = _refus(x_test_token)
++    if refus:
++        return refus
++    try:
++        audio = voix.synthetiser(demande.voix, demande.texte, demande.locuteur)
++    except voix.ErreurVoix as e:
++        return JSONResponse({"erreur": e.message, "detail": e.detail}, status_code=e.statut)
++    return Response(content=audio, media_type="audio/wav")
+diff --git a/bambara-bouche/requirements.txt b/bambara-bouche/requirements.txt
+new file mode 100644
+index 0000000..b1fa691
+--- /dev/null
++++ b/bambara-bouche/requirements.txt
+@@ -0,0 +1,5 @@
++fastapi
++uvicorn
++numpy
++# Version avec laquelle la fiche du modèle a été testée (la dernière, 5.22, n'a pas été vérifiée).
++transformers==5.9.0
+diff --git a/bambara-bouche/static/index.html b/bambara-bouche/static/index.html
+new file mode 100644
+index 0000000..baa6207
+--- /dev/null
++++ b/bambara-bouche/static/index.html
+@@ -0,0 +1,287 @@
++<!doctype html>
++<html lang="fr">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
++<meta name="robots" content="noindex, nofollow">
++<title>Test bambara : les voix</title>
++<style>
++  :root { --fond: #fafafa; --carte: #ffffff; --texte: #222222; --muet: #666666; --bord: #dddddd; --accent: #222222; --sur-accent: #ffffff; --alerte: #c0392b; }
++  @media (prefers-color-scheme: dark) {
++    :root { --fond: #151515; --carte: #1f1f1f; --texte: #eeeeee; --muet: #a0a0a0; --bord: #343434; --accent: #eeeeee; --sur-accent: #151515; --alerte: #ff7b6b; }
++  }
++  * { box-sizing: border-box; }
++  body { margin: 0; font-family: system-ui, sans-serif; background: var(--fond); color: var(--texte);
++    padding: calc(env(safe-area-inset-top, 0px) + 24px) 16px calc(env(safe-area-inset-bottom, 0px) + 32px); }
++  main { max-width: 600px; margin: 0 auto; }
++  h1 { font-size: 1.3rem; margin: 0 0 4px; }
++  p { margin: 0; }
++  .muet { color: var(--muet); font-size: .9rem; }
++  label { display: block; margin: 20px 0 6px; font-size: .8rem; color: var(--muet); text-transform: uppercase; letter-spacing: .04em; }
++  textarea { width: 100%; min-height: 110px; resize: vertical; padding: 12px; font: inherit; font-size: 1rem;
++    color: var(--texte); background: var(--carte); border: 1px solid var(--bord); border-radius: 10px; }
++  textarea:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
++  .ligne-compteur { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; }
++  button { min-height: 44px; padding: 12px 18px; font: inherit; font-size: .95rem; border: 0; border-radius: 10px;
++    background: var(--accent); color: var(--sur-accent); cursor: pointer; transition: opacity .25s, transform .2s; }
++  button:active:not(:disabled) { transform: scale(.97); }
++  button:disabled { opacity: .4; cursor: not-allowed; }
++  button.sobre { background: transparent; color: var(--texte); border: 1px solid var(--bord); }
++  .carte { margin-top: 16px; padding: 16px; background: var(--carte); border: 1px solid var(--bord); border-radius: 12px;
++    animation: apparition .35s ease both; }
++  .carte h2 { font-size: 1rem; margin: 0; }
++  .depot { color: var(--muet); font-size: .8rem; word-break: break-all; }
++  .pastilles { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
++  .pastilles li { padding: 2px 10px; font-size: .75rem; border: 1px solid var(--bord); border-radius: 999px; color: var(--muet); }
++  .pastilles li.fort { color: var(--texte); border-color: var(--muet); }
++  .pastilles li.erreur { color: var(--alerte); border-color: var(--alerte); }
++  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 14px; }
++  .actions select { min-height: 44px; padding: 8px 10px; font: inherit; color: var(--texte); background: var(--carte); border: 1px solid var(--bord); border-radius: 10px; }
++  .actions button { margin-left: auto; }
++  audio { width: 100%; margin-top: 14px; animation: apparition .35s ease both; }
++  .message { margin-top: 12px; font-size: .9rem; color: var(--alerte); }
++  details { margin-top: 8px; font-size: .8rem; color: var(--muet); }
++  pre { white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto; margin: 6px 0 0; }
++  .squelette { margin-top: 16px; padding: 16px; background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; }
++  .squelette span { display: block; height: 14px; border-radius: 6px; margin-bottom: 12px; background: linear-gradient(90deg, var(--bord) 25%, transparent 50%, var(--bord) 75%); background-size: 250% 100%; animation: brille 1.4s linear infinite; }
++  .squelette span:first-child { width: 55%; height: 18px; }
++  .squelette span:last-child { width: 100%; height: 44px; margin: 0; }
++  .point { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; vertical-align: -1px; animation: tour .8s linear infinite; }
++  @keyframes apparition { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
++  @keyframes brille { from { background-position: 150% 0; } to { background-position: -100% 0; } }
++  @keyframes tour { to { transform: rotate(360deg); } }
++  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
++</style>
++</head>
++<body>
++<main>
++  <h1>Test bambara : les voix</h1>
++  <p class="muet">Écris une phrase en bambara, puis écoute chaque voix pour les comparer.</p>
++
++  <label for="texte">Texte en bambara</label>
++  <textarea id="texte" placeholder="Ex. : An ka taa sugu la."></textarea>
++  <div class="ligne-compteur muet">
++    <span>La première fois, une voix met plus longtemps à se charger.</span>
++    <span id="compteur"></span>
++  </div>
++
++  <div id="message-global" class="message" role="alert" hidden></div>
++  <div class="actions" style="margin-top: 16px"><button id="tout" class="sobre" disabled>Tout écouter</button></div>
++  <div id="liste" aria-live="polite">
++    <div class="squelette" aria-hidden="true"><span></span><span></span><span></span></div>
++    <div class="squelette" aria-hidden="true"><span></span><span></span><span></span></div>
++  </div>
++</main>
++
++<script>
++const jeton = new URLSearchParams(location.search).get('token') || '';
++const entetes = jeton ? { 'X-Test-Token': jeton } : {};
++
++const zoneTexte = document.getElementById('texte');
++const compteur = document.getElementById('compteur');
++const liste = document.getElementById('liste');
++const boutonTout = document.getElementById('tout');
++const messageGlobal = document.getElementById('message-global');
++
++let texteMax = 0;
++let voix = [];               // description des voix (venue du serveur)
++const cartes = {};           // id -> éléments de la carte
++const adresses = {};         // id -> adresse audio temporaire à libérer
++let occupe = false;
++let enSerie = false;         // « Tout écouter » en cours
++
++function el(nom, classe, texte) {
++  const e = document.createElement(nom);
++  if (classe) e.className = classe;
++  if (texte !== undefined) e.textContent = texte;
++  return e;
++}
++
++function afficherGlobal(texte) {
++  messageGlobal.textContent = texte || '';
++  messageGlobal.hidden = !texte;
++}
++
++function texteValide() {
++  const n = zoneTexte.value.trim().length;
++  return n > 0 && (!texteMax || zoneTexte.value.length <= texteMax);
++}
++
++function majCompteur() {
++  compteur.textContent = texteMax ? zoneTexte.value.length + ' / ' + texteMax : '';
++}
++
++function majBoutons() {
++  const ok = texteValide() && !occupe && !enSerie;
++  for (const id of Object.keys(cartes)) {
++    const c = cartes[id];
++    c.bouton.disabled = !ok || !c.pret;
++  }
++  boutonTout.disabled = !ok || !Object.values(cartes).some((c) => c.pret);
++}
++
++function construireCartes() {
++  liste.replaceChildren();
++  for (const v of voix) {
++    const carte = el('section', 'carte');
++    const titre = el('h2', '', v.nom);
++    const depot = el('p', 'depot', v.depot);
++    const pastilles = el('ul', 'pastilles');
++    const textesLicence = {
++      non_commercial: 'Licence non commerciale : pour tester seulement',
++      service_google: 'Service Google payant : utilise la clé Google du service',
++    };
++    pastilles.appendChild(el('li', v.licence === 'non_commercial' ? 'fort' : '',
++      textesLicence[v.licence] || 'Licence à vérifier avant toute mise en production'));
++    if (v.experimental) pastilles.appendChild(el('li', '', 'Modèle expérimental'));
++    const pastilleEtat = el('li', '', 'Chargement du modèle…');
++    pastilles.appendChild(pastilleEtat);
++
++    const actions = el('div', 'actions');
++    let choix = null;
++    if (v.locuteurs > 1) {
++      choix = el('select');
++      choix.setAttribute('aria-label', 'Locuteur pour ' + v.nom);
++      for (let i = 0; i < v.locuteurs; i++) {
++        const o = el('option', '', 'Locuteur ' + (i + 1));
++        o.value = String(i);
++        choix.appendChild(o);
++      }
++      actions.appendChild(choix);
++    }
++    const bouton = el('button', '', 'Écouter');
++    bouton.disabled = true;
++    actions.appendChild(bouton);
++
++    const zoneAudio = el('div');
++    const zoneErreur = el('div');
++
++    carte.append(titre, depot, pastilles, actions, zoneAudio, zoneErreur);
++    liste.appendChild(carte);
++    cartes[v.id] = { bouton, choix, pastilleEtat, zoneAudio, zoneErreur, pret: false };
++    bouton.addEventListener('click', () => ecouter(v.id));
++  }
++}
++
++function montrerErreur(id, message, detail) {
++  const zone = cartes[id].zoneErreur;
++  zone.replaceChildren();
++  if (!message) return;
++  zone.appendChild(el('p', 'message', message));
++  if (detail) {
++    const d = el('details');
++    d.appendChild(el('summary', '', 'Détail technique'));
++    d.appendChild(el('pre', '', detail));
++    zone.appendChild(d);
++  }
++}
++
++async function ecouter(id) {
++  const c = cartes[id];
++  const ancienTexte = c.bouton.textContent;
++  occupe = true;
++  majBoutons();
++  c.bouton.textContent = '';
++  c.bouton.append(el('span', 'point'), document.createTextNode('Préparation…'));
++  montrerErreur(id, '');
++  try {
++    const reponse = await fetch('synthese', {
++      method: 'POST',
++      headers: { 'Content-Type': 'application/json', ...entetes },
++      body: JSON.stringify({ voix: id, texte: zoneTexte.value, locuteur: c.choix ? Number(c.choix.value) : 0 }),
++    });
++    if (!reponse.ok) {
++      let corps = {};
++      try { corps = await reponse.json(); } catch (e) { /* corps non JSON */ }
++      montrerErreur(id, corps.erreur || 'Erreur ' + reponse.status, corps.detail);
++      return;
++    }
++    const audio = await reponse.blob();
++    const lecteur = el('audio');
++    lecteur.controls = true;
++    lecteur.setAttribute('aria-label', 'Écouter la voix ' + voix.find((v) => v.id === id).nom);
++    if (adresses[id]) URL.revokeObjectURL(adresses[id]);
++    adresses[id] = URL.createObjectURL(audio);
++    lecteur.src = adresses[id];
++    c.zoneAudio.replaceChildren(lecteur);
++    lecteur.play().catch(() => { /* lecture auto refusée : le lecteur reste utilisable */ });
++  } catch (e) {
++    montrerErreur(id, 'Le serveur ne répond pas. Réessaie dans un instant.', String(e));
++  } finally {
++    c.bouton.textContent = ancienTexte;
++    occupe = false;
++    majBoutons();
++  }
++}
++
++async function toutEcouter() {
++  enSerie = true;
++  majBoutons();
++  try {
++    for (const v of voix) {
++      if (!cartes[v.id].pret) continue;
++      await ecouter(v.id);
++    }
++  } finally {
++    enSerie = false;
++    majBoutons();
++  }
++}
++
++let minuteur = null;
++async function majEtat() {
++  try {
++    const reponse = await fetch('etat');
++    const etat = await reponse.json();
++    let attente = false;
++    for (const id of Object.keys(cartes)) {
++      const e = etat.voix[id];
++      const c = cartes[id];
++      if (!e) continue;
++      c.pret = !!e.pret;
++      c.pastilleEtat.className = e.erreur ? 'erreur' : (e.pret ? 'fort' : '');
++      c.pastilleEtat.textContent = e.erreur ? 'Échec du chargement : ' + e.erreur : (e.pret ? 'Prête' : 'Chargement du modèle…');
++      if (!e.pret && !e.erreur) attente = true;
++    }
++    majBoutons();
++    if (!attente) { clearInterval(minuteur); minuteur = null; }
++  } catch (e) {
++    /* le prochain passage réessaiera */
++  }
++}
++
++async function demarrer() {
++  try {
++    const reponse = await fetch('voix', { headers: entetes });
++    if (!reponse.ok) {
++      let corps = {};
++      try { corps = await reponse.json(); } catch (e) { /* corps non JSON */ }
++      liste.replaceChildren();
++      afficherGlobal(corps.erreur || 'Impossible de charger la liste des voix (erreur ' + reponse.status + ').');
++      return;
++    }
++    const donnees = await reponse.json();
++    voix = donnees.voix;
++    texteMax = donnees.texte_max;
++    majCompteur();
++    if (!voix.length) {
++      liste.replaceChildren();
++      afficherGlobal("Aucune voix n'est activée pour le moment.");
++      return;
++    }
++    construireCartes();
++    await majEtat();
++    minuteur = minuteur || setInterval(majEtat, 3000);
++    if (Object.values(cartes).every((c) => c.pret)) { clearInterval(minuteur); minuteur = null; }
++  } catch (e) {
++    liste.replaceChildren();
++    afficherGlobal('Le serveur ne répond pas. Réessaie dans un instant.');
++  }
++}
++
++zoneTexte.addEventListener('input', () => { majCompteur(); majBoutons(); });
++boutonTout.addEventListener('click', toutEcouter);
++demarrer();
++</script>
++</body>
++</html>
+diff --git a/bambara-bouche/test_app.py b/bambara-bouche/test_app.py
+new file mode 100644
+index 0000000..9657648
+--- /dev/null
++++ b/bambara-bouche/test_app.py
+@@ -0,0 +1,358 @@
++"""Tests hors ligne du dossier bambara-bouche : aucun modèle téléchargé, PyTorch inutile.
++
++Lancer depuis ce dossier : python3 -m unittest test_app
++"""
++import base64
++import io
++import json
++import os
++import sys
++import types
++import unittest
++import urllib.error
++import wave
++from contextlib import contextmanager
++from pathlib import Path
++from unittest import mock
++
++sys.path.insert(0, str(Path(__file__).resolve().parent))
++os.environ["PRECHARGER"] = "0"  # aucun téléchargement au démarrage pendant les tests
++
++import numpy as np  # noqa: E402
++
++import voix  # noqa: E402
++
++
++class _Sortie:
++    def __init__(self, signal):
++        self.waveform = _Tenseur(signal)
++
++
++class _Tenseur:
++    def __init__(self, signal):
++        self.signal = np.asarray(signal, dtype="float32")
++
++    def squeeze(self):
++        return self
++
++    def cpu(self):
++        return self
++
++    def numpy(self):
++        return self.signal
++
++
++class _FauxModele:
++    def __init__(self):
++        self.config = types.SimpleNamespace(sampling_rate=16000)
++        self.appels = []
++
++    def __call__(self, **kwargs):
++        self.appels.append(kwargs)
++        return _Sortie([0.0, 0.5, -0.5, 1.5, -1.5])
++
++
++def _faux_tokenizer(texte, return_tensors=None):
++    _faux_tokenizer.dernier_texte = texte
++    return {"input_ids": [1, 2, 3]}
++
++
++@contextmanager
++def _voix_pretes(modele=None):
++    modele = modele or _FauxModele()
++    modeles = {i: (_faux_tokenizer, modele) for i in voix.VOIX}
++    etats = {i: {"pret": True, "chargement": False, "erreur": None} for i in voix.VOIX}
++    faux_torch = types.ModuleType("torch")
++
++    @contextmanager
++    def inference_mode():
++        yield
++
++    faux_torch.inference_mode = inference_mode
++    with mock.patch.object(voix, "_modeles", modeles), mock.patch.object(voix, "_etat", etats), \
++            mock.patch.dict(sys.modules, {"torch": faux_torch}):
++        yield modele
++
++
++class CatalogueTests(unittest.TestCase):
++    def test_toutes_les_voix_par_defaut(self):
++        with mock.patch.dict(os.environ):
++            os.environ.pop("VOIX_ACTIVES", None)
++            self.assertEqual(voix.voix_actives(), list(voix.VOIX))
++
++    def test_voix_choisies_et_inconnues_ignorees(self):
++        with mock.patch.dict(os.environ, {"VOIX_ACTIVES": "bam_vits, nexiste_pas"}):
++            self.assertEqual([v["id"] for v in voix.lister_voix()], ["bam_vits"])
++
++    def test_description_sans_texte_a_traduire(self):
++        for v in voix.lister_voix():
++            self.assertEqual(set(v), {"id", "nom", "depot", "locuteurs", "licence", "experimental"})
++
++    def test_voix_non_commerciale_signalee(self):
++        statuts = {v["id"]: v["licence"] for v in voix.lister_voix()}
++        self.assertEqual(statuts["mms_sudoping01"], "non_commercial")
++        self.assertEqual(statuts["mms_meta"], "non_commercial")
++
++    def test_voix_a_un_seul_locuteur_sans_speaker_id(self):
++        for v in voix.lister_voix():
++            if v["id"] in ("ekodi_femme", "mms_meta", "bam_fintech"):
++                self.assertEqual(v["locuteurs"], 1)
++
++    def test_texte_max_variable_et_valeur_invalide(self):
++        with mock.patch.dict(os.environ, {"TEXTE_MAX": "42"}):
++            self.assertEqual(voix.texte_max(), 42)
++        with mock.patch.dict(os.environ, {"TEXTE_MAX": "abc"}):
++            self.assertEqual(voix.texte_max(), voix.TEXTE_MAX_DEFAUT)
++
++
++class ValidationTests(unittest.TestCase):
++    def _statut(self, *args):
++        with self.assertRaises(voix.ErreurVoix) as ctx:
++            voix.valider(*args)
++        return ctx.exception.statut
++
++    def test_bruit_variable_et_valeur_invalide(self):
++        with mock.patch.dict(os.environ, {"BRUIT_SCALE": "0.1", "BRUIT_DUREE": "abc"}):
++            self.assertEqual(voix.bruit_scale(), 0.1)
++            self.assertEqual(voix.bruit_duree(), voix.BRUIT_DUREE_DEFAUT)
++        with mock.patch.dict(os.environ, {"BRUIT_SCALE": "5"}):
++            self.assertEqual(voix.bruit_scale(), voix.BRUIT_DEFAUT)
++        with mock.patch.dict(os.environ, {"BRUIT_SCALE": "0"}):
++            self.assertEqual(voix.bruit_scale(), 0.0)
++
++    def test_cas_refuses(self):
++        self.assertEqual(self._statut("nexiste_pas", "An ka taa", 0), 404)
++        self.assertEqual(self._statut("bam_vits", "   ", 0), 400)
++        self.assertEqual(self._statut("bam_vits", "An ka taa", 20), 400)
++        self.assertEqual(self._statut("bam_vits", "An ka taa", -1), 400)
++        self.assertEqual(self._statut("mms_sudoping01", "An ka taa", 1), 400)
++        with mock.patch.dict(os.environ, {"TEXTE_MAX": "5"}):
++            self.assertEqual(self._statut("bam_vits", "123456", 0), 400)
++
++    def test_voix_non_activee(self):
++        with mock.patch.dict(os.environ, {"VOIX_ACTIVES": "mms_sudoping01"}):
++            self.assertEqual(self._statut("bam_vits", "An ka taa", 0), 404)
++
++    def test_demande_valide(self):
++        self.assertEqual(voix.valider("bam_vits", "  An ka taa.  ", 19), ("An ka taa.", 19))
++
++
++class SyntheseTests(unittest.TestCase):
++    def test_wav_valide_et_signal_borne(self):
++        audio = voix.encoder_wav([0.0, 0.5, -0.5, 1.5, -1.5], 16000)
++        with wave.open(io.BytesIO(audio)) as f:
++            self.assertEqual((f.getnchannels(), f.getsampwidth(), f.getframerate()), (1, 2, 16000))
++            valeurs = np.frombuffer(f.readframes(f.getnframes()), dtype="<i2")
++        self.assertEqual((valeurs.max(), valeurs.min()), (32767, -32767))
++
++    def test_multi_locuteurs_recoit_le_locuteur_et_des_minuscules(self):
++        with _voix_pretes() as modele:
++            audio = voix.synthetiser("bam_vits", "An Ka Taa", 7)
++        self.assertEqual(modele.appels[0]["speaker_id"], 7)
++        self.assertEqual(_faux_tokenizer.dernier_texte, "an ka taa")
++        self.assertTrue(audio.startswith(b"RIFF"))
++
++    def test_mono_locuteur_sans_speaker_id_et_casse_conservee(self):
++        with _voix_pretes() as modele:
++            voix.synthetiser("mms_sudoping01", "An Ka Taa", 0)
++        self.assertNotIn("speaker_id", modele.appels[0])
++        self.assertEqual(_faux_tokenizer.dernier_texte, "An Ka Taa")
++
++    def test_voix_en_chargement_donne_503(self):
++        etats = {i: {"pret": False, "chargement": True, "erreur": None} for i in voix.VOIX}
++        with mock.patch.object(voix, "_etat", etats):
++            with self.assertRaises(voix.ErreurVoix) as ctx:
++                voix.synthetiser("bam_vits", "An ka taa", 0)
++        self.assertEqual(ctx.exception.statut, 503)
++
++    def test_voix_en_echec_renvoie_le_detail(self):
++        etats = {i: {"pret": False, "chargement": False, "erreur": "OSError: hors ligne"} for i in voix.VOIX}
++        with mock.patch.object(voix, "_etat", etats):
++            with self.assertRaises(voix.ErreurVoix) as ctx:
++                voix.synthetiser("bam_vits", "An ka taa", 0)
++        self.assertEqual((ctx.exception.statut, ctx.exception.detail), (500, "OSError: hors ligne"))
++
++    def test_chargement_qui_echoue_garde_l_erreur(self):
++        faux = types.ModuleType("transformers")
++        faux.AutoTokenizer = types.SimpleNamespace(from_pretrained=mock.Mock(side_effect=OSError("hors ligne")))
++        faux.VitsModel = types.SimpleNamespace(from_pretrained=mock.Mock())
++        etats = {i: {"pret": False, "chargement": False, "erreur": None} for i in voix.VOIX}
++        with mock.patch.object(voix, "_etat", etats), mock.patch.dict(sys.modules, {"transformers": faux}):
++            voix.charger("bam_vits")
++        self.assertFalse(etats["bam_vits"]["pret"])
++        self.assertIn("hors ligne", etats["bam_vits"]["erreur"])
++
++    def test_chargement_signale_les_poids_manquants(self):
++        faux_modele = _FauxModele()
++        faux_modele.eval = lambda: None
++        faux = types.ModuleType("transformers")
++        faux.AutoTokenizer = types.SimpleNamespace(from_pretrained=mock.Mock(return_value=_faux_tokenizer))
++        faux.VitsModel = types.SimpleNamespace(
++            from_pretrained=mock.Mock(return_value=(faux_modele, {"missing_keys": ["decoder.b", "decoder.a"]}))
++        )
++        etats = {i: {"pret": False, "chargement": False, "erreur": None} for i in voix.VOIX}
++        with mock.patch.object(voix, "_etat", etats), mock.patch.object(voix, "_modeles", {}), \
++                mock.patch.dict(sys.modules, {"transformers": faux}):
++            voix.charger("bam_vits")
++        self.assertTrue(etats["bam_vits"]["pret"])
++        self.assertEqual((etats["bam_vits"]["nb_manquantes"], etats["bam_vits"]["manquantes"]), (2, ["decoder.a", "decoder.b"]))
++
++    def test_echec_du_modele_donne_un_detail(self):
++        class Casse(_FauxModele):
++            def __call__(self, **kwargs):
++                raise ZeroDivisionError("boom")
++
++        with _voix_pretes(Casse()):
++            with self.assertRaises(voix.ErreurVoix) as ctx:
++                voix.synthetiser("bam_vits", "An ka taa", 0)
++        self.assertEqual(ctx.exception.statut, 500)
++        self.assertIn("ZeroDivisionError", ctx.exception.detail)
++
++
++class _FausseReponse:
++    def __init__(self, contenu: dict):
++        self._octets = json.dumps(contenu).encode("utf-8")
++
++    def read(self):
++        return self._octets
++
++    def __enter__(self):
++        return self
++
++    def __exit__(self, *args):
++        return False
++
++
++def _reponse_audio(octets: bytes, mime: str = "audio/wav"):
++    donnees = base64.b64encode(octets).decode("ascii")
++    return _FausseReponse({"candidates": [{"content": {"parts": [{"inlineData": {"mimeType": mime, "data": donnees}}]}}]})
++
++
++def _erreur_http(code: int):
++    return urllib.error.HTTPError("https://exemple", code, "erreur", {}, io.BytesIO(b'{"error": "detail de test"}'))
++
++
++class GeminiTests(unittest.TestCase):
++    def test_voix_au_catalogue_avec_modele_de_la_variable(self):
++        statuts = {v["id"]: v for v in voix.lister_voix()}
++        self.assertEqual(statuts["gemini_tts"]["licence"], "service_google")
++        self.assertEqual(statuts["gemini_tts"]["locuteurs"], 1)
++        self.assertEqual(statuts["gemini_tts"]["depot"], "gemini-3.8-flash-tts")
++        with mock.patch.dict(os.environ, {"GEMINI_TTS_MODELE": "gemini-3.8-flash-lite-tts"}):
++            self.assertEqual({v["id"]: v for v in voix.lister_voix()}["gemini_tts"]["depot"], "gemini-3.8-flash-lite-tts")
++
++    def test_charger_sans_cle_garde_l_erreur(self):
++        etats = {i: {"pret": False, "chargement": False, "erreur": None} for i in voix.VOIX}
++        with mock.patch.object(voix, "_etat", etats), mock.patch.dict(os.environ, {"GOOGLE_API_KEY": ""}):
++            voix.charger("gemini_tts")
++        self.assertFalse(etats["gemini_tts"]["pret"])
++        self.assertIn("GOOGLE_API_KEY", etats["gemini_tts"]["erreur"])
++
++    def test_charger_avec_cle_est_pret_sans_telechargement(self):
++        etats = {i: {"pret": False, "chargement": False, "erreur": None} for i in voix.VOIX}
++        with mock.patch.object(voix, "_etat", etats), mock.patch.dict(os.environ, {"GOOGLE_API_KEY": "cle-de-test"}):
++            voix.charger("gemini_tts")
++        self.assertTrue(etats["gemini_tts"]["pret"])
++
++    def test_synthese_envoie_texte_voix_modele_et_cle(self):
++        wav = voix.encoder_wav([0.0, 0.5], 24000)
++        with _voix_pretes(), mock.patch.dict(os.environ, {"GOOGLE_API_KEY": "cle-de-test", "GEMINI_TTS_VOIX": "Puck"}), \
++                mock.patch.object(voix.urllib.request, "urlopen", return_value=_reponse_audio(wav)) as appel:
++            audio = voix.synthetiser("gemini_tts", "  An ka taa  ", 0)
++        requete = appel.call_args.args[0]
++        self.assertIn("gemini-3.8-flash-tts:generateContent", requete.full_url)
++        self.assertEqual(requete.get_header("X-goog-api-key"), "cle-de-test")
++        corps = json.loads(requete.data.decode("utf-8"))
++        self.assertEqual(corps["contents"][0]["parts"][0]["text"], "An ka taa")
++        self.assertEqual(corps["generationConfig"]["speechConfig"]["voiceConfig"]["voice"], "Puck")
++        self.assertEqual(corps["generationConfig"]["responseModalities"], ["AUDIO"])
++        self.assertEqual(audio, wav)
++
++    def test_pcm_brut_enveloppe_dans_un_wav_a_la_frequence_annoncee(self):
++        pcm = np.array([0, 1000, -1000], dtype="<i2").tobytes()
++        with _voix_pretes(), mock.patch.dict(os.environ, {"GOOGLE_API_KEY": "cle-de-test"}), \
++                mock.patch.object(voix.urllib.request, "urlopen", return_value=_reponse_audio(pcm, "audio/L16;codec=pcm;rate=16000")):
++            audio = voix.synthetiser("gemini_tts", "An ka taa", 0)
++        with wave.open(io.BytesIO(audio)) as f:
++            self.assertEqual((f.getnchannels(), f.getsampwidth(), f.getframerate(), f.getnframes()), (1, 2, 16000, 3))
++
++    def test_cle_absente_donne_500(self):
++        with _voix_pretes(), mock.patch.dict(os.environ, {"GOOGLE_API_KEY": ""}):
++            with self.assertRaises(voix.ErreurVoix) as ctx:
++                voix.synthetiser("gemini_tts", "An ka taa", 0)
++        self.assertEqual(ctx.exception.statut, 500)
++        self.assertIn("GOOGLE_API_KEY", ctx.exception.message)
++
++    def test_erreurs_google_en_messages_lisibles(self):
++        attendus = {429: "quota", 403: "refusé la clé", 404: "ne connaît pas ce modèle", 500: "erreur (500)"}
++        for code, extrait in attendus.items():
++            with self.subTest(code=code), _voix_pretes(), mock.patch.dict(os.environ, {"GOOGLE_API_KEY": "cle-de-test"}), \
++                    mock.patch.object(voix.urllib.request, "urlopen", side_effect=_erreur_http(code)):
++                with self.assertRaises(voix.ErreurVoix) as ctx:
++                    voix.synthetiser("gemini_tts", "An ka taa", 0)
++            self.assertEqual(ctx.exception.statut, 502)
++            self.assertIn(extrait, ctx.exception.message)
++            self.assertIn("detail de test", ctx.exception.detail)
++            self.assertNotIn("cle-de-test", ctx.exception.message + ctx.exception.detail)
++
++    def test_reponse_sans_son_donne_502_avec_detail(self):
++        vide = _FausseReponse({"candidates": [{"finishReason": "OTHER"}], "promptFeedback": {"blockReason": "SAFETY"}})
++        with _voix_pretes(), mock.patch.dict(os.environ, {"GOOGLE_API_KEY": "cle-de-test"}), \
++                mock.patch.object(voix.urllib.request, "urlopen", return_value=vide):
++            with self.assertRaises(voix.ErreurVoix) as ctx:
++                voix.synthetiser("gemini_tts", "An ka taa", 0)
++        self.assertEqual(ctx.exception.statut, 502)
++        self.assertIn("aucun son", ctx.exception.message)
++        self.assertIn("SAFETY", ctx.exception.detail)
++
++    def test_reseau_coupe_donne_502(self):
++        with _voix_pretes(), mock.patch.dict(os.environ, {"GOOGLE_API_KEY": "cle-de-test"}), \
++                mock.patch.object(voix.urllib.request, "urlopen", side_effect=OSError("hors ligne")):
++            with self.assertRaises(voix.ErreurVoix) as ctx:
++                voix.synthetiser("gemini_tts", "An ka taa", 0)
++        self.assertEqual(ctx.exception.statut, 502)
++        self.assertIn("hors ligne", ctx.exception.message)
++
++
++class ServeurTests(unittest.TestCase):
++    def setUp(self):
++        from fastapi.testclient import TestClient
++
++        import app as application
++
++        self.client = TestClient(application.app)
++
++    def test_la_page_est_servie(self):
++        r = self.client.get("/")
++        self.assertEqual(r.status_code, 200)
++        self.assertIn("Test bambara", r.text)
++
++    def test_etat_liste_les_voix(self):
++        donnees = self.client.get("/etat").json()
++        self.assertEqual(set(donnees["voix"]), set(voix.VOIX))
++        self.assertFalse(donnees["protege"])
++
++    def test_liste_et_synthese(self):
++        self.assertEqual({v["id"] for v in self.client.get("/voix").json()["voix"]}, set(voix.VOIX))
++        with _voix_pretes():
++            r = self.client.post("/synthese", json={"voix": "bam_vits", "texte": "An ka taa", "locuteur": 3})
++        self.assertEqual((r.status_code, r.headers["content-type"]), (200, "audio/wav"))
++        self.assertTrue(r.content.startswith(b"RIFF"))
++
++    def test_erreur_de_validation_en_json_lisible(self):
++        r = self.client.post("/synthese", json={"voix": "nexiste_pas", "texte": "An ka taa"})
++        self.assertEqual(r.status_code, 404)
++        self.assertIn("n'existe pas", r.json()["erreur"])
++
++    def test_jeton_exige_quand_defini(self):
++        with mock.patch.dict(os.environ, {"TEST_ACCESS_TOKEN": "secret"}):
++            self.assertTrue(self.client.get("/etat").json()["protege"])
++            self.assertEqual(self.client.get("/voix").status_code, 401)
++            self.assertEqual(self.client.get("/voix", headers={"X-Test-Token": "faux"}).status_code, 401)
++            self.assertEqual(self.client.get("/voix", headers={"X-Test-Token": "secret"}).status_code, 200)
++            corps = {"voix": "bam_vits", "texte": "An ka taa"}
++            self.assertEqual(self.client.post("/synthese", json=corps).status_code, 401)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/bambara-bouche/voix.py b/bambara-bouche/voix.py
+new file mode 100644
+index 0000000..eff4e7a
+--- /dev/null
++++ b/bambara-bouche/voix.py
+@@ -0,0 +1,360 @@
++"""Catalogue et synthèse des voix bambara de test (dossier isolé bambara-bouche).
++
++Aucune dépendance au reste du backend. PyTorch et Transformers ne sont importés qu'au
++chargement d'une voix, jamais à l'import du module (les tests tournent sans eux).
++
++Ajouter une voix : ajouter une entrée dans VOIX. Les voix actives viennent de la variable
++VOIX_ACTIVES (identifiants séparés par des virgules), toutes si elle est absente.
++"""
++from __future__ import annotations
++
++import base64
++import io
++import json
++import logging
++import os
++import re
++import threading
++import traceback
++import urllib.error
++import urllib.request
++import wave
++
++logger = logging.getLogger(__name__)
++
++# Statut de licence tel que lu sur la fiche du modèle (pas un avis juridique) :
++#   "non_commercial" : la fiche interdit l'usage commercial, test seulement.
++#   "a_verifier"     : la fiche ne dit rien de clair, à confirmer avant toute production.
++#   "service_google" : service payant de Google (pas un modèle téléchargé), utilise la clé GOOGLE_API_KEY.
++VOIX: dict[str, dict] = {
++    "ekodi_femme": {
++        "nom": "ekodi, voix de femme (ynnov)",
++        "depot": "ynnov/ekodi-bambara-tts-female",
++        "locuteurs": 1,
++        "minuscules": False,
++        # Fiche du modèle : vitesse conseillée 0.82.
++        "vitesse": 0.82,
++        # Fiche du modèle : Apache 2.0, mais même architecture et même taille que MMS (non
++        # commercial) : à confirmer avant toute production.
++        "licence": "a_verifier",
++        "experimental": False,
++    },
++    "mms_meta": {
++        "nom": "MMS Bambara (Meta)",
++        "depot": "facebook/mms-tts-bam",
++        "locuteurs": 1,
++        "minuscules": False,
++        # Fiche du modèle : CC BY-NC 4.0, usage non commercial seulement (référence de comparaison).
++        "licence": "non_commercial",
++        "experimental": False,
++    },
++    "bam_fintech": {
++        "nom": "Bam VITS fintech (RobotsMali)",
++        "depot": "RobotsMali/bam-vits-fintech",
++        # Fiche du modèle : un seul locuteur; la config garde 20 lignes mais l'entraînement
++        # n'utilisait pas de locuteur, donc on n'envoie aucun speaker_id.
++        "locuteurs": 1,
++        "minuscules": True,
++        "licence": "a_verifier",
++        # Fiche du modèle : point de contrôle de recherche, très peu entraîné.
++        "experimental": True,
++    },
++    "bam_vits": {
++        "nom": "Bam VITS (RobotsMali)",
++        "depot": "RobotsMali/bam-vits",
++        "locuteurs": 20,
++        # Fiche du modèle : les textes d'entraînement étaient en minuscules.
++        "minuscules": True,
++        "licence": "a_verifier",
++        # Fiche du modèle : point de contrôle de recherche, très peu entraîné.
++        "experimental": True,
++    },
++    "mms_sudoping01": {
++        "nom": "MMS Bambara (sudoping01)",
++        "depot": "sudoping01/bambara-tts",
++        "locuteurs": 1,
++        "minuscules": False,
++        # Fiche du modèle : CC BY-NC 4.0, usage non commercial seulement.
++        "licence": "non_commercial",
++        "experimental": False,
++    },
++    "gemini_tts": {
++        "nom": "Gemini TTS (Google)",
++        # Nom du modèle affiché sur la page : il vient de GEMINI_TTS_MODELE (voir modele_gemini).
++        "depot": "gemini-3.8-flash-tts",
++        "fournisseur": "gemini",
++        "locuteurs": 1,
++        "minuscules": False,
++        # Pas de modèle à télécharger : appel au service Google avec la clé GOOGLE_API_KEY.
++        "licence": "service_google",
++        "experimental": False,
++    },
++}
++
++TEXTE_MAX_DEFAUT = 600
++# Hasard ajouté à chaque synthèse par VITS : valeurs par défaut du modèle (0.667 et 0.8),
++# réglables par variable d'environnement sans toucher au code.
++BRUIT_DEFAUT = 0.667
++BRUIT_DUREE_DEFAUT = 0.8
++# Voix Gemini : valeurs par défaut, réglables par variable d'environnement sans toucher au code.
++GEMINI_MODELE_DEFAUT = "gemini-3.8-flash-tts"
++GEMINI_VOIX_DEFAUT = "Kore"
++GEMINI_DELAI_DEFAUT = 60
++GEMINI_ADRESSE = "https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent"
++
++
++class ErreurVoix(Exception):
++    """Erreur prévue, avec un statut HTTP et un message lisible en français."""
++
++    def __init__(self, statut: int, message: str, detail: str | None = None):
++        super().__init__(message)
++        self.statut = statut
++        self.message = message
++        self.detail = detail
++
++
++def _entier_env(nom: str, defaut: int) -> int:
++    try:
++        valeur = int((os.environ.get(nom) or "").strip())
++    except ValueError:
++        return defaut
++    return valeur if valeur > 0 else defaut
++
++
++def _flottant_env(nom: str, defaut: float) -> float:
++    """Lit un nombre entre 0 et 1 dans l'environnement; valeur absente ou invalide : défaut."""
++    try:
++        valeur = float((os.environ.get(nom) or "").strip())
++    except ValueError:
++        return defaut
++    return valeur if 0.0 <= valeur <= 1.0 else defaut
++
++
++def bruit_scale() -> float:
++    return _flottant_env("BRUIT_SCALE", BRUIT_DEFAUT)
++
++
++def bruit_duree() -> float:
++    return _flottant_env("BRUIT_DUREE", BRUIT_DUREE_DEFAUT)
++
++
++def cle_google() -> str:
++    return (os.environ.get("GOOGLE_API_KEY") or "").strip()
++
++
++def modele_gemini() -> str:
++    return (os.environ.get("GEMINI_TTS_MODELE") or "").strip() or GEMINI_MODELE_DEFAUT
++
++
++def voix_gemini() -> str:
++    return (os.environ.get("GEMINI_TTS_VOIX") or "").strip() or GEMINI_VOIX_DEFAUT
++
++
++def _est_gemini(voix_id: str) -> bool:
++    return VOIX[voix_id].get("fournisseur") == "gemini"
++
++
++def texte_max() -> int:
++    return _entier_env("TEXTE_MAX", TEXTE_MAX_DEFAUT)
++
++
++def voix_actives() -> list[str]:
++    brut = (os.environ.get("VOIX_ACTIVES") or "").strip()
++    if not brut:
++        return list(VOIX)
++    return [v for v in (s.strip() for s in brut.split(",")) if v in VOIX]
++
++
++def lister_voix() -> list[dict]:
++    voix_listees = [{"id": i, **{k: VOIX[i][k] for k in ("nom", "depot", "locuteurs", "licence", "experimental")}} for i in voix_actives()]
++    for v in voix_listees:
++        if _est_gemini(v["id"]):
++            v["depot"] = modele_gemini()
++    return voix_listees
++
++
++# Chargement des modèles : un état par voix, lisible par la page pendant le téléchargement.
++_etat: dict[str, dict] = {i: {"pret": False, "chargement": False, "erreur": None} for i in VOIX}
++_modeles: dict[str, tuple] = {}
++_verrou = threading.Lock()
++_places = threading.BoundedSemaphore(_entier_env("SYNTHESES_MAX", 1))
++
++
++def etat_voix() -> dict:
++    return {i: dict(_etat[i]) for i in voix_actives()}
++
++
++def charger(voix_id: str) -> None:
++    """Charge une voix (une seule fois). Ne lève jamais : l'échec est gardé dans l'état."""
++    with _verrou:
++        etat = _etat[voix_id]
++        if etat["pret"] or etat["chargement"]:
++            return
++        etat.update(chargement=True, erreur=None)
++    try:
++        if _est_gemini(voix_id):
++            if not cle_google():
++                raise RuntimeError("GOOGLE_API_KEY absente : ajoute la clé Google dans les variables du service.")
++            _etat[voix_id].update(pret=True, chargement=False)
++            return
++        from transformers import AutoTokenizer, VitsModel
++
++        depot = VOIX[voix_id]["depot"]
++        tokenizer = AutoTokenizer.from_pretrained(depot)
++        modele, infos = VitsModel.from_pretrained(depot, output_loading_info=True)
++        # Poids absents du fichier de voix : ils restent au hasard et donnent un bourdonnement.
++        manquantes = sorted(infos.get("missing_keys", []))
++        if manquantes:
++            logger.warning("Voix %s : %d poids non chargés : %s", voix_id, len(manquantes), manquantes[:20])
++        _etat[voix_id]["manquantes"] = manquantes[:20]
++        _etat[voix_id]["nb_manquantes"] = len(manquantes)
++        modele.eval()
++        if "vitesse" in VOIX[voix_id]:
++            modele.speaking_rate = VOIX[voix_id]["vitesse"]
++        modele.noise_scale = bruit_scale()
++        modele.noise_scale_duration = bruit_duree()
++        _modeles[voix_id] = (tokenizer, modele)
++        _etat[voix_id].update(pret=True, chargement=False)
++    except Exception as e:
++        logger.exception("Chargement de la voix %s impossible", voix_id)
++        _etat[voix_id].update(pret=False, chargement=False, erreur=f"{type(e).__name__}: {e}")
++
++
++def valider(voix_id: str, texte: str, locuteur: int) -> tuple[str, int]:
++    if voix_id not in VOIX or voix_id not in voix_actives():
++        raise ErreurVoix(404, "Cette voix n'existe pas ou n'est pas activée.")
++    propre = (texte or "").strip()
++    if not propre:
++        raise ErreurVoix(400, "Écris un texte à faire lire.")
++    if len(propre) > texte_max():
++        raise ErreurVoix(400, f"Texte trop long : {texte_max()} caractères au maximum.")
++    if not 0 <= locuteur < VOIX[voix_id]["locuteurs"]:
++        raise ErreurVoix(400, "Ce locuteur n'existe pas pour cette voix.")
++    return propre, locuteur
++
++
++def encoder_wav(echantillons, frequence: int) -> bytes:
++    """Signal flottant (entre -1 et 1) vers un fichier WAV 16 bits mono."""
++    import numpy as np
++
++    signal = np.clip(np.asarray(echantillons, dtype="float32").reshape(-1), -1.0, 1.0)
++    entiers = (signal * 32767.0).astype("<i2")
++    tampon = io.BytesIO()
++    with wave.open(tampon, "wb") as fichier:
++        fichier.setnchannels(1)
++        fichier.setsampwidth(2)
++        fichier.setframerate(int(frequence))
++        fichier.writeframes(entiers.tobytes())
++    return tampon.getvalue()
++
++
++def synthetiser(voix_id: str, texte: str, locuteur: int = 0) -> bytes:
++    propre, locuteur = valider(voix_id, texte, locuteur)
++    etat = _etat[voix_id]
++    if not etat["pret"]:
++        if etat["erreur"]:
++            raise ErreurVoix(500, "Cette voix n'a pas pu se charger.", etat["erreur"])
++        if not etat["chargement"]:
++            charger(voix_id)  # préchargement désactivé : chargement au premier usage
++            if not etat["pret"]:
++                raise ErreurVoix(500, "Cette voix n'a pas pu se charger.", etat["erreur"])
++        else:
++            raise ErreurVoix(503, "La voix charge encore, réessaie dans une minute.")
++    if _est_gemini(voix_id):
++        with _places:
++            return _synthetiser_gemini(propre)
++    if VOIX[voix_id]["minuscules"]:
++        propre = propre.lower()
++    tokenizer, modele = _modeles[voix_id]
++    with _places:
++        try:
++            import torch
++
++            entrees = tokenizer(propre, return_tensors="pt")
++            arguments = {"speaker_id": locuteur} if VOIX[voix_id]["locuteurs"] > 1 else {}
++            with torch.inference_mode():
++                sortie = modele(**entrees, **arguments).waveform
++            return encoder_wav(sortie.squeeze().cpu().numpy(), modele.config.sampling_rate)
++        except Exception as e:
++            trace = traceback.format_exc()
++            logger.error("Synthèse échouée avec la voix %s\n%s", voix_id, trace)
++            raise ErreurVoix(500, "La voix n'a pas réussi à lire ce texte : " + str(e), trace)
++
++
++def _wav_depuis_pcm(brut: bytes, frequence: int) -> bytes:
++    tampon = io.BytesIO()
++    with wave.open(tampon, "wb") as fichier:
++        fichier.setnchannels(1)
++        fichier.setsampwidth(2)
++        fichier.setframerate(int(frequence))
++        fichier.writeframes(brut)
++    return tampon.getvalue()
++
++
++def _synthetiser_gemini(texte: str) -> bytes:
++    """Lecture de texte par Gemini TTS (appel direct à l'API Google, sans bibliothèque en plus).
++
++    La langue est détectée par Gemini. Le bambara n'est pas dans sa liste de langues : le but
++    de cette voix est de vérifier à l'oreille ce qu'il en fait. La réponse est un WAV complet
++    (24 kHz, mono) pour une requête simple; du PCM brut est aussi accepté par prudence.
++    """
++    cle = cle_google()
++    if not cle:
++        raise ErreurVoix(500, "La clé Google n'est pas configurée dans ce service (variable GOOGLE_API_KEY).")
++    corps = {
++        "contents": [{"role": "user", "parts": [{"text": texte}]}],
++        "generationConfig": {
++            "responseModalities": ["AUDIO"],
++            "speechConfig": {"voiceConfig": {"voice": voix_gemini()}},
++        },
++    }
++    requete = urllib.request.Request(
++        GEMINI_ADRESSE.format(modele=modele_gemini()),
++        data=json.dumps(corps).encode("utf-8"),
++        headers={"Content-Type": "application/json", "x-goog-api-key": cle},
++        method="POST",
++    )
++    try:
++        with urllib.request.urlopen(requete, timeout=_entier_env("GEMINI_DELAI_S", GEMINI_DELAI_DEFAUT)) as reponse:
++            donnees = json.loads(reponse.read().decode("utf-8"))
++    except urllib.error.HTTPError as e:
++        detail = e.read().decode("utf-8", errors="replace")[:1500]
++        logger.error("Gemini TTS : erreur HTTP %s : %s", e.code, detail)
++        if e.code == 429:
++            message = "Google refuse pour l'instant (quota atteint). Réessaie dans un moment."
++        elif e.code in (401, 403):
++            message = "Google a refusé la clé ou le modèle (clé invalide, ou accès à ce modèle non autorisé)."
++        elif e.code == 404:
++            message = "Google ne connaît pas ce modèle de voix (vérifie GEMINI_TTS_MODELE)."
++        else:
++            message = f"Google a renvoyé une erreur ({e.code})."
++        raise ErreurVoix(502, message, detail)
++    except Exception as e:
++        logger.error("Gemini TTS : appel impossible\n%s", traceback.format_exc())
++        raise ErreurVoix(502, "Impossible de joindre Google : " + str(e), traceback.format_exc())
++
++    audio, type_mime = None, ""
++    for candidat in (donnees.get("candidates") or []):
++        for partie in ((candidat.get("content") or {}).get("parts") or []):
++            brut = partie.get("inlineData") or partie.get("inline_data")
++            if brut and brut.get("data"):
++                audio, type_mime = brut["data"], str(brut.get("mimeType") or brut.get("mime_type") or "")
++                break
++        if audio:
++            break
++    if not audio:
++        detail = json.dumps(
++            {"promptFeedback": donnees.get("promptFeedback"),
++             "finishReason": [c.get("finishReason") for c in (donnees.get("candidates") or [])]},
++            ensure_ascii=False,
++        )
++        logger.error("Gemini TTS : aucun son dans la réponse : %s", detail)
++        raise ErreurVoix(502, "Gemini n'a renvoyé aucun son pour ce texte (il l'a peut-être refusé).", detail)
++    try:
++        octets = base64.b64decode(audio)
++    except Exception as e:
++        raise ErreurVoix(502, "Le son renvoyé par Gemini est illisible : " + str(e))
++    if octets[:4] == b"RIFF":
++        return octets
++    trouve = re.search(r"rate=(\d+)", type_mime)
++    return _wav_depuis_pcm(octets, int(trouve.group(1)) if trouve else 24000)
+diff --git a/docs/README.fr.md b/docs/README.fr.md
+index 4b8ee4a..b97d74e 100644
+--- a/docs/README.fr.md
++++ b/docs/README.fr.md
+@@ -37,3 +37,7 @@ Ce ne sont pas des guides généraux. Leur emplacement est requis par le synchro
+ - [Compétence Documents Word](../skills_plateforme/documents-word/SKILL.fr.md)
+ - [Avertissement du code Programme désactivé](../_desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.fr.md)
+ - [Avertissement de la hiérarchie des rôles désactivée](../_desactive_roles_hierarchie/LISEZ_MOI_NE_JAMAIS_REUTILISER.fr.md)
++
++## Chantiers en cours
++
++- [Test des voix bambara](./chantiers/TEST_BOUCHE_BAMBARA.fr.md)
+diff --git a/docs/README.md b/docs/README.md
+index 3421a0c..dc58d88 100644
+--- a/docs/README.md
++++ b/docs/README.md
+@@ -37,3 +37,7 @@ These are not general project guides. Their locations are required by the skill
+ - [Word document skill](../skills_plateforme/documents-word/SKILL.md)
+ - [Disabled Programme code warning](../_desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md)
+ - [Disabled role hierarchy warning](../_desactive_roles_hierarchie/LISEZ_MOI_NE_JAMAIS_REUTILISER.md)
++
++## Work in progress
++
++- [Bambara voice test](./chantiers/TEST_BOUCHE_BAMBARA.md)
+diff --git a/docs/chantiers/TEST_BOUCHE_BAMBARA.fr.md b/docs/chantiers/TEST_BOUCHE_BAMBARA.fr.md
+new file mode 100644
+index 0000000..294c5a2
+--- /dev/null
++++ b/docs/chantiers/TEST_BOUCHE_BAMBARA.fr.md
+@@ -0,0 +1,54 @@
++# Test des voix bambara (dossier isolé)
++
++[English version](TEST_BOUCHE_BAMBARA.md) · **Version française**
++
++Dossier temporaire `bambara-bouche/`, isolé du reste du backend (aucun code existant modifié). Même principe que `bambara-ecoute/` : un dossier, un déploiement qui sert à la fois la page de test et les voix. À supprimer après les tests.
++
++## Rôle
++
++Un petit serveur avec une seule page de test. On écrit une phrase en bambara et on écoute chaque voix, une carte par voix, ou toutes à la suite avec « Tout écouter ». Chaque carte indique le statut de licence du modèle et si sa fiche le dit expérimental. La page et les voix étant servies par la même adresse, il n'y a ni problème de CORS ni de contenu mixte.
++
++## Voix
++
++| Id | Modèle | Locuteurs | Statut de licence (lu sur la fiche du modèle) |
++|---|---|---|---|
++| `bam_vits` | `RobotsMali/bam-vits` | 20 | Non vérifié. La fiche le décrit comme un point de contrôle de recherche très peu entraîné. |
++| `ekodi_femme` | `ynnov/ekodi-bambara-tts-female` | 1 | La fiche annonce Apache 2.0, mais le modèle a la même architecture et la même taille que MMS (non commercial) : à confirmer avant la production. Vitesse 0,82 comme la fiche le conseille. |
++| `mms_meta` | `facebook/mms-tts-bam` | 1 | CC BY-NC 4.0 : usage non commercial seulement, référence de comparaison. |
++| `bam_fintech` | `RobotsMali/bam-vits-fintech` | 1 | CC BY 4.0 sur la fiche. Même famille que `bam_vits`, réentraînée sur des enregistrements propres d'un seul locuteur; reste un point de contrôle de recherche très peu entraîné. |
++| `mms_sudoping01` | `sudoping01/bambara-tts` | 1 | CC BY-NC 4.0 : usage non commercial seulement, test uniquement. |
++| `gemini_tts` | `gemini-3.8-flash-tts` (Google) | 1 | Service Google payant, pas un modèle téléchargé : utilise la clé `GOOGLE_API_KEY`. Le bambara n'est pas dans la liste des langues de Gemini TTS (le dioula, proche, y est); cette voix sert à vérifier à l'oreille ce qu'il en fait. |
++
++`bam_vits` reste pour comparaison mais n'est pas une voix utile après mesure : chaque enregistrement porte un motif fixe de 256 échantillons (un bourdonnement à 86 Hz et ses multiples) qui ne dépend ni du texte, ni du locuteur, ni du réglage du bruit; le défaut est dans le décodeur du modèle. Les modèles sur demande d'accès (`MALIBA-AI/bambara-tts`, `RobotsMali/Wuro`) ne sont pas au catalogue tant que l'accès n'est pas accordé. Ajouter une voix revient à ajouter une entrée dans `VOIX` de `voix.py`. Les statuts de licence sont ceux des fiches, pas un avis juridique.
++
++## Réglages (variables d'environnement)
++
++- `PORT` (8000 par défaut).
++- `VOIX_ACTIVES` : identifiants de voix séparés par des virgules, toutes si absente.
++- `TEXTE_MAX` (600 par défaut) : longueur maximale du texte en caractères.
++- `SYNTHESES_MAX` (1 par défaut) : synthèses simultanées.
++- `BRUIT_SCALE` (0,667 par défaut, entre 0 et 1) : hasard que VITS ajoute à chaque synthèse (le défaut du modèle). `BRUIT_DUREE` (0,8 par défaut) : pareil pour le rythme.
++- `GOOGLE_API_KEY` : clé Google, nécessaire seulement pour la voix `gemini_tts`. Sans elle, cette carte affiche l'erreur et les autres voix marchent normalement.
++- `GEMINI_TTS_MODELE` (`gemini-3.8-flash-tts` par défaut) : modèle de voix Gemini (par exemple `gemini-3.8-flash-lite-tts`).
++- `GEMINI_TTS_VOIX` (`Kore` par défaut) : nom de la voix Gemini parmi ses 30 voix prédéfinies. `GEMINI_DELAI_S` (60 par défaut) : attente maximale de Google, en secondes.
++- `PRECHARGER` (1 par défaut) : mettre 0 pour charger chaque voix à son premier usage plutôt qu'au démarrage.
++- `TEST_ACCESS_TOKEN` : si défini, `/voix` et `/synthese` l'exigent. Ouvrir la page avec `?token=VALEUR`.
++- `HF_HOME` (fixé à `/data/hf` dans le Dockerfile) : dossier où les poids des modèles sont gardés. Monter un volume sur `/data`.
++
++## Déployer sur Coolify
++
++Build pack Dockerfile, dossier de base `/bambara-bouche`, port 8000, domaine commençant par `https://` (pour que Coolify demande un vrai certificat), volume persistant sur `/data`. Chemin de contrôle de santé : `/etat`.
++
++## Limites
++
++- Rien n'a été lancé avec les vrais modèles là où ceci a été écrit (pas d'accès à Hugging Face). Les tests utilisent de faux modèles. Vérifier le premier vrai essai à l'oreille et dans les journaux ; un échec de chargement s'affiche sur la page.
++- `bam_vits` passe le texte en minuscules avant la synthèse, car sa fiche indique que les textes d'entraînement étaient en minuscules. Comparer avec et sans si le résultat sonne mal.
++- Ni compte, ni base de données, rien n'est conservé. Toute personne qui a l'adresse peut utiliser les voix, sauf si `TEST_ACCESS_TOKEN` est défini.
++
++## Lancer les tests
++
++Depuis le dossier : `python3 -m unittest test_app`.
++
++## Diagnostic du bourdonnement
++
++Un bourdonnement constant à 86 Hz (la cadence interne du modèle, 22050/256) qui ne change ni avec le locuteur ni avec le réglage du bruit indique des poids du modèle non chargés. `transformers` est fixé à 5.9.0, la version avec laquelle la fiche du modèle a été testée. Ouvrir `/etat` : chaque voix indique `nb_manquantes` (nombre de poids absents du fichier de voix, doit valoir 0) et `manquantes` (les premiers noms). La même liste est écrite dans les logs en avertissement.
+diff --git a/docs/chantiers/TEST_BOUCHE_BAMBARA.md b/docs/chantiers/TEST_BOUCHE_BAMBARA.md
+new file mode 100644
+index 0000000..ec43224
+--- /dev/null
++++ b/docs/chantiers/TEST_BOUCHE_BAMBARA.md
+@@ -0,0 +1,54 @@
++# Bambara voice test (isolated folder)
++
++[English version] · [Français](TEST_BOUCHE_BAMBARA.fr.md)
++
++Temporary folder `bambara-bouche/`, isolated from the rest of the backend (no existing code changed). Same principle as `bambara-ecoute/`: one folder, one deployment that serves both the test page and the voices. To delete after the tests.
++
++## Role
++
++A small server with a single test page. You type a Bambara sentence and listen to each voice, one card per voice, or all of them in turn with "Tout écouter". Each card shows the licence status of the model and whether the model card calls it experimental. Because the page and the voices are served by the same address, there is no CORS and no mixed content problem.
++
++## Voices
++
++| Id | Model | Speakers | Licence status (read on the model card) |
++|---|---|---|---|
++| `bam_vits` | `RobotsMali/bam-vits` | 20 | Not checked. The card calls it an undertrained research checkpoint. |
++| `ekodi_femme` | `ynnov/ekodi-bambara-tts-female` | 1 | Card says Apache 2.0, but the model has the same architecture and size as MMS (non-commercial): confirm before production. Speaking rate 0.82 as the card advises. |
++| `mms_meta` | `facebook/mms-tts-bam` | 1 | CC BY-NC 4.0: non-commercial only, comparison reference. |
++| `bam_fintech` | `RobotsMali/bam-vits-fintech` | 1 | CC BY 4.0 on the card. Same family as `bam_vits`, retrained on clean single-speaker recordings; still an undertrained research checkpoint. |
++| `mms_sudoping01` | `sudoping01/bambara-tts` | 1 | CC BY-NC 4.0: non-commercial only, test use only. |
++| `gemini_tts` | `gemini-3.8-flash-tts` (Google) | 1 | Paid Google service, not a downloaded model: uses the `GOOGLE_API_KEY` key. Bambara is not in Gemini TTS's language list (Dyula, a close relative, is); this voice exists to check by ear what it does with Bambara. |
++
++`bam_vits` is kept for comparison but is not a useful voice after measurement: every recording carries a fixed 256-sample pattern (a hum at 86 Hz and its multiples) that does not depend on text, speaker or noise setting, so the defect is in the model's decoder. Gated models (`MALIBA-AI/bambara-tts`, `RobotsMali/Wuro`) are not in the catalogue until access is granted. Adding a voice means adding one entry to `VOIX` in `voix.py`. Licence statuses are what the cards say, not legal advice.
++
++## Settings (environment variables)
++
++- `PORT` (default 8000).
++- `VOIX_ACTIVES`: comma-separated voice ids, all voices if absent.
++- `TEXTE_MAX` (default 600): maximum text length in characters.
++- `SYNTHESES_MAX` (default 1): simultaneous syntheses.
++- `BRUIT_SCALE` (default 0.667, between 0 and 1): random noise VITS adds to each synthesis (the model default). `BRUIT_DUREE` (default 0.8): same for rhythm.
++- `GOOGLE_API_KEY`: Google key, only needed for the `gemini_tts` voice. Without it that card shows the error and the other voices work normally.
++- `GEMINI_TTS_MODELE` (default `gemini-3.8-flash-tts`): Gemini voice model (for example `gemini-3.8-flash-lite-tts`).
++- `GEMINI_TTS_VOIX` (default `Kore`): Gemini voice name among its 30 prebuilt voices. `GEMINI_DELAI_S` (default 60): maximum wait for Google, in seconds.
++- `PRECHARGER` (default 1): set to 0 to load each voice at first use instead of at startup.
++- `TEST_ACCESS_TOKEN`: if set, `/voix` and `/synthese` require it. Open the page with `?token=VALUE`.
++- `HF_HOME` (set to `/data/hf` in the Dockerfile): where model weights are kept. Mount a volume on `/data`.
++
++## Deploy on Coolify
++
++Build pack Dockerfile, base directory `/bambara-bouche`, port 8000, domain starting with `https://` (so Coolify requests a real certificate), persistent volume on `/data`. Health check path: `/etat`.
++
++## Limits
++
++- Nothing was run against the real models where this was written (no access to Hugging Face). The tests use fake models. Check the first real run by ear and in the logs; load failures appear on the page.
++- `bam_vits` lowercases the text before synthesis because its card says the training text was lowercased. Compare with and without if the result sounds wrong.
++- No account, no database, nothing stored. Anyone with the address can use the voices unless `TEST_ACCESS_TOKEN` is set.
++
++## Run the tests
++
++From the folder: `python3 -m unittest test_app`.
++
++## Buzzing diagnosis
++
++A constant buzz at 86 Hz (the model frame rate, 22050/256) that does not change with the speaker or the noise setting points to model weights that were not loaded. `transformers` is pinned to 5.9.0, the version the model card was tested with. Open `/etat`: each voice shows `nb_manquantes` (number of weights missing from the voice file, should be 0) and `manquantes` (the first names). The same list is written to the logs as a warning.
