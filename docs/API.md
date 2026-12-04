@@ -38,3 +38,10 @@ MCP services are exposed on paths separate from the REST API. Their list and aut
 3. Apply the appropriate authentication and derive identity from the authenticated context.
 4. Add or update the related tests.
 5. If the change affects the Supabase schema, add a SQL migration in `migrations/` and apply it to the target environment before relying on it.
+
+## Blog administration (`/api/admin/blog`)
+
+List, read, create and edit articles, and upload a cover image (`POST /api/admin/blog/images`). Two ways in:
+
+- the login of an account whose `profiles.role` is `admin` (the `/admin/blog` page);
+- a service key sent in the `X-Blog-Cle` header, compared with the `BLOG_CLE_SERVICE` environment variable, so that a script or a connected tool can publish without a session. With no variable set, the key is refused. It opens these blog routes only.

@@ -283,6 +283,36 @@ class TestRoutesReserveesAdmin(unittest.TestCase):
             source = inspect.getsource(getattr(api, nom))
             self.assertIn("_exige_admin(utilisateur)", source, nom)
 
+    def test_cle_de_service_valide_ouvre_les_routes_sans_session(self):
+        from api import articles_blog_admin as api
+
+        with patch.dict(os.environ, {"BLOG_CLE_SERVICE": "secret-test"}):
+            acces = api.acces_blog(MagicMock(), authorization=None, x_blog_cle="secret-test")
+        with patch("api.articles_blog_admin._est_admin", return_value=False) as est_admin:
+            api._exige_admin(acces)
+        est_admin.assert_not_called()
+
+    def test_cle_de_service_fausse_ou_non_posee_est_refusee(self):
+        from api import articles_blog_admin as api
+
+        with patch.dict(os.environ, {"BLOG_CLE_SERVICE": "secret-test"}):
+            with self.assertRaises(HTTPException) as c:
+                api.acces_blog(MagicMock(), authorization=None, x_blog_cle="autre")
+        self.assertEqual(c.exception.status_code, 401)
+        env = {k: v for k, v in os.environ.items() if k != "BLOG_CLE_SERVICE"}
+        with patch.dict(os.environ, env, clear=True):
+            for cle in ("", "x"):
+                with self.assertRaises(HTTPException) as c:
+                    api.acces_blog(MagicMock(), authorization=None, x_blog_cle=cle)
+                self.assertEqual(c.exception.status_code, 401)
+
+    def test_sans_cle_la_connexion_reste_exigee(self):
+        from api import articles_blog_admin as api
+
+        with self.assertRaises(HTTPException) as c:
+            api.acces_blog(MagicMock(), authorization=None, x_blog_cle=None)
+        self.assertEqual(c.exception.status_code, 401)
+
     def test_modification_ne_transmet_que_les_champs_envoyes(self):
         from api import articles_blog_admin as api
 

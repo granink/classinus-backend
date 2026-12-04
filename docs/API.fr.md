@@ -36,3 +36,10 @@ Les services MCP sont exposés sur des chemins distincts de l’API REST. Leur l
 3. Appliquer l’authentification adaptée à la route et vérifier l’identité à partir du contexte authentifié.
 4. Ajouter ou mettre à jour les tests associés.
 5. Si la modification touche le schéma Supabase, ajouter une migration SQL dans `migrations/` et la faire appliquer sur l’environnement ciblé avant de dépendre de cette migration.
+
+## Administration du blog (`/api/admin/blog`)
+
+Lister, lire, créer et modifier des articles, et envoyer une couverture (`POST /api/admin/blog/images`). Deux façons d'entrer :
+
+- la connexion d'un compte dont `profiles.role` vaut `admin` (la page `/admin/blog`) ;
+- une clé de service envoyée dans l'en-tête `X-Blog-Cle`, comparée à la variable d'environnement `BLOG_CLE_SERVICE`, pour qu'un script ou un outil connecté publie sans session. Sans variable posée, la clé est refusée. Elle n'ouvre que ces routes du blog.

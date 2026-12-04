@@ -488,6 +488,7 @@ MESSAGES_FR: dict[str, str] = {
     "PRODUIT_IMAGE_TYPE_INVALIDE": "Seules les images PNG, JPEG et WebP sont acceptées.",
     "PRODUIT_IMAGE_ENVOI_ECHEC": "Impossible d'enregistrer l'image pour le moment. Réessaie dans un instant.",
     # 03/12/2026, écriture des articles du blog par l'administrateur (aucun code à toucher pour un article).
+    "BLOG_CLE_INVALIDE": "Clé du blog absente ou invalide.",
     "BLOG_ARTICLE_INTROUVABLE": "Article introuvable.",
     "BLOG_SLUG_INVALIDE": "L'adresse de l'article doit contenir des minuscules, des chiffres et des tirets (80 caractères au plus).",
     "BLOG_SLUG_PRIS": "Un article utilise déjà cette adresse.",
@@ -1000,6 +1001,7 @@ MESSAGES_EN: dict[str, str] = {
     "PRODUIT_IMAGE_TYPE_INVALIDE": "Only PNG, JPEG and WebP images are accepted.",
     "PRODUIT_IMAGE_ENVOI_ECHEC": "Unable to save the image right now. Try again in a moment.",
     # 03/12/2026, blog articles written by the administrator (no code to touch for an article).
+    "BLOG_CLE_INVALIDE": "Blog key missing or invalid.",
     "BLOG_ARTICLE_INTROUVABLE": "Article not found.",
     "BLOG_SLUG_INVALIDE": "The article address must contain lowercase letters, digits and hyphens (80 characters at most).",
     "BLOG_SLUG_PRIS": "Another article already uses this address.",
