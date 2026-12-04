@@ -22,7 +22,7 @@ Utilise l'outil `gerer_execution_code`. S'il n'est pas disponible, demande la ca
 1. Vérifie les bibliothèques en une commande : `python -c "import pypdf, reportlab, pdfplumber; print('ok')"`.
 2. S'il en manque : `pip install pypdf reportlab pdfplumber`. Si l'installation échoue faute de réseau, utilise l'action `network`, puis `demander_acces_reseau` pour `pypi.org`. Si pip refuse parce que l'environnement est géré, crée un environnement virtuel : `python -m venv /home/user/venv`, puis utilise `/home/user/venv/bin/pip`.
 3. Vérifie les programmes facultatifs : `which qpdf pdftotext pdftoppm tesseract ocrmypdf`. Ne suppose jamais qu'un d'eux est installé. N'utilise que ce que tu as trouvé, et ne prétends jamais avoir une fonction (OCR, rendu des pages) que tu n'as pas pu lancer.
-4. Limites par défaut : une commande s'arrête au bout de 60 secondes (utilise `run_background` puis `command_status` pour un travail plus long), `run_command` accepte 10 000 caractères, un fichier ou un script ne doit pas dépasser 1 Mo. Pour un contenu long, écris-le dans un fichier de données avec `write_file` et garde court le script qui le lit.
+4. Limites par défaut : une commande s'arrête au bout de 3 minutes (utilise `run_background` puis `command_status` pour un travail plus long), `run_command` accepte 10 000 caractères, un fichier ou un script ne doit pas dépasser 1 Mo. Pour un contenu long, écris-le dans un fichier de données avec `write_file` et garde court le script qui le lit.
 5. Si rien ne marche, explique pourquoi et propose `generer_document` à la place.
 
 ## 3. Travailler sur une copie

@@ -595,7 +595,7 @@ def _nom_de_fichier_invalide(motif: str) -> bool:
 
 
 # Commandes longues en arrière-plan (02/11/2026, demande de Bourama). Une commande normale est
-# bornée à 60 secondes par la base de données : une installation de paquets, un build ou une
+# bornée par la durée maximale de la configuration (max_command_seconds, 3 minutes depuis le 04/12/2026) : une installation de paquets, un build ou une
 # suite de tests la dépasse vite. Ici la commande démarre détachée, sa sortie va dans un journal,
 # et le modèle revient la lire. Aucune migration : ces actions réutilisent les catégories de
 # quota existantes (voir _action_pour_reservation).
@@ -754,7 +754,8 @@ def _executer_action(sandbox, action: str, language: str, code: str, command: st
     max_chars = max(1000, int(configuration.get("max_output_chars", 20000)))
     max_bytes = max(1024, int(configuration.get("max_file_bytes", 1048576)))
     max_command_chars = max(256, int(configuration.get("max_command_chars", 10000)))
-    max_command_seconds = min(60, max(1, int(configuration.get("max_command_seconds", 60))))
+    # Plafond fixé par la base (contrainte sur max_command_seconds), pas de valeur en dur ici.
+    max_command_seconds = max(1, int(configuration.get("max_command_seconds", 60)))
     timeout_fichier = max(1, int(configuration.get("file_operation_reserve_seconds", 10)))
 
     if action == "run_code":

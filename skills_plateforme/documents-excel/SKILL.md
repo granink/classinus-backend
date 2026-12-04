@@ -17,7 +17,7 @@ Use the `gerer_execution_code` tool.
 2. If it is missing: `pip install openpyxl`. If installation fails because there is no network, call the network action, then use `demander_acces_reseau` for `pypi.org` if needed. If pip refuses because the environment is managed, create a virtual environment: `python -m venv /home/user/venv`, then `/home/user/venv/bin/pip install openpyxl`.
 3. If nothing works, explain that and offer the simple `generer_document_excel` tool (one sheet, no formulas).
 
-Limits: each command may run for at most 60 seconds; `run_command` accepts up to 10,000 characters; a file or script must not exceed 1 MB. For large datasets, write the data to a file with `write_file` and keep the script that reads it short.
+Limits: each command may run for at most 3 minutes; `run_command` accepts up to 10,000 characters; a file or script must not exceed 1 MB. For large datasets, write the data to a file with `write_file` and keep the script that reads it short.
 
 ## 2. Build the workbook
 
