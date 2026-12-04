@@ -1,13 +1,18 @@
 # Sources du chat : puces dans le texte (partie serveur)
 
-- **Statut** : code écrit le 04/12, pas encore vu en production par Bourama
+- **Statut** : poussé sur staging le 04/12, à vérifier en production par Bourama
 - **Dernière mise à jour** : 2026-12-04
-- **Dépôts concernés** : classinus-backend (cette partie) et classinus-frontend (le gros du chantier, voir sa fiche du même nom)
+- **Dépôts concernés** : classinus-backend (cette partie) et classinus-frontend (cause de l'échec et puce, voir sa fiche du même nom)
 - **Branche** : `staging`
 
 ## Ce qui est fait ici
-Chaque source issue d'une recherche web ou d'une lecture de page (fonction des sources web de `core/execution_outils.py`) envoie maintenant `extrait` : le texte de la page renvoyé par l'outil, nettoyé et coupé à `LONGUEUR_MAX_EXTRAIT_SOURCE_WEB` (1500 caractères). L'appli s'en sert pour placer la puce de la source à côté de la phrase qui s'appuie dessus, et pour montrer le début du passage au survol.
+C'est l'IA qui écrit les marqueurs `[[n]]` après chaque passage qui s'appuie sur la source n (décision de Bourama le 04/12).
+- Consigne de base `<citations_sources>` : `REGLE_CITATIONS_SOURCES` dans `core/profils_agents.py`, ajoutée aux consignes dans `core/construction_system_prompt.py` pour tous les clients sauf Thonny (le panneau Thonny n'affiche aucun élément du site).
+- Note avec les numéros à utiliser, ajoutée au résultat de chaque outil sourcé dans `_traiter_appels` (`core/execution_outils.py`).
+- La numérotation des sources (`numero`) et l'événement `sources` n'ont pas changé.
 
-## À savoir
-- Le champ `extrait` existait déjà pour la bibliothèque (avec `url_extrait`). Pour le web il n'y a pas de `url_extrait` : aucune deuxième puce « passage exact » n'apparaît.
-- L'IA ne doit pas recevoir de consigne pour placer des numéros de sources dans son texte : le placement est fait par l'appli (essais précédents désactivés le 02/09).
+## Historique
+Cette consigne et cette note existaient avant le 02/09 et avaient été retirées à la demande de Bourama parce que les puces ne s'affichaient pas. La vraie cause était côté appli (adresses `citation:n` vidées par le moteur de rendu), pas l'IA.
+
+## Pour l'IA qui reprend ce chantier
+- Ne pas ajouter de texte de page (`extrait`) aux sources web : cela changerait l'affichage de la ligne d'outils, que Bourama ne veut pas toucher.
