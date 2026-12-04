@@ -43,6 +43,11 @@ from registre_outils import (
     VERBES_FOURNISSEURS_IDENTIFIANTS,
 )
 
+# Repères internes (route["nom_reel"]) : l'outil de gauche a besoin de celui de droite, du même serveur.
+PRECEDENTS_OUTILS_INTERNES_MCP = {
+    "__classinus_lire_ressource": "__classinus_lister_ressources",
+    "__classinus_obtenir_prompt": "__classinus_lister_prompts",
+}
 MOTIF_GROUPE = "groupe"
 MOTIF_PREREQUIS = "prerequis"
 
@@ -126,6 +131,15 @@ def _fournisseurs_generaux(nom, index, contexte, deja_couverts):
     cle, nom_reel = contexte["serveur_de"][nom]
     mots_outil = _mots(nom_reel)
     trouves = []
+    # Outils de lecture des ressources et des prompts ajoutés par Classinus aux serveurs MCP
+    # personnalisés (connexions/mcp_personnalises.py) : on ne peut lire une ressource ou obtenir un
+    # prompt qu'avec une adresse ou un nom donné par la liste du même serveur.
+    precedent = PRECEDENTS_OUTILS_INTERNES_MCP.get(nom_reel)
+    if precedent:
+        trouves.extend(
+            autre for autre in contexte["par_serveur"].get(cle, [])
+            if autre != nom and autre in index and contexte["serveur_de"][autre][1] == precedent
+        )
     for parametre in _parametres_obligatoires(index[nom]):
         if parametre in deja_couverts:
             continue

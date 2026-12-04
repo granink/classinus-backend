@@ -86,6 +86,9 @@ ATTENTE_MAX_INTERFACE = _nombre_env("MCP_PERSO_ATTENTE_INTERFACE_SECONDES", 6)
 TAILLE_MAX_OUTILS_PAR_SERVEUR = max(1, int(_nombre_env("MCP_PERSO_TAILLE_MAX_OUTILS_PAR_SERVEUR", 500)))
 # Nombre maximal de pages lues pour un serveur qui répond par pages (curseur de pagination MCP).
 PAGES_MAX_DECOUVERTE = max(1, int(_nombre_env("MCP_PERSO_PAGES_MAX_DECOUVERTE", 20)))
+# Ressources et prompts d'un serveur : nombre listé au maximum, taille de texte rendue au modèle.
+RESSOURCES_MAX_LISTEES = max(1, int(_nombre_env("MCP_PERSO_RESSOURCES_MAX", 200)))
+TAILLE_MAX_TEXTE_RESSOURCE = max(1000, int(_nombre_env("MCP_PERSO_TAILLE_MAX_RESSOURCE_CARACTERES", 60000)))
 # Nombre d'outils montrés dans l'aperçu du test d'un serveur (la réponse reste légère).
 APERCU_MAX_OUTILS_TEST = max(1, int(_nombre_env("MCP_PERSO_APERCU_MAX_OUTILS_TEST", 50)))
 # Nombre maximal de serveurs MCP par compte (25/11/2026 : 1000). Doit rester identique à la limite du déclencheur de la base (migration 2026_11_25).
@@ -110,6 +113,10 @@ _NOMS_REELS_PAR_OUTIL: dict[str, str] = {}
 # Outil jugé non sensible (lecture seule) et serveur d'origine, remplis à la découverte (17/11/2026).
 _NON_SENSIBLE_PAR_OUTIL: dict[str, bool] = {}
 _SERVEUR_ID_PAR_OUTIL: dict[str, str] = {}
+# Ce que chaque serveur déclare savoir faire en plus des outils (ressources, prompts), noté à la
+# découverte, par adresse du serveur. Sert à n'ajouter les outils de lecture correspondants
+# que pour les serveurs qui les proposent.
+_CAPACITES_PAR_URL: dict[str, dict[str, bool]] = {}
 _VERROU_CATALOGUE = threading.Lock()
 _POOL_DECOUVERTE = ThreadPoolExecutor(max_workers=int(_nombre_env("MCP_PERSO_TACHES_DECOUVERTE", 8)), thread_name_prefix="mcp-perso")
 
@@ -206,6 +213,31 @@ def _headers_serveur(serveur: dict, user_id: str) -> dict | None:
     return None
 
 
+def _cle_url(url: str) -> str:
+    """Adresse d'un serveur sous la forme que renvoie valider_url_mcp, sans la résolution réseau."""
+    try:
+        p = urlparse((url or "").strip())
+        return urlunparse((p.scheme.lower(), p.netloc, p.path or "/", p.params, p.query, ""))
+    except Exception:
+        return url or ""
+
+
+def _noter_capacites(url: str, resultat_initialisation) -> None:
+    """Retient si le serveur propose des ressources et des prompts. Ne lève jamais."""
+    try:
+        capacites = getattr(resultat_initialisation, "capabilities", None)
+        if not isinstance(capacites, types_mcp.ServerCapabilities):
+            return
+        valeur = {
+            "resources": capacites.resources is not None,
+            "prompts": capacites.prompts is not None,
+        }
+        with _VERROU_CATALOGUE:
+            _CAPACITES_PAR_URL[_cle_url(url)] = valeur
+    except Exception as exc:
+        logging.info("Capacités du serveur MCP illisibles (%s).", type(exc).__name__)
+
+
 async def _lister_outils_async(url: str, headers: dict | None, collecte: list | None = None):
     # `collecte` reçoit les outils page après page : si le délai tombe en cours de route,
     # l'appelant garde les pages déjà lues au lieu de tout perdre.
@@ -214,7 +246,7 @@ async def _lister_outils_async(url: str, headers: dict | None, collecte: list | 
     async with creer_client_http_mcp(headers=headers) as client:
         async with streamable_http_client(url, http_client=client) as (read, write):
             async with ClientSession(read, write) as session:
-                await session.initialize()
+                _noter_capacites(url, await session.initialize())
                 curseur = None
                 curseurs_vus = set()
                 for _ in range(PAGES_MAX_DECOUVERTE):
@@ -255,8 +287,190 @@ async def appeler_outil_personnalise_async(url: str, nom_outil: str, arguments: 
         async with streamable_http_client(url, http_client=client) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
+                if nom_outil in _OUTILS_INTERNES_PAR_MARQUEUR:
+                    return await _appeler_outil_interne(session, nom_outil, arguments)
                 resultat = await session.call_tool(nom_outil, arguments=arguments)
                 return texte_depuis_resultat_personnalise(resultat)
+    return ""
+
+
+# Outils que Classinus ajoute lui-même aux serveurs qui proposent des ressources ou des prompts :
+# le modèle n'a pas d'autre moyen de savoir qu'ils existent. Tous sont en lecture seule.
+# Le « marqueur » est le nom interne de la route ; le nom montré à l'utilisateur est « nom_affiche ».
+_OUTILS_INTERNES = (
+    {
+        "marqueur": "__classinus_lister_ressources", "nom_affiche": "lister_ressources", "capacite": "resources",
+        "libelle": "Lister les ressources",
+        "description": (
+            "Liste les ressources (fichiers, pages, schémas, données à lire) que ce serveur met à disposition, "
+            "avec leur adresse (uri). À utiliser avant lire_ressource pour connaître les adresses valides."
+        ),
+        "schema": {"type": "object", "properties": {}},
+    },
+    {
+        "marqueur": "__classinus_lire_ressource", "nom_affiche": "lire_ressource", "capacite": "resources",
+        "libelle": "Lire une ressource",
+        "description": (
+            "Lit le contenu d'une ressource de ce serveur à partir de son adresse (uri), telle que donnée par "
+            "lister_ressources. N'invente jamais une adresse."
+        ),
+        "schema": {
+            "type": "object",
+            "properties": {"uri": {"type": "string", "description": "Adresse (uri) de la ressource à lire."}},
+            "required": ["uri"],
+        },
+    },
+    {
+        "marqueur": "__classinus_lister_prompts", "nom_affiche": "lister_prompts", "capacite": "prompts",
+        "libelle": "Lister les modèles de consigne",
+        "description": (
+            "Liste les modèles de consigne (prompts) que ce serveur propose, avec leurs arguments. "
+            "À utiliser avant obtenir_prompt pour connaître les noms valides."
+        ),
+        "schema": {"type": "object", "properties": {}},
+    },
+    {
+        "marqueur": "__classinus_obtenir_prompt", "nom_affiche": "obtenir_prompt", "capacite": "prompts",
+        "libelle": "Obtenir un modèle de consigne",
+        "description": (
+            "Récupère un modèle de consigne (prompt) de ce serveur, rempli avec les arguments donnés, tel que "
+            "listé par lister_prompts. Le résultat est un texte de consigne à suivre ou à exploiter."
+        ),
+        "schema": {
+            "type": "object",
+            "properties": {
+                "nom": {"type": "string", "description": "Nom du modèle de consigne."},
+                "arguments": {
+                    "type": "object",
+                    "description": "Valeurs des arguments du modèle, en texte (nom de l'argument vers sa valeur).",
+                    "additionalProperties": {"type": "string"},
+                },
+            },
+            "required": ["nom"],
+        },
+    },
+)
+_OUTILS_INTERNES_PAR_MARQUEUR = {o["marqueur"]: o for o in _OUTILS_INTERNES}
+
+
+def _texte_depuis_blocs(blocs) -> str:
+    """Même assemblage des blocs que pour les outils : textes joints, images en galerie. Ne lève jamais."""
+    try:
+        from core.mcp_tools import _texte_depuis_blocs_mcp
+
+        return _texte_depuis_blocs_mcp(blocs)
+    except Exception as exc:
+        logging.warning("Contenu d'un MCP personnalisé illisible (%s).", type(exc).__name__)
+        return ""
+
+
+def _message_erreur_serveur(exc: Exception) -> str:
+    """Message d'une erreur du serveur, rendu au modèle pour qu'il corrige sa demande."""
+    detail = getattr(getattr(exc, "error", None), "message", None) or str(exc) or type(exc).__name__
+    return f"Erreur renvoyée par le serveur : {str(detail)[:300]}"
+
+
+def _couper(texte: str, limite: int) -> str:
+    return texte if len(texte) <= limite else texte[:limite] + "…"
+
+
+async def _toutes_les_pages(appel, champ: str) -> tuple[list, bool]:
+    """Lit les pages d'une liste MCP (curseur) jusqu'au plafond ; renvoie (éléments, liste tronquée)."""
+    elements: list = []
+    curseur = None
+    vus: set = set()
+    for _ in range(PAGES_MAX_DECOUVERTE):
+        parametres = types_mcp.PaginatedRequestParams(cursor=curseur) if curseur else None
+        resultat = await appel(params=parametres)
+        elements.extend(getattr(resultat, champ, None) or [])
+        curseur = getattr(resultat, "next_cursor", None)
+        if not curseur or curseur in vus:
+            return elements[:RESSOURCES_MAX_LISTEES], len(elements) > RESSOURCES_MAX_LISTEES
+        if len(elements) >= RESSOURCES_MAX_LISTEES:
+            return elements[:RESSOURCES_MAX_LISTEES], True
+        vus.add(curseur)
+    return elements[:RESSOURCES_MAX_LISTEES], True
+
+
+async def _appeler_outil_interne(session, marqueur: str, arguments) -> str:
+    """Exécute un des outils ressources et prompts. Une erreur du serveur est rendue en texte."""
+    arguments = arguments if isinstance(arguments, dict) else {}
+    try:
+        if marqueur == "__classinus_lister_ressources":
+            ressources, tronque = await _toutes_les_pages(session.list_resources, "resources")
+            modeles: list = []
+            try:
+                modeles, _ = await _toutes_les_pages(session.list_resource_templates, "resource_templates")
+            except Exception:
+                modeles = []  # beaucoup de serveurs n'ont pas de modèles d'adresse : sans importance
+            lignes = []
+            for r in ressources:
+                mime = getattr(r, "mimeType", None) or getattr(r, "mime_type", None)
+                lignes.append(
+                    f"- {getattr(r, 'uri', '')} | {getattr(r, 'name', '') or ''}"
+                    + (f" ({mime})" if mime else "")
+                    + (f" : {_couper(str(r.description), 200)}" if getattr(r, "description", None) else "")
+                )
+            for m in modeles:
+                modele_uri = getattr(m, "uriTemplate", None) or getattr(m, "uri_template", "")
+                lignes.append(
+                    f"- modèle d'adresse {modele_uri} | {getattr(m, 'name', '') or ''}"
+                    + (f" : {_couper(str(m.description), 200)}" if getattr(m, "description", None) else "")
+                )
+            if not lignes:
+                return "Ce serveur ne propose aucune ressource."
+            if tronque:
+                lignes.append(f"(liste coupée à {RESSOURCES_MAX_LISTEES} ressources)")
+            return "\n".join(lignes)
+
+        if marqueur == "__classinus_lire_ressource":
+            uri = arguments.get("uri")
+            if not isinstance(uri, str) or not uri.strip():
+                return "Indique l'adresse (uri) de la ressource à lire, telle que donnée par lister_ressources."
+            resultat = await session.read_resource(uri.strip())
+            texte = _texte_depuis_blocs(getattr(resultat, "contents", None))
+            if not texte:
+                return "Cette ressource est vide."
+            # Une galerie d'images est du JSON : la couper en deux la rendrait illisible.
+            return texte if texte.startswith('{"images"') else _couper(texte, TAILLE_MAX_TEXTE_RESSOURCE)
+
+        if marqueur == "__classinus_lister_prompts":
+            prompts, tronque = await _toutes_les_pages(session.list_prompts, "prompts")
+            lignes = []
+            for pr in prompts:
+                args = []
+                for a in getattr(pr, "arguments", None) or []:
+                    args.append(f"{a.name} ({'obligatoire' if getattr(a, 'required', False) else 'facultatif'})")
+                lignes.append(
+                    f"- {getattr(pr, 'name', '')}"
+                    + (f" : {_couper(str(pr.description), 200)}" if getattr(pr, "description", None) else "")
+                    + (f" | arguments : {', '.join(args)}" if args else "")
+                )
+            if not lignes:
+                return "Ce serveur ne propose aucun modèle de consigne."
+            if tronque:
+                lignes.append(f"(liste coupée à {RESSOURCES_MAX_LISTEES} modèles)")
+            return "\n".join(lignes)
+
+        if marqueur == "__classinus_obtenir_prompt":
+            nom = arguments.get("nom")
+            if not isinstance(nom, str) or not nom.strip():
+                return "Indique le nom du modèle de consigne, tel que donné par lister_prompts."
+            valeurs = arguments.get("arguments")
+            valeurs = {str(k): str(v) for k, v in valeurs.items()} if isinstance(valeurs, dict) else None
+            resultat = await session.get_prompt(nom.strip(), valeurs or None)
+            blocs = []
+            description = getattr(resultat, "description", None)
+            if description:
+                blocs.append(types_mcp.TextContent(type="text", text=str(description)))
+            for message in getattr(resultat, "messages", None) or []:
+                blocs.append(types_mcp.TextContent(type="text", text=f"[{getattr(message, 'role', '')}]"))
+                blocs.append(message.content)
+            texte = _texte_depuis_blocs(blocs)
+            return texte if texte.startswith('{"images"') else _couper(texte or "Ce modèle de consigne est vide.", TAILLE_MAX_TEXTE_RESSOURCE)
+    except Exception as exc:
+        logging.info("Outil interne MCP %s en erreur (%s).", marqueur, type(exc).__name__)
+        return _message_erreur_serveur(exc)
     return ""
 
 
@@ -577,6 +791,39 @@ def _construire_outils(serveur: dict, outils_reseau: list) -> list[dict]:
             "parameters": schema,
             "url": serveur["url"],
         })
+    resultat.extend(_outils_internes_du_serveur(serveur, noms_exposes))
+    return resultat
+
+
+def _outils_internes_du_serveur(serveur: dict, noms_exposes: set) -> list[dict]:
+    """Outils de lecture des ressources et des prompts, seulement si le serveur les déclare."""
+    capacites = _CAPACITES_PAR_URL.get(_cle_url(serveur.get("url", ""))) or {}
+    resultat = []
+    for interne in _OUTILS_INTERNES:
+        if not capacites.get(interne["capacite"]):
+            continue
+        nom_expose = _nom_outil_expose(serveur["id"], interne["nom_affiche"])
+        if nom_expose in noms_exposes:
+            suffixe = hashlib.sha256((serveur["id"] + interne["marqueur"]).encode()).hexdigest()[:4]
+            nom_expose = f"{nom_expose[:59]}_{suffixe}"[:64]
+        noms_exposes.add(nom_expose)
+        _LIBELLES_PAR_OUTIL[nom_expose] = interne["libelle"]
+        _NON_SENSIBLE_PAR_OUTIL[nom_expose] = True
+        resultat.append({
+            "nom": nom_expose,
+            "nom_reel": interne["marqueur"],
+            "nom_affiche": interne["nom_affiche"],
+            "label": f"{serveur['nom']} · {interne['libelle']}"[:120],
+            "description": (
+                f"Outil « {interne['libelle']} » du serveur MCP personnalisé « {serveur['nom']} ». "
+                "Le nom technique de cet outil est interne : ne le montre jamais à l'utilisateur, "
+                f"parle de « {interne['libelle']} » ou de ce que l'outil fait. {interne['description']}"
+            )[:4000],
+            "icone": "Server",
+            "onglet": "rechercher",
+            "parameters": interne["schema"],
+            "url": serveur["url"],
+        })
     return resultat
 
 
@@ -657,7 +904,7 @@ def _avec_routes(serveur: dict, user_id: str, outils: list[dict]) -> list[dict]:
         _NOMS_SERVEURS_PAR_OUTIL[outil["nom"]] = serveur["nom"]
         _URLS_SERVEURS_PAR_OUTIL[outil["nom"]] = serveur["url"]
         _CATEGORIES_PAR_OUTIL[outil["nom"]] = categorie_du_serveur(serveur["nom"])
-        _NOMS_REELS_PAR_OUTIL[outil["nom"]] = outil["nom_reel"]
+        _NOMS_REELS_PAR_OUTIL[outil["nom"]] = outil.get("nom_affiche") or outil["nom_reel"]
         _SERVEUR_ID_PAR_OUTIL[outil["nom"]] = serveur["id"]
         resultat.append({
             **outil,
