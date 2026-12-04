@@ -1,16 +1,21 @@
 """
-Autorisations permanentes : le modele n'attend plus leur lecture (01/12/2026, ordre de Bourama :
-la reponse du chat n'attend jamais ce dont elle n'a pas besoin).
+Permissions des outils : le modele n'attend pas leur lecture (01/12/2026, ordre de Bourama :
+la reponse du chat n'attend jamais ce dont elle n'a pas besoin), et le proxy du tour sert bien
+TOUTES les methodes de l'objet Permissions (04/12/2026).
 
-Avant : deux requetes Supabase l'une apres l'autre avant l'appel au modele. Maintenant : elles
-partent en meme temps, en arriere-plan, et ne sont attendues que si le modele demande un outil.
-Ce n'est pas un cache : la lecture est refaite a chaque tour (une autorisation retiree ne sert plus).
+La lecture de la table permissions_outils part en arriere-plan des le debut du tour et n'est
+attendue que si le modele demande un outil. Ce n'est pas un cache : la lecture est refaite a
+chaque tour (un reglage retire ou change ne sert plus).
+
+Piege garde par ces tests : le code d'execution des outils reconnait les permissions a la presence
+de `etat_explicite`. Si le proxy ne l'avait pas, les outils bloques seraient ignores en silence.
 """
 
 import os
 import sys
 import time
-from unittest.mock import MagicMock, patch
+import unittest
+from unittest.mock import patch
 
 os.environ.setdefault("SUPABASE_URL", "https://x.supabase.co")
 os.environ.setdefault("SUPABASE_SECRET", "dummy")
@@ -20,81 +25,81 @@ sys.path.insert(0, RACINE)
 sys.path.insert(0, os.path.join(RACINE, "core"))
 
 import autorisations_outils as ao
+from core.permissions_outils import AUTORISER, BLOQUER, DEMANDER, LECTURE, ECRITURE, Permissions, cle_categorie
 
 
-def _faux_table(cles, delai):
-    faux = MagicMock()
-
-    def _execute():
-        time.sleep(delai)
-        resultat = MagicMock()
-        resultat.data = [{"cle": c} for c in cles]
-        return resultat
-
-    faux.table.return_value.select.return_value.eq.return_value.execute.side_effect = _execute
-    return faux
-
-
-def _serveurs_lents(delai, valeur):
+def _lecture_lente(etats, delai):
     def _lire(user_id):
         time.sleep(delai)
-        return frozenset(valeur)
+        return Permissions(etats)
     return _lire
 
 
-def test_les_deux_lectures_partent_en_meme_temps():
-    with patch.object(ao, "_supabase_memoire", _faux_table(["notion_x"], 0.5)), \
-         patch.object(ao, "_serveurs_autorises_en_bloc", _serveurs_lents(0.5, ["serveur:1"])):
-        debut = time.time()
-        cles = ao.charger_autorisations("u1")
-        duree = time.time() - debut
-    assert cles == frozenset({"notion_x", "serveur:1"})
-    assert duree < 0.9, f"les lectures se suivent encore ({duree:.2f} s)"
+class AutorisationsDuTourTest(unittest.TestCase):
+    def test_rend_la_main_tout_de_suite(self):
+        with patch.object(ao, "charger_permissions", _lecture_lente({"notion_x": AUTORISER}, 0.5)):
+            debut = time.time()
+            autorisations = ao.AutorisationsDuTour("u1")
+            self.assertLess(time.time() - debut, 0.2)
+            self.assertIn("notion_x", autorisations)
+            self.assertNotIn("autre", autorisations)
+            self.assertTrue(bool(autorisations))
+
+    def test_sert_toutes_les_methodes_des_permissions(self):
+        etats = {"vercel_deploy": BLOQUER, "notion_y": AUTORISER, cle_categorie("notion", LECTURE): AUTORISER}
+        with patch.object(ao, "charger_permissions", _lecture_lente(etats, 0)):
+            autorisations = ao.AutorisationsDuTour("u1")
+            # Le code d'execution reconnait les permissions a cette methode : elle doit exister.
+            self.assertTrue(hasattr(autorisations, "etat_explicite"))
+            self.assertEqual(autorisations.etat_explicite("vercel_deploy"), BLOQUER)
+            self.assertIsNone(autorisations.etat_explicite("inconnu"))
+            self.assertTrue(autorisations.a_des_blocages())
+            self.assertEqual(autorisations.etat("notion_z", "notion", LECTURE), AUTORISER)
+            self.assertEqual(autorisations.etat("notion_w", "notion", ECRITURE), DEMANDER)
+
+    def test_pas_de_blocage_si_aucun_outil_bloque(self):
+        with patch.object(ao, "charger_permissions", _lecture_lente({"notion_x": AUTORISER}, 0)):
+            self.assertFalse(ao.AutorisationsDuTour("u1").a_des_blocages())
+
+    def test_panne_de_la_lecture_donne_des_reglages_vides(self):
+        def _casse(user_id):
+            raise RuntimeError("base en panne")
+
+        with patch.object(ao, "charger_permissions", _casse):
+            autorisations = ao.AutorisationsDuTour("u1")
+            self.assertFalse(autorisations)
+            self.assertNotIn("notion_x", autorisations)
+            self.assertFalse(autorisations.a_des_blocages())
+            # Valeurs par defaut : on redemande pour une ecriture, comme avant.
+            self.assertEqual(autorisations.etat("notion_w", "notion", ECRITURE), DEMANDER)
+
+    def test_sans_personne_rien_n_est_lu(self):
+        with patch.object(ao, "charger_permissions") as lecture:
+            autorisations = ao.AutorisationsDuTour(None)
+            self.assertFalse(autorisations)
+            self.assertNotIn("x", autorisations)
+            self.assertFalse(autorisations.a_des_blocages())
+            lecture.assert_not_called()
+
+    def test_un_reglage_retire_ne_sert_plus_au_tour_suivant(self):
+        with patch.object(ao, "charger_permissions", _lecture_lente({"notion_x": AUTORISER}, 0)):
+            self.assertIn("notion_x", ao.AutorisationsDuTour("u1"))
+        with patch.object(ao, "charger_permissions", _lecture_lente({}, 0)):
+            self.assertNotIn("notion_x", ao.AutorisationsDuTour("u1"))
+
+    def test_la_lecture_n_est_faite_qu_une_fois_par_tour(self):
+        appels = []
+
+        def _lire(user_id):
+            appels.append(user_id)
+            return Permissions({"notion_x": AUTORISER})
+
+        with patch.object(ao, "charger_permissions", _lire):
+            autorisations = ao.AutorisationsDuTour("u1")
+            for _ in range(5):
+                self.assertIn("notion_x", autorisations)
+            self.assertEqual(appels, ["u1"])
 
 
-def test_autorisations_du_tour_rend_la_main_tout_de_suite():
-    with patch.object(ao, "_supabase_memoire", _faux_table(["notion_x"], 0.5)), \
-         patch.object(ao, "_serveurs_autorises_en_bloc", _serveurs_lents(0.5, [])):
-        debut = time.time()
-        autorisations = ao.AutorisationsDuTour("u1")
-        assert time.time() - debut < 0.2
-        assert "notion_x" in autorisations
-        assert "autre" not in autorisations
-        assert bool(autorisations) is True
-
-
-def test_panne_de_la_table_donne_un_ensemble_vide():
-    faux = MagicMock()
-    faux.table.side_effect = RuntimeError("base en panne")
-    with patch.object(ao, "_supabase_memoire", faux), \
-         patch.object(ao, "_serveurs_autorises_en_bloc", _serveurs_lents(0, ["serveur:1"])):
-        autorisations = ao.AutorisationsDuTour("u1")
-        assert not autorisations
-        assert "serveur:1" not in autorisations
-
-
-def test_panne_des_serveurs_garde_les_cles_de_la_table():
-    def _casse(user_id):
-        raise RuntimeError("panne")
-
-    with patch.object(ao, "_supabase_memoire", _faux_table(["notion_x"], 0)), \
-         patch.object(ao, "_serveurs_autorises_en_bloc", _casse):
-        assert ao.charger_autorisations("u1") == frozenset({"notion_x"})
-
-
-def test_sans_personne_rien_n_est_lu():
-    faux = MagicMock()
-    with patch.object(ao, "_supabase_memoire", faux):
-        autorisations = ao.AutorisationsDuTour(None)
-        assert not autorisations
-        assert "x" not in autorisations
-        assert ao.charger_autorisations(None) == frozenset()
-    faux.table.assert_not_called()
-
-
-def test_une_autorisation_retiree_ne_sert_plus_au_tour_suivant():
-    with patch.object(ao, "_serveurs_autorises_en_bloc", _serveurs_lents(0, [])):
-        with patch.object(ao, "_supabase_memoire", _faux_table(["notion_x"], 0)):
-            assert "notion_x" in ao.AutorisationsDuTour("u1")
-        with patch.object(ao, "_supabase_memoire", _faux_table([], 0)):
-            assert "notion_x" not in ao.AutorisationsDuTour("u1")
+if __name__ == "__main__":
+    unittest.main()
