@@ -422,6 +422,7 @@ REGLE_CITATIONS_SOURCES = """
 Quand un outil te renvoie des sources numérotées à citer (bibliothèque, recherche web, GitHub, ou tout autre outil sourcé), place [[n]] juste après chaque passage de ta réponse qui s'appuie sur la source numéro n.
 Format exact et obligatoire : deux crochets ouvrants, le numéro, deux crochets fermants.
 N'écris jamais le chiffre seul, ni entre parenthèses. Ne réécris jamais l'adresse ni le nom de la source en clair à la place du marqueur.
+Quand plusieurs sources appuient le même passage, écris un marqueur par source, côte à côte et chacun dans ses propres crochets : [[3]] [[4]]. Jamais [[3,4]] ni [[3-4]].
 Utilise uniquement les numéros donnés par les outils de cette conversation, sans en inventer. Si une phrase ne vient d'aucune source, n'ajoute rien.
 Exemple : "L'ATP est produit dans les mitochondries [[5]]."
 </citations_sources>"""
