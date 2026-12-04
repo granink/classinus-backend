@@ -1,0 +1,214 @@
+"""Partage par lien d'un widget, d'une animation ou d'un dessin svg du chat (22/11/2026, demande de Bourama).
+
+Une table (migration 2026_11_22_partages_visuels.sql) : partages_visuels. Elle suit le compte (ON DELETE CASCADE)
+et n'est lue ou écrite que par le backend, y compris pour la lecture publique du lien.
+
+Le lien public est l'identifiant du partage : 22 caractères tirés au hasard, impossibles à deviner. Le code du
+visuel est copié au moment du partage : modifier ou supprimer ensuite la conversation ne change pas ce que voit
+la personne qui ouvre le lien. Un second partage du même contenu par le même compte rend le même lien. Le
+propriétaire peut arrêter le partage : le lien cesse alors de fonctionner (il n'est pas effacé, retire_a le date).
+
+Ouvrir un lien ne demande aucun compte et ne donne que le code du visuel : jamais la conversation, ni le
+propriétaire. L'affichage se fait côté frontend dans les mêmes composants que le chat, dont l'iframe isolée des
+widgets (sans accès au compte de personne).
+
+Les limites se règlent sans toucher au code, par variables d'environnement :
+- PARTAGES_VISUELS_TAILLE_MAX : taille maximale du code partagé, en caractères (300000 par défaut, 400000 au plus,
+  plafond de la base) ;
+- PARTAGES_VISUELS_MAX_PAR_COMPTE : nombre de liens actifs par compte (200 par défaut).
+
+Les erreurs sont des codes stables traduits dans core/erreurs.py (français et anglais) et dans lib/erreurs.ts côté
+frontend, jamais des textes écrits ici.
+"""
+import hashlib
+import logging
+import os
+import re
+import secrets
+from datetime import datetime, timezone
+
+TYPES_PARTAGEABLES = ("widget", "animation", "svg")
+LONGUEUR_MAX_TITRE = 120
+
+# Plafond de la colonne code dans la base : la variable d'environnement ne peut pas le dépasser.
+PLAFOND_TAILLE_BASE = 400_000
+TAILLE_MAX_PAR_DEFAUT = 300_000
+MAX_PAR_COMPTE_PAR_DEFAUT = 200
+
+# 16 octets aléatoires en base64 sans remplissage : 22 caractères.
+_OCTETS_ID = 16
+_MOTIF_ID = re.compile(r"^[A-Za-z0-9_-]{22}$")
+
+
+class ErreurPartageVisuel(Exception):
+    """Erreur destinée à l'utilisateur : un code stable traduit dans core/erreurs.py."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+def _entier_environnement(nom: str, defaut: int, minimum: int, maximum: int) -> int:
+    try:
+        valeur = int(os.environ.get(nom, ""))
+    except ValueError:
+        return defaut
+    return max(minimum, min(maximum, valeur))
+
+
+def taille_max_code() -> int:
+    return _entier_environnement("PARTAGES_VISUELS_TAILLE_MAX", TAILLE_MAX_PAR_DEFAUT, 1_000, PLAFOND_TAILLE_BASE)
+
+
+def max_partages_par_compte() -> int:
+    return _entier_environnement("PARTAGES_VISUELS_MAX_PAR_COMPTE", MAX_PAR_COMPTE_PAR_DEFAUT, 1, 5_000)
+
+
+def _identifiant(valeur) -> str:
+    """Un identifiant mal formé est traité comme un lien qui n'existe pas, sans révéler la différence."""
+    texte = str(valeur or "")
+    if not _MOTIF_ID.match(texte):
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_INTROUVABLE")
+    return texte
+
+
+def _nettoyer_titre(valeur) -> str | None:
+    propre = " ".join(str(valeur or "").split())
+    return propre[:LONGUEUR_MAX_TITRE] or None
+
+
+def _empreinte(type_: str, code: str) -> str:
+    return hashlib.sha256(f"{type_}\n{code}".encode("utf-8")).hexdigest()
+
+
+def _partage_actif_existant(client, user_id: str, type_: str, empreinte: str):
+    try:
+        lignes = (
+            client.table("partages_visuels")
+            .select("id,cree_a")
+            .eq("user_id", user_id)
+            .eq("type", type_)
+            .eq("empreinte", empreinte)
+            .is_("retire_a", "null")
+            .limit(1)
+            .execute()
+            .data
+        )
+    except Exception as e:
+        logging.error("ERREUR SUPABASE (recherche partage visuel existant pour %s) : %s", user_id, e)
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_INDISPONIBLE")
+    return lignes[0] if lignes else None
+
+
+def creer_partage(client, user_id: str, type_, code, titre=None) -> dict:
+    """Partage un visuel et rend son identifiant. Un contenu déjà partagé par ce compte rend le même lien."""
+    if type_ not in TYPES_PARTAGEABLES:
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_TYPE_INVALIDE")
+    if not isinstance(code, str) or not code.strip():
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_VIDE")
+    if len(code) > taille_max_code():
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_TROP_GRAND")
+
+    empreinte = _empreinte(type_, code)
+    existant = _partage_actif_existant(client, user_id, type_, empreinte)
+    if existant:
+        return {"id": existant["id"], "type": type_, "cree_a": existant.get("cree_a"), "deja_partage": True}
+
+    maximum = max_partages_par_compte()
+    try:
+        actifs = (
+            client.table("partages_visuels")
+            .select("id")
+            .eq("user_id", user_id)
+            .is_("retire_a", "null")
+            .limit(maximum)
+            .execute()
+            .data
+        )
+    except Exception as e:
+        logging.error("ERREUR SUPABASE (comptage partages visuels pour %s) : %s", user_id, e)
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_INDISPONIBLE")
+    if len(actifs or []) >= maximum:
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_TROP_DE_PARTAGES")
+
+    ligne = {
+        "id": secrets.token_urlsafe(_OCTETS_ID),
+        "user_id": user_id,
+        "type": type_,
+        "titre": _nettoyer_titre(titre),
+        "code": code,
+        "empreinte": empreinte,
+    }
+    try:
+        cree = client.table("partages_visuels").insert(ligne).execute().data
+    except Exception as e:
+        # Deux clics presque simultanés : l'index unique a refusé le second, le premier lien est le bon.
+        existant = _partage_actif_existant(client, user_id, type_, empreinte)
+        if existant:
+            return {"id": existant["id"], "type": type_, "cree_a": existant.get("cree_a"), "deja_partage": True}
+        logging.error("ERREUR SUPABASE (création partage visuel pour %s) : %s", user_id, e)
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_INDISPONIBLE")
+    return {
+        "id": ligne["id"],
+        "type": type_,
+        "cree_a": (cree[0].get("cree_a") if cree else None),
+        "deja_partage": False,
+    }
+
+
+def obtenir_partage_public(client, partage_id) -> dict:
+    """Ce que voit la personne qui ouvre le lien : le type, le titre et le code, rien du propriétaire."""
+    identifiant = _identifiant(partage_id)
+    try:
+        lignes = (
+            client.table("partages_visuels")
+            .select("id,type,titre,code,cree_a")
+            .eq("id", identifiant)
+            .is_("retire_a", "null")
+            .limit(1)
+            .execute()
+            .data
+        )
+    except Exception as e:
+        logging.error("ERREUR SUPABASE (lecture partage visuel %s) : %s", identifiant, e)
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_INDISPONIBLE")
+    if not lignes:
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_INTROUVABLE")
+    ligne = lignes[0]
+    return {
+        "id": ligne["id"],
+        "type": ligne["type"],
+        "titre": ligne.get("titre"),
+        "code": ligne["code"],
+        "cree_a": ligne.get("cree_a"),
+    }
+
+
+def retirer_partage(client, user_id: str, partage_id) -> None:
+    """Arrête le partage. Seul le propriétaire le peut : pour tout autre compte, le lien « n'existe pas »."""
+    identifiant = _identifiant(partage_id)
+    try:
+        lignes = (
+            client.table("partages_visuels")
+            .select("id")
+            .eq("id", identifiant)
+            .eq("user_id", user_id)
+            .is_("retire_a", "null")
+            .limit(1)
+            .execute()
+            .data
+        )
+        if not lignes:
+            raise ErreurPartageVisuel("PARTAGE_VISUEL_INTROUVABLE")
+        (
+            client.table("partages_visuels")
+            .update({"retire_a": datetime.now(timezone.utc).isoformat()})
+            .eq("id", identifiant)
+            .eq("user_id", user_id)
+            .execute()
+        )
+    except ErreurPartageVisuel:
+        raise
+    except Exception as e:
+        logging.error("ERREUR SUPABASE (arrêt partage visuel %s pour %s) : %s", identifiant, user_id, e)
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_INDISPONIBLE")

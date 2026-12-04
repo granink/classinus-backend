@@ -47,6 +47,8 @@ _TABLES_SIMPLES = (
     ("evenements_liste_attente", "user_id"),
     # Deblocages de palier (25/11/2026) : ON DELETE CASCADE existe aussi, cette etape double la securite.
     ("deblocages_paliers", "user_id"),
+    # Partage par lien (22/11/2026) : ON DELETE CASCADE existe aussi, cette étape double la sécurité.
+    ("partages_visuels", "user_id"),
     ("higgsfield_oauth_temp", "user_id"),
     ("platform_mcp_oauth_connections", "user_id"),
     ("platform_mcp_oauth_temp", "user_id"),
