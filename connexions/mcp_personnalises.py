@@ -256,10 +256,41 @@ async def appeler_outil_personnalise_async(url: str, nom_outil: str, arguments: 
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 resultat = await session.call_tool(nom_outil, arguments=arguments)
-                for bloc in resultat.content:
-                    if hasattr(bloc, "text"):
-                        return bloc.text
+                return texte_depuis_resultat_personnalise(resultat)
     return ""
+
+
+def texte_depuis_resultat_personnalise(resultat) -> str:
+    """Texte donné au modèle pour le résultat d'un outil d'un serveur personnalisé.
+
+    Même assemblage que les MCP intégrés (core/mcp_tools._texte_depuis_blocs_mcp) : tous les blocs
+    texte sont joints, les images deviennent une galerie, les sons et ressources restent lisibles.
+    Avant, seul le premier bloc texte était gardé et le reste était jeté. Deux ajouts :
+    - un résultat que le serveur marque en erreur (isError) est annoncé comme tel au modèle ;
+    - si le serveur ne renvoie aucun bloc mais un contenu structuré, il est donné en JSON.
+    Ne lève jamais.
+    """
+    try:
+        from core.mcp_tools import _texte_depuis_blocs_mcp
+
+        texte = _texte_depuis_blocs_mcp(getattr(resultat, "content", None))
+        if not texte:
+            structure = getattr(resultat, "structuredContent", None)
+            if structure is None:
+                structure = getattr(resultat, "structured_content", None)
+            if structure:
+                import json
+
+                texte = json.dumps(structure, ensure_ascii=False, default=str)
+        en_erreur = getattr(resultat, "isError", None)
+        if en_erreur is None:
+            en_erreur = getattr(resultat, "is_error", False)
+        if en_erreur is True:
+            return f"Erreur renvoyée par l'outil : {texte}" if texte else "Erreur renvoyée par l'outil (sans détail)."
+        return texte
+    except Exception as exc:
+        logging.warning("Résultat d'un MCP personnalisé illisible (%s).", type(exc).__name__)
+        return ""
 
 
 def preparer_appel_personnalise(route: dict) -> tuple[str, dict]:
