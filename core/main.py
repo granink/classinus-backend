@@ -1840,7 +1840,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # bloc d'identité, DeepSeek choisi dans le sélecteur se disait donc Classinus.
             messages_agent[0] = message_systeme(messages_base[0]["content"], modele_force)
             reponse_accumulee = []
-            meta_assistant = {}
+            # 05/12/2026 : le mode de réponse utilisé reste avec la réponse (même écriture, aucune requête en plus).
+            meta_assistant = {"longueur_reponse": longueur_reponse}
             fichiers_generes_accumules = []
             try:
                 yield from _capturer_reponse(
@@ -1946,7 +1947,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         # chaque appel (voir core/identite_modele.py). Le prompt de base reste intact.
         systeme_base = messages_base[0]["content"]
         reponse_accumulee = []
-        meta_assistant = {}
+        # 05/12/2026 : le mode de réponse utilisé reste avec la réponse (même écriture, aucune requête en plus).
+        meta_assistant = {"longueur_reponse": longueur_reponse}
         fichiers_generes_accumules = []
 
         # 1. DeepSeek, position principale de la cascade (07/09/2026,

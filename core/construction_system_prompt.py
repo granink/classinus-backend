@@ -744,8 +744,6 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
         "réellement appelé (chiffre, nom de document, contenu de recherche)."
     )
 
-    system_final += INSTRUCTIONS_LONGUEUR_REPONSE.get(longueur_reponse, "")
-
     if recherche_forcee:
         # Icône de recherche dans la barre de saisie -- forçage manuel
         # pour CE message précis (voir docstring de chat()). Le modèle
@@ -808,6 +806,12 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
             "Preserve code, identifiers, quotations, source titles, and requested target languages where appropriate. "
             "Do not translate content written by the user or stored documents; answer in English."
         )
+
+    # Mode de réponse (Concis, Neutre, Détaillé), 05/12/2026 : tout à la fin du prompt, là où une
+    # consigne pèse le plus sur le modèle. Placée plus haut, elle était noyée sous les blocs de
+    # format riche et ne changeait presque rien à la longueur. Aucun effet sur le cache : cette fin
+    # change déjà à chaque minute (date) et à chaque appareil (origine).
+    system_final += INSTRUCTIONS_LONGUEUR_REPONSE.get(longueur_reponse, "")
 
     return system_final
 
