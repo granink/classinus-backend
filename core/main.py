@@ -67,7 +67,7 @@ from constantes_agent import (
 from moderation_message import _verifier_message_utilisateur
 from core.reglages_agent import lire_reglage_agent
 from filtre_texte_streaming import _ressemble_a_du_json_casse  # réexporté pour core/proactivite.py (05/09/2026)
-from lecture_urls_externes import _construire_parts_gemini, _enrichir_message_avec_urls, _telecharger_image
+from lecture_urls_externes import _construire_parts_gemini, _telecharger_image
 from ocr_pages_scannees import ocr_tesseract_image_fiable
 from profils_agents import _nom_agent, _nom_lisible, _nom_lisible_appel, _action_appel, _champs_domaines_appel
 from routage_outils import (
@@ -357,12 +357,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     `image_urls` (optionnel, 12/09/2026, correctif Bourama) : liste de
     plusieurs images jointes au MEME message (voir
     api/uploads.py:uploader_image_chat, appele plusieurs fois cote
-    frontend). Avant ce correctif, ChatIA.tsx envoyait deja ce champ mais
-    l'API ne le lisait jamais (seul `image_url` singulier existait cote
-    backend) -- toute image passait donc a cote du chemin Gemini et
-    finissait interceptee par _enrichir_message_avec_urls (lecture de
-    liens web generiques), qui echoue sur une URL d'image. Desormais
-    combinee avec `image_url` (garde par compatibilite, rare en pratique)
+    frontend). Combinee avec `image_url` (garde par compatibilite, rare en pratique)
     et `images_base64` : TOUTES les images de ces trois sources sont
     envoyees ensemble a Gemini dans le meme message, une seule description
     couvrant tout ce qui a ete joint.
@@ -393,10 +388,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     (tool-calling normal, des lors que le serveur "tavily" est active
     pour l'agent) ; ce parametre garantit juste que ca arrive.
 
-    Liens colles dans message_utilisateur (page web ou video YouTube) :
-    recuperes automatiquement (_enrichir_message_avec_urls) et ajoutes en
-    contexte APRES le message original avant envoi au modele. Le message
-    BRUT (sans ce contenu) reste ce qui est sauvegarde dans l'historique.
+    Liens colles dans message_utilisateur : jamais recuperes
+    automatiquement, le modele les lit avec ses outils s'il en a besoin.
 
     Si TOUS les maillons de la cascade (Groq principal, Gemini, fallbacks
     Groq) echouent uniquement a cause d'un timeout, on retente une seconde
@@ -1475,13 +1468,10 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             f"longitude {localisation['longitude']}."
         )
 
-    # Liens collés dans le message (page web ou vidéo YouTube) : récupérés
-    # ICI, sur le message pour le modèle uniquement -- message_utilisateur
-    # (brut, sans le contenu des liens) reste ce qui est sauvegardé dans
-    # l'historique via _sauvegarder_echange plus bas.
     chrono.marquer("fin_construction_et_moderation")
-    message_pour_modele = _enrichir_message_avec_urls(message_utilisateur, user_id, urls_a_ignorer=toutes_les_urls_images)
-    chrono.marquer("liens_du_message")
+    # Un lien collé n'est plus jamais récupéré à l'envoi (05/12/2026, demande Bourama) : le
+    # message part tel quel, et c'est le modèle qui lit le lien avec ses outils s'il en a besoin.
+    message_pour_modele = message_utilisateur
 
     # Chantier 15/09/2026 (demande Bourama) : reinjecte les resultats
     # d'outils des tours precedents (lecture de bibliotheque, skill,

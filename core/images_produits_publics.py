@@ -6,7 +6,7 @@ créateur reçoit un chemin ; la table des produits ne garde que ces chemins.
 
 La capture lance un navigateur sans fenêtre sur l'adresse du produit. Chaque requête du navigateur
 (page, redirection, image, script) passe par valider_url_externe : une adresse qui pointerait vers
-le réseau interne du serveur est refusée, comme pour les liens collés dans le chat.
+le réseau interne du serveur est refusée, comme pour les liens de bibliothèque.
 """
 import io
 import logging

@@ -68,8 +68,7 @@ def _telecharger_image(image_url):
     return contenu, type_mime
 
 
-REGEX_URL = re.compile(r"https?://[^\s<>\"']+")
-LONGUEUR_MAX_TEXTE_URL = 8_000  # caracteres, par lien, pour ne pas saturer le prompt
+LONGUEUR_MAX_TEXTE_URL = 8_000  # caracteres, par lien de bibliotheque, pour ne pas saturer le prompt
 
 
 def _extraire_id_youtube(url):
@@ -77,7 +76,7 @@ def _extraire_id_youtube(url):
     return match.group(1) if match else None
 
 
-# Connecteur GitHub -- lien public collé dans le message par l'utilisateur
+# Connecteur GitHub -- lien public enregistré par l'utilisateur
 # (ou dépôt privé si connecté via OAuth, voir connexions/oauth_generique.py).
 # Quatre formes de lien reconnues :
 # - fichier précis : github.com/user/repo/blob/branche/chemin/fichier.py
@@ -98,7 +97,7 @@ REGEX_GITHUB_DEPOT = re.compile(r"github\.com/([\w.-]+)/([\w.-]+?)/?(?:\s|$)")
 
 def _lire_github(url, user_id=None):
     """
-    Récupère le contenu d'un lien GitHub collé dans le message. Deux
+    Récupère le contenu d'un lien GitHub. Deux
     formats reconnus (fichier précis ou dépôt entier), et TROIS niveaux
     d'authentification possibles pour chacun, du plus au moins privilégié :
     1. Token OAuth de LA PERSONNE connectée (voir
@@ -218,7 +217,7 @@ def _lire_github(url, user_id=None):
 
 def _lire_url(url, user_id=None):
     """
-    Récupère le contenu textuel d'un lien collé dans le message. Trois cas :
+    Récupère le contenu textuel d'un lien enregistré en bibliothèque. Trois cas :
     - YouTube (vidéo) : transcript via youtube-transcript-api, pas de
       scraping HTML -- c'est notre seule "entrée vidéo" pour l'instant,
       limitée aux vidéos YouTube sous-titrées (voir note plus bas, pas de
@@ -232,8 +231,7 @@ def _lire_url(url, user_id=None):
     - Page web générique : extraction via trafilatura (garde le texte
       utile, jette nav/pubs/footer).
     Retourne None si l'extraction échoue (lien mort, page protégée, vidéo
-    sans sous-titres...) -- on ne bloque jamais le message pour ça, on
-    l'envoie tel quel au modèle.
+    sans sous-titres...), l'appelant redonne alors le lien tel quel.
     """
     id_youtube = _extraire_id_youtube(url)
     if id_youtube:
@@ -306,51 +304,3 @@ def _lire_url(url, user_id=None):
     except Exception as e:
         logging.error(f"ERREUR LECTURE URL ({url}): {e}")
         return None
-
-
-def _enrichir_message_avec_urls(message, user_id=None, urls_a_ignorer=None):
-    """
-    Détecte les liens collés dans le message utilisateur, récupère leur
-    contenu, et l'ajoute en contexte APRÈS le message original (jamais à la
-    place) -- le modèle voit toujours la question telle que posée, plus le
-    contenu des liens en pièce jointe textuelle. Le message ORIGINAL (sans
-    enrichissement) reste ce qui est sauvegardé dans l'historique -- voir
-    l'appel à _sauvegarder_echange dans chat(), qui reçoit toujours
-    message_utilisateur brut, jamais message_pour_modele.
-
-    `user_id` (2026-07-22) : transmis à _lire_url -> _lire_github pour
-    utiliser le token GitHub de la personne si elle a connecté son compte
-    (accès aux dépôts privés) -- voir connexions/oauth_generique.py.
-
-    `urls_a_ignorer` (12/09/2026, correctif Bourama) : URLs d'image déjà
-    connues et traitées à part par Gemini (voir chat(), image_url/
-    image_urls) -- jamais aussi tentées ici comme une page web generique.
-    Avant ce correctif, ces URLs finissaient dans le texte du message (via
-    "[Image jointe : URL]", ajouté côté frontend) et étaient interceptées
-    ici, échouant systematiquement (une image n'est pas une page HTML) et
-    polluant les logs pour rien -- que la description Gemini reussisse ou
-    non par ailleurs. Comparaison par prefixe (pas egalite stricte) car le
-    lien detecte dans le texte peut porter un caractere de ponctuation
-    collé juste après (ex: le "]" fermant de "[Image jointe : URL]").
-    """
-    urls = REGEX_URL.findall(message)
-    if urls_a_ignorer:
-        urls = [u for u in urls if not any(u.startswith(connue) for connue in urls_a_ignorer)]
-    if not urls:
-        return message
-
-    logging.info(f"LIEN(S) DETECTE(S) DANS LE MESSAGE : {urls[:3]}")
-
-    blocs = []
-    for url in urls[:3]:  # au plus 3 liens par message, pour le temps de réponse
-        contenu = _lire_url(url, user_id)
-        if contenu:
-            blocs.append(f"[Contenu de {url}]\n{contenu}")
-
-    if not blocs:
-        logging.warning(f"AUCUN LIEN EXPLOITE sur {len(urls[:3])} détecté(s) -- message envoyé sans enrichissement : {urls[:3]}")
-        return message
-
-    return message + "\n\n" + "\n\n".join(blocs)
-
-
