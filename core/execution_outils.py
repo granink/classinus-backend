@@ -70,6 +70,19 @@ def _champs_timeline(appel):
     return nom, en_cours, termine, ({"libelle_ia": True} if ia else {})
 
 
+LONGUEUR_APERCU_SOURCE = 220
+
+
+def _apercu_source(texte):
+    """Début du texte d'une page, sur une ligne, pour le panneau de la puce de source."""
+    if not isinstance(texte, str):
+        return ""
+    texte = " ".join(texte.split())
+    if len(texte) <= LONGUEUR_APERCU_SOURCE:
+        return texte
+    return texte[:LONGUEUR_APERCU_SOURCE].rstrip() + "..."
+
+
 def _sources_depuis_json_generique(resultat_brut):
     """
     Detection GENERIQUE, independante du nom de l'outil : tout outil qui
@@ -98,7 +111,13 @@ def _sources_depuis_json_generique(resultat_brut):
     sources = []
     for r in resultats:
         if isinstance(r, dict) and r.get("url"):
-            sources.append({"titre": r.get("title") or r["url"], "url": r["url"]})
+            source = {"titre": r.get("title") or r["url"], "url": r["url"]}
+            # Champ `apercu` et non `extrait` (05/12/2026) : seul le panneau de la puce le
+            # lit, la liste des sources de la ligne d'outils ne change pas.
+            apercu = _apercu_source(r.get("content") or r.get("snippet"))
+            if apercu:
+                source["apercu"] = apercu
+            sources.append(source)
     return sources
 
 

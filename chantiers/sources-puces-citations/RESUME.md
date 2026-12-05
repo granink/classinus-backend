@@ -16,4 +16,4 @@ C'est l'IA qui écrit les marqueurs `[[n]]` après chaque passage qui s'appuie s
 Cette consigne et cette note existaient avant le 02/09 et avaient été retirées à la demande de Bourama parce que les puces ne s'affichaient pas. La vraie cause était côté appli (adresses `citation:n` vidées par le moteur de rendu), pas l'IA.
 
 ## Pour l'IA qui reprend ce chantier
-- Ne pas ajouter de texte de page (`extrait`) aux sources web : cela changerait l'affichage de la ligne d'outils, que Bourama ne veut pas toucher.
+- Ne pas ajouter de champ `extrait` aux sources web : cela changerait l'affichage de la ligne d'outils, que Bourama ne veut pas toucher. Le début de page passe par `apercu` (05/12), lu seulement par le panneau de la puce.
