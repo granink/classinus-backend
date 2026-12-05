@@ -71,6 +71,18 @@ The journal sits after the history: while it stays there the steps bring no cach
 
 Tools are registered and filtered by registry and permission modules, especially `core/registre_outils.py`, `core/mcp_tools.py`, and specialized execution modules. Some calls require explicit approval and server-side safeguards.
 
+## Rich display blocks
+
+Besides tools, the model can answer with fenced display blocks that the frontend renders as cards. They are output formats, not tools: nothing is executed server-side. Their instructions live in `INSTRUCTIONS_FORMATS_AFFICHAGE` (`core/profils_agents.py`) and are covered by `test_affichages_riches_prompt.py`.
+
+- `meteo`: weather of a place, current conditions and daily forecast.
+- `recette`: recipe with servings the user can change.
+- `itineraire`: trip or visit program, day by day.
+- `produits`: side-by-side comparison of two to four products.
+- `etapes`: numbered how-to steps.
+
+Figures, prices and links in these blocks must come from a tool or a search, never from the model's memory. The frontend side is described in `docs/AFFICHAGES_RICHES.md` of `classinus-frontend`.
+
 ## Embeddings and RAG
 
 Two vector-search use cases are distinct:
