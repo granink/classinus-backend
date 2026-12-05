@@ -80,8 +80,13 @@ Besides tools, the model can answer with fenced display blocks that the frontend
 - `itineraire`: trip or visit program, day by day.
 - `produits`: side-by-side comparison of two to four products.
 - `etapes`: numbered how-to steps.
+- `suivi`: two to four follow-up questions shown under the answer as clickable suggestions (see below).
 
-Figures, prices and links in these blocks must come from a tool or a search, never from the model's memory. The frontend side is described in `docs/AFFICHAGES_RICHES.md` of `classinus-frontend`.
+Figures, prices and links in these blocks must come from a tool or a search, never from the model's memory.
+
+### Follow-up questions (`suivi`)
+
+Added on 2026-12-05. The model writes the `suivi` block itself, as the very last thing of its answer, in the same stream: there is no second model call, so nothing waits before or after the answer. The instruction (in `INSTRUCTIONS_FORMATS_AFFICHAGE`) asks for two to four short questions in the language of the conversation, never more than one block per answer, and tells the model when to leave it out (greeting, very short answer, error, tool failure, or when it is waiting for the user's reply). The frontend shows the questions only under the last answer of a finished turn; a click puts the question in the input box without sending it. Covered by `test_suivi_questions_prompt.py`. The Thonny client never receives this instruction. The frontend side is described in `docs/AFFICHAGES_RICHES.md` of `classinus-frontend`.
 
 ## Embeddings and RAG
 

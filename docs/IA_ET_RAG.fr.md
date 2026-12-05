@@ -80,8 +80,13 @@ En plus des outils, le modèle peut répondre avec des blocs d'affichage que le 
 - `itineraire` : programme de visite ou de voyage, jour par jour.
 - `produits` : comparatif côte à côte de deux à quatre produits.
 - `etapes` : marche à suivre numérotée.
+- `suivi` : deux à quatre questions de suite affichées sous la réponse comme des suggestions cliquables (voir plus bas).
 
-Les chiffres, prix et liens de ces blocs doivent venir d'un outil ou d'une recherche, jamais de la mémoire du modèle. La partie frontend est décrite dans `docs/AFFICHAGES_RICHES.fr.md` de `classinus-frontend`.
+Les chiffres, prix et liens de ces blocs doivent venir d'un outil ou d'une recherche, jamais de la mémoire du modèle.
+
+### Questions de suite (`suivi`)
+
+Ajouté le 05/12/2026. Le modèle écrit lui-même le bloc `suivi`, comme toute dernière chose de sa réponse, dans le même flux : il n'y a aucun second appel au modèle, donc rien n'attend avant ni après la réponse. La consigne (dans `INSTRUCTIONS_FORMATS_AFFICHAGE`) demande deux à quatre questions courtes dans la langue de la conversation, jamais plus d'un bloc par réponse, et dit au modèle quand s'en passer (salutation, réponse très courte, erreur, échec d'outil, ou quand il attend la réponse de l'utilisateur). Le frontend n'affiche les questions que sous la dernière réponse d'un tour terminé ; un clic place la question dans la zone de saisie sans l'envoyer. Couvert par `test_suivi_questions_prompt.py`. Le client Thonny ne reçoit jamais cette consigne. La partie frontend est décrite dans `docs/AFFICHAGES_RICHES.fr.md` de `classinus-frontend`.
 
 ## Embeddings et RAG
 
