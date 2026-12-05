@@ -5,6 +5,7 @@ import concurrent.futures
 from groq import Groq
 from google import genai
 from google.genai import types
+from core import sources_conversation
 from core.skills_catalogue import lister_catalogue_complet
 from core.chrono_etapes import ChronoEtapes
 from core.fonctions_desactivees import est_desactivee
@@ -418,6 +419,11 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     avant, il recoit la description au lieu de recevoir l'image elle-meme
     (generer_reponse_premium ne fait pas de vision).
     """
+    # Sources numérotées sur toute la conversation (05/12/2026) : lecture lancée tout de suite en
+    # arrière-plan, la boucle de l'agent l'utilise plus tard sans rien attendre en pratique.
+    # Rien à lire pour un tout premier message : aucune source n'existe encore.
+    if conversation_id and user_id and (historique or reprise or parent_id or regenerer):
+        sources_conversation.precharger(user_id, conversation_id)
     # Atelier de montage vidéo : le routeur HTTP a déjà vérifié la propriété
     # du fichier dans l'espace de cette conversation. Le chemin reste relatif
     # et sera revalidé par la passerelle MCP avant chaque opération.

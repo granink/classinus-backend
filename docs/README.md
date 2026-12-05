@@ -26,6 +26,7 @@ Central entry point for all Classinus backend documentation. English is the defa
 - [External exposure switch for tools](./chantiers/OUTILS_EXTERNES_INTERRUPTEUR.md)
 - [Model unlock for everyone or a list of addresses](./chantiers/DEBLOCAGE_MODELES.md)
 - [Bambara page: profiles, history and kept items](./chantiers/PAGE_BAMBARA_PROFILS.md)
+- [Chat sources numbered across the whole conversation](./chantiers/SOURCES_CONVERSATION.md)
 - [Working on attached documents (edit a file, work on PDFs)](./chantiers/OUTILS_DOCUMENTS_JOINTS.md)
 - [Attached zip archives (read on demand, never unzipped automatically)](./chantiers/ZIP_JOINT.md)
 - [Voice dictation in any language (live preview, automatic language)](./chantiers/DICTEE_LANGUE_AUTO.md)

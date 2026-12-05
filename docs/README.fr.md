@@ -26,6 +26,7 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 - [Interrupteur d'exposition externe des outils](./chantiers/OUTILS_EXTERNES_INTERRUPTEUR.fr.md)
 - [Déblocage d'un modèle pour tout le monde ou une liste d'adresses](./chantiers/DEBLOCAGE_MODELES.fr.md)
 - [Page bambara : profils, historique et éléments gardés](./chantiers/PAGE_BAMBARA_PROFILS.fr.md)
+- [Sources du chat numérotées sur toute la conversation](./chantiers/SOURCES_CONVERSATION.fr.md)
 - [Travail sur les documents joints (modifier un fichier, travailler sur des PDF)](./chantiers/OUTILS_DOCUMENTS_JOINTS.fr.md)
 - [Archives zip jointes (lues à la demande, jamais dézippées automatiquement)](./chantiers/ZIP_JOINT.fr.md)
 - [Dictée vocale dans n'importe quelle langue (aperçu en direct, langue automatique)](./chantiers/DICTEE_LANGUE_AUTO.fr.md)

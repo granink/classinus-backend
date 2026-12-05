@@ -7,6 +7,7 @@ import json
 import logging
 import httpx
 from groq import Groq
+from core import sources_conversation
 from core.mcp_tools import parametres_outils, PARAMETRE_DELAI_OUTIL
 from libelles_activite_ia import PARAMETRE_LIBELLE_OUTIL, arguments_sans_libelle, outils_avec_libelle
 # Meme chemin d'import que api/ et core/outils_action_agent.py : un seul module, donc un seul etat partage.
@@ -472,7 +473,12 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
     # _traiter_appels ci-dessous, pour que la numérotation ne reparte
     # jamais à 1 entre "finir les appels en attente d'une confirmation"
     # et "le prochain lot d'appels du modèle". Voir _traiter_appels.
-    compteur_sources = [0]
+    # Numerotation sur toute la conversation (05/12/2026) : le registre des sources deja
+    # citees est lu en arriere-plan des l'arrivee du message (main.chat) ; la boucle
+    # n'attend au plus que 1 seconde, voir core/sources_conversation.py.
+    registre_sources = sources_conversation.obtenir_registre(user_id or user_id_autorisations, conversation_id)
+    sources_conversation.ajouter_legende_au_message_systeme(messages_agent, registre_sources)
+    compteur_sources = sources_conversation.CompteurSources(registre_sources)
     # reasoning_format="parsed" separe le raisonnement (delta.reasoning) du
     # texte de reponse final (delta.content). IMPORTANT : la doc Groq
     # (console.groq.com/docs/reasoning) precise que ce parametre n'est PAS

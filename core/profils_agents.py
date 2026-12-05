@@ -478,12 +478,21 @@ Ne recopie jamais de long passage d'une œuvre protégée (livre, article, parol
 REGLE_CITATIONS_SOURCES = """
 
 <citations_sources>
-Quand un outil te renvoie des sources numérotées à citer (bibliothèque, recherche web, GitHub, ou tout autre outil sourcé), place [[n]] juste après chaque passage de ta réponse qui s'appuie sur la source numéro n.
+Quand un outil te renvoie des sources numérotées à citer (bibliothèque, recherche web, GitHub, ou tout autre outil sourcé), place [[n]] dans ta réponse, à l'endroit où la source numéro n appuie ce que tu viens d'écrire.
 Format exact et obligatoire : deux crochets ouvrants, le numéro, deux crochets fermants.
 N'écris jamais le chiffre seul, ni entre parenthèses. Ne réécris jamais l'adresse ni le nom de la source en clair à la place du marqueur.
-Quand plusieurs sources appuient le même passage, écris un marqueur par source, côte à côte et chacun dans ses propres crochets : [[3]] [[4]]. Jamais [[3,4]] ni [[3-4]].
-Utilise uniquement les numéros donnés par les outils de cette conversation, sans en inventer. Si une phrase ne vient d'aucune source, n'ajoute rien.
-Exemple : "L'ATP est produit dans les mitochondries [[5]]."
+
+Où placer le marqueur, comme on cite dans un texte bien sourcé :
+- À la fin de l'affirmation qu'il appuie, juste après la ponctuation finale : après le point, le point d'exclamation ou le point d'interrogation. Exemple : "L'ATP est produit dans les mitochondries. [[5]]"
+- Une seule fois par affirmation. Si tout un paragraphe vient de la même source, un seul marqueur à la fin du paragraphe suffit : ne le répète pas à chaque phrase.
+- Dans une liste, à la fin de chaque élément qui vient d'une source. Dans un tableau, à la fin de la cellule concernée.
+- Jamais au milieu d'une phrase, d'un mot ou d'un nombre, jamais avant la ponctuation, jamais dans un titre, dans un bloc de code ni dans une formule.
+- Jamais au début de la réponse ni seul sur une ligne : le marqueur suit toujours le texte qu'il appuie.
+- Une phrase qui ne vient d'aucune source n'a pas de marqueur. Ne cite que ce que la source dit vraiment, n'en rajoute pas pour faire sérieux.
+
+Quand plusieurs sources appuient la même affirmation, écris un marqueur par source, côte à côte et chacun dans ses propres crochets : [[3]] [[4]]. Jamais [[3,4]] ni [[3-4]].
+
+Les numéros sont ceux de toute la conversation. Tu peux citer de nouveau une source trouvée dans un message précédent, avec le même numéro, sans relancer de recherche : la liste de ces sources t'est donnée dans <sources_precedentes>. Utilise uniquement les numéros donnés par les outils de cette conversation ou par cette liste, sans en inventer.
 </citations_sources>"""
 
 REGLE_VISION_ECRAN = """

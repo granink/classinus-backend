@@ -1,15 +1,16 @@
 # Sources du chat : puces dans le texte (partie serveur)
 
-- **Statut** : poussé sur staging le 04/12, à vérifier en production par Bourama
-- **Dernière mise à jour** : 2026-12-04
+- **Statut** : dans main depuis le 05/12 ; à vérifier en production par Bourama
+- **Dernière mise à jour** : 2026-12-05
 - **Dépôts concernés** : classinus-backend (cette partie) et classinus-frontend (cause de l'échec et puce, voir sa fiche du même nom)
-- **Branche** : `staging`
+- **Branche** : `main`
 
 ## Ce qui est fait ici
 C'est l'IA qui écrit les marqueurs `[[n]]` après chaque passage qui s'appuie sur la source n (décision de Bourama le 04/12).
 - Consigne de base `<citations_sources>` : `REGLE_CITATIONS_SOURCES` dans `core/profils_agents.py`, ajoutée aux consignes dans `core/construction_system_prompt.py` pour tous les clients sauf Thonny (le panneau Thonny n'affiche aucun élément du site).
 - Note avec les numéros à utiliser, ajoutée au résultat de chaque outil sourcé dans `_traiter_appels` (`core/execution_outils.py`).
-- La numérotation des sources (`numero`) et l'événement `sources` n'ont pas changé.
+- Numérotation sur toute la conversation (05/12) : voir `docs/chantiers/SOURCES_CONVERSATION.fr.md`. Une source déjà vue garde son numéro, les nouvelles continuent après le plus grand, et le modèle reçoit la liste `<sources_precedentes>` pour citer d'anciennes sources.
+- Conseils de placement du marqueur donnés à l'IA (après le point, une fois par affirmation, jamais dans un titre ni un bloc de code).
 
 ## Historique
 Cette consigne et cette note existaient avant le 02/09 et avaient été retirées à la demande de Bourama parce que les puces ne s'affichaient pas. La vraie cause était côté appli (adresses `citation:n` vidées par le moteur de rendu), pas l'IA.
