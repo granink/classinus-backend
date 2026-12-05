@@ -26,13 +26,13 @@ class SeparationDuPrompt(unittest.TestCase):
         self.assertEqual(construire("bonjour").count(csp.MARQUEUR_PARTIE_VARIABLE), 1)
 
     def test_la_tete_ne_depend_ni_du_message_ni_de_l_heure_ni_des_reglages(self):
-        a = construire("bonjour", longueur_reponse="courte", fuseau_horaire="Africa/Tunis")
+        a = construire("bonjour", longueur_reponse="concis", fuseau_horaire="Africa/Tunis")
         with mock.patch.object(csp, "datetime") as faux:
             # une autre minute, un autre reglage de longueur, la recherche forcee, des notions pertinentes
             import datetime as vrai
             faux.now.return_value = vrai.datetime(2026, 11, 8, 3, 17, tzinfo=vrai.timezone.utc)
             b = construire(
-                "tout autre message", longueur_reponse="longue", recherche_forcee=True, fuseau_horaire="UTC",
+                "tout autre message", longueur_reponse="detaille", recherche_forcee=True, fuseau_horaire="UTC",
                 notions_pertinentes=[{"nom": "Limites", "similarite": 0.9, "statut": "a_venir", "regle": None, "consigne": None}],
                 reponses_qcm_recentes=None,
             )

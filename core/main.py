@@ -221,7 +221,7 @@ def _si_visible(fonction, user_id, valeur_masquee, lecture, *args):
     return lecture(*args)
 
 
-def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, agent_id=None, conversation_id=None, longueur_reponse="moyenne", image_url=None, image_urls=None, localisation=None, fuseau_horaire=None, images_base64=None, recherche_forcee=False, outil_force=None, ignorer_suggestion_outils=False, modele_force=None, sans_enseignant=False, natif=False, canal_en_direct=False, message_automatique=False, parent_id=None, regenerer=False, zips_en_attente=None, etat_editeur=None, effort_reflexion=None, arret_tour=None, message_enregistre=None, client=None, libelles_client=None, origine=None, langue_interface="fr", contexte_video=None, erreurs_typees=False, utilisateur_autorisations=None):
+def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, agent_id=None, conversation_id=None, longueur_reponse="concis", image_url=None, image_urls=None, localisation=None, fuseau_horaire=None, images_base64=None, recherche_forcee=False, outil_force=None, ignorer_suggestion_outils=False, modele_force=None, sans_enseignant=False, natif=False, canal_en_direct=False, message_automatique=False, parent_id=None, regenerer=False, zips_en_attente=None, etat_editeur=None, effort_reflexion=None, arret_tour=None, message_enregistre=None, client=None, libelles_client=None, origine=None, langue_interface="fr", contexte_video=None, erreurs_typees=False, utilisateur_autorisations=None):
     """
     Generateur d'evenements. Chaque element produit est un dictionnaire :
     - {"type": "statut", "texte": "..."}         -> un outil MCP est en cours d'utilisation (ou, depuis le 11/09/2026, Gemini en train de lire une image/video jointe)
@@ -296,8 +296,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     Le frontend doit distinguer ces types pour savoir quoi afficher, et ne
     garder que "reponse" dans l'historique de conversation.
 
-    `longueur_reponse` (optionnel, "courte" | "moyenne" | "longue", defaut
-    "moyenne" = comportement historique inchange) pilote la longueur de la
+    `longueur_reponse` (optionnel, "concis" | "neutre" | "detaille", defaut
+    "concis"; "neutre" n'ajoute aucune consigne) pilote la longueur de la
     reponse generee via une consigne ajoutee au prompt systeme (voir
     INSTRUCTIONS_LONGUEUR_REPONSE). Migration Next.js, section 3.3 :
     modifiable a chaque message par l'utilisateur.

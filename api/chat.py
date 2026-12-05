@@ -201,8 +201,15 @@ class EnvoyerMessagePayload(BaseModel):
     agent_id: Optional[str] = Field(default=None, max_length=200)
     historique: List[MessageHistorique] = Field(default_factory=list)
     conversation_id: Optional[str] = Field(default=None, max_length=200)
-    # Barre de saisie migrée : sélecteur Courte/Moyenne/Longue, modifiable à chaque message.
-    longueur_reponse: Literal["courte", "moyenne", "longue"] = "moyenne"
+    # Barre de saisie : sélecteur Concis / Neutre / Détaillé, modifiable à chaque message.
+    longueur_reponse: Literal["concis", "neutre", "detaille"] = "concis"
+
+    # Les anciennes versions de l'appli (Android, onglets deja ouverts) envoient encore
+    # courte, moyenne ou longue : on les convertit au lieu de leur renvoyer une erreur 422.
+    @field_validator("longueur_reponse", mode="before")
+    @classmethod
+    def _convertir_anciennes_longueurs(cls, valeur):
+        return {"courte": "concis", "moyenne": "neutre", "longue": "detaille"}.get(valeur, valeur)
     # Image jointe au message (URL publique renvoyée par
     # POST /api/uploads/image-chat, voir uploads.py). Quand présente,
     # core/main.py:chat() la fait d'abord décrire/transcrire par Gemini

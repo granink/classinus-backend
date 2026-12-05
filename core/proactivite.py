@@ -152,7 +152,7 @@ def _decider_relance(
         # on garde quand même persona + mémoire + profil (voir
         # _construire_system_prompt dans core/main.py, réutilisée telle
         # quelle pour rester cohérent avec le vrai chat).
-        system_final = _construire_system_prompt("", agent_id, user_id, longueur_reponse="courte").replace(MARQUEUR_PARTIE_VARIABLE, "\n\n")
+        system_final = _construire_system_prompt("", agent_id, user_id, longueur_reponse="concis").replace(MARQUEUR_PARTIE_VARIABLE, "\n\n")
     except Exception as e:
         logging.error(f"ERREUR construction prompt (décision relance, agent={agent_id}) : {e}")
         if propager_erreurs:

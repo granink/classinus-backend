@@ -555,15 +555,18 @@ Discrétion. N'annonce jamais que tu consultes ou que tu enregistres quelque cho
 
 
 INSTRUCTIONS_LONGUEUR_REPONSE = {
-    # Sélecteur Courte/Moyenne/Longue dans la barre de saisie, modifiable
-    # à chaque message. "moyenne" = comportement historique (pas
-    # d'instruction ajoutée), pour ne rien changer par défaut.
-    "courte": (
-        "\n\nCONSIGNE DE LONGUEUR : réponds de façon brève et directe (quelques "
-        "phrases maximum), sans sacrifier l'exactitude. Va à l'essentiel."
+    # Sélecteur Concis / Neutre / Détaillé dans la barre de saisie, modifiable
+    # à chaque message. "neutre" n'ajoute aucune consigne : le modèle suit
+    # seulement le ton et la personnalité de la page Notion du system prompt.
+    # La page Notion ne donne plus aucune consigne de longueur, chaque mode
+    # porte donc la sienne ici. "concis" est la valeur par défaut.
+    "concis": (
+        "\n\nCONSIGNE DE LONGUEUR : réponds de façon concise. Commence par l'information "
+        "qui répond à la question, sans introduction ni récapitulatif, et ne développe "
+        "que ce qui aide vraiment à comprendre. Reste exact."
     ),
-    "moyenne": "",
-    "longue": (
+    "neutre": "",
+    "detaille": (
         "\n\nCONSIGNE DE LONGUEUR : développe ta réponse en détail (explications, "
         "exemples, étapes intermédiaires si utile), sans être verbeux pour rien."
     ),
