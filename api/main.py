@@ -878,7 +878,9 @@ ORIGINES_AUTORISEES = [
 # 27/09/2026 : projet Vercel renomme clovis-ai -> classinus (Bourama) --
 # motif mis a jour en consequence (l'ancien motif "clovis-ai*" ne
 # correspond a aucune des nouvelles URLs de deploiement/branche).
-MOTIF_ORIGINES_CLOVIS = r"https://classinus[a-z0-9\-]*\.vercel\.app"
+# 06/12/2026 : le motif couvre aussi les adresses Vercel du site de Maame (projet maame-frontend), pour que ses
+# deploiements de test (branche staging, previsualisations) puissent appeler ce backend.
+MOTIF_ORIGINES_CLOVIS = r"https://(classinus|maame-frontend)[a-z0-9\-]*\.vercel\.app"
 
 app.add_middleware(
     CORSMiddleware,
