@@ -563,7 +563,7 @@ INSTRUCTIONS_LONGUEUR_REPONSE = {
     # 05/12/2026 : consignes chiffrées et placées en toute fin de prompt (voir
     # _construire_system_prompt), car la phrase vague d'avant était ignorée au profit des
     # blocs de format riche : un essai donnait presque la même longueur dans les trois modes.
-    # "concis" est la valeur par défaut.
+    # "neutre" est la valeur par défaut (06/12/2026).
     "concis": (
         "\n\nCONSIGNE DE LONGUEUR (mode Concis, elle l'emporte sur toute consigne de format ou de "
         "développement donnée plus haut) : réponds en 2 à 4 phrases au maximum, soit environ 60 mots, "
