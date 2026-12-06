@@ -875,6 +875,10 @@ ORIGINES_AUTORISEES = [
     # 24/10/2026, demande de Bourama : copie de test (staging). Sans cette ligne,
     # le navigateur bloque tout appel du site staging.classinus.com vers ce backend.
     "https://staging.classinus.com",
+    # 06/12/2026, demande de Bourama : Maame, la page bambara, a maintenant son propre site (depot maame-frontend)
+    # servi sur maame.classinus.com. Sans cette ligne, le navigateur bloque tous les appels de ce site vers ce
+    # backend (profils, historique, voix, chat) : seule la connexion anonyme a Supabase passerait.
+    "https://maame.classinus.com",
     # Alias historique conserve comme domaine actif sur le projet Vercel
     # apres son renommage clovis-ai -> classinus (27/09/2026) -- toujours
     # appelable, mais ne correspond plus au nouveau motif ci-dessous donc
@@ -902,7 +906,9 @@ ORIGINES_AUTORISEES = [
 # 27/09/2026 : projet Vercel renomme clovis-ai -> classinus (Bourama) --
 # motif mis a jour en consequence (l'ancien motif "clovis-ai*" ne
 # correspond a aucune des nouvelles URLs de deploiement/branche).
-MOTIF_ORIGINES_CLOVIS = r"https://classinus[a-z0-9\-]*\.vercel\.app"
+# 06/12/2026 : le motif couvre aussi les adresses Vercel du site de Maame (projet maame-frontend), pour que ses
+# deploiements de test (branche staging, previsualisations) puissent appeler ce backend.
+MOTIF_ORIGINES_CLOVIS = r"https://(classinus|maame-frontend)[a-z0-9\-]*\.vercel\.app"
 
 app.add_middleware(
     CORSMiddleware,
