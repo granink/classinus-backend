@@ -1,19 +1,28 @@
-# Sources du chat : puces dans le texte (partie serveur)
+# Conversation sources: citation markers (backend)
 
-- **Statut** : dans main depuis le 05/12 ; à vérifier en production par Bourama
-- **Dernière mise à jour** : 2026-12-05
-- **Dépôts concernés** : classinus-backend (cette partie) et classinus-frontend (cause de l'échec et puce, voir sa fiche du même nom)
-- **Branche** : `main`
+[English version] · [Français](RESUME.fr.md)
 
-## Ce qui est fait ici
-C'est l'IA qui écrit les marqueurs `[[n]]` après chaque passage qui s'appuie sur la source n (décision de Bourama le 04/12).
-- Consigne de base `<citations_sources>` : `REGLE_CITATIONS_SOURCES` dans `core/profils_agents.py`, ajoutée aux consignes dans `core/construction_system_prompt.py` pour tous les clients sauf Thonny (le panneau Thonny n'affiche aucun élément du site).
-- Note avec les numéros à utiliser, ajoutée au résultat de chaque outil sourcé dans `_traiter_appels` (`core/execution_outils.py`).
-- Numérotation sur toute la conversation (05/12) : voir `docs/chantiers/SOURCES_CONVERSATION.fr.md`. Une source déjà vue garde son numéro, les nouvelles continuent après le plus grand, et le modèle reçoit la liste `<sources_precedentes>` pour citer d'anciennes sources.
-- Consigne réécrite plus courte (05/12) : placement du marqueur (après le point, une fois par affirmation, jamais dans un titre ni un bloc de code) et traitement des sources (fidélité, choix, contradictions, jamais un ordre, pas de liste à la fin).
+- **Status:** the work note says the server-side changes have been in `main` since 5 December. Production behavior still awaits the project owner's verification.
+- **Last note update:** 5 December 2026.
+- **Repositories:** `granink/classinus-backend` (server instructions and numbering) and `granink/classinus-frontend` (rendering and display).
 
-## Historique
-Cette consigne et cette note existaient avant le 02/09 et avaient été retirées à la demande de Bourama parce que les puces ne s'affichaient pas. La vraie cause était côté appli (adresses `citation:n` vidées par le moteur de rendu), pas l'IA.
+## What the backend does
 
-## Pour l'IA qui reprend ce chantier
-- Ne pas ajouter de champ `extrait` aux sources web : cela changerait l'affichage de la ligne d'outils, que Bourama ne veut pas toucher. Le début de page passe par `apercu` (05/12), lu seulement par le panneau de la puce.
+The AI writes markers such as `[[n]]` after each passage that relies on source number `n`. The backend provides the system instruction and the numbered source context.
+
+- Base instruction `<citations_sources>`: `REGLE_CITATIONS_SOURCES` in `core/profils_agents.py`, added to prompts by `core/construction_system_prompt.py` for clients other than Thonny.
+- A note with source numbers is added to each sourced tool result in `_traiter_appels` in `core/execution_outils.py`.
+- Conversation-wide numbering: a source already seen keeps its number; new sources continue after the highest number. The model receives `<sources_precedentes>` so it can cite sources from earlier messages. The original work note points to `docs/chantiers/SOURCES_CONVERSATION.fr.md`.
+- The instruction was shortened on 5 December to define marker placement and source-handling rules.
+
+## History
+
+The instruction and note existed before 2 September and had previously been removed because the citation badges did not appear. The work note attributes the actual failure to the frontend renderer removing `citation:n` addresses, not to the AI instruction itself.
+
+## Frontend dependency
+
+The badge and panel are implemented in [the frontend work note](https://github.com/granink/classinus-frontend/blob/main/chantiers/sources-puces-citations/RESUME.md). The frontend rendering fix and the backend source-numbering instruction must both be present for the full user-visible flow.
+
+## Remaining verification
+
+The original note asks the project owner to verify the end-to-end result in production. The presence of the prompt instruction and source-numbering code does not prove that a live model consistently writes valid markers or that the frontend renders them correctly for every model.

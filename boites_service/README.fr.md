@@ -1,9 +1,8 @@
-# Service de boîtes (hackathon Vultr)
+# Fournisseur facultatif de sandbox Docker (déploiement Vultr/Coolify)
 
-[English](README.md) · [Français]
+[English version](README.md) · **Version française**
 
-Remplace E2B par des boîtes Docker sur le serveur Vultr. Le backend Classinus appelle ce
-service par HTTP avec un jeton. Seul ce service touche au socket Docker.
+Ce service fournit des boîtes Docker comme fournisseur facultatif d'exécution de code. Le backend ne le sélectionne que si `EXECUTION_CODE_FOURNISSEUR=docker` est défini et si `BOITES_URL` et `BOITES_TOKEN` sont configurés. Sans ce réglage, le backend utilise E2B par défaut. Ces instructions décrivent le déploiement du service Docker ; elles ne prouvent pas qu'il est actuellement déployé ou relié à la production. Le backend appelle ce service en HTTP avec un jeton. Seul ce service touche au socket Docker.
 
 **Une seule boîte par conversation.** Le terminal (code, commandes, fichiers) et le navigateur
 Chromium (piloté par Playwright, voir `pilote.py`) vivent dans la même boîte. Le terminal peut donc

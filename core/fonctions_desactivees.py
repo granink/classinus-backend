@@ -28,8 +28,9 @@ from fastapi import Request
 from core.erreurs import erreur_api
 
 MASQUAGE: dict[str, bool] = {
-    # Audit hebdomadaire, Programme (et son catalogue public), Établissements,
-    # Signalements au professeur. L'éditeur de code reste en service.
+    # Bureau : audit, établissements et signalements. L'ancien Programme classe/matière/chapitre
+    # est isolé sous _desactive_programme/. Le système distinct de notions liées à un code reste
+    # derrière cet interrupteur ; voir docs/status/FEATURES_STATUS.md. L'éditeur de code reste actif.
     "bureau": True,
     # Tous les codes de partage : créer, rattacher, mode actif, contenus reçus.
     "codes": True,
@@ -40,10 +41,10 @@ MASQUAGE: dict[str, bool] = {
     "accessibilite": True,
     # Rappels : écran, planification par l'IA et envoi. Les minuteurs restent en service.
     "rappels": True,
-    # Mode pédagogique, mode ressources (source) et guide de découverte d'une conversation
-    # (02/12/2026, demande de Bourama, chantier chat-attente groupe C). Leurs réglages n'existent plus
-    # dans l'interface : le chat ne les lit plus avant la question, leurs routes sont refusées et
-    # l'outil changer_mode_conversation n'est plus proposé. Rien n'est effacé en base.
+    # Modes de conversation (mode pédagogique, mode ressources et guide de conversation) : masqués
+    # par défaut. Le mode pédagogique personnel rouvre cet interrupteur pour la personne concernée ;
+    # sinon le chat ne charge pas ces réglages, leurs routes sont refusées et l'outil changer_mode_conversation
+    # n'est pas proposé. Les données historiques ne sont pas effacées.
     "modes_conversation": True,
 }
 
