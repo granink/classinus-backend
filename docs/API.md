@@ -38,3 +38,12 @@ MCP services are exposed on paths separate from the REST API. Their list and aut
 3. Apply the appropriate authentication and derive identity from the authenticated context.
 4. Add or update the related tests.
 5. If the change affects the Supabase schema, add a SQL migration in `migrations/` and apply it to the target environment before relying on it.
+
+## Context added from the input bar (`contexte_ajoute`)
+
+Since 6 December 2026 the chat message (`POST /api/chat`) accepts an optional `contexte_ajoute` list: the items a person picked with the `/` panel of the input bar (a skill, a library file, a connector, a connector resource). Only identifiers and display names travel.
+
+- `core/contexte_ajoute.py` turns the list into a short block of instructions appended to the system prompt, like the location. It reads nothing in the database and calls no network: the chat never waits for it. The usual tools (`gerer_skill`, `gerer_document_bibliotheque`, the connector resource reader) check that each item belongs to the person, so an invented identifier gives access to nothing.
+- Limits: 20 items per message, 120 characters per name, 2048 per resource address.
+- `GET /api/mcp-personnalises/{serveur_id}/ressources` lists the resources of one connector for that panel. It is called only when the person opens that connector in the panel.
+- The guide article of the conversation (table `documents`, `1.6-classinus-utiliser-la-conversation.md`) gets its section 9 from `migrations/2026_12_06_guide_panneaux_contexte_chat.sql`, applied when the branch is merged.
