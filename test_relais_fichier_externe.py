@@ -23,6 +23,7 @@ from core.securite_url import UrlNonAutorisee
 PDF = b"%PDF-1.4 " + b"x" * 3000
 HTML = b"<!doctype html><html><script>alert(1)</script></html>"
 SVG = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+PATCH = b"diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-ancien\n+nouveau\n"
 
 
 def _amont(statut=200, contenu=PDF, entetes=None, url="https://exemple.org/cours.pdf"):
@@ -266,6 +267,24 @@ FORMATS_RECONNUS = [
     (b"Rar!\x1a\x07\x00" + b"\x00" * 40, SANS_EXTENSION, "rar"),
     (b"\x1f\x8b\x08\x00" + b"\x00" * 40, SANS_EXTENSION, "gz"),
     (b"1\n00:00:01,000 --> 00:00:02,000\nBonjour\n", "https://a.org/sous_titres.srt", "texte"),
+    # Patchs Git, configuration et donnees : du texte, jamais du code qui s'execute
+    (PATCH, "https://a.org/correctif.patch", "texte"),
+    (PATCH, "https://a.org/correctif.diff", "texte"),
+    (b"nom: classinus\nversion: 1\n", "https://a.org/config.yaml", "texte"),
+    (b"nom: classinus\n", "https://a.org/config.yml", "texte"),
+    (b'[projet]\nnom = "classinus"\n', "https://a.org/pyproject.toml", "texte"),
+    (b"[serveur]\nport=8000\n", "https://a.org/reglages.ini", "texte"),
+    (b"port=8000\n", "https://a.org/reglages.cfg", "texte"),
+    (b"port=8000\n", "https://a.org/reglages.conf", "texte"),
+    (b"port=8000\n", "https://a.org/application.properties", "texte"),
+    (b'{"a": 1}\n{"a": 2}\n', "https://a.org/lignes.jsonl", "texte"),
+    (b'{"a": 1}\n{"a": 2}\n', "https://a.org/lignes.ndjson", "texte"),
+    (b'{"type": "FeatureCollection", "features": []}', "https://a.org/carte.geojson", "texte"),
+    (b'{"cells": [], "nbformat": 4}', "https://a.org/cahier.ipynb", "texte"),
+    (b"Titre\n=====\n\nTexte.\n", "https://a.org/doc.rst", "texte"),
+    (b"= Titre\n\nTexte.\n", "https://a.org/doc.adoc", "texte"),
+    (b"# Cargo.lock\nversion = 3\n", "https://a.org/Cargo.lock", "texte"),
+    (b"node_modules/\n.env\n", "https://a.org/.gitignore", "texte"),
 ]
 
 
@@ -297,6 +316,13 @@ class TousLesFormats(unittest.TestCase):
             (b"#!/bin/sh\nrm -rf /\n", "https://a.org/script.sh"),
             (b"alert(1);\n", "https://a.org/script.js"),
             (b"<?php echo 1;", "https://a.org/page.php"),
+            (HTML, "https://a.org/faux.patch"),
+            (HTML, "https://a.org/faux.yaml"),
+            (SVG, "https://a.org/faux.diff"),
+            (b"\x00\x01\x02\x03" * 20, "https://a.org/binaire.patch"),
+            (b"import os\nos.system('ls')\n", "https://a.org/script.py"),
+            (b"console.log(1)\n", "https://a.org/script.mjs"),
+            (b"@echo off\ndel /f /q *\n", "https://a.org/script.bat"),
             (b"BMW est une marque de voiture, pas une image.", SANS_EXTENSION),
             (_riff(b"XXXX"), SANS_EXTENSION),
         ]
@@ -410,6 +436,45 @@ class PlafondEtVideo(unittest.TestCase):
         with _sans_ssrf(), patch("requests.request", return_value=amont):
             r = self._app().get(f"/fichiers/externe/{jeton}/document.docx")
         self.assertEqual(r.content, b"")
+
+
+class NomDesFichiersTexte(unittest.TestCase):
+    """Un texte relaye garde son extension d'origine, il ne devient pas fix.patch.txt."""
+
+    def _app(self):
+        from api import fichiers_externes as api_fe
+
+        app = FastAPI()
+        app.include_router(api_fe.router)
+        app.dependency_overrides[api_fe.utilisateur_courant] = lambda: {"id": "test"}
+        return TestClient(app)
+
+    def _lien(self, adresse, contenu):
+        amont = _amont(contenu=contenu, url=adresse, entetes={})
+        with _sans_ssrf(), patch("requests.request", return_value=amont), patch(
+            "api.fichiers_externes._base_publique", return_value="https://api.test"
+        ):
+            return self._app().post("/api/fichiers-externes/lien", json={"url": adresse})
+
+    def test_patch_garde_son_extension(self):
+        for nom in ("correctif.patch", "correctif.diff", "config.yaml", "pyproject.toml", "carte.geojson"):
+            with self.subTest(nom=nom):
+                r = self._lien(f"https://exemple.org/{nom}", PATCH)
+                self.assertEqual(r.status_code, 200)
+                corps = r.json()
+                self.assertEqual((corps["type"], corps["nom"]), ("texte", nom))
+                self.assertTrue(corps["url"].endswith("/" + nom))
+
+    def test_texte_sans_extension_connue_reste_en_txt(self):
+        r = self._lien("https://exemple.org/telecharger", PATCH)
+        # Aucune extension dans l'adresse : le contenu n'est pas reconnu comme texte brut.
+        self.assertEqual(r.status_code, 415)
+        r = self._lien("https://exemple.org/notes.txt", b"bonjour\n")
+        self.assertEqual(r.json()["nom"], "notes.txt")
+
+    def test_patch_refuse_si_ce_nest_pas_du_texte(self):
+        r = self._lien("https://exemple.org/faux.patch", HTML)
+        self.assertEqual(r.status_code, 415)
 
 
 if __name__ == "__main__":

@@ -57,6 +57,12 @@ _EXTENSIONS_TEXTE_CONNUES = {
     "py", "js", "jsx", "ts", "tsx", "html", "htm", "css", "scss", "sql",
     "sh", "bash", "java", "c", "cpp", "h", "hpp", "go", "rs", "rb", "php",
     "ini", "toml", "log", "kt",
+    # Patchs Git, configuration, donnees et documentation en texte
+    "patch", "diff", "cfg", "conf", "properties", "lock", "gitignore",
+    "jsonl", "ndjson", "geojson", "ipynb", "rst", "adoc",
+    # Autres langages courants
+    "mjs", "cjs", "cc", "cxx", "hh", "cs", "swift", "scala", "dart", "lua", "r",
+    "vue", "svelte", "bat", "ps1",
 }
 
 

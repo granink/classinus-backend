@@ -22,7 +22,7 @@ from pydantic import BaseModel
 from api.auth import utilisateur_courant
 from core.erreurs import erreur_api
 from core.limitation_debit import limiteur
-from core.relais_fichier_externe import ErreurRelais, creer_jeton, inspecter, ouvrir_fichier_externe
+from core.relais_fichier_externe import EXTENSIONS_TEXTE, ErreurRelais, creer_jeton, inspecter, ouvrir_fichier_externe
 
 router = APIRouter(tags=["fichiers"])
 
@@ -65,6 +65,11 @@ def creer_lien_relais(request: Request, payload: LienExternePayload, utilisateur
 
     nom = infos["nom"]
     extension = _EXTENSION_PAR_TYPE.get(infos["type"], infos["type"])
+    # Un texte garde son extension d'origine (patch, yaml, md...) : sans cela, un fichier
+    # fix.patch serait enregistre sous le nom fix.patch.txt.
+    extension_du_nom = nom.rsplit(".", 1)[-1].lower() if "." in nom else ""
+    if infos["type"] == "texte" and extension_du_nom in EXTENSIONS_TEXTE:
+        extension = extension_du_nom
     if "." not in nom or nom.rsplit(".", 1)[-1].lower() != extension:
         nom = f"{nom}.{extension}"
     from urllib.parse import quote

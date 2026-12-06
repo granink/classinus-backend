@@ -121,7 +121,19 @@ TYPES_AUDIO = frozenset({"mp3", "wav", "flac", "ogg", "m4a", "aac", "aiff", "mid
 TYPES_VIDEO = frozenset({"mp4", "mov", "webm", "mkv", "avi", "ogv", "3gp", "mpeg", "flv", "asf"})
 TYPES_MEDIA = TYPES_IMAGE | TYPES_AUDIO | TYPES_VIDEO
 
-_EXTENSIONS_TEXTE = {"txt", "csv", "tsv", "md", "json", "tex", "srt", "vtt", "log"}
+# Texte brut accepte par le relais. Jamais de code qui s'execute (py, js, sh, php, html...) :
+# seulement des documents, des sous-titres, des fichiers de configuration, des donnees et des
+# patchs Git, qui sont lus comme du texte et servis en text/plain.
+EXTENSIONS_TEXTE = frozenset({
+    # Documents et sous-titres
+    "txt", "md", "tex", "rst", "adoc", "srt", "vtt", "log",
+    # Donnees
+    "csv", "tsv", "json", "jsonl", "ndjson", "geojson", "ipynb",
+    # Configuration
+    "yaml", "yml", "toml", "ini", "cfg", "conf", "properties", "lock", "gitignore",
+    # Patchs Git
+    "patch", "diff",
+})
 _EXTENSIONS_OFFICE_OLE = {"doc": "ole", "xls": "ole", "ppt": "ole"}
 # Formats construits sur un zip : la signature est la meme, l'extension les departage.
 _EXTENSIONS_ZIP = {"docx", "xlsx", "pptx", "zip", "epub", "odt", "ods", "odp"}
@@ -293,7 +305,7 @@ def type_depuis_octets(debut, nom_ou_url=""):
         return "gz"
 
     # Texte brut : seulement si l'extension l'annonce ET que le contenu ressemble a du texte
-    if extension in _EXTENSIONS_TEXTE:
+    if extension in EXTENSIONS_TEXTE:
         return "texte" if _ressemble_a_du_texte_brut(debut) else None
     return None
 
