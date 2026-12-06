@@ -43,14 +43,12 @@ certificat .p12 à renouveler tous les ans). Variables : APNS_KEY_P8_B64
 (le fichier .p8 téléchargé sur developer.apple.com, encodé en base64),
 APNS_KEY_ID, APNS_TEAM_ID, APNS_BUNDLE_ID (com.classinus.app).
 
-TODO Bourama (aucune de ces valeurs n'existe encore, comme BASE_URL/
-SUPABASE_ANON_KEY côté clovis-mobile) :
-- Créer un projet Firebase (gratuit), activer Cloud Messaging, générer
+Configuration requise (ce dépôt ne dit pas quelles valeurs sont définies en production) :
+- FCM : créer un projet Firebase (gratuit), activer Cloud Messaging, générer
   une clé de compte de service (Project Settings > Service accounts >
   Generate new private key) -> FCM_SERVICE_ACCOUNT_JSON_B64/FCM_PROJECT_ID.
-- Une fois le compte Apple Developer Program créé (voir ios/README.md
-  dans clovis-mobile) : Certificates, Identifiers & Profiles > Keys >
-  créer une clé APNs (.p8) -> APNS_KEY_P8_B64/APNS_KEY_ID/APNS_TEAM_ID.
+- APNs : avec un compte Apple Developer Program, Certificates, Identifiers & Profiles
+  > Keys > créer une clé APNs (.p8) -> APNS_KEY_P8_B64/APNS_KEY_ID/APNS_TEAM_ID.
 Tant que ces variables sont absentes, le canal correspondant est
 silencieusement inactif (voir _fcm_disponible/_apns_disponible) -- ne
 bloque jamais le reste (Web Push continue de fonctionner).
