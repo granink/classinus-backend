@@ -6,11 +6,12 @@ Ce guide aide une personne extérieure à examiner le backend sans traiter les r
 
 ## Fichiers à lire en premier
 
-1. [README du backend](../README.fr.md) : rôle du service, points d'entrée de l'architecture et variables de configuration.
-2. [Inventaire de disponibilité des fonctionnalités](status/FEATURES_STATUS.fr.md) : interrupteurs serveur et limites importantes d'exécution.
-3. [Architecture du backend](ARCHITECTURE.fr.md) : API, services métier, données et frontières des fournisseurs.
-4. [Guide de déploiement](DEPLOIEMENT.fr.md) : chemins de déploiement présents dans le dépôt et limites de leur vérification.
-5. [Dépôt frontend](https://github.com/granink/classinus-frontend) et son [guide d'audit IA](https://github.com/granink/classinus-frontend/blob/main/docs/AI_AUDIT_GUIDE.fr.md) : ce que la personne peut voir et lancer depuis l'interface.
+1. [Avis aux IA](AI_NOTICE.fr.md) et [ce qui est configuré dans Supabase et pas dans le code](SUPABASE_CONFIGURATION.fr.md) : à lire en premier, une partie du système n'est pas dans le code source.
+2. [README du backend](../README.fr.md) : rôle du service, points d'entrée de l'architecture et variables de configuration.
+3. [Inventaire de disponibilité des fonctionnalités](status/FEATURES_STATUS.fr.md) : interrupteurs serveur et limites importantes d'exécution.
+4. [Architecture du backend](ARCHITECTURE.fr.md) : API, services métier, données et frontières des fournisseurs.
+5. [Guide de déploiement](DEPLOIEMENT.fr.md) : chemins de déploiement présents dans le dépôt et limites de leur vérification.
+6. [Dépôt frontend](https://github.com/granink/classinus-frontend) et son [guide d'audit IA](https://github.com/granink/classinus-frontend/blob/main/docs/AI_AUDIT_GUIDE.fr.md) : ce que la personne peut voir et lancer depuis l'interface.
 
 ## Quelle source fait autorité ?
 

@@ -6,7 +6,9 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 
 ## État du dépôt et registre des travaux
 
+- [Avis aux IA qui lisent ce dépôt](./AI_NOTICE.fr.md)
 - [Guide d'audit IA pour les relecteurs externes](./AI_AUDIT_GUIDE.fr.md)
+- [Ce qui est configuré dans Supabase et pas dans le code](./SUPABASE_CONFIGURATION.fr.md)
 
 - [Inventaire de disponibilité des fonctionnalités](./status/FEATURES_STATUS.fr.md)
 - [Registre des travaux en cours](../chantiers/README.fr.md)

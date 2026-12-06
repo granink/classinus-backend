@@ -6,11 +6,12 @@ This guide helps an external reviewer inspect the backend without treating regis
 
 ## Read these files first
 
-1. [Backend README](../README.md): service role, architecture entry points, and configuration variables.
-2. [Feature availability inventory](status/FEATURES_STATUS.md): server-side feature gates and important runtime limitations.
-3. [Backend architecture](ARCHITECTURE.md): API, core services, data, and provider boundaries.
-4. [Deployment guide](DEPLOIEMENT.md): deployment paths present in the repository and their verification limits.
-5. [Frontend repository](https://github.com/granink/classinus-frontend) and its [AI audit guide](https://github.com/granink/classinus-frontend/blob/main/docs/AI_AUDIT_GUIDE.md): what the person can see and invoke from the interface.
+1. [Notice to AI systems](AI_NOTICE.md) and [what is configured in Supabase and not in the code](SUPABASE_CONFIGURATION.md): read these first, part of the system is not in the source.
+2. [Backend README](../README.md): service role, architecture entry points, and configuration variables.
+3. [Feature availability inventory](status/FEATURES_STATUS.md): server-side feature gates and important runtime limitations.
+4. [Backend architecture](ARCHITECTURE.md): API, core services, data, and provider boundaries.
+5. [Deployment guide](DEPLOIEMENT.md): deployment paths present in the repository and their verification limits.
+6. [Frontend repository](https://github.com/granink/classinus-frontend) and its [AI audit guide](https://github.com/granink/classinus-frontend/blob/main/docs/AI_AUDIT_GUIDE.md): what the person can see and invoke from the interface.
 
 ## Which source is authoritative?
 

@@ -6,7 +6,9 @@ Central entry point for all Classinus backend documentation. English is the defa
 
 ## Repository status and work register
 
+- [Notice to AI systems reading this repository](./AI_NOTICE.md)
 - [AI audit guide for external reviewers](./AI_AUDIT_GUIDE.md)
+- [What is configured in Supabase and not in the code](./SUPABASE_CONFIGURATION.md)
 
 - [Feature availability inventory](./status/FEATURES_STATUS.md)
 - [Current work register](../chantiers/README.md)
