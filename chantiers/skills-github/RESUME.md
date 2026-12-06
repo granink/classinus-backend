@@ -1,6 +1,6 @@
 # Skills trouvés sur GitHub et dans le catalogue public, montrés dans la conversation
 
-- **Statut** : en cours (backend écrit et testé en local, frontend en cours, rien d'essayé sur un vrai serveur)
+- **Statut** : en pause, poussé tel quel sur ordre de Bourama le 06/12 pour continuer ailleurs (backend écrit et testé en local, frontend écrit mais jamais compilé ni testé, rien d'essayé sur un vrai serveur)
 - **Dernière mise à jour** : 2026-12-06
 - **Dépôts concernés** : classinus-backend, classinus-frontend, Railway (variable d'environnement)
 - **Branche(s)** : `feat/skills-github` dans les deux dépôts
@@ -13,7 +13,7 @@ Classinus peut chercher les skills que les gens publient sur GitHub, et ceux du 
 - Les tests proches passent (skills, permissions des outils, i18n, consignes d'affichage). Un test existant, `test_synchro_skills_demarrage`, échoue quand il est lancé après d'autres tests, avec ou sans ce chantier ; seul, il passe.
 
 ## Ce qui reste à faire
-1. Frontend : carte `skills` dans le chat, aperçu, bouton Ajouter, textes français et anglais, tests, documentation.
+1. Frontend : voir la liste détaillée dans `chantiers/skills-github/RESUME.md` du dépôt classinus-frontend (types, messages d'erreur, tests, documentation, essai à l'écran).
 2. Ajouter la variable `GITHUB_TOKEN_RECHERCHE` (jeton GitHub en lecture seule) sur Railway pour la recherche dans le code. Sans elle, la recherche passe par les dépôts, moins précise.
 3. Essayer sur le staging, puis fusionner dans `main`.
 4. Une fois fusionné et vérifié par Bourama : supprimer ce dossier, sa ligne dans `chantiers/README.md`, et la branche (local et GitHub).
@@ -29,3 +29,5 @@ Classinus peut chercher les skills que les gens publient sur GitHub, et ceux du 
 
 ## Pour l'IA qui reprend ce chantier
 Relire `docs/chantiers/skills-github/README.md`, vérifier `git log` de la branche `feat/skills-github` dans les deux dépôts, relancer `test_skills_github.py`.
+
+- 06/12 : branche non remise à jour sur `main`, sans rebase, sur ordre de Bourama ; d'autres chantiers ont pu toucher `core/profils_agents.py`, `core/erreurs.py` ou `api/main.py`.
