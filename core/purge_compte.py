@@ -47,12 +47,6 @@ _TABLES_SIMPLES = (
     ("evenements_liste_attente", "user_id"),
     # Deblocages de palier (25/11/2026) : ON DELETE CASCADE existe aussi, cette etape double la securite.
     ("deblocages_paliers", "user_id"),
-    # Page bambara (18/11/2026) : ON DELETE CASCADE existe aussi. Les gardés et audios partent avant les conversations et profils.
-    ("bambara_gardes", "user_id"),
-    ("bambara_audios_messages", "user_id"),
-    ("bambara_audios", "user_id"),
-    ("bambara_conversations", "user_id"),
-    ("bambara_profils", "user_id"),
     # Partage par lien (22/11/2026) : ON DELETE CASCADE existe aussi, cette étape double la sécurité.
     ("partages_visuels", "user_id"),
     ("higgsfield_oauth_temp", "user_id"),
@@ -107,8 +101,7 @@ _TABLES_SIMPLES = (
     ("demandes_dossiers_catalogue_public", "createur_id"),
     # Signalements pédagogiques où le compte est l'élève.
     ("signalements", "etudiant_id"),
-    # 28/11/2026 : produits publics. ON DELETE CASCADE existe aussi, cette étape double la sécurité.
-    # Les images sont effacées avant, voir _purger_images_produits.
+    # 28/11/2026 : produits publics (les images R2 sont supprimées avant les lignes).
     ("produits_publics", "auteur_id"),
     # 30/11/2026 : anciennes adresses de la page profil. ON DELETE CASCADE existe aussi, cette étape double la sécurité.
     ("profils_slugs_anciens", "user_id"),
@@ -249,10 +242,9 @@ def _purger_videos(user_id: str) -> None:
 
 
 def _purger_images_produits(user_id: str) -> None:
-    """Images des produits publics du compte (dossier produits/<id du compte>/ dans R2)."""
+    """Supprime les images R2 des produits publiés par le compte."""
     try:
         from core.images_produits_publics import supprimer_toutes_les_images
-
         supprimer_toutes_les_images(user_id)
     except Exception as e:
         logging.error(f"ERREUR purge compte (images des produits pour {user_id}) : {e}")

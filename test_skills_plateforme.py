@@ -52,6 +52,9 @@ class Base(unittest.TestCase):
         base.tables.clear(); base.echec_sur = None
         C.vider_cache_officiels()
         self.addCleanup(C.vider_cache_officiels)
+        # Les skills d'une personne sont gardes en memoire du serveur (02/12/2026) : chaque test repart vide.
+        from core.cache_skills_personne import vider_tout
+        vider_tout(); self.addCleanup(vider_tout)
 
 
 class TestCatalogueOfficiels(Base):

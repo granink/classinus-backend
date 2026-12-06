@@ -26,6 +26,14 @@ Chantier of 28 November 2026, requested by Bourama: a new "Products" section whe
 
 The headless browser sends every request (page, redirects, scripts, images) through `valider_url_externe`: an address that points to the internal network is cut. Service workers and WebSockets are blocked and downloads are refused.
 
+## Orphan images (30/11/2026)
+
+An image that no product of the account uses (uploaded or captured, then abandoned, or for a product never published) used to stay stored until the account was deleted. `nettoyer_images_orphelines` (`core/images_produits_publics.py`) now runs after each image is stored: it deletes, in the account's own folder only, files that are attached to no product (removed products included) and are older than `IMAGES_ORPHELINES_DELAI_HEURES` (24 h). A recent image is always kept, so a form left open loses nothing. A given account is cleaned at most once per `IMAGES_ORPHELINES_INTERVALLE_S` (1 h), and a failure never blocks the upload. The 24 h and 1 h values are a first choice, to confirm.
+
+## Public address of the server (30/11/2026)
+
+The fallback of `URL_BASE_PUBLIQUE` (`core/mcp_auth_public.py`) pointed to the old Railway domain, which now answers "not found". It is now `https://api.classinus.com`. In production `URL_RESOURCE_SERVER_PUBLIC` still takes precedence.
+
 ## Routes
 
 `GET /api/produits-publics` (search `q`, `type_produit`, repeatable `etiquettes` (the product must have all of them) and `pays` (at least one of them), paging `decalage` and `limite`), `GET /api/produits-publics/filtres` (tags and countries used by published products, with their count, plus the shared country list), `GET /api/produits-publics/{id}`, `GET /api/produits-publics/mes-produits`, `POST` (publish), `PUT /{id}`, `DELETE /{id}`, `POST /images` (multipart, `logo` flag), `POST /capture`. List and detail need no account.
@@ -65,4 +73,4 @@ Stars, comments and shares use the shared catalog routes with `type_element = "p
 
 Table and `pays` column applied on the staging database and on the production database (29/11/2026).
 
-Migration `2026_11_30_produits_publics_communaute.sql`: applied on the staging database (30/11/2026), NOT applied on the production database. It must be applied there before this code reaches `main`. Tested on a temporary local database, then on staging inside a rolled back transaction (counters up and down for stars, comments, likes and shares).
+Migration `2026_11_30_produits_publics_communaute.sql`: applied on the staging database and on the production database (30/11/2026, production before this code reached `main`). Checked on production afterwards: columns, triggers, reactions table (RLS on, backend only), share function, and the product star counters match the rows.

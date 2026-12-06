@@ -72,10 +72,12 @@ if not SUPABASE_URL or not SUPABASE_SECRET:
 
 _supabase = create_client(SUPABASE_URL, SUPABASE_SECRET, options=ClientOptions(httpx_client=nouveau_client_http_supabase()))
 
-# URL publique de production (Railway, service clovis-backend -- voir
-# Railway > prolific-truth > clovis-backend > domaine de service).
+# URL publique de production : le domaine api.classinus.com (le meme que celui
+# utilise par le frontend pour le connecteur Claude). Le repli ne doit plus
+# pointer vers l'ancien domaine Railway, qui repond "introuvable" depuis la
+# migration vers Render. En production, URL_RESOURCE_SERVER_PUBLIC l'emporte.
 URL_BASE_PUBLIQUE = os.environ.get("URL_RESOURCE_SERVER_PUBLIC") or (
-    "https://clovis-backend-production.up.railway.app"
+    "https://api.classinus.com"
 )
 
 

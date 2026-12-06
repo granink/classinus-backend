@@ -37,11 +37,9 @@ Les services MCP sont exposés sur des chemins distincts de l’API REST. Leur l
 4. Ajouter ou mettre à jour les tests associés.
 5. Si la modification touche le schéma Supabase, ajouter une migration SQL dans `migrations/` et la faire appliquer sur l’environnement ciblé avant de dépendre de cette migration.
 
-## Contexte ajouté depuis la barre de saisie (`contexte_ajoute`)
+## Administration du blog (`/api/admin/blog`)
 
-Depuis le 6 décembre 2026, le message du chat (`POST /api/chat`) accepte une liste facultative `contexte_ajoute` : les éléments choisis par la personne avec le panneau « / » de la barre de saisie (un skill, un fichier de la bibliothèque, un connecteur, une ressource d'un connecteur). Seuls des identifiants et des noms affichés voyagent.
+Lister, lire, créer et modifier des articles, et envoyer une couverture (`POST /api/admin/blog/images`). Deux façons d'entrer :
 
-- `core/contexte_ajoute.py` transforme la liste en un court bloc de consignes ajouté au prompt système, comme la localisation. Il ne lit rien en base et n'appelle aucun réseau : le chat n'attend jamais après lui. Les outils habituels (`gerer_skill`, `gerer_document_bibliotheque`, la lecture des ressources d'un connecteur) vérifient que chaque élément appartient bien à la personne, donc un identifiant inventé ne donne accès à rien.
-- Plafonds : 20 éléments par message, 120 caractères par nom, 2048 par adresse de ressource.
-- `GET /api/mcp-personnalises/{serveur_id}/ressources` liste les ressources d'un connecteur pour ce panneau. Elle n'est appelée que lorsque la personne ouvre ce connecteur dans le panneau.
-- L'article du guide de la conversation (table `documents`, `1.6-classinus-utiliser-la-conversation.md`) reçoit sa section 9 par `migrations/2026_12_06_guide_panneaux_contexte_chat.sql`, à appliquer à la fusion de la branche.
+- la connexion d'un compte dont `profiles.role` vaut `admin` (la page `/admin/blog`) ;
+- une clé de service envoyée dans l'en-tête `X-Blog-Cle`, comparée à la variable d'environnement `BLOG_CLE_SERVICE`, pour qu'un script ou un outil connecté publie sans session. Sans variable posée, la clé est refusée. Elle n'ouvre que ces routes du blog.

@@ -8,6 +8,7 @@ import logging
 import re
 import concurrent.futures
 import requests
+from core.sources_conversation import CompteurSources
 from core.mcp_tools import appeler_outil
 from registre_outils import OUTILS_SENSIBLES, est_outil_sensible_serveur_personnel
 from core.permissions_outils import AUTORISER, BLOQUER, ECRITURE, LECTURE, groupe_de_outil
@@ -69,6 +70,19 @@ def _champs_timeline(appel):
     return nom, en_cours, termine, ({"libelle_ia": True} if ia else {})
 
 
+LONGUEUR_APERCU_SOURCE = 220
+
+
+def _apercu_source(texte):
+    """Début du texte d'une page, sur une ligne, pour le panneau de la puce de source."""
+    if not isinstance(texte, str):
+        return ""
+    texte = " ".join(texte.split())
+    if len(texte) <= LONGUEUR_APERCU_SOURCE:
+        return texte
+    return texte[:LONGUEUR_APERCU_SOURCE].rstrip() + "..."
+
+
 def _sources_depuis_json_generique(resultat_brut):
     """
     Detection GENERIQUE, independante du nom de l'outil : tout outil qui
@@ -97,7 +111,13 @@ def _sources_depuis_json_generique(resultat_brut):
     sources = []
     for r in resultats:
         if isinstance(r, dict) and r.get("url"):
-            sources.append({"titre": r.get("title") or r["url"], "url": r["url"]})
+            source = {"titre": r.get("title") or r["url"], "url": r["url"]}
+            # Champ `apercu` et non `extrait` (05/12/2026) : seul le panneau de la puce le
+            # lit, la liste des sources de la ligne d'outils ne change pas.
+            apercu = _apercu_source(r.get("content") or r.get("snippet"))
+            if apercu:
+                source["apercu"] = apercu
+            sources.append(source)
     return sources
 
 
@@ -582,8 +602,8 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
     BulleMessage.tsx:sourcesAplaties). Fraiche (commence a 0) si non
     fournie.
     """
-    if compteur_sources is None:
-        compteur_sources = [0]
+    if not isinstance(compteur_sources, CompteurSources):
+        compteur_sources = CompteurSources()
     # Arrêt demandé avant même de commencer ce lot : aucun outil n'est lancé.
     if arret is not None and arret.est_demande():
         return
@@ -758,16 +778,14 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
                 contenu_pour_modele, captures_ce_appel = captures_modele.pour_le_modele(resultat)
                 images_vision.extend(captures_ce_appel)
                 if sources:
-                    debut_numero = compteur_sources[0] + 1
-                    compteur_sources[0] += len(sources)
-                    # Chaque source porte desormais son propre `numero`
-                    # (2026-09-02, demande Bourama : le frontend ne doit
-                    # plus RETROUVER une source par sa position dans un
-                    # tableau -- source de bugs de resolution -- mais la
-                    # recevoir avec son numero deja attache, cle fiable
-                    # meme si le frontend deduplique/reordonne ensuite).
-                    for n, s in zip(range(debut_numero, compteur_sources[0] + 1), sources):
-                        s["numero"] = n
+                    # Numeros sur TOUTE la conversation (05/12/2026, demande de
+                    # Bourama) : une source deja connue (meme adresse, meme repere)
+                    # garde son numero, les nouvelles continuent apres le plus
+                    # grand numero deja donne. Voir core/sources_conversation.py.
+                    # Chaque source porte son propre `numero` (2026-09-02 : le
+                    # frontend la recoit avec son numero, il ne la retrouve plus
+                    # par sa position).
+                    numeros_sources = compteur_sources.numeroter(sources)
                     yield {"type": "sources", "sources": sources}
                     # Citations dans le texte (04/12/2026, demande Bourama :
                     # c'est l'IA qui place les marqueurs, pas l'appli). Le
@@ -777,11 +795,11 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
                     # (REGLE_CITATIONS_SOURCES dans profils_agents.py).
                     lignes_sources = "\n".join(
                         f"{n}: {s['titre']}" + (f", {s['reperage']}" if s.get("reperage") else "")
-                        for n, s in zip(range(debut_numero, compteur_sources[0] + 1), sources)
+                        for n, s in zip(numeros_sources, sources)
                     )
                     contenu_pour_modele = (
-                        f"{contenu_pour_modele}\n\n[Sources a citer. Apres chaque passage de ta "
-                        f"reponse qui s'appuie sur l'une d'elles, ecris son marqueur [[n]] :\n"
+                        f"{contenu_pour_modele}\n\n[Sources a citer. A la fin de chaque affirmation de ta "
+                        f"reponse qui s'appuie sur l'une d'elles, apres le point, ecris son marqueur [[n]] :\n"
                         f"{lignes_sources}\n]"
                     )
                     # Vaut pour TOUT outil sourcé (bibliotheque,

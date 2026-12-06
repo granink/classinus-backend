@@ -1,8 +1,8 @@
 """
 Protection contre le SSRF (Server-Side Request Forgery).
 
-Contexte : Classinus va chercher lui-même le contenu des liens collés dans
-un message de chat (page web, image) ou envoyés en upload (image). Sans
+Contexte : Classinus va chercher lui-même le contenu de liens (bibliothèque,
+image jointe à un message) ou envoyés en upload (image). Sans
 vérification, un lien pointant vers une adresse interne (le serveur
 lui-même, le réseau privé de l'hébergeur, ou l'adresse "metadata" propre
 à chaque fournisseur cloud qui expose parfois des identifiants) ferait

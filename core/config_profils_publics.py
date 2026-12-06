@@ -26,13 +26,17 @@ SLUGS_RESERVES = frozenset({
     "rappels", "signalements", "skills", "skills-publics", "tableau-de-bord", "agent-superposition",
     "bambara", "cgu", "confidentialite", "connexion", "copyright", "decouvrir", "dev-demo-question",
     "inscription", "invitation", "mon-espace", "mot-de-passe-oublie", "oauth",
-    "reinitialiser-mot-de-passe", "telecharger", "partage", "profil", "profils", "moi", "me", "u",
+    "reinitialiser-mot-de-passe", "telecharger", "partage", "profil", "profils", "moi", "me", "u", "blog",
     # fichiers techniques et dossiers du site
     "api", "static", "public", "robots", "sitemap", "manifest", "llms", "maame", "maame-llms",
     "maame-robots", "favicon", "icon", "apple-icon", "opengraph-image", "sw", "polices",
     "polices-lecture", "fonts", "placeholder", "foliate-js", "guide-classinus-thonny",
     "guide-clovis-claude", "icones-fournisseurs", "logos-connecteurs", "logos-entreprises",
     "logos-paiement", "marque", "pdf-worker", "pyodide-worker",
+    # ajoutés à la reprise dans main : pages et fichiers du site arrivés après le départ de staging
+    "communaute", "perso", "editeur", "clovis-logo", "logo-classinus", "logo-classinus-sans-fond",
+    "dj-anti-flash-theme", "icone-48", "icone-72", "icone-96", "icone-128", "icone-144", "icone-192",
+    "icone-192-maskable", "icone-512", "icone-512-maskable",
     # marque et mots qui prêtent à confusion
     "classinus", "clovis", "claude", "anthropic", "support", "aide", "help", "contact", "legal",
     "mentions-legales", "login", "signup", "logout", "app", "www", "mail", "email", "root",

@@ -136,9 +136,9 @@ def creer_signalement(
         "plaignant_organisation": (payload.plaignant_organisation or "").strip() or None,
         "declaration_honneur": payload.declaration_honneur,
     }
-
-    # Les champs vides ne sont pas envoyés : une colonne absente de la base ne doit pas faire échouer le signalement.
+    # Ne pas envoyer les colonnes facultatives vides : certains schémas historiques ne les possèdent pas.
     ligne = {cle: valeur for cle, valeur in ligne.items() if valeur is not None}
+
     try:
         res = supabase.table("signalements_bibliotheque").insert(ligne).execute()
     except Exception as e:
@@ -203,7 +203,7 @@ def traiter_signalement(
                 logging.error(f"ERREUR SUPABASE (retrait bibliotheque_publique {signalement['bibliotheque_publique_id']}) : {e}")
                 raise erreur_api(500, "ERREUR_INCONNUE")
         elif signalement["type_signalement"] == "produit_public":
-            # Produit public (28/11/2026) : il disparaît du public, la ligne reste avec le motif.
+            # Un produit signalé est retiré du catalogue ; le motif est conservé sur la fiche.
             produits_publics.retirer_par_admin(signalement["produit_public_id"], payload.notes_admin or signalement["motif"])
         elif signalement["type_signalement"] == "commentaire_produit":
             # Commentaire de produit (30/11/2026) : seul le commentaire est supprimé, jamais le produit. S'il l'a déjà

@@ -7,7 +7,7 @@ description: "Méthode officielle Classinus pour créer ou modifier un classeur 
 
 # Classeurs Excel (.xlsx)
 
-À utiliser quand l'utilisateur veut un classeur Excel, à créer ou à modifier. Pour un petit tableau à lire dans le chat, ne fabrique pas de fichier.
+À utiliser quand l'utilisateur veut un classeur Excel, à créer ou à modifier. Pour un petit tableau à lire dans la réponse, ne fabrique pas de fichier.
 
 ## 1. Préparer le bac à sable
 

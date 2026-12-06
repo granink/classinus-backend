@@ -33,6 +33,8 @@ import asyncio
 import logging
 import json
 import re
+import concurrent.futures
+import threading
 
 # Anticorruption double import (01/11/2026) : voir core/canal_agent_applicatif.py
 try:
@@ -48,7 +50,9 @@ from supabase import create_client, ClientOptions
 from client_http_supabase import nouveau_client_http_supabase
 
 from registre_outils import SERVEURS_MCP
+from core.cache_arriere_plan import CacheArrierePlan
 from core.ressources_ui import adresse_widget_declaree, collecter_ressources_ui, joindre_ressources_ui
+from core import fonctions_desactivees
 from libelles_activite_ia import PARAMETRE_LIBELLE_OUTIL, schema_avec_libelle
 
 
@@ -101,8 +105,21 @@ _DUREE_CACHE_SECONDES = 24 * 60 * 60  # 24h (demande Bourama 14/08 : ne plus
 # relire ca a chaque message, ca ralentit l'IA pour rien -- le catalogue
 # d'outils ne change pas d'un message a l'autre)
 
-_cache_serveurs_disponibles = {"valeur": None, "expire_a": 0}
-_cache_outils_generation_disponibles = {"valeur": None, "expire_a": 0}
+# Regle de CLAUDE.md "le chat n'attend rien" (01/12/2026) : a l'expiration, ces valeurs
+# restent servies telles quelles et se rechargent en arriere plan (core/cache_arriere_plan.py).
+# Seul le tout premier chargement, sans rien de connu, peut attendre.
+def _lire_serveurs_disponibles(_cle):
+    res = _supabase.table("registre_outils_plateforme").select("nom_serveur").eq("disponible", True).execute()
+    return list({ligne["nom_serveur"] for ligne in (res.data or []) if ligne.get("nom_serveur")})
+
+
+def _lire_outils_generation_disponibles(_cle):
+    res = _supabase.table("registre_outils_plateforme").select("nom_outil").eq("disponible", True).execute()
+    return [ligne["nom_outil"] for ligne in (res.data or []) if ligne.get("nom_outil")]
+
+
+_cache_serveurs_disponibles = CacheArrierePlan("mcp_serveurs_disponibles", _lire_serveurs_disponibles, _DUREE_CACHE_SECONDES)
+_cache_outils_generation_disponibles = CacheArrierePlan("mcp_outils_generation", _lire_outils_generation_disponibles, _DUREE_CACHE_SECONDES)
 _cache_catalogue_outils = {}  # nom_serveur -> {"outils": [...], "expire_a": ts}
 
 # 31/10/2026 (demande Bourama, diagnostic memoire Render) : cache NEGATIF.
@@ -149,47 +166,22 @@ def forcer_rechargement_catalogue_outils():
     un changement cote registre_outils_plateforme (nouvel outil active/
     desactive) ou un ajout d'outil MCP, sans attendre les 24h.
     """
-    _cache_serveurs_disponibles["valeur"] = None
-    _cache_serveurs_disponibles["expire_a"] = 0
-    _cache_outils_generation_disponibles["valeur"] = None
-    _cache_outils_generation_disponibles["expire_a"] = 0
+    _cache_serveurs_disponibles.vider()
+    _cache_outils_generation_disponibles.vider()
     _cache_catalogue_outils.clear()
     _cache_echecs_catalogue.clear()
     _derniers_reveils.clear()
-    _cache_parametres_outils["valeur"] = None
-    _cache_parametres_outils["expire_a"] = 0
+    _cache_parametres_outils.vider()
 
 
 def _serveurs_disponibles():
-    """Noms des serveurs actives cote plateforme, cache 24h."""
-    maintenant = time.time()
-    if _cache_serveurs_disponibles["valeur"] is not None and _cache_serveurs_disponibles["expire_a"] > maintenant:
-        return _cache_serveurs_disponibles["valeur"]
-    try:
-        res = _supabase.table("registre_outils_plateforme").select("nom_serveur").eq("disponible", True).execute()
-        valeur = list({ligne["nom_serveur"] for ligne in (res.data or []) if ligne.get("nom_serveur")})
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (lecture registre_outils_plateforme, serveurs) : {e}")
-        valeur = _cache_serveurs_disponibles["valeur"] or []
-    _cache_serveurs_disponibles["valeur"] = valeur
-    _cache_serveurs_disponibles["expire_a"] = maintenant + _DUREE_CACHE_SECONDES
-    return valeur
+    """Noms des serveurs actives cote plateforme, gardes 24h, rechargés en arrière plan."""
+    return _cache_serveurs_disponibles.obtenir(None, defaut=[])
 
 
 def _outils_generation_disponibles():
-    """Noms des outils de generation actives cote plateforme, cache 24h."""
-    maintenant = time.time()
-    if _cache_outils_generation_disponibles["valeur"] is not None and _cache_outils_generation_disponibles["expire_a"] > maintenant:
-        return _cache_outils_generation_disponibles["valeur"]
-    try:
-        res = _supabase.table("registre_outils_plateforme").select("nom_outil").eq("disponible", True).execute()
-        valeur = [ligne["nom_outil"] for ligne in (res.data or []) if ligne.get("nom_outil")]
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (lecture registre_outils_plateforme, outils génération) : {e}")
-        valeur = _cache_outils_generation_disponibles["valeur"] or []
-    _cache_outils_generation_disponibles["valeur"] = valeur
-    _cache_outils_generation_disponibles["expire_a"] = maintenant + _DUREE_CACHE_SECONDES
-    return valeur
+    """Noms des outils de generation actives cote plateforme, gardes 24h, rechargés en arrière plan."""
+    return _cache_outils_generation_disponibles.obtenir(None, defaut=[])
 
 
 # Valeurs de repli si parametres_outils est vide/injoignable ET qu'aucun
@@ -203,30 +195,24 @@ _REPLI_PARAMETRES_OUTILS = {
     "tolerance_repetition": 3,
 }
 
-_cache_parametres_outils = {"valeur": None, "expire_a": 0}
+def _lire_parametres_outils(_cle):
+    res = _supabase.table("parametres_outils").select("cle, valeur").execute()
+    lignes = {ligne["cle"]: ligne["valeur"] for ligne in (res.data or [])}
+    return {**_REPLI_PARAMETRES_OUTILS, **lignes}
+
+
+_cache_parametres_outils = CacheArrierePlan("mcp_parametres_outils", _lire_parametres_outils, _DUREE_CACHE_SECONDES)
 
 
 def parametres_outils():
     """
     Reglages du budget d'appels d'outils par tour (voir core/main.py,
     boucle _agent_groq) : budget_depart, palier_extension, plafond_absolu,
-    tolerance_repetition. Cache 24h, repli sur la derniere valeur connue
-    (ou sur _REPLI_PARAMETRES_OUTILS si aucun cache n'existe encore) si
-    Supabase repond mal -- meme logique que _serveurs_disponibles.
+    tolerance_repetition. Gardes 24h et rechargés en arrière plan ; repli sur
+    _REPLI_PARAMETRES_OUTILS si aucun chargement n'a encore réussi (tout premier
+    appel au demarrage avec Supabase qui repond mal).
     """
-    maintenant = time.time()
-    if _cache_parametres_outils["valeur"] is not None and _cache_parametres_outils["expire_a"] > maintenant:
-        return _cache_parametres_outils["valeur"]
-    try:
-        res = _supabase.table("parametres_outils").select("cle, valeur").execute()
-        lignes = {ligne["cle"]: ligne["valeur"] for ligne in (res.data or [])}
-        valeur = {**_REPLI_PARAMETRES_OUTILS, **lignes}
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (lecture parametres_outils) : {e}")
-        valeur = _cache_parametres_outils["valeur"] or dict(_REPLI_PARAMETRES_OUTILS)
-    _cache_parametres_outils["valeur"] = valeur
-    _cache_parametres_outils["expire_a"] = maintenant + _DUREE_CACHE_SECONDES
-    return valeur
+    return _cache_parametres_outils.obtenir(None, defaut=dict(_REPLI_PARAMETRES_OUTILS))
 
 
 def _reveiller_serveur(url_reveil):
@@ -278,10 +264,43 @@ def _reveiller_si_recent_non_tente(url_reveil):
     _reveiller_serveur(url_reveil)
 
 
+_verrou_rafraichissements = threading.Lock()
+_rafraichissements_en_cours = set()  # noms de serveurs dont le catalogue se recharge deja
+
+
+def _rafraichir_catalogue_en_arriere_plan(nom, url, headers, reveil_url=None):
+    """Recharge le catalogue d'un serveur dans un fil a part, sans jamais faire attendre
+    le chat. Un seul rechargement a la fois par serveur. En cas d'echec (ou de delai
+    depasse), l'ancien catalogue reste servi et on ne retente pas avant la duree du
+    cache negatif ; l'erreur va dans les journaux."""
+    with _verrou_rafraichissements:
+        if nom in _rafraichissements_en_cours:
+            return
+        _rafraichissements_en_cours.add(nom)
+
+    def _tache():
+        try:
+            if reveil_url:
+                _reveiller_serveur(reveil_url)
+            outils = asyncio.run(asyncio.wait_for(_lister_outils_async(url, headers), timeout=_DELAI_LISTING_SECONDES))
+            _cache_echecs_catalogue.pop(nom, None)
+            _cache_catalogue_outils[nom] = {"outils": outils, "expire_a": time.time() + _DUREE_CACHE_SECONDES}
+        except Exception as e:
+            logging.error(f"ERREUR rechargement en arriere plan du catalogue MCP '{nom}' : {e}")
+            entree = _cache_catalogue_outils.get(nom)
+            if entree is not None:
+                entree["expire_a"] = time.time() + _DUREE_CACHE_NEGATIF_SECONDES
+        finally:
+            with _verrou_rafraichissements:
+                _rafraichissements_en_cours.discard(nom)
+
+    threading.Thread(target=_tache, name=f"mcp-catalogue-{nom}", daemon=True).start()
+
+
 def _lister_outils_serveur_avec_cache(nom, url, headers, reveil_url=None):
     """
     Catalogue d'un serveur MCP (nom/description/schema de chaque outil,
-    via list_tools()) mis en cache 24h, cle par nom de serveur seul (pas
+    via list_tools()) mis en cache 24h (rechargé en arrière plan à l'expiration), cle par nom de serveur seul (pas
     par utilisateur) -- ce catalogue est le SCHEMA des outils, identique
     pour tout le monde, contrairement aux headers d'authentification qui
     eux varient par utilisateur (ex: Notion). Seul l'appel reseau
@@ -297,7 +316,12 @@ def _lister_outils_serveur_avec_cache(nom, url, headers, reveil_url=None):
     """
     maintenant = time.time()
     entree = _cache_catalogue_outils.get(nom)
-    if entree is not None and entree["expire_a"] > maintenant:
+    if entree is not None:
+        # Regle de CLAUDE.md "le chat n'attend rien" (01/12/2026) : un catalogue expire
+        # reste servi tel quel, il se recharge en arriere plan. Seul le tout premier
+        # chargement (rien de connu) attend ci-dessous.
+        if entree["expire_a"] <= maintenant:
+            _rafraichir_catalogue_en_arriere_plan(nom, url, headers, reveil_url)
         return entree["outils"]
     echec_expire_a = _cache_echecs_catalogue.get(nom, 0)
     if echec_expire_a > maintenant:
@@ -591,6 +615,59 @@ def _raison_execution_code_masque(conversation_id):
     return None
 
 
+# Nombre maximal de serveurs interrogés en même temps pour construire le catalogue d'un
+# message (01/12/2026). Réglable sans toucher au code par MCP_DECOUVERTE_PARALLELISME.
+try:
+    _DECOUVERTE_PARALLELISME = int(os.getenv("MCP_DECOUVERTE_PARALLELISME", "16"))
+    if _DECOUVERTE_PARALLELISME <= 0:
+        _DECOUVERTE_PARALLELISME = 16
+except (TypeError, ValueError):
+    _DECOUVERTE_PARALLELISME = 16
+
+
+def _decouvrir_serveur(serveur, get_secret, user_id, agent_id, conversation_id):
+    """
+    Partie réseau et base de données de la découverte d'UN serveur : adresse, en-têtes
+    (lecture de la connexion de l'utilisateur) et catalogue d'outils (cache 24 h).
+    Renvoie (url, headers, outils), ou None si le serveur est ignoré pour cet utilisateur.
+    Peut lever : l'appelant journalise l'erreur et passe au serveur suivant.
+    """
+    nom = serveur["nom"]
+    if serveur.get("necessite_utilisateur") and not user_id:
+        logging.info(f"MCP '{nom}' ignoré : nécessite un utilisateur connecté, aucun user_id fourni.")
+        return None
+
+    url = serveur["url_builder"](get_secret, user_id, agent_id, conversation_id)
+    headers = serveur["headers_builder"](get_secret, user_id, agent_id) if "headers_builder" in serveur else None
+
+    if serveur.get("necessite_utilisateur") and headers is None:
+        logging.info(f"MCP '{nom}' ignoré : utilisateur {user_id} pas connecté à cet outil.")
+        return None
+
+    outils = _lister_outils_serveur_avec_cache(nom, url, headers, reveil_url=_url_reveil(serveur, url))
+    return url, headers, outils
+
+
+def _decouvrir_serveurs_en_parallele(serveurs, get_secret, user_id, agent_id, conversation_id):
+    """
+    Lance _decouvrir_serveur pour tous les serveurs en même temps et renvoie une liste de
+    (serveur, découverte, erreur) dans l'ordre exact de `serveurs`. Une erreur d'un serveur
+    ne touche jamais les autres : elle est rendue à l'appelant, jamais levée ici.
+    """
+    if not serveurs:
+        return []
+
+    def _tache(serveur):
+        try:
+            return _decouvrir_serveur(serveur, get_secret, user_id, agent_id, conversation_id), None
+        except Exception as e:
+            return None, e
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(len(serveurs), _DECOUVERTE_PARALLELISME)) as pool:
+        resultats = list(pool.map(_tache, serveurs))
+    return [(serveur, decouverte, erreur) for serveur, (decouverte, erreur) in zip(serveurs, resultats)]
+
+
 def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, conversation_id=None, origine=None, contexte_video=False, client=None):
     """
     Se connecte a chaque serveur MCP du registre actif cote plateforme et
@@ -668,21 +745,21 @@ def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, 
         f"({len(serveurs_actifs)}/{len(SERVEURS_MCP)} du registre retenus)"
     )
 
-    for serveur in serveurs_actifs:
+    # 01/12/2026 (ordre de Bourama : la réponse n'attend jamais ce dont elle n'a pas besoin) :
+    # tous les serveurs sont interrogés en même temps. Avant, chacun l'était à la suite des
+    # autres, et la lecture de la connexion de chaque service (une requête Supabase chacun)
+    # s'additionnait : environ 3 s perdues quand l'utilisateur n'est connecté à aucun.
+    # L'ordre du catalogue reste exactement celui du registre.
+    decouvertes = _decouvrir_serveurs_en_parallele(serveurs_actifs, get_secret, user_id, agent_id, conversation_id)
+
+    for serveur, decouverte, erreur_decouverte in decouvertes:
         nom = serveur["nom"]
         try:
-            if serveur.get("necessite_utilisateur") and not user_id:
-                logging.info(f"MCP '{nom}' ignoré : nécessite un utilisateur connecté, aucun user_id fourni.")
+            if erreur_decouverte is not None:
+                raise erreur_decouverte
+            if decouverte is None:
                 continue
-
-            url = serveur["url_builder"](get_secret, user_id, agent_id, conversation_id)
-            headers = serveur["headers_builder"](get_secret, user_id, agent_id) if "headers_builder" in serveur else None
-
-            if serveur.get("necessite_utilisateur") and headers is None:
-                logging.info(f"MCP '{nom}' ignoré : utilisateur {user_id} pas connecté à cet outil.")
-                continue
-
-            outils = _lister_outils_serveur_avec_cache(nom, url, headers, reveil_url=_url_reveil(serveur, url))
+            url, headers, outils = decouverte
 
             outils_autorises = serveur.get("outils_autorises")
             if nom == "generation":
@@ -786,7 +863,10 @@ def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, 
     # Page bambara (16/11/2026) : seuls la generation visuelle, la memoire et la recherche restent.
     # Les autres clients ne sont pas touches.
     from core.outils_page_bambara import filtrer_catalogue_par_client
-    return filtrer_catalogue_par_client(outils_pour_llm, table_routage, client)
+    outils_pour_llm, table_routage = filtrer_catalogue_par_client(outils_pour_llm, table_routage, client)
+    # Parties masquees (28/11/2026) : leurs outils ne sont proposes a personne, sur aucun appareil.
+    # 02/12/2026 : le mode pédagogique de l'utilisateur rouvre le bureau, les codes et les modes du chat pour lui seul.
+    return fonctions_desactivees.filtrer_catalogue(outils_pour_llm, table_routage, user_id)
 
 
 def filtrer_catalogue_par_outil_force(outils_pour_llm, table_routage, outil_force=None):
@@ -1027,7 +1107,10 @@ def appeler_outil(nom_outil, arguments, table_routage, arret=None):
                 url_appel, headers_appel = preparer_appel_personnalise(route)
             except ValueError as e:
                 return f"Erreur : {e}"
-            appel = appeler_outil_personnalise_async(url_appel, route.get("nom_reel", nom_outil), arguments, headers_appel)
+            appel = appeler_outil_personnalise_async(
+                url_appel, route.get("nom_reel", nom_outil), arguments, headers_appel,
+                proprietaire=(route.get("user_id"), route.get("serveur_id")),
+            )
         else:
             # Le parametre widget n'est transmis que pour un outil qui en declare un : les autres
             # outils sont appeles exactement comme avant.

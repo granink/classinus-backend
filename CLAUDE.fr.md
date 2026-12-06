@@ -65,6 +65,8 @@ Aucune table liée à un compte ne doit être livrée sans passer par ces points
 Décision de Bourama du 4 novembre 2026. Cette règle est obligatoire : l'appliquer à chaque fois, sans demander et sans attendre qu'il la répète.
 
 - **Toujours à jour.** Dès que le code, un comportement, une configuration ou une décision change, mettre à jour la documentation concernée dans la même modification.
+- **Chantier terminé, chantier supprimé.** Celui qui termine un chantier listé dans `chantiers/` a l'obligation de supprimer son sous-dossier et sa ligne dans `chantiers/README.md`, dans la même livraison. Ne jamais laisser un chantier terminé derrière soi et ne jamais laisser la suppression à quelqu'un d'autre.
+- **Branches d'un chantier.** Toute branche créée pendant un chantier, ou sur laquelle on a travaillé pendant ce chantier, doit être supprimée (en local et sur GitHub) une fois le chantier terminé et fusionné dans `main`. C'est une obligation et un ordre. Tant que cette branche n'est pas supprimée, ne jamais en créer une autre : tout le travail se fait sur cette même branche.
 - **Jamais de bazar.** Ne jamais déposer un fichier Markdown en vrac à la racine du dépôt. Tout nouveau document va dans `docs/`, ou dans un sous-dossier thématique (par exemple `docs/chantiers/`, `docs/specs/`) quand un sujet grossit. Créer un nouveau document ou un nouveau dossier dès que cela rend les choses plus claires, sans demander.
 - **Toujours rangée.** Chaque nouveau document est ajouté à l'index de `docs/README.md` et `docs/README.fr.md` dans la même modification. Quand on modifie un ancien document encore à la racine (voir cet index), le déplacer dans `docs/` et corriger toutes ses références, dans les commentaires de code et dans les autres documents.
 - **Toujours traduite.** Chaque document existe en anglais (par défaut, `.md`) et en français (`.fr.md`), avec la ligne de choix de langue en tête des deux. Mettre à jour les deux versions ensemble, jamais une seule.
@@ -96,3 +98,45 @@ Ordre de Bourama du 13 novembre 2026. C'est une règle qu'on ne saute jamais, pa
 - Seul un modèle dont le fournisseur ne documente aucun réglage d'effort peut avoir une liste vide, et la documentation consultée avec sa date est notée en commentaire à côté de cette liste vide.
 - Les modèles existants sont couverts aussi : après toute modification du catalogue, vérifier qu'aucun modèle n'est resté sans son branchement d'effort, et lister les exceptions.
 - Une tâche qui ajoute ou change un modèle sans son branchement d'effort n'est pas terminée.
+
+## La réponse du chat n'attend jamais ce dont elle n'a pas besoin
+
+Ordre de Bourama du 01/12/2026. C'est une règle jamais sautée, pas une
+question : ne jamais demander s'il faut l'appliquer. Quiconque construit une
+infrastructure qui la viole l'a mal construite.
+
+- Un message d'une personne doit arriver au modèle le plus vite possible.
+  Rien ne doit faire attendre la personne, sauf ce sans quoi la réponse ne
+  peut vraiment pas être produite.
+- Tout ce qui n'est pas nécessaire pour produire la réponse, et qui
+  n'empêche pas de la donner, tourne en arrière-plan ou se sert de ce qui
+  est déjà connu : rafraîchir un cache, lire une configuration, découvrir
+  des outils, lister un catalogue, vérifier une connexion, écrire un journal
+  ou des statistiques, enregistrer une mémoire, toute vérification qui n'est
+  pas un verrou de sécurité.
+- Un rafraîchissement ne bloque jamais un message. Quand une valeur en cache
+  a expiré, le chat utilise tout de suite l'ancienne valeur et le
+  rafraîchissement se fait de son côté, en arrière-plan. Seul le tout
+  premier démarrage, quand rien n'est encore connu, peut attendre, et
+  seulement pour le strict nécessaire.
+- Un service lent, en panne ou injoignable (lecture de base, serveur MCP,
+  fournisseur) ne doit jamais retarder ni empêcher une réponse. Le chat
+  continue sans lui et le problème part dans les journaux.
+- Avant de livrer tout changement situé sur le chemin d'un message du chat,
+  tracer ce que le message attend et prouver que chaque attente est
+  nécessaire. Si une attente ne l'est pas, la retirer ou la passer en
+  arrière-plan dans la même livraison, ou le dire clairement à Bourama.
+  Jamais la laisser en silence.
+- Exemple trouvé le 01/12/2026 : la configuration des modèles
+  (`core/fournisseurs_llm.py`, fonction `_config_modeles`) était lue dans
+  Supabase en plein chemin du chat, chaque minute, si bien qu'un message par
+  minute l'attendait. Une configuration qui change rarement ne doit jamais
+  être lue sur le chemin d'un message.
+
+## Classinus est l'IA et le chat : ne jamais dire « le chat de Classinus »
+
+Décision de Bourama du 3 décembre 2026. Classinus est l'IA, et Classinus est le chat. Il n'existe pas de « chat de Classinus » séparé.
+
+- Dans tout texte lu par une personne ou par le modèle (erreurs, libellés, consignes, documentation), dire « Classinus » ou « la conversation », jamais « le chat de Classinus ».
+- La règle d'identité donnée au modèle est `REGLE_IDENTITE_CLASSINUS` dans `core/profils_agents.py`. La conserver.
+- Les noms internes (fichiers, tables, variables) qui contiennent « chat » restent tels quels.

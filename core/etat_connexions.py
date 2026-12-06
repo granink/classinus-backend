@@ -21,6 +21,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from recherche_outils import _tokeniser
+from taches_fond import lancer_en_fond
 from registre_outils import SERVICES_CONNECTABLES, VERSIONS_DOUBLES
 
 CONNECTE = "connecte"
@@ -31,8 +32,12 @@ INCONNU = "inconnu"  # lecture impossible : on ne prétend jamais "pas connecté
 # Durée pendant laquelle l'état d'un utilisateur est réutilisé (un message enchaîne souvent
 # plusieurs allers-retours). Vidé dès qu'une connexion change : voir invalider_etats().
 DUREE_CACHE_SECONDES = 20
+# Au-dela de DUREE_CACHE_SECONDES, l'etat sert encore (relu en arriere-plan) jusqu'a cette limite.
+DUREE_PERIMEE_TOLEREE_SECONDES = 600
 _CACHE = {}
 _VERROU = threading.Lock()
+_EPOQUE = [0]
+_RELECTURES_EN_COURS = set()
 
 # Mots trop généraux pour désigner un service à eux seuls (un seul de ces mots ne suffit pas).
 _MOTS_GENERAUX = {"site", "service", "projet", "base", "donnees", "fichier", "document", "page", "image", "video", "creer", "generer"}
@@ -96,24 +101,70 @@ def _etat_lisible(service, user_id):
     return A_RECONNECTER if brut.get("a_reconnecter") else NON_CONNECTE
 
 
+def _calculer_etats(user_id):
+    """Lit l'etat de chaque service proposable (une lecture de base par service, en parallele)."""
+    services = [s["service"] for s in SERVICES_CONNECTABLES if s["proposable"]]
+    with ThreadPoolExecutor(max_workers=min(8, len(services) or 1)) as pool:
+        return dict(zip(services, pool.map(lambda nom: _etat_lisible(nom, user_id), services)))
+
+
+def _ranger_etats(user_id, etats, epoque):
+    """Garde les etats, sauf si une connexion a change depuis le debut de la lecture (epoque differente)."""
+    maintenant = time.time()
+    with _VERROU:
+        if epoque != _EPOQUE[0]:
+            return
+        _CACHE[user_id] = (maintenant + DUREE_CACHE_SECONDES, etats)
+        if len(_CACHE) > 500:
+            for cle in [c for c, (exp, _) in _CACHE.items() if exp + DUREE_PERIMEE_TOLEREE_SECONDES <= maintenant]:
+                _CACHE.pop(cle, None)
+
+
+def _relire_etats_en_fond(user_id):
+    with _VERROU:
+        epoque = _EPOQUE[0]
+    try:
+        _ranger_etats(user_id, _calculer_etats(user_id), epoque)
+    except Exception as e:
+        logging.warning(f"Relecture des connexions en arrière-plan impossible : {type(e).__name__}")
+    finally:
+        with _VERROU:
+            _RELECTURES_EN_COURS.discard(user_id)
+
+
 def etats_connexions(user_id):
-    """{service: connecte | a_reconnecter | non_connecte | inconnu} pour les services proposables."""
+    """
+    {service: connecte | a_reconnecter | non_connecte | inconnu} pour les services proposables.
+
+    Un etat de moins de DUREE_CACHE_SECONDES est reutilise tel quel. Un etat plus ancien, jusqu'a
+    DUREE_PERIMEE_TOLEREE_SECONDES, sert quand meme tout de suite et sa relecture part en
+    arriere-plan (01/12/2026, ordre de Bourama : la reponse du chat n'attend jamais ce dont elle
+    n'a pas besoin). Une connexion creee, retiree ou refaite vide l'entree (invalider_etats) : la
+    lecture suivante est alors fraiche. Seule une premiere lecture, ou une entree trop ancienne,
+    attend la base.
+    """
     if not user_id:
         return {}
     maintenant = time.time()
+    perime = None
+    relancer = False
     with _VERROU:
         entree = _CACHE.get(user_id)
-        if entree and entree[0] > maintenant:
-            return dict(entree[1])
-    services = [s["service"] for s in SERVICES_CONNECTABLES if s["proposable"]]
-    # En parallèle : une lecture de base par service, jamais l'une après l'autre.
-    with ThreadPoolExecutor(max_workers=min(8, len(services) or 1)) as pool:
-        etats = dict(zip(services, pool.map(lambda nom: _etat_lisible(nom, user_id), services)))
-    with _VERROU:
-        _CACHE[user_id] = (time.time() + DUREE_CACHE_SECONDES, etats)
-        if len(_CACHE) > 500:
-            for cle in [c for c, (exp, _) in _CACHE.items() if exp <= maintenant]:
-                _CACHE.pop(cle, None)
+        if entree:
+            if entree[0] > maintenant:
+                return dict(entree[1])
+            if entree[0] + DUREE_PERIMEE_TOLEREE_SECONDES > maintenant:
+                perime = dict(entree[1])
+                if user_id not in _RELECTURES_EN_COURS:
+                    _RELECTURES_EN_COURS.add(user_id)
+                    relancer = True
+        epoque = _EPOQUE[0]
+    if perime is not None:
+        if relancer:
+            lancer_en_fond(_relire_etats_en_fond, user_id, nom="etats_connexions")
+        return perime
+    etats = _calculer_etats(user_id)
+    _ranger_etats(user_id, etats, epoque)
     return dict(etats)
 
 
@@ -121,8 +172,10 @@ def invalider_etats(user_id=None):
     """
     À appeler dès qu'une connexion est créée, retirée ou refaite, pour que l'IA le voie tout de suite.
     Sans utilisateur (retour OAuth, où la session n'est pas connue) : tout le cache est vidé.
+    Une relecture déjà en cours ne pourra pas remettre l'ancien état (l'époque change).
     """
     with _VERROU:
+        _EPOQUE[0] += 1
         if user_id is None:
             _CACHE.clear()
         else:
@@ -233,7 +286,7 @@ def texte_serveur_inconnu(aucun_outil=True):
         "laisse url vide. N'invente jamais une adresse ni un lien. "
         "3) Classinus teste lui-même l'adresse, vérifie si elle vient du site officiel et dit à l'utilisateur si un "
         "jeton est nécessaire. C'est l'utilisateur qui clique pour ajouter le serveur : tu n'ajoutes jamais rien "
-        "toi-même et tu ne demandes jamais de jeton dans le chat."
+        "toi-même et tu ne demandes jamais de jeton dans la conversation."
     )
 
 

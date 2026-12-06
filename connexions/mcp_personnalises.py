@@ -24,10 +24,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from mcp import ClientSession, types as types_mcp
 from mcp.client.streamable_http import streamable_http_client
+from mcp.shared.exceptions import MCPError
 from supabase import create_client, ClientOptions
 from client_http_supabase import nouveau_client_http_supabase
 
 from api.auth import utilisateur_courant
+from taches_fond import lancer_en_fond
 from core.erreurs import erreur_api
 from connexions.mcp_reseau_securise import (
     creer_client_http_mcp,
@@ -36,6 +38,12 @@ from connexions.mcp_reseau_securise import (
     verifier_ip_publique,
 )
 from connexions.mcp_site_officiel import adresse_du_site_officiel, hote_de
+from connexions.mcp_connexions_reutilisees import (
+    appeler_avec_connexion_reutilisee,
+    connexions_reutilisees_actives,
+    oublier_serveur as oublier_connexions_serveur,
+    session_terminee,
+)
 
 router = APIRouter(prefix="/api/mcp-personnalises", tags=["MCP personnalisés"])
 _SUPABASE = create_client(
@@ -55,6 +63,15 @@ def _nombre_env(nom: str, defaut: float) -> float:
         return defaut
 
 
+def _nombre_env_ou_zero(nom: str, defaut: float) -> float:
+    """Comme _nombre_env, mais 0 est accepté (par exemple : ne jamais attendre)."""
+    try:
+        valeur = float(os.getenv(nom, defaut))
+        return valeur if valeur >= 0 else defaut
+    except (TypeError, ValueError):
+        return defaut
+
+
 # Réglages modifiables sans toucher au code (variables d'environnement Railway).
 DUREE_CACHE_OUTILS = _nombre_env("MCP_PERSO_DUREE_CACHE_SECONDES", 300)
 # Un serveur en panne n'est pas recontacté à chaque message : l'échec est mémorisé un moment.
@@ -64,10 +81,11 @@ DUREE_TOLERANCE_PERIME = _nombre_env("MCP_PERSO_DUREE_TOLERANCE_SECONDES", 3600)
 # Attente maximale d'un serveur lent : pendant un message du chat, puis à l'ajout ou au test.
 DELAI_DECOUVERTE_CHAT = _nombre_env("MCP_PERSO_DELAI_DECOUVERTE_CHAT_SECONDES", 5)
 DELAI_DECOUVERTE_AJOUT = _nombre_env("MCP_PERSO_DELAI_DECOUVERTE_AJOUT_SECONDES", 15)
-# Liste des ressources d'un serveur montrée dans le panneau "/" de la barre de saisie (05/12/2026).
-DELAI_LISTE_RESSOURCES = _nombre_env("MCP_PERSO_DELAI_LISTE_RESSOURCES_SECONDES", 8)
 # Temps pendant lequel l'envoi d'un message accepte d'attendre la découverte des outils.
-ATTENTE_MAX_CHAT = _nombre_env("MCP_PERSO_ATTENTE_CHAT_SECONDES", 1.5)
+# 0 par défaut (01/12/2026, ordre de Bourama : la réponse du chat n'attend jamais ce dont elle
+# n'a pas besoin) : la liste connue, même périmée, sert tout de suite et la mise à jour se fait
+# en arrière-plan. Réglable sans toucher au code ; 0 est une valeur valide ici.
+ATTENTE_MAX_CHAT = _nombre_env_ou_zero("MCP_PERSO_ATTENTE_CHAT_SECONDES", 0)
 ATTENTE_MAX_INTERFACE = _nombre_env("MCP_PERSO_ATTENTE_INTERFACE_SECONDES", 6)
 # Plafond de sécurité du nombre d'outils lus par serveur, modifiable sans toucher au code.
 # Les outils lus ne sont pas tous envoyés au modèle : seuls ceux que demander_outils retrouve
@@ -75,6 +93,9 @@ ATTENTE_MAX_INTERFACE = _nombre_env("MCP_PERSO_ATTENTE_INTERFACE_SECONDES", 6)
 TAILLE_MAX_OUTILS_PAR_SERVEUR = max(1, int(_nombre_env("MCP_PERSO_TAILLE_MAX_OUTILS_PAR_SERVEUR", 500)))
 # Nombre maximal de pages lues pour un serveur qui répond par pages (curseur de pagination MCP).
 PAGES_MAX_DECOUVERTE = max(1, int(_nombre_env("MCP_PERSO_PAGES_MAX_DECOUVERTE", 20)))
+# Ressources et prompts d'un serveur : nombre listé au maximum, taille de texte rendue au modèle.
+RESSOURCES_MAX_LISTEES = max(1, int(_nombre_env("MCP_PERSO_RESSOURCES_MAX", 200)))
+TAILLE_MAX_TEXTE_RESSOURCE = max(1000, int(_nombre_env("MCP_PERSO_TAILLE_MAX_RESSOURCE_CARACTERES", 60000)))
 # Nombre d'outils montrés dans l'aperçu du test d'un serveur (la réponse reste légère).
 APERCU_MAX_OUTILS_TEST = max(1, int(_nombre_env("MCP_PERSO_APERCU_MAX_OUTILS_TEST", 50)))
 # Nombre maximal de serveurs MCP par compte (25/11/2026 : 1000). Doit rester identique à la limite du déclencheur de la base (migration 2026_11_25).
@@ -99,6 +120,10 @@ _NOMS_REELS_PAR_OUTIL: dict[str, str] = {}
 # Outil jugé non sensible (lecture seule) et serveur d'origine, remplis à la découverte (17/11/2026).
 _NON_SENSIBLE_PAR_OUTIL: dict[str, bool] = {}
 _SERVEUR_ID_PAR_OUTIL: dict[str, str] = {}
+# Ce que chaque serveur déclare savoir faire en plus des outils (ressources, prompts), noté à la
+# découverte, par adresse du serveur. Sert à n'ajouter les outils de lecture correspondants
+# que pour les serveurs qui les proposent.
+_CAPACITES_PAR_URL: dict[str, dict[str, bool]] = {}
 _VERROU_CATALOGUE = threading.Lock()
 _POOL_DECOUVERTE = ThreadPoolExecutor(max_workers=int(_nombre_env("MCP_PERSO_TACHES_DECOUVERTE", 8)), thread_name_prefix="mcp-perso")
 
@@ -195,6 +220,31 @@ def _headers_serveur(serveur: dict, user_id: str) -> dict | None:
     return None
 
 
+def _cle_url(url: str) -> str:
+    """Adresse d'un serveur sous la forme que renvoie valider_url_mcp, sans la résolution réseau."""
+    try:
+        p = urlparse((url or "").strip())
+        return urlunparse((p.scheme.lower(), p.netloc, p.path or "/", p.params, p.query, ""))
+    except Exception:
+        return url or ""
+
+
+def _noter_capacites(url: str, resultat_initialisation) -> None:
+    """Retient si le serveur propose des ressources et des prompts. Ne lève jamais."""
+    try:
+        capacites = getattr(resultat_initialisation, "capabilities", None)
+        if not isinstance(capacites, types_mcp.ServerCapabilities):
+            return
+        valeur = {
+            "resources": capacites.resources is not None,
+            "prompts": capacites.prompts is not None,
+        }
+        with _VERROU_CATALOGUE:
+            _CAPACITES_PAR_URL[_cle_url(url)] = valeur
+    except Exception as exc:
+        logging.info("Capacités du serveur MCP illisibles (%s).", type(exc).__name__)
+
+
 async def _lister_outils_async(url: str, headers: dict | None, collecte: list | None = None):
     # `collecte` reçoit les outils page après page : si le délai tombe en cours de route,
     # l'appelant garde les pages déjà lues au lieu de tout perdre.
@@ -203,7 +253,7 @@ async def _lister_outils_async(url: str, headers: dict | None, collecte: list | 
     async with creer_client_http_mcp(headers=headers) as client:
         async with streamable_http_client(url, http_client=client) as (read, write):
             async with ClientSession(read, write) as session:
-                await session.initialize()
+                _noter_capacites(url, await session.initialize())
                 curseur = None
                 curseurs_vus = set()
                 for _ in range(PAGES_MAX_DECOUVERTE):
@@ -238,62 +288,256 @@ def _lister_outils_reseau(url: str, headers: dict | None, delai: float = DELAI_D
         raise ValueError("Impossible de joindre ce serveur MCP. Vérifie son URL, son accessibilité et son authentification.")
 
 
-async def _lister_ressources_async(url: str, headers: dict | None):
-    """Ressources d'un serveur pour le panneau "/" : (liste, coupée). Pas de lecture de contenu."""
-    def _couper_texte(texte: str, limite: int) -> str:
-        return texte if len(texte) <= limite else texte[: limite - 1] + "…"
+async def appeler_outil_personnalise_async(
+    url: str, nom_outil: str, arguments: dict, headers: dict | None = None, proprietaire: tuple | None = None,
+):
+    """Appelle un outil d'un serveur personnalisé, avec les mêmes protections réseau que la découverte.
 
-    async with creer_client_http_mcp(headers=headers) as client:
-        async with streamable_http_client(url, http_client=client) as (read, write):
-            async with ClientSession(read, write) as session:
-                resultat_init = await session.initialize()
-                capacites = getattr(resultat_init, "capabilities", None)
-                if getattr(capacites, "resources", None) is None:
-                    return [], False
-                ressources, curseur, tronque = [], None, False
-                for _ in range(20):
-                    parametres = types_mcp.PaginatedRequestParams(cursor=curseur) if curseur else None
-                    resultat = await session.list_resources(params=parametres)
-                    ressources.extend(getattr(resultat, "resources", None) or [])
-                    curseur = getattr(resultat, "next_cursor", None)
-                    if not curseur:
-                        break
-                else:
-                    tronque = True
-                lignes = []
-                for r in ressources:
-                    uri = str(getattr(r, "uri", "") or "")
-                    if not uri:
-                        continue
-                    lignes.append({
-                        "uri": uri,
-                        "nom": _couper_texte(str(getattr(r, "name", "") or uri), 120),
-                        "description": _couper_texte(str(getattr(r, "description", "") or ""), 200),
-                        "mime": str(getattr(r, "mimeType", None) or getattr(r, "mime_type", None) or ""),
-                    })
-                return lignes, tronque
+    `proprietaire` est (id du compte, id du serveur). Donné, l'appel réutilise la connexion gardée ouverte
+    pour ce compte et ce serveur (voir connexions/mcp_connexions_reutilisees.py). Absent, ou réutilisation
+    coupée par MCP_PERSO_CONNEXIONS_REUTILISEES=0, une connexion neuve est ouverte puis fermée, comme avant.
+    """
+    if proprietaire and all(proprietaire) and connexions_reutilisees_actives():
+        async def _action(session):
+            if nom_outil in _OUTILS_INTERNES_PAR_MARQUEUR:
+                erreurs: list = []
+                texte = await _appeler_outil_interne(session, nom_outil, arguments, erreurs)
+                # Une panne de connexion ou une session perdue ne doit pas rester un simple texte :
+                # la réserve doit le savoir pour jeter la connexion (ou refaire l'appel).
+                if erreurs and (not isinstance(erreurs[0], MCPError) or session_terminee(erreurs[0])):
+                    raise erreurs[0]
+                return texte
+            resultat = await session.call_tool(nom_outil, arguments=arguments)
+            return texte_depuis_resultat_personnalise(resultat)
 
-
-def _lister_ressources_reseau(url: str, headers: dict | None, delai: float = DELAI_LISTE_RESSOURCES):
-    adresse = valider_url_mcp(url)
-    try:
-        return asyncio.run(asyncio.wait_for(_lister_ressources_async(adresse, headers), timeout=delai))
-    except Exception as exc:
-        logging.info("Liste des ressources MCP impossible (hôte %s, type %s).", urlparse(adresse).hostname, type(exc).__name__)
-        raise ValueError("Impossible de lire les ressources de ce serveur MCP.")
-
-
-async def appeler_outil_personnalise_async(url: str, nom_outil: str, arguments: dict, headers: dict | None = None):
-    """Appelle un outil d'un serveur personnalisé, avec les mêmes protections réseau que la découverte."""
+        return await appeler_avec_connexion_reutilisee(proprietaire, url, headers, _action)
     async with creer_client_http_mcp(headers=headers) as client:
         async with streamable_http_client(url, http_client=client) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
+                if nom_outil in _OUTILS_INTERNES_PAR_MARQUEUR:
+                    return await _appeler_outil_interne(session, nom_outil, arguments)
                 resultat = await session.call_tool(nom_outil, arguments=arguments)
-                for bloc in resultat.content:
-                    if hasattr(bloc, "text"):
-                        return bloc.text
+                return texte_depuis_resultat_personnalise(resultat)
     return ""
+
+
+# Outils que Classinus ajoute lui-même aux serveurs qui proposent des ressources ou des prompts :
+# le modèle n'a pas d'autre moyen de savoir qu'ils existent. Tous sont en lecture seule.
+# Le « marqueur » est le nom interne de la route ; le nom montré à l'utilisateur est « nom_affiche ».
+_OUTILS_INTERNES = (
+    {
+        "marqueur": "__classinus_lister_ressources", "nom_affiche": "lister_ressources", "capacite": "resources",
+        "libelle": "Lister les ressources",
+        "description": (
+            "Liste les ressources (fichiers, pages, schémas, données à lire) que ce serveur met à disposition, "
+            "avec leur adresse (uri). À utiliser avant lire_ressource pour connaître les adresses valides."
+        ),
+        "schema": {"type": "object", "properties": {}},
+    },
+    {
+        "marqueur": "__classinus_lire_ressource", "nom_affiche": "lire_ressource", "capacite": "resources",
+        "libelle": "Lire une ressource",
+        "description": (
+            "Lit le contenu d'une ressource de ce serveur à partir de son adresse (uri), telle que donnée par "
+            "lister_ressources. N'invente jamais une adresse."
+        ),
+        "schema": {
+            "type": "object",
+            "properties": {"uri": {"type": "string", "description": "Adresse (uri) de la ressource à lire."}},
+            "required": ["uri"],
+        },
+    },
+    {
+        "marqueur": "__classinus_lister_prompts", "nom_affiche": "lister_prompts", "capacite": "prompts",
+        "libelle": "Lister les modèles de consigne",
+        "description": (
+            "Liste les modèles de consigne (prompts) que ce serveur propose, avec leurs arguments. "
+            "À utiliser avant obtenir_prompt pour connaître les noms valides."
+        ),
+        "schema": {"type": "object", "properties": {}},
+    },
+    {
+        "marqueur": "__classinus_obtenir_prompt", "nom_affiche": "obtenir_prompt", "capacite": "prompts",
+        "libelle": "Obtenir un modèle de consigne",
+        "description": (
+            "Récupère un modèle de consigne (prompt) de ce serveur, rempli avec les arguments donnés, tel que "
+            "listé par lister_prompts. Le résultat est un texte de consigne à suivre ou à exploiter."
+        ),
+        "schema": {
+            "type": "object",
+            "properties": {
+                "nom": {"type": "string", "description": "Nom du modèle de consigne."},
+                "arguments": {
+                    "type": "object",
+                    "description": "Valeurs des arguments du modèle, en texte (nom de l'argument vers sa valeur).",
+                    "additionalProperties": {"type": "string"},
+                },
+            },
+            "required": ["nom"],
+        },
+    },
+)
+_OUTILS_INTERNES_PAR_MARQUEUR = {o["marqueur"]: o for o in _OUTILS_INTERNES}
+
+
+def _texte_depuis_blocs(blocs) -> str:
+    """Même assemblage des blocs que pour les outils : textes joints, images en galerie. Ne lève jamais."""
+    try:
+        from core.mcp_tools import _texte_depuis_blocs_mcp
+
+        return _texte_depuis_blocs_mcp(blocs)
+    except Exception as exc:
+        logging.warning("Contenu d'un MCP personnalisé illisible (%s).", type(exc).__name__)
+        return ""
+
+
+def _message_erreur_serveur(exc: Exception) -> str:
+    """Message d'une erreur du serveur, rendu au modèle pour qu'il corrige sa demande."""
+    detail = getattr(getattr(exc, "error", None), "message", None) or str(exc) or type(exc).__name__
+    return f"Erreur renvoyée par le serveur : {str(detail)[:300]}"
+
+
+def _couper(texte: str, limite: int) -> str:
+    return texte if len(texte) <= limite else texte[:limite] + "…"
+
+
+async def _toutes_les_pages(appel, champ: str) -> tuple[list, bool]:
+    """Lit les pages d'une liste MCP (curseur) jusqu'au plafond ; renvoie (éléments, liste tronquée)."""
+    elements: list = []
+    curseur = None
+    vus: set = set()
+    for _ in range(PAGES_MAX_DECOUVERTE):
+        parametres = types_mcp.PaginatedRequestParams(cursor=curseur) if curseur else None
+        resultat = await appel(params=parametres)
+        elements.extend(getattr(resultat, champ, None) or [])
+        curseur = getattr(resultat, "next_cursor", None)
+        if not curseur or curseur in vus:
+            return elements[:RESSOURCES_MAX_LISTEES], len(elements) > RESSOURCES_MAX_LISTEES
+        if len(elements) >= RESSOURCES_MAX_LISTEES:
+            return elements[:RESSOURCES_MAX_LISTEES], True
+        vus.add(curseur)
+    return elements[:RESSOURCES_MAX_LISTEES], True
+
+
+async def _appeler_outil_interne(session, marqueur: str, arguments, erreurs: list | None = None) -> str:
+    """Exécute un des outils ressources et prompts. Une erreur du serveur est rendue en texte.
+
+    `erreurs`, si donnée, reçoit l'exception rendue en texte (l'appelant peut ainsi savoir que la connexion est en cause).
+    """
+    arguments = arguments if isinstance(arguments, dict) else {}
+    try:
+        if marqueur == "__classinus_lister_ressources":
+            ressources, tronque = await _toutes_les_pages(session.list_resources, "resources")
+            modeles: list = []
+            try:
+                modeles, _ = await _toutes_les_pages(session.list_resource_templates, "resource_templates")
+            except Exception:
+                modeles = []  # beaucoup de serveurs n'ont pas de modèles d'adresse : sans importance
+            lignes = []
+            for r in ressources:
+                mime = getattr(r, "mimeType", None) or getattr(r, "mime_type", None)
+                lignes.append(
+                    f"- {getattr(r, 'uri', '')} | {getattr(r, 'name', '') or ''}"
+                    + (f" ({mime})" if mime else "")
+                    + (f" : {_couper(str(r.description), 200)}" if getattr(r, "description", None) else "")
+                )
+            for m in modeles:
+                modele_uri = getattr(m, "uriTemplate", None) or getattr(m, "uri_template", "")
+                lignes.append(
+                    f"- modèle d'adresse {modele_uri} | {getattr(m, 'name', '') or ''}"
+                    + (f" : {_couper(str(m.description), 200)}" if getattr(m, "description", None) else "")
+                )
+            if not lignes:
+                return "Ce serveur ne propose aucune ressource."
+            if tronque:
+                lignes.append(f"(liste coupée à {RESSOURCES_MAX_LISTEES} ressources)")
+            return "\n".join(lignes)
+
+        if marqueur == "__classinus_lire_ressource":
+            uri = arguments.get("uri")
+            if not isinstance(uri, str) or not uri.strip():
+                return "Indique l'adresse (uri) de la ressource à lire, telle que donnée par lister_ressources."
+            resultat = await session.read_resource(uri.strip())
+            texte = _texte_depuis_blocs(getattr(resultat, "contents", None))
+            if not texte:
+                return "Cette ressource est vide."
+            # Une galerie d'images est du JSON : la couper en deux la rendrait illisible.
+            return texte if texte.startswith('{"images"') else _couper(texte, TAILLE_MAX_TEXTE_RESSOURCE)
+
+        if marqueur == "__classinus_lister_prompts":
+            prompts, tronque = await _toutes_les_pages(session.list_prompts, "prompts")
+            lignes = []
+            for pr in prompts:
+                args = []
+                for a in getattr(pr, "arguments", None) or []:
+                    args.append(f"{a.name} ({'obligatoire' if getattr(a, 'required', False) else 'facultatif'})")
+                lignes.append(
+                    f"- {getattr(pr, 'name', '')}"
+                    + (f" : {_couper(str(pr.description), 200)}" if getattr(pr, "description", None) else "")
+                    + (f" | arguments : {', '.join(args)}" if args else "")
+                )
+            if not lignes:
+                return "Ce serveur ne propose aucun modèle de consigne."
+            if tronque:
+                lignes.append(f"(liste coupée à {RESSOURCES_MAX_LISTEES} modèles)")
+            return "\n".join(lignes)
+
+        if marqueur == "__classinus_obtenir_prompt":
+            nom = arguments.get("nom")
+            if not isinstance(nom, str) or not nom.strip():
+                return "Indique le nom du modèle de consigne, tel que donné par lister_prompts."
+            valeurs = arguments.get("arguments")
+            valeurs = {str(k): str(v) for k, v in valeurs.items()} if isinstance(valeurs, dict) else None
+            resultat = await session.get_prompt(nom.strip(), valeurs or None)
+            blocs = []
+            description = getattr(resultat, "description", None)
+            if description:
+                blocs.append(types_mcp.TextContent(type="text", text=str(description)))
+            for message in getattr(resultat, "messages", None) or []:
+                blocs.append(types_mcp.TextContent(type="text", text=f"[{getattr(message, 'role', '')}]"))
+                blocs.append(message.content)
+            texte = _texte_depuis_blocs(blocs)
+            return texte if texte.startswith('{"images"') else _couper(texte or "Ce modèle de consigne est vide.", TAILLE_MAX_TEXTE_RESSOURCE)
+    except Exception as exc:
+        logging.info("Outil interne MCP %s en erreur (%s).", marqueur, type(exc).__name__)
+        if erreurs is not None:
+            erreurs.append(exc)
+        return _message_erreur_serveur(exc)
+    return ""
+
+
+def texte_depuis_resultat_personnalise(resultat) -> str:
+    """Texte donné au modèle pour le résultat d'un outil d'un serveur personnalisé.
+
+    Même assemblage que les MCP intégrés (core/mcp_tools._texte_depuis_blocs_mcp) : tous les blocs
+    texte sont joints, les images deviennent une galerie, les sons et ressources restent lisibles.
+    Avant, seul le premier bloc texte était gardé et le reste était jeté. Deux ajouts :
+    - un résultat que le serveur marque en erreur (isError) est annoncé comme tel au modèle ;
+    - si le serveur ne renvoie aucun bloc mais un contenu structuré, il est donné en JSON.
+    Ne lève jamais.
+    """
+    try:
+        from core.mcp_tools import _texte_depuis_blocs_mcp
+
+        texte = _texte_depuis_blocs_mcp(getattr(resultat, "content", None))
+        if not texte:
+            structure = getattr(resultat, "structuredContent", None)
+            if structure is None:
+                structure = getattr(resultat, "structured_content", None)
+            if structure:
+                import json
+
+                texte = json.dumps(structure, ensure_ascii=False, default=str)
+        en_erreur = getattr(resultat, "isError", None)
+        if en_erreur is None:
+            en_erreur = getattr(resultat, "is_error", False)
+        if en_erreur is True:
+            return f"Erreur renvoyée par l'outil : {texte}" if texte else "Erreur renvoyée par l'outil (sans détail)."
+        return texte
+    except Exception as exc:
+        logging.warning("Résultat d'un MCP personnalisé illisible (%s).", type(exc).__name__)
+        return ""
 
 
 def preparer_appel_personnalise(route: dict) -> tuple[str, dict]:
@@ -513,10 +757,7 @@ def categories_pour_utilisateur(user_id: str) -> list[dict]:
     if not user_id:
         return []
     try:
-        lignes = (
-            _SUPABASE.table("mcp_personnalises").select("nom,actif")
-            .eq("user_id", user_id).eq("actif", True).order("created_at", desc=False).execute().data or []
-        )
+        lignes = [ligne for ligne in _serveurs_du_compte(user_id) if ligne.get("actif") is True]
     except Exception as exc:
         logging.warning("Catégories des MCP personnels illisibles pour l'assistant (%s).", type(exc).__name__)
         return []
@@ -543,6 +784,8 @@ def _invalider_cache_serveur(serveur_id: str):
             for cle in list(table):
                 if cle and cle[0] == serveur_id:
                     table.pop(cle, None)
+    # Serveur modifié, désactivé, supprimé, déconnecté ou jeton renouvelé : la connexion gardée n'est plus la bonne.
+    oublier_connexions_serveur(serveur_id)
 
 
 def _cle_cache(serveur: dict, user_id: str) -> tuple:
@@ -581,6 +824,39 @@ def _construire_outils(serveur: dict, outils_reseau: list) -> list[dict]:
             "icone": "Server",
             "onglet": _onglet_pour_outil(outil, nom_reel),
             "parameters": schema,
+            "url": serveur["url"],
+        })
+    resultat.extend(_outils_internes_du_serveur(serveur, noms_exposes))
+    return resultat
+
+
+def _outils_internes_du_serveur(serveur: dict, noms_exposes: set) -> list[dict]:
+    """Outils de lecture des ressources et des prompts, seulement si le serveur les déclare."""
+    capacites = _CAPACITES_PAR_URL.get(_cle_url(serveur.get("url", ""))) or {}
+    resultat = []
+    for interne in _OUTILS_INTERNES:
+        if not capacites.get(interne["capacite"]):
+            continue
+        nom_expose = _nom_outil_expose(serveur["id"], interne["nom_affiche"])
+        if nom_expose in noms_exposes:
+            suffixe = hashlib.sha256((serveur["id"] + interne["marqueur"]).encode()).hexdigest()[:4]
+            nom_expose = f"{nom_expose[:59]}_{suffixe}"[:64]
+        noms_exposes.add(nom_expose)
+        _LIBELLES_PAR_OUTIL[nom_expose] = interne["libelle"]
+        _NON_SENSIBLE_PAR_OUTIL[nom_expose] = True
+        resultat.append({
+            "nom": nom_expose,
+            "nom_reel": interne["marqueur"],
+            "nom_affiche": interne["nom_affiche"],
+            "label": f"{serveur['nom']} · {interne['libelle']}"[:120],
+            "description": (
+                f"Outil « {interne['libelle']} » du serveur MCP personnalisé « {serveur['nom']} ». "
+                "Le nom technique de cet outil est interne : ne le montre jamais à l'utilisateur, "
+                f"parle de « {interne['libelle']} » ou de ce que l'outil fait. {interne['description']}"
+            )[:4000],
+            "icone": "Server",
+            "onglet": "rechercher",
+            "parameters": interne["schema"],
             "url": serveur["url"],
         })
     return resultat
@@ -663,7 +939,7 @@ def _avec_routes(serveur: dict, user_id: str, outils: list[dict]) -> list[dict]:
         _NOMS_SERVEURS_PAR_OUTIL[outil["nom"]] = serveur["nom"]
         _URLS_SERVEURS_PAR_OUTIL[outil["nom"]] = serveur["url"]
         _CATEGORIES_PAR_OUTIL[outil["nom"]] = categorie_du_serveur(serveur["nom"])
-        _NOMS_REELS_PAR_OUTIL[outil["nom"]] = outil["nom_reel"]
+        _NOMS_REELS_PAR_OUTIL[outil["nom"]] = outil.get("nom_affiche") or outil["nom_reel"]
         _SERVEUR_ID_PAR_OUTIL[outil["nom"]] = serveur["id"]
         resultat.append({
             **outil,
@@ -675,23 +951,98 @@ def _avec_routes(serveur: dict, user_id: str, outils: list[dict]) -> list[dict]:
     return resultat
 
 
+DUREE_CACHE_SERVEURS_COMPTE_SECONDES = _nombre_env("MCP_PERSO_CACHE_SERVEURS_SECONDES", 30)
+
+_SERVEURS_DU_COMPTE: dict = {}
+_VERROU_SERVEURS_DU_COMPTE = threading.Lock()
+_RELECTURES_SERVEURS_EN_COURS: set = set()
+
+
+def _lire_serveurs_du_compte_en_base(user_id: str) -> list[dict]:
+    """Toutes les lignes de serveurs de la personne (actifs ou non), dans l'ordre d'ajout. Leve l'erreur de la base."""
+    return (
+        _SUPABASE.table("mcp_personnalises").select("*")
+        .eq("user_id", user_id).order("created_at", desc=False).execute().data or []
+    )
+
+
+def _relire_serveurs_du_compte(user_id: str):
+    try:
+        lignes = _lire_serveurs_du_compte_en_base(user_id)
+        with _VERROU_SERVEURS_DU_COMPTE:
+            _SERVEURS_DU_COMPTE[user_id] = (lignes, time.time() + DUREE_CACHE_SERVEURS_COMPTE_SECONDES)
+    except Exception as exc:
+        logging.warning("Relecture des MCP personnels en arrière-plan impossible (%s).", type(exc).__name__)
+    finally:
+        with _VERROU_SERVEURS_DU_COMPTE:
+            _RELECTURES_SERVEURS_EN_COURS.discard(user_id)
+
+
+def _serveurs_du_compte(user_id: str) -> list[dict]:
+    """
+    Lignes de serveurs de la personne, pour le chat. Leve l'erreur de la base seulement si rien
+    n'est connu (première lecture).
+
+    Une seule lecture sert la liste des outils, les catégories et les états du tour (01/12/2026,
+    ordre de Bourama : la réponse du chat n'attend jamais ce dont elle n'a pas besoin). Une liste
+    connue sert tout de suite, même après `DUREE_CACHE_SERVEURS_COMPTE_SECONDES` : sa relecture part
+    en arrière-plan. Toute modification faite par l'API (ajout, réglage, état, suppression) vide
+    l'entrée aussitôt. L'exécution d'un outil relit toujours le serveur et refuse un serveur retiré
+    ou désactivé (preparer_appel_personnalise) : une liste un peu périmée ne contourne rien.
+    """
+    with _VERROU_SERVEURS_DU_COMPTE:
+        connu = _SERVEURS_DU_COMPTE.get(user_id)
+        if connu is not None:
+            if connu[1] <= time.time() and user_id not in _RELECTURES_SERVEURS_EN_COURS:
+                _RELECTURES_SERVEURS_EN_COURS.add(user_id)
+                lancer = True
+            else:
+                lancer = False
+        else:
+            lancer = False
+    if connu is not None:
+        if lancer:
+            lancer_en_fond(_relire_serveurs_du_compte, user_id, nom="serveurs_mcp_perso")
+        return connu[0]
+    lignes = _lire_serveurs_du_compte_en_base(user_id)
+    with _VERROU_SERVEURS_DU_COMPTE:
+        _SERVEURS_DU_COMPTE[user_id] = (lignes, time.time() + DUREE_CACHE_SERVEURS_COMPTE_SECONDES)
+    return lignes
+
+
+def _oublier_serveurs_du_compte(user_id: str):
+    """Vide l'entrée de cette personne : la prochaine lecture ira en base (après une modification)."""
+    with _VERROU_SERVEURS_DU_COMPTE:
+        _SERVEURS_DU_COMPTE.pop(user_id, None)
+
+
+def prechauffer_serveurs_du_compte(user_id: str):
+    """Lit les serveurs de la personne à l'avance (à son arrivée dans l'appli). Ne lève jamais d'exception."""
+    if not user_id:
+        return
+    try:
+        lignes = _lire_serveurs_du_compte_en_base(user_id)
+        with _VERROU_SERVEURS_DU_COMPTE:
+            _SERVEURS_DU_COMPTE[user_id] = (lignes, time.time() + DUREE_CACHE_SERVEURS_COMPTE_SECONDES)
+    except Exception as exc:
+        logging.warning("Préchauffage des MCP personnels impossible (%s).", type(exc).__name__)
+
+
 def lister_outils_pour_utilisateur(user_id: str, attente_max: float = ATTENTE_MAX_CHAT) -> list[dict]:
     """Catalogue personnalisé et routes pour le chat.
 
     N'attend jamais longtemps : un serveur lent ou en panne ne retarde pas l'envoi d'un message.
     - liste récente en mémoire : utilisée tout de suite ;
     - échec récent : serveur ignoré sans le recontacter ;
-    - sinon la découverte part en arrière-plan et on l'attend au plus `attente_max` secondes ;
-      passé ce délai, on utilise l'ancienne liste si elle existe, sinon le serveur est
-      absent de ce message et présent dès que la découverte aura abouti.
+    - sinon la découverte part en arrière-plan et on l'attend au plus `attente_max` secondes
+      (0 pour le chat : aucune attente) ; passé ce délai, on utilise l'ancienne liste si elle
+      existe, sinon le serveur est absent de ce message et présent dès que la découverte
+      aura abouti.
     """
     if not user_id:
         return []
     try:
-        serveurs = (
-            _SUPABASE.table("mcp_personnalises").select("*")
-            .eq("user_id", user_id).eq("actif", True).execute().data or []
-        )
+        serveurs = [ligne for ligne in _serveurs_du_compte(user_id) if ligne.get("actif") is True]
     except Exception as exc:
         logging.error("Lecture des MCP personnels impossible pour l’assistant (%s).", type(exc).__name__)
         return []
@@ -730,10 +1081,7 @@ def etats_serveurs_pour_llm(user_id: str) -> list[dict]:
     if not user_id:
         return []
     try:
-        lignes = (
-            _SUPABASE.table("mcp_personnalises").select("id,nom,url,actif,updated_at")
-            .eq("user_id", user_id).order("created_at", desc=False).execute().data or []
-        )
+        lignes = _serveurs_du_compte(user_id)
     except Exception as exc:
         logging.warning("États des MCP personnels illisibles pour l'assistant (%s).", type(exc).__name__)
         return []
@@ -1149,6 +1497,7 @@ def ajouter_serveur(payload: ServeurPayload, utilisateur=Depends(utilisateur_cou
             "bearer_token": token, "actif": True, "updated_at": datetime.now(timezone.utc).isoformat(),
             "autoriser_non_sensibles": bool(payload.autoriser_non_sensibles),
         }).execute().data or []
+        _oublier_serveurs_du_compte(utilisateur.id)
         if not lignes:
             _erreur("MCP_ENREGISTREMENT_ECHOUE", "Le serveur MCP n’a pas pu être enregistré.", 503)
         if outils_reseau is not None:
@@ -1221,6 +1570,7 @@ def modifier_serveur(serveur_id: str, payload: ServeurPayload, utilisateur=Depen
         if url != precedent.get("url") or payload.auth_type != precedent.get("auth_type"):
             _SUPABASE.table("mcp_personnalises_oauth_connections").delete().eq("server_id", serveur_id).eq("user_id", utilisateur.id).execute()
         _invalider_cache_serveur(serveur_id)
+        _oublier_serveurs_du_compte(utilisateur.id)
         mis_a_jour = _serveur_pour_utilisateur(serveur_id, utilisateur.id)
         from core.permissions_outils import charger_permissions
         return {"serveur": _config_publique(mis_a_jour, utilisateur.id, charger_permissions(utilisateur.id))}
@@ -1239,6 +1589,7 @@ def definir_actif(serveur_id: str, payload: ActifPayload, utilisateur=Depends(ut
             "actif": payload.actif, "updated_at": datetime.now(timezone.utc).isoformat(),
         }).eq("id", serveur_id).eq("user_id", utilisateur.id).execute()
         _invalider_cache_serveur(serveur_id)
+        _oublier_serveurs_du_compte(utilisateur.id)
         return {"actif": payload.actif}
     except Exception as exc:
         logging.error("Modification de l’état d’un MCP impossible (%s).", type(exc).__name__)
@@ -1270,6 +1621,7 @@ def supprimer_serveur(serveur_id: str, utilisateur=Depends(utilisateur_courant))
     try:
         _SUPABASE.table("mcp_personnalises").delete().eq("id", serveur_id).eq("user_id", utilisateur.id).execute()
         _invalider_cache_serveur(serveur_id)
+        _oublier_serveurs_du_compte(utilisateur.id)
         try:
             # Les réglages d'outils de ce serveur n'ont plus d'objet : on les retire (sans bloquer la suppression).
             from core.permissions_outils import groupe_serveur_perso, retirer_reglages_groupe
@@ -1297,23 +1649,6 @@ def tester_serveur(serveur_id: str, utilisateur=Depends(utilisateur_courant)):
         ]}
     except ValueError as exc:
         _erreur("MCP_TEST_ECHOUE", str(exc), 502)
-
-
-@router.get("/{serveur_id}/ressources")
-def lister_ressources_serveur(serveur_id: str, utilisateur=Depends(utilisateur_courant)):
-    """Ressources que le serveur met à disposition, pour les choisir dans le panneau "/" (05/12/2026).
-
-    Appelée seulement quand la personne ouvre ce connecteur dans le panneau : jamais avant l'envoi
-    d'un message. Le propriétaire est vérifié comme pour le test du serveur."""
-    serveur = _serveur_pour_utilisateur(serveur_id, utilisateur.id)
-    headers = _headers_serveur(serveur, utilisateur.id)
-    if headers is None:
-        _erreur("MCP_NON_CONNECTE", "Connecte ce serveur MCP avant de lire ses ressources.")
-    try:
-        ressources, tronque = _lister_ressources_reseau(serveur["url"], headers)
-        return {"ressources": ressources, "tronque": bool(tronque)}
-    except ValueError as exc:
-        _erreur("MCP_RESSOURCES_ECHOUE", str(exc), 502)
 
 
 @router.post("/sonder")

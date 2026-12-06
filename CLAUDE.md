@@ -44,6 +44,8 @@ No account-linked table may be delivered without passing these checks.
 Bourama's decision from 4 November 2026. This rule is mandatory: apply it every time, without asking and without waiting for him to repeat it.
 
 - **Always up to date.** Whenever code, behavior, configuration, or a decision changes, update the affected documentation in the same change.
+- **Finish a worksite, delete it.** Whoever finishes a worksite listed in `chantiers/` is obliged to delete its subfolder and its line in `chantiers/README.md`, in the same delivery. Never leave a finished worksite behind and never leave the deletion to someone else.
+- **Branches of a worksite.** Every branch created during a worksite, or worked on during it, must be deleted (locally and on GitHub) once the worksite is finished and merged into `main`. This is an obligation and an order. As long as that branch is not deleted, never create another one: do all the work on that same branch.
 - **Never leave a mess.** Never drop a loose Markdown file at the repository root. Every new document goes in `docs/`, or in a themed subfolder (for example `docs/chantiers/`, `docs/specs/`) once a topic grows. Create a new document or a new folder whenever it keeps things clear; do not ask first.
 - **Always organized.** Every new document is added to the index in `docs/README.md` and `docs/README.fr.md` in the same change. When you edit an old document still at the root (see that index), move it into `docs/` and fix every reference to it, in code comments and in other documents.
 - **Always translated.** Every document exists in English (default, `.md`) and French (`.fr.md`), with the language switch line at the top of both. Update both versions together, never only one.
@@ -75,3 +77,22 @@ Bourama's order from 13 November 2026. It is a rule that is never skipped, not a
 - Only a model whose provider documents no effort setting at all may have an empty list, and the documentation consulted and its date go in a comment next to that empty list.
 - Existing models are covered too: after any change to the catalogue, check that no model is left without its effort wiring, and list the exceptions.
 - A task that adds or changes a model without its effort wiring is not finished.
+
+## The chat answer never waits for anything it does not need
+
+Bourama's order from 1 December 2026. It is a rule that is never skipped, not a question: never ask whether to apply it. Anyone who builds an infrastructure that breaks it has built it wrong.
+
+- A message from a person must reach the model as fast as possible. Nothing may make the person wait unless the answer truly cannot be produced without it.
+- Everything that is not needed to produce the answer, and that does not prevent the answer from being given, must run in the background or be served from what is already known: refreshing a cache, reading configuration, discovering tools, listing a catalogue, checking a connection, writing a journal or statistics, saving a memory, any verification that is not a security gate.
+- A refresh never blocks a message. When a cached value has expired, the chat uses the previous value immediately and the refresh runs on its own, in the background. Only the very first start, with nothing known yet, may wait, and then only for what is strictly required.
+- A slow, broken or unreachable service (a database read, an MCP server, a provider) must never delay or stop a reply. The chat continues without it and the problem goes to the logs.
+- Before delivering any change that sits on the path of a chat message, trace what the message waits for, and prove that every wait is needed. If you find a wait that is not, remove it or move it to the background in the same delivery, or tell Bourama about it clearly. Never leave it silently.
+- Example found on 1 December 2026: the model configuration (`core/fournisseurs_llm.py`, function `_config_modeles`) was read from Supabase in the middle of the chat path, every minute, so that one message out of each minute waited for it. Configuration that rarely changes must never be read on the path of a message.
+
+## Classinus is the AI and the chat: never say "the Classinus chat"
+
+Bourama's decision from 3 December 2026. Classinus is the AI, and Classinus is the chat. There is no separate "chat of Classinus".
+
+- In any text a person or the model reads (errors, labels, prompts, documentation), say "Classinus" or "the conversation", never "the Classinus chat" or "Classinus's chat".
+- The identity rule given to the model is `REGLE_IDENTITE_CLASSINUS` in `core/profils_agents.py`. Keep it.
+- Internal names (files, tables, variables) that contain "chat" stay as they are.

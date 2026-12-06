@@ -55,7 +55,7 @@ class TestAdresse(unittest.TestCase):
             self.assertIsNone(P.slug_a_changer(MOI, "", "ancien-nom"))
 
     def test_les_pages_du_site_sont_reservees(self):
-        for nom in ("produits", "bibliotheque", "decouvrir", "api", "classinus", "admin"):
+        for nom in ("produits", "bibliotheque", "decouvrir", "api", "classinus", "admin", "blog"):
             self.assertIn(nom, cfg.SLUGS_RESERVES)
 
 

@@ -26,13 +26,13 @@ class SeparationDuPrompt(unittest.TestCase):
         self.assertEqual(construire("bonjour").count(csp.MARQUEUR_PARTIE_VARIABLE), 1)
 
     def test_la_tete_ne_depend_ni_du_message_ni_de_l_heure_ni_des_reglages(self):
-        a = construire("bonjour", longueur_reponse="courte", fuseau_horaire="Africa/Tunis")
+        a = construire("bonjour", longueur_reponse="concis", fuseau_horaire="Africa/Tunis")
         with mock.patch.object(csp, "datetime") as faux:
             # une autre minute, un autre reglage de longueur, la recherche forcee, des notions pertinentes
             import datetime as vrai
             faux.now.return_value = vrai.datetime(2026, 11, 8, 3, 17, tzinfo=vrai.timezone.utc)
             b = construire(
-                "tout autre message", longueur_reponse="longue", recherche_forcee=True, fuseau_horaire="UTC",
+                "tout autre message", longueur_reponse="detaille", recherche_forcee=True, fuseau_horaire="UTC",
                 notions_pertinentes=[{"nom": "Limites", "similarite": 0.9, "statut": "a_venir", "regle": None, "consigne": None}],
                 reponses_qcm_recentes=None,
             )
@@ -40,6 +40,26 @@ class SeparationDuPrompt(unittest.TestCase):
         tete_b, queue_b = csp.separer_partie_variable(b)
         self.assertEqual(tete_a, tete_b)
         self.assertNotEqual(queue_a, queue_b)
+
+    def test_le_mode_cours_ne_change_pas_la_tete(self):
+        # 15/11/2026 : basculer le mode cours (code rattache ou non) changeait la tete du prompt et
+        # cassait le cache (empreinte_tete 4120 -> 5b47 -> 4120 dans les logs de production).
+        # La fonction des codes est masquee depuis le 28/11 : on la reactive ici pour verifier le
+        # texte "inactif" quand elle reviendra (voir test suivant pour le cas masque).
+        with mock.patch.object(csp, "est_desactivee", return_value=False):
+            inactif = construire("bonjour", code_actif=False)
+            actif = construire("bonjour", code_actif=True)
+        tete_inactif, queue_inactif = csp.separer_partie_variable(inactif)
+        tete_actif, queue_actif = csp.separer_partie_variable(actif)
+        self.assertEqual(tete_inactif, tete_actif)
+        self.assertNotIn("MODE COURS", tete_actif)
+        self.assertIn("MODE COURS : inactif", queue_inactif)
+        self.assertIn("MODE COURS : ACTIF", queue_actif)
+        self.assertIn("verifier_consignes_code_actif", queue_actif)
+
+    def test_codes_masques_aucun_texte_mode_cours_inactif(self):
+        with mock.patch.object(csp, "est_desactivee", return_value=True):
+            self.assertNotIn("MODE COURS : inactif", construire("bonjour", code_actif=False))
 
     def test_tete_contient_la_page_de_l_agent_et_queue_la_date(self):
         tete, queue = csp.separer_partie_variable(construire("bonjour"))

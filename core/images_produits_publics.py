@@ -6,7 +6,7 @@ créateur reçoit un chemin ; la table des produits ne garde que ces chemins.
 
 La capture lance un navigateur sans fenêtre sur l'adresse du produit. Chaque requête du navigateur
 (page, redirection, image, script) passe par valider_url_externe : une adresse qui pointerait vers
-le réseau interne du serveur est refusée, comme pour les liens collés dans le chat.
+le réseau interne du serveur est refusée, comme pour les liens de bibliothèque.
 """
 import io
 import logging
@@ -14,13 +14,15 @@ import threading
 import time
 import uuid
 from collections import defaultdict, deque
+from datetime import datetime, timedelta, timezone
+from urllib.parse import urljoin
 
 from PIL import Image, ImageOps
 
 from core import config_produits_publics as cfg
 from core import stockage_r2
 from core.erreurs import erreur_api
-from core.produits_publics import dossier_images, normaliser_url, url_image
+from core.produits_publics import chemins_rattaches, dossier_images, normaliser_url, supprimer_fichiers, url_image
 from core.securite_url import UrlNonAutorisee, valider_url_externe
 
 _ARGUMENTS_CHROMIUM = [
@@ -31,6 +33,8 @@ _ARGUMENTS_CHROMIUM = [
 _places_capture = threading.BoundedSemaphore(cfg.CAPTURES_SIMULTANEES_MAX)
 _historique_captures: dict[str, deque] = defaultdict(deque)
 _verrou_historique = threading.Lock()
+_dernier_nettoyage: dict[str, float] = {}
+_verrou_nettoyage = threading.Lock()
 
 
 def _ranger(auteur_id: str, octets: bytes, extension: str, type_mime: str) -> dict:
@@ -39,7 +43,34 @@ def _ranger(auteur_id: str, octets: bytes, extension: str, type_mime: str) -> di
         stockage_r2.from_(cfg.BUCKET_IMAGES).upload(chemin, octets, {"content-type": type_mime})
     except Exception:
         raise erreur_api(500, "PRODUIT_IMAGE_ENVOI_ECHEC")
+    nettoyer_images_orphelines(auteur_id)
     return {"chemin": chemin, "url": url_image(chemin)}
+
+
+def nettoyer_images_orphelines(auteur_id: str) -> int:
+    """Efface les images du compte qu'aucun de ses produits n'utilise et qui ont plus que le délai de grâce.
+
+    Une image envoyée ou capturée pour un produit jamais publié, ou abandonnée en route, n'est rattachée à rien :
+    sans ce nettoyage elle resterait stockée jusqu'à la suppression du compte. Une image récente est toujours
+    gardée (un formulaire en cours peut encore la publier). Le nettoyage d'un compte ne se relance pas avant
+    l'intervalle des réglages, et un échec ne gêne jamais l'envoi qui l'a déclenché. Renvoie le nombre d'images effacées.
+    """
+    maintenant = time.monotonic()
+    with _verrou_nettoyage:
+        precedent = _dernier_nettoyage.get(auteur_id)
+        if precedent is not None and maintenant - precedent < cfg.IMAGES_ORPHELINES_INTERVALLE_S:
+            return 0
+        _dernier_nettoyage[auteur_id] = maintenant
+    try:
+        limite = datetime.now(timezone.utc) - timedelta(hours=cfg.IMAGES_ORPHELINES_DELAI_HEURES)
+        rattachees = chemins_rattaches(auteur_id)
+        presentes = stockage_r2.from_(cfg.BUCKET_IMAGES).lister_avec_dates(dossier_images(auteur_id))
+        orphelines = [chemin for chemin, date in presentes if chemin not in rattachees and date < limite]
+        supprimer_fichiers(orphelines)
+        return len(orphelines)
+    except Exception as e:
+        logging.warning(f"PRODUIT : nettoyage des images orphelines du compte {auteur_id} impossible : {e}")
+        return 0
 
 
 def _ouvrir(octets: bytes) -> Image.Image:
@@ -87,14 +118,38 @@ def _verifier_quota_capture(auteur_id: str) -> None:
         file.append(maintenant)
 
 
-def _filtrer_requete(route) -> None:
-    """Chaque requête du navigateur doit viser une adresse publique, sinon elle est coupée."""
+def _adresse_publique(url: str) -> bool:
     try:
-        valider_url_externe(route.request.url)
+        valider_url_externe(url)
     except UrlNonAutorisee:
+        return False
+    return True
+
+
+def _filtrer_requete(route) -> None:
+    """Chaque requête du navigateur, et chaque saut de redirection, doit viser une adresse publique.
+
+    Un continue_() laisserait le navigateur suivre seul les redirections sans repasser ici. La requête
+    est donc envoyée sans suivre les redirections ; si la réponse en est une, son adresse de destination
+    est contrôlée avant de la rendre au navigateur, qui refait alors une requête passant de nouveau ici.
+    """
+    from playwright.sync_api import Error as ErreurPlaywright
+
+    requete = route.request
+    if not _adresse_publique(requete.url):
         route.abort()
         return
-    route.continue_()
+    try:
+        reponse = route.fetch(max_redirects=0)
+    except ErreurPlaywright:
+        route.abort()
+        return
+    if 300 <= reponse.status < 400:
+        destination = reponse.headers.get("location")
+        if destination and not _adresse_publique(urljoin(requete.url, destination)):
+            route.abort()
+            return
+    route.fulfill(response=reponse)
 
 
 def _prendre_captures(url: str) -> list[bytes]:

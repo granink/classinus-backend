@@ -33,7 +33,7 @@ Actions: `lister`, `consulter`, `creer`, `modifier_infos`, `ecrire_fichier`, `re
 ## 4. Import and export
 
 - `exporter_zip` produces a downloadable zip, one folder per skill, so the skills can be backed up or moved. Leave `skill_id` empty to export all of them.
-- `importer_zip` adds all the skills of a zip attached to the chat at once. Do not read and recreate them one by one.
+- `importer_zip` adds all the skills of a zip attached to the conversation at once. Do not read and recreate them one by one.
 
 ## 5. Pitfalls
 

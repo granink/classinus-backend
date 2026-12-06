@@ -5,7 +5,7 @@ description: "Official Classinus method for creating or editing an Excel workboo
 
 # Excel workbooks (.xlsx)
 
-Use this skill when the user wants an Excel workbook created or modified. For a small table that can be read directly in chat, do not create a file.
+Use this skill when the user wants an Excel workbook created or modified. For a small table that can be read directly in the reply, do not create a file.
 
 [English version] · [Français](SKILL.fr.md)
 

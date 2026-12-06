@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from api.auth import utilisateur_courant, supabase
 from core import config_skills, stockage_r2
+from core.cache_skills_personne import oublier
 from core.skills_entete import appliquer_entete, lire_entete
 from core.skills_zip import lire_zip_skill
 from core.erreurs import erreur_api
@@ -230,7 +231,9 @@ def _creer_skill(payload: SkillPayload, utilisateur):
         file_rows = _upload(utilisateur.id, skill_id, files)
         supabase.table("skills").insert(row).execute()
         supabase.table("skill_files").insert(file_rows).execute()
+        oublier(utilisateur.id)
     except Exception as e:
+        oublier(utilisateur.id)
         logging.error(f"ERREUR création skill {skill_id} : {e}")
         _supprimer_cles([r["cle_stockage"] for r in file_rows], "annulation création skill")
         try:
@@ -282,8 +285,10 @@ def modifier(skill_id: str, payload: SkillPayload, utilisateur=Depends(utilisate
             supabase.table("skill_files").delete().eq("skill_id", skill_id).in_("chemin", retires).execute()
         supabase.table("skills").update(changes).eq("id", skill_id).eq("owner_id", utilisateur.id).execute()
     except Exception as e:
+        oublier(utilisateur.id)
         logging.error(f"ERREUR SUPABASE (fin modification skill {skill_id}) : {e}")
         raise erreur_api(500, "IMPOSSIBLE_DE_MODIFIER_SKILL")
+    oublier(utilisateur.id)
     # 3. Seulement maintenant, les anciennes clés sont supprimées.
     _supprimer_cles([r["cle_stockage"] for r in old_rows], "anciens fichiers skill")
     return {**old, **changes, "fichiers": _resume(files)}
@@ -296,7 +301,9 @@ def supprimer(skill_id: str, utilisateur=Depends(utilisateur_courant)):
         rows = supabase.table("skill_files").select("cle_stockage").eq("skill_id", skill_id).execute().data or []
         supabase.table("skills").delete().eq("id", skill_id).eq("owner_id", utilisateur.id).execute()
     except Exception as e:
+        oublier(utilisateur.id)
         logging.error(f"ERREUR SUPABASE (suppression skill {skill_id}) : {e}")
         raise erreur_api(500, "IMPOSSIBLE_DE_SUPPRIMER_SKILL")
+    oublier(utilisateur.id)
     _supprimer_cles([r["cle_stockage"] for r in rows], f"suppression skill {skill_id}")
     return {"supprime": True, "id": skill_id}

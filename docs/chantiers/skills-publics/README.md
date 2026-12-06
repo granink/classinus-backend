@@ -27,3 +27,7 @@ Chantier of 24 November 2026, requested by Bourama: publish a skill publicly, le
 ## Status
 
 Applied on STAGING. Production still needs, in this order: the migration SQL, the migration script (dry run, then `--executer`, needs R2 access), then backend, then frontend. The old table and old route stay until Bourama validates.
+
+1 December 2026: the changes are merged with `main` and tested on the `skills-publics-vers-main` branch. Production is still to be done.
+
+The `--publics-seulement` option of the migration script copies only public skills and leaves the historical private skills untouched.

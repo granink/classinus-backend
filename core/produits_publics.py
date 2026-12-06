@@ -408,12 +408,23 @@ def _nombre_de_mes_produits(auteur_id: str) -> int:
     return len(res.data or [])
 
 
+def _verifier_adresse_non_retiree(auteur_id: str, url: str) -> None:
+    """Une adresse retirée par un administrateur ne peut pas être republiée par le même compte."""
+    retire = (
+        supabase.table("produits_publics").select("id")
+        .eq("auteur_id", auteur_id).eq("url", url).eq("statut", "retire").limit(1).execute()
+    )
+    if retire.data:
+        raise erreur_api(409, "PRODUIT_RETIRE_PAR_ADMIN")
+
+
 def publier(donnees: dict, auteur_id: str) -> dict:
     ligne = valider(donnees, auteur_id)
     ligne["pays"] = _pays_canoniques(ligne["pays"])
     try:
         if _nombre_de_mes_produits(auteur_id) >= cfg.PRODUITS_PAR_COMPTE_MAX:
             raise erreur_api(409, "PRODUIT_LIMITE_ATTEINTE", maximum=cfg.PRODUITS_PAR_COMPTE_MAX)
+        _verifier_adresse_non_retiree(auteur_id, ligne["url"])
         doublon = (
             supabase.table("produits_publics").select("id")
             .eq("auteur_id", auteur_id).eq("url", ligne["url"]).eq("statut", "publie").execute()
@@ -476,6 +487,15 @@ def _chemins_images(ligne: dict) -> set[str]:
     return chemins
 
 
+def chemins_rattaches(auteur_id: str) -> set[str]:
+    """Tous les chemins d'images (logos compris) qui appartiennent à un produit de ce compte, retiré ou non."""
+    res = supabase.table("produits_publics").select("images,logo_chemin").eq("auteur_id", auteur_id).execute()
+    chemins: set[str] = set()
+    for ligne in res.data or []:
+        chemins |= _chemins_images(ligne)
+    return chemins
+
+
 def supprimer_fichiers(chemins) -> None:
     """Efface des images dans R2. Une image qui ne part pas est loguée, jamais bloquante."""
     stockage = stockage_r2.from_(cfg.BUCKET_IMAGES)
@@ -498,6 +518,7 @@ def modifier(produit_id: str, donnees: dict, auteur_id: str) -> dict:
             )
             if doublon.data:
                 raise erreur_api(409, "PRODUIT_DEJA_PUBLIE")
+            _verifier_adresse_non_retiree(auteur_id, ligne["url"])
         res = supabase.table("produits_publics").update({**ligne, "updated_at": _maintenant()}).eq("id", produit_id).execute()
     except Exception as e:
         if hasattr(e, "status_code") and hasattr(e, "detail"):

@@ -71,7 +71,7 @@ def _activer(user_id: str, identifiant: str) -> str:
 
 
 def _mises_a_jour(user_id: str) -> str:
-    lignes = skills_publics.mises_a_jour_disponibles(user_id)
+    lignes = skills_publics.mises_a_jour_disponibles(user_id, frais=True)
     if not lignes:
         return "Aucune mise à jour disponible : tous les skills ajoutés depuis le catalogue public sont à jour."
     return "MISES À JOUR DISPONIBLES :\n" + "\n".join(

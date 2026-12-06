@@ -20,7 +20,7 @@ lui, marche identiquement pour le web ET l'app mobile (même pattern que
 tout le reste du dynamique de ce produit).
 
 Garde-fou anti-SSRF : réutilise valider_url_externe (core/securite_url.py),
-déjà utilisée pour les liens lus automatiquement dans le chat
+déjà utilisée pour les liens de bibliothèque
 (core/lecture_urls_externes.py::_lire_url) -- même niveau de protection,
 pas de nouvelle logique de sécurité inventée ici. Ne revalide pas les
 redirections une à une (contrairement à la version djiguigne-frontend

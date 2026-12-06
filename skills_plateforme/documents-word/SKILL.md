@@ -5,7 +5,7 @@ description: "Official Classinus method for creating or editing a polished Word 
 
 # Word documents (.docx)
 
-Use this skill when the user wants a Word document created or modified. If they only need text to read in chat, do not create a file.
+Use this skill when the user wants a Word document created or modified. If they only need text to read in the reply, do not create a file.
 
 [English version] · [Français](SKILL.fr.md)
 

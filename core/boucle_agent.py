@@ -5,7 +5,9 @@
 # repetes en boucle.
 import json
 import logging
+import httpx
 from groq import Groq
+from core import sources_conversation
 from core.mcp_tools import parametres_outils, PARAMETRE_DELAI_OUTIL
 from libelles_activite_ia import PARAMETRE_LIBELLE_OUTIL, arguments_sans_libelle, outils_avec_libelle
 # Meme chemin d'import que api/ et core/outils_action_agent.py : un seul module, donc un seul etat partage.
@@ -17,11 +19,11 @@ try:
 except ImportError:
     from core.reserve_tokens_sortie import reserve_tokens_sortie
 from efforts_modeles import effort_valide_pour_modele, est_modele_avec_adaptateur
-from adaptateur_commun import CLE_ETAT_FOURNISSEUR
+from adaptateur_commun import CLE_ETAT_FOURNISSEUR, DELAI_APPEL_FOURNISSEUR_SECONDES
 from usage_llm import empreintes_de_la_requete, journaliser_usage
 from fournisseurs_llm import CONSIGNE_LANGUE_REFLEXION, DEEPSEEK_REASONING_EFFORT, ajouter_consigne_langue_reflexion, normaliser_effort_reflexion
 from execution_outils import _AttenteConfirmation, _traiter_appels, cle_autorisation_appel
-from autorisations_outils import charger_autorisations
+from autorisations_outils import AutorisationsDuTour
 from routage_outils import (
     _ecrire_outils_retenus,
     _separer_appels_garder_outils,
@@ -59,6 +61,8 @@ from filtre_texte_streaming import (
     _traiter_fragment_raisonnement,
 )
 from profils_agents import _nom_lisible_appel, _nom_lisible
+from ecriture_outils import SuiviEcritureOutils
+from duree_series_outils import SuiviDureeSerie
 
 # Plafond de notes de l'outil interne commenter par tour (25/11/2026, demande de Bourama) : assez pour
 # commenter un long travail, assez bas pour qu'une IA qui n'appellerait plus que cet outil s'arrete.
@@ -308,6 +312,25 @@ def _lire_raisonnement(delta):
     return getattr(delta, "reasoning", None) or getattr(delta, "reasoning_content", None)
 
 
+def _delai_appel_modele(client):
+    """
+    Delai a donner a un appel au modele (02/12/2026, demande de Bourama : un modele qui travaille
+    ne doit jamais etre compte comme inactif).
+
+    Groq (cascade gratuite) garde les 10 s : bascule vite sur le modele suivant. Les autres
+    fournisseurs (DeepSeek en tete) ne sont coupes que s'ils n'envoient plus RIEN : le delai de
+    lecture se remet a zero a chaque morceau recu, y compris la reflexion et les arguments d'un
+    appel d'outil en cours d'ecriture, comme un fichier. Seule la connexion reste courte, pour
+    basculer vite quand le fournisseur est injoignable.
+    """
+    if isinstance(client, Groq):
+        return DELAI_MAX_PAR_APPEL
+    return httpx.Timeout(
+        DELAI_APPEL_FOURNISSEUR_SECONDES,
+        connect=DELAI_MAX_PAR_APPEL, write=DELAI_MAX_PAR_APPEL, pool=DELAI_MAX_PAR_APPEL,
+    )
+
+
 def _generer_conclusion_forcee(client_groq, messages_agent, outils_mcp, modele, kwargs_reasoning, timeout,
                                erreur_si_vide=False):
     """
@@ -382,14 +405,8 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                  appels_en_cours_a_finir=None, modele=GROQ_PRIMARY, reasoning_effort=None, agent_nom=None,
                  rattrapage_tool_code_restant=1, conversation_id=None,
                  catalogue_complet=None, table_routage_complet=None, user_id=None, arret=None,
-                 user_id_autorisations=None, erreur_si_vide=False, delai_silence=DELAI_MAX_PAR_APPEL):
+                 user_id_autorisations=None, erreur_si_vide=False):
     """
-    `delai_silence` (22/11/2026, demande de Bourama) : silence maximal toleré avant de couper l'appel,
-    c'est-a-dire le temps sans AUCUNE donnee recue du modele. La reflexion qui s'affiche compte comme
-    une reponse : chaque morceau de reflexion, de texte ou d'appel d'outil remet le compteur a zero.
-    Valeur courte par defaut (cascade, qui bascule vite sur le modele suivant) ; un modele choisi par
-    l'utilisateur, sans modele de secours, recoit la patience longue des fournisseurs.
-
     Boucle d'agent generique sur le modele Groq utilise (par defaut
     GROQ_PRIMARY, mais peut recevoir n'importe quel modele Groq qui sait
     faire du tool calling -> permet de reutiliser cette meme boucle pour
@@ -457,7 +474,12 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
     # _traiter_appels ci-dessous, pour que la numérotation ne reparte
     # jamais à 1 entre "finir les appels en attente d'une confirmation"
     # et "le prochain lot d'appels du modèle". Voir _traiter_appels.
-    compteur_sources = [0]
+    # Numerotation sur toute la conversation (05/12/2026) : le registre des sources deja
+    # citees est lu en arriere-plan des l'arrivee du message (main.chat) ; la boucle
+    # n'attend au plus que 1 seconde, voir core/sources_conversation.py.
+    registre_sources = sources_conversation.obtenir_registre(user_id or user_id_autorisations, conversation_id)
+    sources_conversation.ajouter_legende_au_message_systeme(messages_agent, registre_sources)
+    compteur_sources = sources_conversation.CompteurSources(registre_sources)
     # reasoning_format="parsed" separe le raisonnement (delta.reasoning) du
     # texte de reponse final (delta.content). IMPORTANT : la doc Groq
     # (console.groq.com/docs/reasoning) precise que ce parametre n'est PAS
@@ -469,7 +491,9 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         kwargs_reasoning["reasoning_format"] = "parsed"
 
     # Actions déjà autorisées pour de bon par cette personne ("Toujours autoriser").
-    autorisations = charger_autorisations(user_id or user_id_autorisations)
+    # Lues en arriere-plan (01/12/2026) : le modele n'attend pas cette lecture, elle n'est
+    # attendue que si le modele demande un outil (voir AutorisationsDuTour).
+    autorisations = AutorisationsDuTour(user_id or user_id_autorisations)
 
     # Outils obtenus par demander_outils depuis le debut du tour (07/11/2026, cache de prompt) : ils
     # ne sont PLUS ajoutes a outils_mcp, dont la liste part en tete de chaque requete et ne doit pas
@@ -575,7 +599,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
             max_completion_tokens=reserve_tokens,
             tools=outils_avec_libelle(outils_mcp, obligatoire=not isinstance(client_groq, Groq)) if outils_mcp else None,
             stream=True,
-            timeout=delai_silence,
+            timeout=_delai_appel_modele(client_groq),
             **kwargs_reasoning,
             **kwargs_tool_choice,
         )
@@ -602,6 +626,8 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         etat_raisonnement = _nouvel_etat_filtre_raisonnement()
         dernier_finish_reason = None
         dernier_usage = None
+        # Ecriture des arguments des outils montree des le premier morceau (voir core/ecriture_outils.py).
+        suivi_ecriture = SuiviEcritureOutils(noms_ignores=(NOM_OUTIL_DEMANDER_OUTILS,), nom_lisible_appel=_nom_lisible_appel)
 
         for chunk in completion:
             # Arrêt demandé : on lâche le flux du modèle tout de suite (12/10/2026).
@@ -663,6 +689,11 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                             etat["name"] += fragment.function.name
                         if fragment.function.arguments:
                             etat["arguments"] += fragment.function.arguments
+                    for evenement in suivi_ecriture.fragment(fragment.index, etat):
+                        yield evenement
+
+        for evenement in suivi_ecriture.terminer():
+            yield evenement
 
         # Une ligne [USAGE] par appel au modele : c'est elle qui dit d'ou vient la facture d'entree
         # (voir core/usage_llm.py). messages et outils donnent la taille de ce qui a ete renvoye.
@@ -708,7 +739,6 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                     client_groq, messages_agent, outils_mcp, table_routage,
                     modele=modele, reasoning_effort=reasoning_effort, agent_nom=agent_nom,
                     rattrapage_tool_code_restant=rattrapage_tool_code_restant - 1,
-                    delai_silence=delai_silence,
                     conversation_id=conversation_id,
                     catalogue_complet=catalogue_complet, table_routage_complet=table_routage_complet,
                     user_id=user_id, arret=arret,
@@ -815,7 +845,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                     "Ne retente pas cette même action telle quelle."
                 ),
             })
-            for event in _generer_conclusion_forcee(client_groq, messages_agent, outils_mcp, modele, kwargs_reasoning, delai_silence, erreur_si_vide=erreur_si_vide):
+            for event in _generer_conclusion_forcee(client_groq, messages_agent, outils_mcp, modele, kwargs_reasoning, _delai_appel_modele(client_groq), erreur_si_vide=erreur_si_vide):
                 yield event
             yield _evenement_reprise_agent("repetition_detectee", messages_agent, outils_mcp, table_routage, modele, reasoning_effort, agent_nom)
             return
@@ -1174,7 +1204,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
             "poursuivre le travail."
         ),
     })
-    for event in _generer_conclusion_forcee(client_groq, messages_agent, outils_mcp, modele, kwargs_reasoning, delai_silence, erreur_si_vide=erreur_si_vide):
+    for event in _generer_conclusion_forcee(client_groq, messages_agent, outils_mcp, modele, kwargs_reasoning, _delai_appel_modele(client_groq), erreur_si_vide=erreur_si_vide):
         yield event
     yield _evenement_reprise_agent("limite_outils_atteinte", messages_agent, outils_mcp, table_routage, modele, reasoning_effort, agent_nom)
     logging.info(f"Réponse via GROQ (avec outil, plafond_absolu={plafond_absolu} atteint): {modele}")
@@ -1241,7 +1271,21 @@ def _capturer_reponse(generateur, accumulateur, meta=None, fichiers_generes_accu
     liste sert a core/main.py pour ajouter un bloc equivalent, garanti
     par le code, au texte sauvegarde -- voir _texte_avec_fichiers_generes.
     """
+    # Duree de chaque serie d'outils (06/12/2026, demande Bourama) : notee dans le premier segment de
+    # la serie, pour que le compteur de temps survive a la reouverture d'une conversation.
+    suivi_duree = SuiviDureeSerie(meta) if meta is not None else None
+    try:
+        yield from _relayer_evenements(generateur, accumulateur, meta, fichiers_generes_accumules, suivi_duree)
+    finally:
+        if suivi_duree is not None:
+            suivi_duree.terminer()
+
+
+def _relayer_evenements(generateur, accumulateur, meta, fichiers_generes_accumules, suivi_duree):
+    """Corps de _capturer_reponse : relaie chaque evenement en capturant ce qui doit etre persiste."""
     for event in generateur:
+        if suivi_duree is not None:
+            suivi_duree.evenement(event["type"])
         if event["type"] == "reponse":
             accumulateur.append(event["texte"])
             if meta is not None:
@@ -1281,8 +1325,12 @@ def _capturer_reponse(generateur, accumulateur, meta=None, fichiers_generes_accu
             entree_outils = dict(entree_meta)
             if event.get("arguments"):
                 entree_outils["arguments"] = event["arguments"]
+            if event.get("arguments_affiches"):
+                entree_outils["argumentsAffiches"] = event["arguments_affiches"]
             if event.get("resultat_complet"):
                 entree_outils["resultatComplet"] = event["resultat_complet"]
+            if event.get("resultat_taille"):
+                entree_outils["resultatTaille"] = event["resultat_taille"]
             meta.setdefault("outils", []).append(entree_outils)
             meta.setdefault("segments", []).append({"type": "outil", **entree_meta})
         elif meta is not None and event["type"] == "sources" and meta.get("outils"):

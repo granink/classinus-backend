@@ -32,11 +32,13 @@ tiret cadratin ni de double tiret (voir nettoyer_texte).
 
 import json
 import logging
+import os
 import re
 import unicodedata
 from datetime import datetime, timezone
 from typing import NamedTuple
 
+from core.cache_arriere_plan import CacheArrierePlan
 from core.outils_generation_commun import _supabase_memoire
 
 _TABLE = "memoire_fichiers"
@@ -215,25 +217,69 @@ def _lire_ligne_base(user_id: str, cible: Cible, colonnes: str) -> tuple[dict | 
     return (lignes[0] if lignes else None), True
 
 
-def obtenir_sommaire(user_id: str) -> list[dict]:
+def _lire_sommaire_strict(user_id: str) -> list[dict]:
+    """Lecture du sommaire en base. LEVE une exception si la base ne repond pas (jamais gardee comme une valeur)."""
+    lignes = (
+        _supabase_memoire.table(_TABLE)
+        .select("rubrique, dossier, dossier_cle, nom, nom_cle, description, updated_at")
+        .eq("user_id", user_id)
+        .execute()
+    ).data or []
+    ordre = {r: i for i, r in enumerate(RUBRIQUES)}
+    lignes.sort(key=lambda l: (ordre.get(l["rubrique"], 99), l["dossier_cle"], l["nom_cle"]))
+    return lignes
+
+
+# 02/12/2026, chantier chat-ne-rien-attendre-avant-la-question : le sommaire de la memoire appartient a la
+# PERSONNE et n'a rien a voir avec le message. Il est garde en memoire du serveur par identifiant
+# d'utilisateur, charge des l'arrivee dans l'appli (core/prechauffage_arrivee.py), et le chat ne le relit
+# jamais en bloquant. Toute ecriture (modele, ecran Ma memoire, suppression) l'oublie tout de suite sur la
+# copie du serveur qui agit (oublier_sommaire). Sur un serveur en plusieurs copies, une autre copie le voit
+# au plus tard apres MEMOIRE_SOMMAIRE_CACHE_SECONDES (120 par defaut), en attendant les notifications
+# Supabase (section 5 du chantier).
+def _duree_cache_sommaire() -> int:
+    try:
+        valeur = int(os.getenv("MEMOIRE_SOMMAIRE_CACHE_SECONDES", "120"))
+    except (TypeError, ValueError):
+        return 120
+    return valeur if valeur >= 0 else 120
+
+
+_cache_sommaire = CacheArrierePlan(
+    "memoire_sommaire", lambda user_id: _lire_sommaire_strict(user_id), _duree_cache_sommaire, max_entrees=2000
+)
+
+
+def oublier_sommaire(user_id: str | None) -> None:
+    """A appeler apres toute ecriture de la memoire de cette personne : le prochain message relit la base."""
+    if user_id:
+        _cache_sommaire.vider(user_id)
+
+
+def obtenir_sommaire(user_id: str, frais: bool = False) -> list[dict]:
     """
     Une entrée par fichier : rubrique, dossier, nom, description, updated_at.
     JAMAIS les lignes (voir lire_fichier pour ça). Triée par rubrique puis par
     nom. Liste vide en cas d'erreur Supabase, jamais d'exception.
+
+    Garde en memoire du serveur (voir ci-dessus). `frais=True` relit la base : pour l'outil que le
+    modele appelle lui-meme (memoire_sommaire), jamais pour le chemin de la question.
     """
-    try:
-        lignes = (
-            _supabase_memoire.table(_TABLE)
-            .select("rubrique, dossier, dossier_cle, nom, nom_cle, description, updated_at")
-            .eq("user_id", user_id)
-            .execute()
-        ).data or []
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (sommaire memoire_fichiers, user {user_id}) : {e}")
-        return []
-    ordre = {r: i for i, r in enumerate(RUBRIQUES)}
-    lignes.sort(key=lambda l: (ordre.get(l["rubrique"], 99), l["dossier_cle"], l["nom_cle"]))
-    return lignes
+    if frais:
+        try:
+            lignes = _lire_sommaire_strict(user_id)
+        except Exception as e:
+            logging.error(f"ERREUR SUPABASE (sommaire memoire_fichiers, user {user_id}) : {e}")
+            return []
+        _cache_sommaire.mettre(user_id, lignes)
+        return list(lignes)
+    return list(_cache_sommaire.obtenir(user_id, defaut=[]))
+
+
+def prechauffer_sommaire(user_id: str | None) -> None:
+    """Charge le sommaire en memoire (appele a l'arrivee de la personne dans l'appli). Ne leve jamais."""
+    if user_id:
+        _cache_sommaire.obtenir(user_id, defaut=[])
 
 
 def chemin_de(ligne: dict) -> str:
@@ -317,6 +363,7 @@ def _enregistrer(user_id: str, cible: Cible, lignes: list[str], description: str
                 .eq("user_id", user_id)
                 .execute()
             )
+            oublier_sommaire(user_id)
             return True, None
 
         total = (
@@ -338,9 +385,11 @@ def _enregistrer(user_id: str, cible: Cible, lignes: list[str], description: str
                 "updated_at": maintenant,
             }
         ).execute()
+        oublier_sommaire(user_id)
         return True, None
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (écriture memoire_fichiers, user {user_id}, {cible.chemin}) : {e}")
+        oublier_sommaire(user_id)  # l'ecriture a pu partir avant l'erreur : mieux vaut relire
         return False, "Erreur : l'écriture en mémoire a échoué, réessaie."
 
 
@@ -357,7 +406,9 @@ def supprimer_fichier(user_id: str, cible: Cible) -> tuple[bool, str | None]:
         )
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (suppression memoire_fichiers, user {user_id}, {cible.chemin}) : {e}")
+        oublier_sommaire(user_id)
         return False, "Erreur : la suppression en mémoire a échoué, réessaie."
+    oublier_sommaire(user_id)
     return True, None
 
 

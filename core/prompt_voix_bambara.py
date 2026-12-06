@@ -95,35 +95,6 @@ NOTE_PAGE_OUTILS = (
     "vidéo ou une image chaque fois que cela aide à expliquer, puisque l'utilisateur ne peut pas lire."
 )
 
-# 22/11/2026, demande de Bourama : cette règle ne vaut QUE pour la page bambara, pas pour le reste de la
-# plateforme (les consignes de rechercher_image et rechercher_video restent celles de tout le monde). Sur la
-# page, l'écran ne montre que des images et des vidéos et l'utilisateur ne sait pas lire : la quantité compte
-# autant que la qualité, et le tri du modèle sert à écarter les résultats hors sujet, pas à élire les meilleurs.
-NOTE_PAGE_QUANTITE = (
-    "PAGE BAMBARA, note C : sur cette page, la quantité compte autant que la qualité. Quand tu cherches des "
-    "images ou des vidéos, ton tri sert UNIQUEMENT à écarter ce qui ne correspond pas à la demande, pas à "
-    "choisir les plus pertinentes. Dès qu'une image ou une vidéo correspond, même si elle est moyenne, montre-la "
-    "plutôt que d'en garder seulement quelques-unes. Écris-les à la suite, chacune seule sur sa ligne, sans ligne "
-    "vide entre elles : la page les range ensemble. S'il t'en reste peu après le tri, rappelle l'outil avec "
-    "page=2 pour en trouver davantage. Si aucune ne correspond, n'en montre aucune."
-)
-
-
-# 26/11/2026, demande de Bourama : on entendait et on voyait « jpg », « image jointe » et des restes d'adresses. Le
-# frontend nettoie maintenant le texte (lib/voixBambaraTexte.ts), mais la meilleure protection reste que l'IA écrive
-# ses liens toujours de la même façon. Cette note dit comment, et interdit d'imiter les repères que le serveur ajoute
-# lui même à la fin de la réponse ([Image jointe : ...], [Lien réel du fichier : ...]).
-NOTE_PAGE_LIENS = (
-    "PAGE BAMBARA, note D : voici comment écrire un lien, toujours de la même façon. Une vidéo : son lien "
-    "complet seul sur sa ligne, sans texte ni crochets ni parenthèses autour. Une image : ![description](lien) "
-    "seule sur sa ligne, avec uniquement le lien entre les parenthèses, jamais de titre entre guillemets après "
-    "le lien. Chaque lien est écrit en entier, tel que les outils te l'ont donné. Dans tes phrases, qui sont lues "
-    "à voix haute, ne dis et n'écris jamais : un nom de fichier, une extension (jpg, png, mp4, pdf), une adresse, "
-    "ni les mots « image jointe », « vidéo jointe », « lien ». N'écris jamais toi même un bloc entre crochets "
-    "comme [Image jointe : ...] ou [Lien réel du fichier : ...] : le serveur les ajoute seul, ne les imite pas. "
-    "Après un lien, passe à la ligne et continue par une phrase normale en bambara."
-)
-
 
 def est_client_page_bambara(client):
     return isinstance(client, str) and client.strip().lower() == CLIENT_PAGE_BAMBARA
@@ -131,7 +102,4 @@ def est_client_page_bambara(client):
 
 def consignes_page():
     """Les notes de la page bambara, prêtes à être ajoutées au prompt système."""
-    return (
-        "\n\n" + NOTE_PAGE_AFFICHAGE + "\n\n" + NOTE_BAMBARA_ORAL + "\n\n" + NOTE_PAGE_OUTILS
-        + "\n\n" + NOTE_PAGE_QUANTITE + "\n\n" + NOTE_PAGE_LIENS
-    )
+    return "\n\n" + NOTE_PAGE_AFFICHAGE + "\n\n" + NOTE_BAMBARA_ORAL + "\n\n" + NOTE_PAGE_OUTILS

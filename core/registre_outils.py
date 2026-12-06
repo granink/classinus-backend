@@ -36,6 +36,7 @@ import os
 from connexions.notion import obtenir_token_valide
 from connexions.higgsfield_mcp import obtenir_token_valide as obtenir_token_higgsfield
 from connexions.platform_mcp_oauth import obtenir_token_valide as obtenir_token_platform_mcp
+from core.fonctions_desactivees import est_desactivee, outils_desactives
 
 def _url_generation(get_secret, user_id, agent_id, conversation_id=None):
     # Serveur MCP interne, pas un tiers externe (voir
@@ -712,6 +713,10 @@ OUTILS_SENSIBLES = {
     # 25/10/2026 (demande Bourama) : ouvrir un domaine du réseau du workspace d'exécution de code
     # n'est jamais automatique, l'élève doit confirmer. Valable pour la conversation seulement.
     "gerer_execution_code:demander_acces_reseau",
+    # 04/12/2026 (demande Bourama) : pousser tout un clone vers GitHub en un commit, et publier une page avec un
+    # lien public, sont des actions au nom de la personne : TOUJOURS confirmées, comme modifier_fichier.
+    "gerer_execution_code:pousser_github",
+    "gerer_execution_code:publier_page",
     # 04/11/2026 (hackathon Vultr, étape 6) : l'action finale dans le navigateur (envoyer, payer,
     # supprimer, publier) n'est jamais automatique : la personne confirme après avoir vu la capture.
     "gerer_navigateur:submit",
@@ -894,6 +899,8 @@ REGISTRE_AFFICHAGE_OUTILS = {
     "gerer_navigateur:demander_acces_reseau": {"label": "Accès à un site", "icone": "Globe", "onglet": None},
     "gerer_navigateur:close": {"label": "Fermeture du site", "icone": "Power", "onglet": None},
     "gerer_execution_code:close": {"label": "Fin de l'espace", "icone": "Power", "onglet": None},
+    "gerer_execution_code:pousser_github": {"label": "Envoi vers GitHub", "icone": "Upload", "onglet": None},
+    "gerer_execution_code:publier_page": {"label": "Publication d'une page", "icone": "Rocket", "onglet": None},
     "generer_site_zip": {"label": "Génération d'un site (zip)", "icone": "Package", "onglet": "generer"},
     "generer_bundle": {"label": "Génération d'une archive", "icone": "Archive", "onglet": "generer"},
     "generer_image": {"label": "Génération d'une image", "icone": "Image", "onglet": "generer"},
@@ -917,7 +924,7 @@ REGISTRE_AFFICHAGE_OUTILS = {
     "WolframLanguageEvaluator": {"label": "Calcul Wolfram", "icone": "Calculator", "onglet": "generer"},
 
     # --- Recherche ---
-    "tavily_search": {"label": "Recherche web", "icone": "Search", "onglet": "rechercher"},
+    "tavily_search": {"label": "Recherche web", "icone": "Globe", "onglet": "rechercher"},
     "tavily_extract": {"label": "Extraction d'une page", "icone": "FileSearch", "onglet": "rechercher"},
     "tavily_crawl": {"label": "Exploration d'un site", "icone": "Globe", "onglet": "rechercher"},
     "tavily_map": {"label": "Cartographie d'un site", "icone": "Map", "onglet": "rechercher"},
@@ -957,7 +964,7 @@ REGISTRE_AFFICHAGE_OUTILS = {
     # pièces jointes de conversation (origine="chat"), pas cliquable
     # manuellement (onglet=None), même logique que les autres outils
     # consolidés par action.
-    "gerer_fichier_conversation": {"label": "Fichiers du chat", "icone": "Paperclip", "onglet": None},
+    "gerer_fichier_conversation": {"label": "Fichiers de la conversation", "icone": "Paperclip", "onglet": None},
     # Ajouté 26/10/2026 : lecture, à la demande du modèle, d'une vidéo ou d'un audio joint.
     "lire_media_conversation": {"label": "Lecture d'une vidéo ou d'un audio joint", "icone": "FileSearch", "onglet": "rechercher"},
     # Ajouté 27/10/2026 : lecture, à la demande du modèle, d'un document joint.
@@ -1121,7 +1128,7 @@ REGISTRE_AFFICHAGE_OUTILS = {
     "ui_localisation": {"label": "Joindre ma position", "icone": "MapPin", "onglet": "utilitaires"},
     "ui_formule": {"label": "Formule ou réaction chimique", "icone": "Sigma", "onglet": "utilitaires"},
     "ui_editeur_maths": {"label": "Éditeur maths live", "icone": "Calculator", "onglet": "utilitaires"},
-    "ui_recherche": {"label": "Forcer une recherche web", "icone": "Search", "onglet": "utilitaires"},
+    "ui_recherche": {"label": "Forcer une recherche web", "icone": "Globe", "onglet": "utilitaires"},
     "ui_dessin": {"label": "Dessin et croquis", "icone": "PenLine", "onglet": "utilitaires"},
     "ui_mode_vocal": {"label": "Mode vocal", "icone": "AudioLines", "onglet": "utilitaires"},
     "ui_photo": {"label": "Prendre une photo", "icone": "Camera", "onglet": "utilitaires"},
@@ -1754,7 +1761,18 @@ SERVICES_CONNECTABLES = [
 # retrouver les outils d'une catégorie et aux tests) ; seule la liste montrée à l'IA est filtrée,
 # sinon elle croit que ces services existent et ne les propose pas comme il faut.
 CATEGORIES_SERVICES_MASQUES = frozenset(s["categorie"] for s in SERVICES_CONNECTABLES if not s["proposable"])
-NOMS_CATEGORIES_PROPOSEES_A_L_IA = [n for n in NOMS_CATEGORIES_OUTILS if n not in CATEGORIES_SERVICES_MASQUES]
+
+
+def _categorie_entierement_masquee(nom_categorie):
+    """True si tous les outils de cette catégorie appartiennent à des parties masquées (28/11/2026)."""
+    noms = CATEGORIES_OUTILS.get(nom_categorie)
+    return bool(noms) and set(noms) <= outils_desactives()
+
+
+NOMS_CATEGORIES_PROPOSEES_A_L_IA = [
+    n for n in NOMS_CATEGORIES_OUTILS
+    if n not in CATEGORIES_SERVICES_MASQUES and not _categorie_entierement_masquee(n)
+]
 
 
 def _categories_services_pour_index(entrees):
@@ -1830,9 +1848,13 @@ INDEX_CATEGORIES_OUTILS = (
     "personnels), catalogue_public, documents_externes (TOUT livre, manuel, PDF, "
     "thèse ou article à trouver en ligne, hors de Classinus ; sources : "
     f"{_sources_documents_externes_pour_index()}), base_connaissance (Classinus lui même), "
-    "pedagogie (avancement, signalements), configuration (règles, style, procédures, comportements), skills, memoire, "
-    "telephone_etudiant (mobile, écran, concentration), historique "
-    "(conversations passées), agent_applicatif (actions dans l'appli), minuteur (minuteurs dans le chat), diagnostic_classtech (diagnostic téléphone et PC)."
+    + ("pedagogie (réponses aux QCM, mode de la conversation), " if est_desactivee("bureau")
+       else "pedagogie (avancement, signalements), ")
+    + "configuration (règles, style, procédures, comportements), skills, memoire, "
+    + ("" if _categorie_entierement_masquee("telephone_etudiant")
+       else "telephone_etudiant (mobile, écran, concentration), ")
+    + "historique "
+    "(conversations passées), agent_applicatif (actions dans l'appli), minuteur (minuteurs dans la conversation), diagnostic_classtech (diagnostic téléphone et PC)."
 )
 
 

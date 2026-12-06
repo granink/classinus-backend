@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 
 from supabase import create_client
 
+from core.fonctions_desactivees import est_desactivee
 from core.notifications import creer_notification
 
 logging.basicConfig(level=logging.INFO)
@@ -130,7 +131,9 @@ def envoyer_audit_prof(prof_id: str) -> None:
 def verifier_audits_hebdomadaires() -> int:
     """Appelée périodiquement par le planificateur (voir api/main.py) :
     envoie l'audit à chaque prof dû, renvoie le nombre envoyé."""
-    profs = profs_dus_pour_audit()
+    # 02/12/2026, mode pédagogique : le bureau est masqué par défaut, l'audit ne part que pour les profs qui
+    # ont activé leur réglage (core/fonctions_desactivees.py).
+    profs = [p for p in profs_dus_pour_audit() if not est_desactivee("bureau", p)]
     for prof_id in profs:
         try:
             envoyer_audit_prof(prof_id)

@@ -28,6 +28,7 @@ import logging
 
 from api.auth import supabase
 from core.bibliotheque_fichiers import supprimer_fichiers
+from core.fonctions_desactivees import ORIGINE_RECUE_PAR_CODE, contenus_recus_masques
 
 logging.basicConfig(level=logging.INFO)
 
@@ -74,6 +75,61 @@ def lister_dossiers(user_id: str) -> list:
     )
 
 
+def _ids_dossiers_recus(filtre_colonne: str, valeur: str) -> set[str]:
+    """Ids des dossiers miroirs (reçus par code) correspondant au filtre donné."""
+    try:
+        res = (
+            supabase.table("miroirs_dossiers_partages")
+            .select("dossier_miroir_id")
+            .eq(filtre_colonne, valeur)
+            .execute()
+        )
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (lecture dossiers reçus {filtre_colonne}={valeur}) : {e}")
+        return set()
+    return {ligne["dossier_miroir_id"] for ligne in (res.data or [])}
+
+
+def dossier_recu_masque(dossier_id: str, user_id: str | None = None) -> bool:
+    """True si ce dossier a été reçu par code et que les codes sont masqués pour cet utilisateur."""
+    if not contenus_recus_masques(user_id):
+        return False
+    return bool(_ids_dossiers_recus("dossier_miroir_id", dossier_id))
+
+
+def lister_dossiers_visibles(user_id: str) -> list:
+    """
+    Comme lister_dossiers, sans les dossiers reçus par code quand les codes sont masqués. Un dossier
+    créé par l'utilisateur à l'intérieur d'un dossier reçu remonte à la racine, pour rester visible.
+    Réservé à l'affichage : la suppression et la propagation gardent la liste complète.
+    """
+    dossiers = lister_dossiers(user_id)
+    if not contenus_recus_masques(user_id):
+        return dossiers
+    masques = _ids_dossiers_recus("receveur_id", user_id)
+    return [
+        {**d, "dossier_parent_id": None} if d["dossier_parent_id"] in masques else d
+        for d in dossiers
+        if d["id"] not in masques
+    ]
+
+
+def lister_fichiers_ids_visibles(dossier_id: str, user_id: str | None = None) -> list:
+    """Comme lister_fichiers_ids_dossier, sans les documents reçus par code quand les codes sont masqués."""
+    ids = lister_fichiers_ids_dossier(dossier_id)
+    if not ids or not contenus_recus_masques(user_id):
+        return ids
+    res = (
+        supabase.table("fichiers_uploades")
+        .select("id")
+        .in_("id", ids)
+        .eq("origine", ORIGINE_RECUE_PAR_CODE)
+        .execute()
+    )
+    recus = {ligne["id"] for ligne in (res.data or [])}
+    return [i for i in ids if i not in recus]
+
+
 def obtenir_dossier(dossier_id: str) -> dict | None:
     """Un dossier par son id, SANS filtre propriétaire, utilisé par la
     consultation en lecture seule via lien de partage direct (11/09/2026,
@@ -89,7 +145,7 @@ def obtenir_dossier(dossier_id: str) -> dict | None:
     return res.data if res else None
 
 
-def lister_sous_dossiers(dossier_id: str) -> list:
+def lister_sous_dossiers(dossier_id: str, user_id: str | None = None) -> list:
     """Renvoie les sous-dossiers directs (id, nom) d'un dossier donné,
     SANS filtre propriétaire, même principe que obtenir_dossier :
     utilisé par la consultation en lecture seule via lien de partage
@@ -102,7 +158,7 @@ def lister_sous_dossiers(dossier_id: str) -> list:
         .order("created_at")
         .execute()
     )
-    return res.data
+    return [d for d in res.data if not dossier_recu_masque(d["id"], user_id)]
 
 
 def lister_fichiers_ids_dossier(dossier_id: str) -> list:

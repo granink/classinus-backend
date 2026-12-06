@@ -8,6 +8,8 @@ Sources, jamais modifiées ni supprimées :
 
 Par défaut c'est une SIMULATION : rien n'est écrit. Pour écrire :
     python -m scripts.migrer_skills_vers_r2 --executer
+Avec --publics-seulement, seuls les skills publics sont copiés ; les skills privés historiques
+ne sont pas touchés (ils pourront l'être plus tard en relançant sans l'option).
 Le SKILL.md de chaque skill est rangé dans un dossier qui porte son nom exact, avec
 le nom et la description actuels dans l'en-tête.
 Avant d'écrire, les lignes sources sont sauvegardées dans un fichier JSON.
@@ -144,12 +146,14 @@ def lier_activations(db, executer: bool) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--executer", action="store_true", help="écrit vraiment (sinon simulation)")
+    parser.add_argument("--publics-seulement", action="store_true", help="ne copie que les skills publics")
     parser.add_argument("--sauvegarde", default="sauvegardes_skills", help="dossier de la sauvegarde JSON")
     args = parser.parse_args()
 
     db = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET"])
     bucket = stockage_r2.from_(config_skills.BUCKET)
-    classiques = db.table("comportements_etudiants").select("*").is_("categorie", "null").execute().data or []
+    classiques = [] if args.publics_seulement else (
+        db.table("comportements_etudiants").select("*").is_("categorie", "null").execute().data or [])
     publics = db.table("comportements_publics").select("*").execute().data or []
     avant = db.table("skills").select("id", count="exact").limit(1).execute().count or 0
 

@@ -23,15 +23,19 @@ Central entry point for all Classinus backend documentation. English is the defa
 - [Higgsfield backend status](./status/HIGGSFIELD_TODO.md)
 - [Waiting list for "Coming soon" models](./chantiers/LISTE_ATTENTE_MODELES.md)
 - [Plan unlock per person (and the one-agent rule)](./chantiers/DEBLOCAGE_PALIERS.md)
+- [External exposure switch for tools](./chantiers/OUTILS_EXTERNES_INTERRUPTEUR.md)
 - [Model unlock for everyone or a list of addresses](./chantiers/DEBLOCAGE_MODELES.md)
 - [Bambara page: profiles, history and kept items](./chantiers/PAGE_BAMBARA_PROFILS.md)
+- [Chat sources numbered across the whole conversation](./chantiers/SOURCES_CONVERSATION.md)
 - [Working on attached documents (edit a file, work on PDFs)](./chantiers/OUTILS_DOCUMENTS_JOINTS.md)
-- [Public skills (publish, search, add, update)](./chantiers/skills-publics/README.md)
-- [Public products (publish, capture, report, removal)](./chantiers/produits-publics/README.md)
 - [Attached zip archives (read on demand, never unzipped automatically)](./chantiers/ZIP_JOINT.md)
+- [Voice dictation in any language (live preview, automatic language)](./chantiers/DICTEE_LANGUE_AUTO.md)
 - [Tool line and AI notes (the `commenter` tool)](./chantiers/LIGNE_OUTILS_COMMENTAIRE.md)
 - [Browser: one box, phone screens, build then open](./chantiers/NAVIGATEUR_MOBILE.md)
+- [Hidden sections, Community and Perso](./chantiers/sections-communaute-perso/README.md)
+- [Public products](./chantiers/produits-publics/README.md)
 - [Sandbox service (Vultr boxes, terminal and browser)](../boites_service/README.md)
+- [Public skills (publish, search, add, update)](./chantiers/skills-publics/README.md)
 
 ## Project history and archived work
 

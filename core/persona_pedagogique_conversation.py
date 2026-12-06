@@ -22,19 +22,36 @@ est appelé dans core/main.py et le résultat est passé à
 _construire_system_prompt (core/construction_system_prompt.py).
 """
 import logging
-import time
 
 from api.auth import supabase
+from core.cache_arriere_plan import CacheArrierePlan
 
-# Cache court, même principe et même durée que core/mode_actif_conversation.py
-# (demande Bourama : pas de lecture base à chaque message si évitable).
-# Invalidé immédiatement dès qu'un changement est écrit (voir
-# definir_persona_pedagogique), TTL de secours sinon. LIMITE CONNUE (même
-# limite que mode_actif_conversation.py) : cache en mémoire par process --
-# si Railway fait tourner plusieurs instances, un changement fait via une
-# instance n'invalide pas le cache des autres avant l'expiration du TTL.
+# 02/12/2026, regle "le chat n'attend rien" (CLAUDE.md, chantier chat-ne-rien-attendre-avant-la-question,
+# groupe C) : la valeur est gardee en memoire du serveur par (conversation, personne). Le clic qui la change
+# la met a jour tout de suite (voir definir_*), donc le message suivant n'a rien a relire. A l'expiration du
+# delai de secours, le chat sert l'ancienne valeur et la base est relue a cote, en arriere plan
+# (core/cache_arriere_plan.py). Seule la premiere lecture d'une conversation apres un demarrage attend.
 _DUREE_CACHE_SECONDES = 5 * 60
-_cache_persona = {}  # conversation_id -> {"valeur": str | None, "expire_a": ts}
+_NB_MAX_CONVERSATIONS_GARDEES = 20000
+
+
+def _lire_persona(cle):
+    conversation_id, user_id = cle
+    res = (
+        supabase.table("conversation_persona_pedagogique")
+        .select("persona")
+        .eq("conversation_id", conversation_id)
+        .eq("user_id", user_id)
+        .maybe_single()
+        .execute()
+    )
+    return res.data["persona"] if (res and res.data) else None
+
+
+_cache_persona = CacheArrierePlan(
+    "persona_pedagogique_conversation", _lire_persona, _DUREE_CACHE_SECONDES,
+    attente_apres_echec=5, max_entrees=_NB_MAX_CONVERSATIONS_GARDEES,
+)
 
 PERSONAS_VALIDES = ("socratique", "professeur", "tuteur", "examinateur")
 
@@ -44,25 +61,7 @@ def obtenir_persona_pedagogique(conversation_id: str, user_id: str) -> str | Non
     None si l'étudiant n'a encore rien choisi. Pas de valeur par défaut
     implicite (voir core/profils_agents.py, item 1) : None reste None
     jusqu'au premier choix explicite de l'étudiant."""
-    maintenant = time.time()
-    entree = _cache_persona.get(conversation_id)
-    if entree is not None and entree["expire_a"] > maintenant:
-        return entree["valeur"]
-    try:
-        res = (
-            supabase.table("conversation_persona_pedagogique")
-            .select("persona")
-            .eq("conversation_id", conversation_id)
-            .eq("user_id", user_id)
-            .maybe_single()
-            .execute()
-        )
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (lecture persona pédagogique {conversation_id}) : {e}")
-        return None
-    valeur = res.data["persona"] if (res and res.data) else None
-    _cache_persona[conversation_id] = {"valeur": valeur, "expire_a": maintenant + _DUREE_CACHE_SECONDES}
-    return valeur
+    return _cache_persona.obtenir((conversation_id, user_id), defaut=None)
 
 
 def definir_persona_pedagogique(conversation_id: str, user_id: str, persona: str | None) -> dict | None:
@@ -88,8 +87,7 @@ def definir_persona_pedagogique(conversation_id: str, user_id: str, persona: str
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (définition persona pédagogique {conversation_id}) : {e}")
         raise
-    # Cache invalidé immédiatement : le prochain message de cette
-    # conversation doit voir le nouveau mode tout de suite, jamais
-    # attendre l'expiration du cache court d'obtenir_persona_pedagogique.
-    _cache_persona.pop(conversation_id, None)
+    # Valeur gardee mise a jour tout de suite : le prochain message de cette conversation voit le
+    # nouveau mode sans rien relire en base (02/12/2026).
+    _cache_persona.mettre((conversation_id, user_id), persona)
     return res.data[0] if res.data else ligne

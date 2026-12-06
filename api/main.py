@@ -37,6 +37,7 @@ from api.permissions_outils import router as permissions_outils_router
 from api.widgets_outils import router as widgets_outils_router
 from api.higgsfield import router as higgsfield_router
 from core import higgsfield_suivi
+from core.fonctions_desactivees import est_desactivee, refuser_si_desactive
 from core.synchro_skills_demarrage import synchroniser_au_demarrage
 from api.bibliotheque_utilisateur import router as bibliotheque_utilisateur_router
 from api.dossiers_bibliotheque import router as dossiers_bibliotheque_router
@@ -45,8 +46,8 @@ from api.contenu_dynamique_matiere import router_etudiant as contenu_matiere_etu
 from api.contenu_dynamique_matiere import router_liste_agents as contenu_matiere_liste_agents_router
 from api.comportements_etudiants import router as comportements_etudiants_router
 from api.skills import router as skills_router
-from api.skills_publics import router as skills_publics_router
 from api.produits_publics import router as produits_publics_router
+from api.skills_publics import router as skills_publics_router
 from api.profils_publics import router as profils_publics_router
 # Fonctionnalité "Programme" désactivée et isolée le 29/08/2026 (demande
 # Bourama) -- voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
@@ -87,14 +88,14 @@ from api.canal_temps_reel import router as canal_temps_reel_router
 from api.canal_agent_applicatif import router as canal_agent_applicatif_router
 from api.gemini_live import router as gemini_live_router
 from api.voix_bambara import router as voix_bambara_router  # 13/11/2026, relais du mode vocal bambara
-from api.bambara_profils import router as bambara_profils_router  # 18/11/2026, profils, historique et gardés de la page bambara
-from api.bambara_audios import router as bambara_audios_router  # 22/11/2026, messages audio des conversations de la page bambara
 from api.partages_visuels import router as partages_visuels_router  # 22/11/2026, partage par lien d'un widget, d'une animation ou d'un dessin svg
 from api.avatar_napster import router as avatar_napster_router  # 16/11/2026, avatar Napster du mode vocal
 from api.minuteurs import router_minuteurs
 from api.liste_attente import router_liste_attente  # 16/11/2026, liste d'attente des modèles Bientôt
 from api.deblocage_paliers import router_deblocage_paliers  # 25/11/2026, déblocage de palier par personne
 from api.deblocage_modeles import router_deblocage_modeles  # 26/11/2026, déblocage d'un modèle (tous ou liste d'adresses)
+from api.articles_blog_admin import router_articles_blog_admin  # 03/12/2026, écriture des articles du blog par l'admin
+from api.exposition_externe import router_exposition_externe  # 02/12/2026, interrupteur d'exposition externe des outils
 from api.webhooks_github import router as webhooks_github_router
 from api.dossiers_designes import router as dossiers_designes_router
 from api.programme_notions import router as programme_notions_router
@@ -151,7 +152,13 @@ from core.vectorisation_documents_agent import traiter_documents_a_vectoriser_un
 from core.serveur_mcp_github import mcp_github
 from core.serveur_mcp_public import mcp_public
 from core.serveur_mcp_espace import mcp_espace
+from core.exposition_externe import installer_exposition_externe  # 02/12/2026, interrupteur d'exposition externe des outils
+from core.mcp_auth_public import user_id_depuis_contexte as _user_id_verifie_externe
 from core.erreurs import erreur_api
+
+# Les outils du serveur interne (mcp_generation) deviennent disponibles sur le serveur externe (mcp_espace)
+# par un simple interrupteur, sans etre reecrits. Tout est ferme tant que l'interrupteur n'est pas ouvert.
+installer_exposition_externe(mcp_generation, mcp_espace, identifier=_user_id_verifie_externe)
 
 logging.basicConfig(level=logging.INFO)
 
@@ -459,10 +466,11 @@ async def _lifespan(app: FastAPI):
         await to_thread.run_sync(remettre_en_attente_bloques_description)
     except Exception as e:
         logging.error(f"ERREUR remise en attente au démarrage (description skills) : {e}")
-    try:
-        await to_thread.run_sync(remettre_en_attente_bloques_dossiers_designes)
-    except Exception as e:
-        logging.error(f"ERREUR remise en attente au démarrage (dossiers désignés) : {e}")
+    if not est_desactivee("telephone"):
+        try:
+            await to_thread.run_sync(remettre_en_attente_bloques_dossiers_designes)
+        except Exception as e:
+            logging.error(f"ERREUR remise en attente au démarrage (dossiers désignés) : {e}")
 
     async with (
         mcp_generation.session_manager.run(),
@@ -478,24 +486,45 @@ async def _lifespan(app: FastAPI):
         tache_proactivite = None
         tache_minuteurs = None
         if un_canal_push_disponible():
-            tache_planificateur = asyncio.create_task(_boucle_planificateur_rappels())
+            if not est_desactivee("rappels"):
+                tache_planificateur = asyncio.create_task(_boucle_planificateur_rappels())
             tache_minuteurs = asyncio.create_task(_boucle_planificateur_minuteurs())
             tache_proactivite = asyncio.create_task(_boucle_planificateur_proactivite())
         tache_vectorisation = asyncio.create_task(_boucle_vectorisation())
         tache_reessai_echecs = asyncio.create_task(_boucle_reessai_echecs())
         tache_extraction_texte_publique = asyncio.create_task(_boucle_extraction_texte_publique())
         tache_reessai_echecs_extraction_publique = asyncio.create_task(_boucle_reessai_echecs_extraction_publique())
-        tache_vectorisation_dossiers_designes = asyncio.create_task(_boucle_vectorisation_dossiers_designes())
-        tache_reessai_echecs_dossiers_designes = asyncio.create_task(_boucle_reessai_echecs_dossiers_designes())
-        tache_extraction_texte_dossiers_designes = asyncio.create_task(_boucle_extraction_texte_dossiers_designes())
-        tache_reessai_echecs_extraction_dossiers_designes = asyncio.create_task(_boucle_reessai_echecs_extraction_dossiers_designes())
+        taches_dossiers_designes = []
+        if not est_desactivee("telephone"):
+            taches_dossiers_designes = [
+                asyncio.create_task(_boucle_vectorisation_dossiers_designes()),
+                asyncio.create_task(_boucle_reessai_echecs_dossiers_designes()),
+                asyncio.create_task(_boucle_extraction_texte_dossiers_designes()),
+                asyncio.create_task(_boucle_reessai_echecs_extraction_dossiers_designes()),
+            ]
         tache_description_skills = asyncio.create_task(_boucle_description_skills())
         tache_reessai_echecs_description = asyncio.create_task(_boucle_reessai_echecs_description())
+        # 02/12/2026, mode pédagogique : la boucle tourne toujours, c'est l'envoi qui ne vise que les profs
+        # ayant activé leur réglage (voir verifier_audits_hebdomadaires).
         tache_audit_corrections = asyncio.create_task(_boucle_planificateur_audit_corrections())
         tache_vectorisation_documents_agent = asyncio.create_task(_boucle_vectorisation_documents_agent())
         tache_pause_sandboxes_execution_code = asyncio.create_task(_boucle_pause_sandboxes_execution_code())
         tache_suivi_higgsfield = asyncio.create_task(_boucle_suivi_higgsfield())
         tache_synchro_skills = asyncio.create_task(synchroniser_au_demarrage())
+        # Noms des agents charges des le demarrage (01/12/2026) : aucun message ne les attend.
+        # Import par le nom court, comme le fait core/main.py : un import par "core." creerait une
+        # seconde copie du module, avec son propre cache, que les messages ne liraient jamais.
+        from profils_agents import prechauffer_noms_agents
+        from taches_fond import lancer_en_fond
+        lancer_en_fond(prechauffer_noms_agents, nom="prechauffage_noms_agents")
+        # Catalogue Vultr lu des le demarrage (01/12/2026) : aucun message ne l'attend.
+        from adaptateur_vultr import prechauffer_catalogue_vultr
+        lancer_en_fond(prechauffer_catalogue_vultr, nom="prechauffage_catalogue_vultr")
+        # Ce qui est commun a tous (consigne de base, skills officiels, outils de la plateforme, reglage
+        # de l'agent) charge des le demarrage (02/12/2026, chantier chat-ne-rien-attendre-avant-la-question) :
+        # le premier message apres un deploiement ne l'attend plus.
+        from prechauffage_arrivee import preparer_commun
+        preparer_commun()
         yield
         tache_synchro_skills.cancel()
         tache_suivi_higgsfield.cancel()
@@ -509,13 +538,12 @@ async def _lifespan(app: FastAPI):
         tache_reessai_echecs.cancel()
         tache_extraction_texte_publique.cancel()
         tache_reessai_echecs_extraction_publique.cancel()
-        tache_vectorisation_dossiers_designes.cancel()
-        tache_reessai_echecs_dossiers_designes.cancel()
-        tache_extraction_texte_dossiers_designes.cancel()
-        tache_reessai_echecs_extraction_dossiers_designes.cancel()
+        for tache in taches_dossiers_designes:
+            tache.cancel()
         tache_description_skills.cancel()
         tache_reessai_echecs_description.cancel()
-        tache_audit_corrections.cancel()
+        if tache_audit_corrections:
+            tache_audit_corrections.cancel()
         tache_vectorisation_documents_agent.cancel()
         tache_pause_sandboxes_execution_code.cancel()
 
@@ -847,9 +875,9 @@ ORIGINES_AUTORISEES = [
     # 24/10/2026, demande de Bourama : copie de test (staging). Sans cette ligne,
     # le navigateur bloque tout appel du site staging.classinus.com vers ce backend.
     "https://staging.classinus.com",
-    # 24/11/2026, demande de Bourama : Maame, la page bambara servie sur sa propre adresse. Sans cette ligne, le
-    # navigateur bloque tous les appels de maame.classinus.com vers ce backend (profils, historique, voix, chat) :
-    # seule la connexion anonyme a Supabase passait, la page restait sans rien enregistrer ni dire.
+    # 06/12/2026, demande de Bourama : Maame, la page bambara, a maintenant son propre site (depot maame-frontend)
+    # servi sur maame.classinus.com. Sans cette ligne, le navigateur bloque tous les appels de ce site vers ce
+    # backend (profils, historique, voix, chat) : seule la connexion anonyme a Supabase passerait.
     "https://maame.classinus.com",
     # Alias historique conserve comme domaine actif sur le projet Vercel
     # apres son renommage clovis-ai -> classinus (27/09/2026) -- toujours
@@ -950,6 +978,13 @@ app.include_router(historique_router)
 app.include_router(chat_router)
 app.include_router(feedback_router)
 app.include_router(traduction_erreurs_router)
+
+
+def _coupe(*fonctions):
+    """Parties masquées (28/11/2026) : voir core/fonctions_desactivees.py."""
+    return [Depends(refuser_si_desactive(*fonctions))]
+
+
 app.include_router(generation_router)
 app.include_router(notifications_push_router)
 app.include_router(notifications_router)
@@ -975,16 +1010,15 @@ app.include_router(dossiers_bibliotheque_router)
 # vers core/messagerie_directe.py -- aucun changement de comportement.
 # Nouveau systeme etablissement (rattachements multiples/modifiables,
 # separe de l'ancien) : voir core/etablissements.py, router juste en dessous.
-app.include_router(router_etablissements)
-app.include_router(contenu_matiere_enseignant_router)
-app.include_router(contenu_matiere_etudiant_router)
-app.include_router(contenu_matiere_liste_agents_router)
+app.include_router(router_etablissements, dependencies=_coupe("bureau"))
+app.include_router(contenu_matiere_enseignant_router, dependencies=_coupe("codes"))
+app.include_router(contenu_matiere_etudiant_router, dependencies=_coupe("codes"))
+app.include_router(contenu_matiere_liste_agents_router, dependencies=_coupe("codes"))
 app.include_router(comportements_etudiants_router)
 app.include_router(skills_router)
+app.include_router(produits_publics_router)
 # 24/11/2026 : catalogue public des skills sur la table skills (remplace comportements_publics).
 app.include_router(skills_publics_router)
-# 28/11/2026 : produits publics (sites, applis, plateformes) avec page publique indexée par Google.
-app.include_router(produits_publics_router)
 app.include_router(profils_publics_router)
 # Routers "Programme" désactivés le 29/08/2026 (demande Bourama) -- voir
 # _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md :
@@ -1009,16 +1043,16 @@ app.include_router(compteurs_catalogue_public_router)
 app.include_router(analytique_catalogue_public_router)
 app.include_router(clovis_infos_router)
 app.include_router(signalements_router)
-app.include_router(signalements_pedagogiques_router)
-app.include_router(audit_hebdomadaire_corrections_router)
-app.include_router(audit_complet_bureau_router)
+app.include_router(signalements_pedagogiques_router, dependencies=_coupe("bureau"))
+app.include_router(audit_hebdomadaire_corrections_router, dependencies=_coupe("bureau"))
+app.include_router(audit_complet_bureau_router, dependencies=_coupe("bureau"))
 app.include_router(contenu_legal_router)
-app.include_router(router_mes_codes)
-app.include_router(router_rattachements)
-app.include_router(router_mode_actif)
-app.include_router(router_persona_pedagogique)
-app.include_router(router_mode_source)
-app.include_router(router_guide_conversation)
+app.include_router(router_mes_codes, dependencies=_coupe("codes"))
+app.include_router(router_rattachements, dependencies=_coupe("codes"))
+app.include_router(router_mode_actif, dependencies=_coupe("codes"))
+app.include_router(router_persona_pedagogique, dependencies=_coupe("modes_conversation"))
+app.include_router(router_mode_source, dependencies=_coupe("modes_conversation"))
+app.include_router(router_guide_conversation, dependencies=_coupe("modes_conversation"))
 app.include_router(router_historique_reponses_qcm)
 app.include_router(outils_registre_router)
 app.include_router(logos_sites_router)
@@ -1031,18 +1065,18 @@ app.include_router(canal_temps_reel_router)
 app.include_router(canal_agent_applicatif_router)
 app.include_router(gemini_live_router)
 app.include_router(voix_bambara_router)  # 13/11/2026, relais du mode vocal bambara
-app.include_router(bambara_profils_router)  # 18/11/2026, profils, historique et gardés de la page bambara
-app.include_router(bambara_audios_router)  # 22/11/2026, messages audio des conversations de la page bambara
 app.include_router(partages_visuels_router)  # 22/11/2026, partage par lien d'un widget, d'une animation ou d'un dessin svg
 app.include_router(avatar_napster_router)  # 16/11/2026, avatar Napster du mode vocal
 app.include_router(router_minuteurs)
 app.include_router(router_liste_attente)
 app.include_router(router_deblocage_paliers)
 app.include_router(router_deblocage_modeles)
-app.include_router(dossiers_designes_router)
+app.include_router(router_articles_blog_admin)
+app.include_router(router_exposition_externe)
+app.include_router(dossiers_designes_router, dependencies=_coupe("telephone"))
 app.include_router(webhooks_github_router)
-app.include_router(programme_notions_router)
-app.include_router(programme_catalogue_public_router)  # 22/09/2026
+app.include_router(programme_notions_router, dependencies=_coupe("bureau"))
+app.include_router(programme_catalogue_public_router, dependencies=_coupe("bureau"))  # 22/09/2026
 app.include_router(fichiers_r2_router)
 app.include_router(fichiers_archive_router)  # 09/10/2026, relais des PDF Internet Archive
 app.include_router(fichiers_externes_router)  # 10/10/2026, relais des fichiers de sites externes

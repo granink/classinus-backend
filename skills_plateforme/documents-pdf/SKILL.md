@@ -5,7 +5,7 @@ description: "Official Classinus method for creating a PDF or changing an existi
 
 # PDF files
 
-Use this skill when the user wants a PDF created, or an existing PDF changed. If they only want to read or understand a PDF, use the PDF Reading skill. If they only need text to read in chat, do not create a file.
+Use this skill when the user wants a PDF created, or an existing PDF changed. If they only want to read or understand a PDF, use the PDF Reading skill. If they only need text to read in the reply, do not create a file.
 
 [English version] · [Français](SKILL.fr.md)
 

@@ -23,15 +23,19 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 - [État backend Higgsfield](./status/HIGGSFIELD_TODO.fr.md)
 - [Liste d'attente des modèles « Bientôt »](./chantiers/LISTE_ATTENTE_MODELES.fr.md)
 - [Déblocage de palier par personne (et règle de l'agent unique)](./chantiers/DEBLOCAGE_PALIERS.fr.md)
+- [Interrupteur d'exposition externe des outils](./chantiers/OUTILS_EXTERNES_INTERRUPTEUR.fr.md)
 - [Déblocage d'un modèle pour tout le monde ou une liste d'adresses](./chantiers/DEBLOCAGE_MODELES.fr.md)
 - [Page bambara : profils, historique et éléments gardés](./chantiers/PAGE_BAMBARA_PROFILS.fr.md)
+- [Sources du chat numérotées sur toute la conversation](./chantiers/SOURCES_CONVERSATION.fr.md)
 - [Travail sur les documents joints (modifier un fichier, travailler sur des PDF)](./chantiers/OUTILS_DOCUMENTS_JOINTS.fr.md)
-- [Skills publics (publier, chercher, ajouter, mettre à jour)](./chantiers/skills-publics/README.fr.md)
-- [Produits publics (publier, capture, signalement, retrait)](./chantiers/produits-publics/README.fr.md)
 - [Archives zip jointes (lues à la demande, jamais dézippées automatiquement)](./chantiers/ZIP_JOINT.fr.md)
+- [Dictée vocale dans n'importe quelle langue (aperçu en direct, langue automatique)](./chantiers/DICTEE_LANGUE_AUTO.fr.md)
 - [Ligne d'outils et notes de l'IA (l'outil `commenter`)](./chantiers/LIGNE_OUTILS_COMMENTAIRE.fr.md)
 - [Navigateur : une seule boîte, écrans de téléphone, construire puis ouvrir](./chantiers/NAVIGATEUR_MOBILE.fr.md)
+- [Sections masquées, Communauté et Perso](./chantiers/sections-communaute-perso/README.fr.md)
+- [Produits publics](./chantiers/produits-publics/README.fr.md)
 - [Service de boîtes (boîtes Vultr, terminal et navigateur)](../boites_service/README.fr.md)
+- [Skills publics (publier, chercher, ajouter, mettre à jour)](./chantiers/skills-publics/README.fr.md)
 
 ## Historique et travaux archivés
 

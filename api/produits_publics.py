@@ -46,6 +46,8 @@ class ProduitPublic(BaseModel):
     modifie_le: str | None = None
     ouvertures: int = 0
     visites_site: int = 0
+    etoiles_count: int = 0
+    mon_etoile: bool = False
     est_a_moi: bool = False
     etoiles_count: int = 0
     commentaires_count: int = 0

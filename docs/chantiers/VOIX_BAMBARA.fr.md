@@ -29,8 +29,6 @@ Le frontend envoie `client: "voix_bambara"` avec chaque message du mode bambara 
 3. Ajoutée le 14 novembre 2026 : l'IA doit toujours privilégier les visuels, images et vidéos, plutôt que la voix seule, parce qu'ils se comprennent sans savoir lire.
 4. Ajoutée le 14 novembre 2026 : quand l'IA ne sait pas, elle doit chercher en ligne avec ses outils de recherche au lieu de répondre « je ne sais pas ». Elle ne dit qu'elle n'a rien trouvé qu'après avoir vraiment cherché sans rien obtenir d'utilisable, et elle le dit alors honnêtement, en bambara.
 
-La page bambara (`client: "page_bambara"`) a ses propres notes, ajoutées par `consignes_page()`. La note D (26 novembre 2026) fixe la façon dont l'IA écrit les liens, pour que la voix et l'écran ne montrent jamais « jpg », « image jointe » ou un bout d'adresse : une vidéo est son lien complet seul sur sa ligne ; une image est `![description](lien)` seule sur sa ligne, sans titre entre guillemets après le lien ; aucun nom de fichier, extension ni adresse dans les phrases lues ; et l'IA n'écrit ni n'imite jamais les blocs `[Image jointe : ...]` et `[Lien réel du fichier : ...]`, que seul le serveur ajoute. Le frontend nettoie aussi le texte avant de le lire ou de l'afficher (`lib/voixBambaraTexte.ts`), comme seconde sécurité.
-
 ### Outils toujours donnés dans ce mode
 
 À chaque message du mode bambara, l'IA reçoit aussi directement ces outils, sans passer par `demander_outils` : `tavily_search`, `rechercher_image`, `rechercher_video`, `lire_video`. `tavily_extract`, `tavily_crawl`, `tavily_map` et `tavily_research` sont volontairement exclus. La liste est `OUTILS_TOUJOURS_VOIX_BAMBARA` dans `core/prompt_voix_bambara.py` ; elle est branchée dans `core/main.py` par `_outils_memoire_toujours_disponibles(..., noms=...)` dans `core/routage_outils.py`. Les autres clients ne sont pas concernés.
@@ -42,7 +40,7 @@ Rien n'est écrit en dur.
 - `VOIX_BAMBARA_ECOUTE_URL` : adresse du service Soloni, sans chemin.
 - `VOIX_BAMBARA_BOUCHE_URL` : adresse du service de la voix Gemini, sans chemin.
 - `VOIX_BAMBARA_BOUCHE_TOKEN` (facultatif) : envoyé dans `X-Test-Token`, à régler comme `TEST_ACCESS_TOKEN` du service de voix.
-- `VOIX_BAMBARA_VOIX` (facultatif) : identifiant de la voix, `gemini_tts` par défaut (`elevenlabs_tts` pour la voix ElevenLabs, réglée dans le service de voix).
+- `VOIX_BAMBARA_VOIX` (facultatif) : identifiant de la voix, `gemini_tts` par défaut.
 - `VOIX_BAMBARA_TEXTE_MAX` (facultatif, 600) : taille maximale d'un morceau lu. À régler comme `TEXTE_MAX` du service de voix.
 - `VOIX_BAMBARA_AUDIO_MAX_MO` (facultatif, 10) : taille maximale d'un enregistrement.
 - `VOIX_BAMBARA_DELAI_S` (facultatif, 120) : attente maximale d'un service.

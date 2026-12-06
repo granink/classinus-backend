@@ -73,7 +73,23 @@ def utilisateur_courant(request: Request, authorization: str = Header(default=No
         raise erreur_api(401, "TOKEN_INVALIDE")
 
     _memoriser_utilisateur_requete(request, token, reponse.user)
+    _prechauffer_si_arrivee(request, reponse.user)
     return reponse.user
+
+
+def _prechauffer_si_arrivee(request: Request, utilisateur):
+    """
+    Prepare en arriere-plan ce que le prochain message du chat lira (voir
+    core/prechauffage_arrivee.py). Jamais pour le chat lui-meme : il lit ces memes donnees tout de
+    suite, un prechauffage en parallele les lirait deux fois. Ne leve jamais, ne retarde rien.
+    """
+    try:
+        if request.url.path.startswith("/api/chat"):
+            return
+        from prechauffage_arrivee import declencher_prechauffage
+        declencher_prechauffage(getattr(utilisateur, "id", None))
+    except Exception as e:
+        logging.error(f"ERREUR (prechauffage a l'arrivee) : {type(e).__name__} : {e}")
 
 
 def utilisateur_optionnel(request: Request, authorization: str = Header(default=None)):

@@ -34,7 +34,9 @@ def _score(mots_requete, o):
     """Nombre de mots significatifs communs entre la description donnee par le
     modele et un resultat d'outil archive. Le nom de l'outil compte double."""
     nom = mots_significatifs(f"{o.get('nomLisible') or ''} {o.get('nomOutil') or ''}".replace("_", " "))
-    corps = mots_significatifs(o.get("resultatComplet") or o.get("resultat"))
+    # Les arguments de l'appel (requete, chemin du fichier) comptent aussi : le rappel dans le journal
+    # les montre au modele, qui s'en sert pour decrire ce qu'il cherche (phase 1, 29/11/2026).
+    corps = mots_significatifs(f"{o.get('arguments') or ''} {o.get('resultatComplet') or o.get('resultat') or ''}")
     return 2 * len(mots_requete & nom) + len(mots_requete & corps)
 
 

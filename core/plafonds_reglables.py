@@ -45,6 +45,77 @@ PLAFOND_ZIPS_JOINTS = _entier_positif_env("CLASSINUS_CHAT_MAX_ZIPS_JOINTS", 20)
 PLAFOND_RESULTAT_OUTIL_HISTORIQUE = _entier_positif_env("CLASSINUS_CHAT_RESULTAT_OUTIL_HISTORIQUE_MAX", 60000)
 PLAFOND_ARGUMENTS_OUTIL_HISTORIQUE = _entier_positif_env("CLASSINUS_CHAT_ARGUMENTS_OUTIL_HISTORIQUE_MAX", 20000)
 
+
+def _entier_ou_zero_env(nom: str, defaut: int) -> int:
+    """Comme _entier_positif_env, mais 0 est une valeur valide (fonction coupee ou sans plafond)."""
+    brut = os.environ.get(nom)
+    if brut is None or not brut.strip():
+        return defaut
+    try:
+        valeur = int(brut.strip())
+    except ValueError:
+        valeur = -1
+    if valeur < 0:
+        logging.warning("Variable %s invalide (%r) : valeur par defaut %s utilisee.", nom, brut, defaut)
+        return defaut
+    return valeur
+
+
+def _texte_liste_env(nom: str, defaut: str) -> tuple:
+    """Liste de noms separes par des virgules. Variable absente : valeur par defaut. Variable
+    presente mais vide : liste vide (rien n'est protege)."""
+    brut = os.environ.get(nom)
+    if brut is None:
+        brut = defaut
+    return tuple(n.strip() for n in brut.split(",") if n.strip())
+
+
+def _booleen_env(nom: str, defaut: bool) -> bool:
+    brut = os.environ.get(nom)
+    if brut is None or not brut.strip():
+        return defaut
+    return brut.strip().lower() not in ("0", "non", "no", "false", "faux", "off")
+
+
+# Journal des resultats d'outils renvoye au modele (core/historique_outils.py), chantier
+# chantiers/cache-prompt-cout-entree, phase 1 (29/11/2026, decision de Bourama). Rien n'est coupe a
+# l'arrivee : on n'allege que les vieux resultats, que le modele peut redemander en entier avec
+# rappeler_resultat_outil.
+#
+# Retour arriere : CLASSINUS_CHAT_JOURNAL_OUTILS_PALIERS=0 remet l'ancien calcul (coupure glissante
+# a un seul seuil, rappel sans arguments).
+JOURNAL_OUTILS_PALIERS_ACTIFS = _booleen_env("CLASSINUS_CHAT_JOURNAL_OUTILS_PALIERS", True)
+# Seuil haut : au-dela de ce volume (en caracteres), les plus vieux resultats sont remplaces par un
+# rappel. Valeur 0 (variable absente) : on reprend SEUIL_CARACTERES_OUTILS_HISTORIQUE (constantes_agent.py).
+JOURNAL_OUTILS_SEUIL_HAUT = _entier_positif_env("CLASSINUS_CHAT_JOURNAL_OUTILS_SEUIL_HAUT", 0)
+# Seuil bas : une fois le seuil haut franchi, on allege d'un coup jusqu'a ce volume, puis le journal
+# ne bouge plus tant que le seuil haut n'est pas franchi de nouveau. Valeur 0 : deux tiers du seuil haut.
+JOURNAL_OUTILS_SEUIL_BAS = _entier_positif_env("CLASSINUS_CHAT_JOURNAL_OUTILS_SEUIL_BAS", 0)
+# Nombre de derniers resultats toujours gardes entiers, quel que soit le volume.
+JOURNAL_OUTILS_DERNIERS_ENTIERS = _entier_positif_env("CLASSINUS_CHAT_JOURNAL_OUTILS_DERNIERS_ENTIERS", 3)
+# Outils dont le resultat n'est jamais remplace par un rappel (le plus recent appel identique est
+# garde ; un appel identique plus ancien peut l'etre). Skills : le modele doit suivre leur texte a la
+# lettre. Memoire : ce que l'utilisateur a demande de retenir.
+JOURNAL_OUTILS_PROTEGES = _texte_liste_env(
+    "CLASSINUS_CHAT_JOURNAL_OUTILS_PROTEGES", "gerer_skill,memoire_sommaire,memoire_lire"
+)
+# Nombre maximal de resultats proteges gardes entiers (les plus recents). Sans cette borne, chaque skill
+# consulte resterait entier a vie : sur de vraies conversations d'agent, cela alourdissait le journal de
+# 27 a 62 %. 0 : pas de borne.
+JOURNAL_OUTILS_PROTEGES_MAX = _entier_ou_zero_env("CLASSINUS_CHAT_JOURNAL_OUTILS_PROTEGES_MAX", 2)
+# Dernier message qui porte des outils (le travail en cours) : volume maximal (en caracteres) de ses
+# resultats gardes entiers, du plus recent au plus ancien. 60000 par defaut depuis le 02/12/2026
+# (decision de Bourama) : c'est le seul reglage de la phase 1 qui reduit vraiment la taille du journal
+# (7 a 20 % en moyenne sur trois vraies conversations d'agent). A surveiller avec le taux d'appels
+# repetes de rappeler_resultat_outil (3,1 % avant). 0 : aucun plafond, tout reste entier (comportement
+# d'avant). Retour arriere : CLASSINUS_CHAT_JOURNAL_OUTILS_DERNIER_MESSAGE_PLAFOND=0.
+JOURNAL_OUTILS_DERNIER_MESSAGE_PLAFOND = _entier_ou_zero_env("CLASSINUS_CHAT_JOURNAL_OUTILS_DERNIER_MESSAGE_PLAFOND", 60000)
+# Taille (en caracteres) des arguments de l'appel montres dans un rappel, et de l'extrait du debut du
+# resultat (0 : pas d'extrait). Sur de vraies conversations d'agent (15 appels d'outils par message en
+# moyenne), ce sont les centaines de rappels qui pesent le plus : un rappel court est donc la regle.
+RAPPEL_OUTIL_ARGUMENTS = _entier_ou_zero_env("CLASSINUS_CHAT_RAPPEL_OUTIL_ARGUMENTS", 80)
+RAPPEL_OUTIL_APERCU = _entier_ou_zero_env("CLASSINUS_CHAT_RAPPEL_OUTIL_APERCU", 0)
+
 # Reserve de tokens de sortie demandee aux modeles qui ne passent PAS par Groq, comme DeepSeek, le
 # modele principal de la cascade (core/reserve_tokens_sortie.py, 02/11/2026). Avant, ces modeles
 # recevaient la reserve minimale pensee pour les limites par minute de Groq, soit 4096 tokens

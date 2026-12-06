@@ -112,6 +112,7 @@ from core.description_multimedia import (
     transcrire_audio_bibliotheque as _transcrire_audio_bibliotheque,
 )
 from core.generation_images import generer_image as _generer_image
+from core.fonctions_desactivees import articles_masques, retirer_du_serveur_mcp
 from core.codes_partage import (
     obtenir_comportement_skill_recu as _obtenir_comportement_skill_recu,
     propager_fichier_range_dossier as _propager_fichier_range_dossier,
@@ -148,8 +149,9 @@ def _lister_emplacements_document(fichier_id):
 from core.dossiers_bibliotheque import (
     _proprietaire_dossier,
     creer_dossier as _creer_dossier,
-    lister_dossiers as _lister_dossiers,
-    lister_fichiers_ids_dossier as _lister_fichiers_ids_dossier,
+    dossier_recu_masque as _dossier_recu_masque,
+    lister_dossiers_visibles as _lister_dossiers,
+    lister_fichiers_ids_visibles as _lister_fichiers_ids_dossier,
     ranger_fichier as _ranger_fichier,
     renommer_dossier as _renommer_dossier,
     retirer_fichier as _retirer_fichier,
@@ -669,7 +671,7 @@ def lister_dossiers_bibliotheque(ctx: Context) -> str:
     for d in dossiers:
         parent = par_id.get(d["dossier_parent_id"])
         chemin = f"{parent['nom']} > {d['nom']}" if parent else d["nom"]
-        nb_fichiers = len(_lister_fichiers_ids_dossier(d["id"]))
+        nb_fichiers = len(_lister_fichiers_ids_dossier(d["id"], user_id))
         lignes.append(f"- {chemin} [id: {d['id']}] ({nb_fichiers} fichier(s) direct(s))")
     return "\n".join(lignes)
 
@@ -690,14 +692,14 @@ def consulter_dossier_bibliotheque(dossier_id: str, ctx: Context) -> str:
     if not user_id:
         return "Erreur : utilisateur non authentifié."
     proprietaire = _proprietaire_dossier(dossier_id)
-    if proprietaire is None:
+    if proprietaire is None or _dossier_recu_masque(dossier_id, user_id):
         return "Ce dossier est introuvable."
     if proprietaire != user_id:
         return "Ce dossier ne t'appartient pas."
     try:
         dossiers = _lister_dossiers(user_id)
         sous_dossiers = [d for d in dossiers if d["dossier_parent_id"] == dossier_id]
-        fichier_ids = _lister_fichiers_ids_dossier(dossier_id)
+        fichier_ids = _lister_fichiers_ids_dossier(dossier_id, user_id)
     except Exception as e:
         logging.error(f"ERREUR outil consulter_dossier_bibliotheque : {e}")
         return "Erreur : impossible de consulter ce dossier, réessaie."
@@ -1758,7 +1760,7 @@ def lister_comportements(ctx: Context, limit: int = 20, offset: int = 0) -> str:
     limit = max(1, min(limit, 100))
     offset = max(0, offset)
     try:
-        comportements = _lister_comportements(AGENT_ID_ESPACE, user_id)
+        comportements = _lister_comportements(AGENT_ID_ESPACE, user_id, frais=True)
     except Exception as e:
         logging.error(f"ERREUR outil lister_comportements : {e}")
         return "Erreur : impossible de lister les comportements, réessaie."
@@ -2131,6 +2133,8 @@ def lire_article_connaissance(nom: str, ctx: Context) -> str:
     pour l'identifier, ou liste_articles_connaissance pour voir les noms
     disponibles.
     """
+    if nom in articles_masques():
+        return f"Aucun article nommé '{nom}' trouvé dans la base de connaissances."
     try:
         res = (
             _supabase.table("documents")
@@ -2167,7 +2171,7 @@ def liste_articles_connaissance(ctx: Context) -> str:
             .eq("agent_id", AGENT_ID_ESPACE)
             .execute()
         )
-        noms = sorted({r["nom"] for r in (res.data or [])})
+        noms = sorted({r["nom"] for r in (res.data or [])} - articles_masques())
     except Exception as e:
         logging.error(f"ERREUR outil liste_articles_connaissance : {e}")
         return "Erreur : la liste des articles a échoué, réessaie."
@@ -2190,6 +2194,8 @@ def obtenir_fichier_connaissance(nom: str, ctx: Context) -> str:
     lire_article_connaissance). Si `nom` est inconnu, utilise
     liste_articles_connaissance pour voir les noms disponibles.
     """
+    if nom in articles_masques():
+        return f"Aucun article nommé '{nom}' trouvé dans la base de connaissances."
     try:
         res = (
             _supabase.table("documents")
@@ -2553,3 +2559,7 @@ def generer_image(prompt: str, ctx: Context) -> list[Image | str] | str:
 # au moment où ce module l'importe (même principe que les imports en
 # bas de core/serveur_mcp_generation.py).
 import core.outils_signalements_espace  # noqa: F401,E402
+
+# Parties masquées (28/11/2026) : leurs outils sont retirés une fois tous les outils déclarés,
+# y compris ceux du fichier importé juste au-dessus. Voir core/fonctions_desactivees.py.
+retirer_du_serveur_mcp(mcp_espace)

@@ -13,7 +13,7 @@ Use this skill when the user wants to find, read, create or change a file in the
 
 Google tools exist only if the user connected their Google account and the Google services in Classinus. Their names start with a prefix: `gdocs_` for Docs, `gsheets_` for Sheets, `gslides_` for Slides. Drive has its own tools (search, read, download, recent files, file information, create, copy), and the exact list can vary.
 
-If you do not see the tool you need, call `demander_outils` and describe the need precisely (for example "edit a Google Sheet"). Only its answer can establish that a tool does not exist. If the account is not connected, tell the user to connect Google from the connections of Classinus. Never ask for a password or a token in the chat.
+If you do not see the tool you need, call `demander_outils` and describe the need precisely (for example "edit a Google Sheet"). Only its answer can establish that a tool does not exist. If the account is not connected, tell the user to connect Google from the connections of Classinus. Never ask for a password or a token in the reply.
 
 ## 2. Find, then read, then change
 

@@ -36,6 +36,7 @@ elle-même en redirection au lieu d'un relais).
 
 import logging
 import os
+from datetime import datetime
 
 import boto3
 from botocore.config import Config
@@ -175,6 +176,29 @@ class _BucketLogique:
                 jeton = reponse.get("NextContinuationToken")
         except Exception as e:
             logging.error(f"ERREUR R2 STORAGE (lister {self._bucket_logique}/{prefixe}) : {e}")
+            raise
+
+    def lister_avec_dates(self, prefixe: str) -> list[tuple[str, datetime]]:
+        """Comme lister(), mais chaque chemin vient avec sa date de dernière modification (UTC)."""
+        racine = _cle_objet(self._bucket_logique, "")
+        objets: list[tuple[str, datetime]] = []
+        jeton = None
+        try:
+            while True:
+                arguments = {
+                    "Bucket": R2_BUCKET_NAME,
+                    "Prefix": _cle_objet(self._bucket_logique, prefixe),
+                }
+                if jeton:
+                    arguments["ContinuationToken"] = jeton
+                reponse = _client.list_objects_v2(**arguments)
+                for objet in reponse.get("Contents", []):
+                    objets.append((objet["Key"][len(racine):], objet["LastModified"]))
+                if not reponse.get("IsTruncated"):
+                    return objets
+                jeton = reponse.get("NextContinuationToken")
+        except Exception as e:
+            logging.error(f"ERREUR R2 STORAGE (lister avec dates {self._bucket_logique}/{prefixe}) : {e}")
             raise
 
     def get_public_url(self, chemin: str) -> str:

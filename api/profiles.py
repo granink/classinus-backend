@@ -28,6 +28,7 @@ from core import config_skills, profils_publics, stockage_r2
 from core.limitation_debit import limiteur
 from core.purge_compte import purger_donnees_compte
 from core.erreurs import erreur_api
+from core.fonctions_desactivees import oublier_mode_pedagogique
 
 logging.basicConfig(level=logging.INFO)
 
@@ -70,6 +71,13 @@ class ProfilPublic(BaseModel):
     popup_chat_y: Optional[int] = None
     popup_chat_largeur: Optional[int] = None
     popup_chat_hauteur: Optional[int] = None
+    # 28/11/2026, demande Bourama : largeur du chat collé à droite des pages
+    # (PC), réglée en tirant sa barre, retrouvée sur tous les appareils du
+    # compte (voir ColonneChatLateral.tsx côté frontend). None = jamais
+    # réglée, le frontend prend sa largeur par défaut. Même convention
+    # "privée" que popup_chat_* : la vraie valeur n'est donnée qu'au
+    # propriétaire.
+    volet_chat_largeur: Optional[int] = None
     # 18/09/2026, chantier "profil contributeur bibliotheque publique" --
     # contrairement aux champs "prives" ci-dessus, celui-ci est TOUJOURS
     # renvoye avec sa vraie valeur, y compris a un visiteur externe : il
@@ -212,6 +220,14 @@ class MonStatutReponse(BaseModel):
     # du compte puis modifiable dans Paramètres ("fr" ou "en"). None = jamais
     # choisie (le frontend garde alors la langue de l'appareil et l'enregistre).
     langue_interface: Optional[str] = None
+    # 02/12/2026, demande Bourama : réglage personnel "Mode pédagogique" (Paramètres > Préférences).
+    # True = le bureau, les codes et les modes du chat, masqués par défaut, réapparaissent pour cet
+    # utilisateur seulement (voir core/fonctions_desactivees.py). Jamais exposé sur le profil public.
+    mode_pedagogique_actif: bool = False
+    # 05/12/2026, demande Bourama : mode de réponse choisi dans la barre de saisie
+    # ("concis", "neutre" ou "detaille"), gardé sur le compte pour le retrouver sur n'importe
+    # quel appareil. None = jamais choisi (le frontend garde alors "concis").
+    mode_reponse: Optional[Literal["concis", "neutre", "detaille"]] = None
 
 
 @router.get("/moi/statut", response_model=MonStatutReponse)
@@ -221,7 +237,8 @@ def mon_statut(utilisateur=Depends(utilisateur_courant)):
             supabase.table("profiles")
             .select(
                 "est_createur, est_majeur, est_professeur, "
-                "langue_cible_erreurs, traduction_auto_erreurs, modele_prefere, langue_interface"
+                "langue_cible_erreurs, traduction_auto_erreurs, modele_prefere, langue_interface, "
+                "mode_pedagogique_actif, mode_reponse"
             )
             .eq("user_id", utilisateur.id)
             .maybe_single()
@@ -240,6 +257,9 @@ def mon_statut(utilisateur=Depends(utilisateur_courant)):
     langue_interface = donnees.get("langue_interface")
     if langue_interface not in ("fr", "en"):
         langue_interface = None
+    mode_reponse = donnees.get("mode_reponse")
+    if mode_reponse not in ("concis", "neutre", "detaille"):
+        mode_reponse = None
 
     agents_administres = _agents_administres_de(utilisateur.id)
 
@@ -252,6 +272,8 @@ def mon_statut(utilisateur=Depends(utilisateur_courant)):
         traduction_auto_erreurs=traduction_auto_erreurs,
         modele_prefere=modele_prefere,
         langue_interface=langue_interface,
+        mode_pedagogique_actif=bool(donnees.get("mode_pedagogique_actif")),
+        mode_reponse=mode_reponse,
     )
 
 
@@ -306,7 +328,7 @@ def obtenir_profil_public(user_id: str, utilisateur=Depends(utilisateur_optionne
     try:
         profil = (
             supabase.table("profiles")
-            .select("user_id, nom_affiche, bio, avatar_url, notifications_proactives_actives, premier_agent_id, est_createur, popup_chat_x, popup_chat_y, popup_chat_largeur, popup_chat_hauteur, profil_public, slug, github_login, lien_linkedin, whatsapp, email_contact")
+            .select("user_id, nom_affiche, bio, avatar_url, notifications_proactives_actives, premier_agent_id, est_createur, popup_chat_x, popup_chat_y, popup_chat_largeur, popup_chat_hauteur, volet_chat_largeur, profil_public, slug, github_login, lien_linkedin, whatsapp, email_contact")
             .eq("user_id", user_id)
             .maybe_single()
             .execute()
@@ -378,6 +400,7 @@ def obtenir_profil_public(user_id: str, utilisateur=Depends(utilisateur_optionne
         popup_chat_y=(ligne.get("popup_chat_y") if est_le_proprietaire else None),
         popup_chat_largeur=(ligne.get("popup_chat_largeur") if est_le_proprietaire else None),
         popup_chat_hauteur=(ligne.get("popup_chat_hauteur") if est_le_proprietaire else None),
+        volet_chat_largeur=(ligne.get("volet_chat_largeur") if est_le_proprietaire else None),
         agents_administres=(_agents_administres_de(user_id) if est_le_proprietaire else []),
         slug=((ligne.get("slug") or "") if est_le_proprietaire else ""),
         github_login=(ligne.get("github_login") if est_le_proprietaire else None),
@@ -415,6 +438,8 @@ class MettreAJourProfilPayload(BaseModel):
     popup_chat_y: Optional[int] = None
     popup_chat_largeur: Optional[int] = None
     popup_chat_hauteur: Optional[int] = None
+    # 28/11/2026, voir ProfilPublic. None = champ omis, ne rien changer.
+    volet_chat_largeur: Optional[int] = None
     # 18/09/2026, chantier "profil contributeur bibliotheque publique" --
     # voir docstring de ProfilPublic. None = champ omis, ne rien changer.
     profil_public: Optional[bool] = None
@@ -431,6 +456,10 @@ class MettreAJourProfilPayload(BaseModel):
     # 22/10/2026, voir MonStatutReponse.langue_interface. None = champ omis,
     # ne rien changer. Seules "fr" et "en" sont acceptées.
     langue_interface: Optional[Literal["fr", "en"]] = None
+    # 02/12/2026, voir MonStatutReponse.mode_pedagogique_actif. None = champ omis, ne rien changer.
+    mode_pedagogique_actif: Optional[bool] = None
+    # 05/12/2026, voir MonStatutReponse.mode_reponse. None = champ omis, ne rien changer.
+    mode_reponse: Optional[Literal["concis", "neutre", "detaille"]] = None
     # 30/11/2026, page profil publique : contacts facultatifs. None = champ omis, chaîne vide = effacer.
     # Le compte GitHub n'est jamais envoyé ici : il vient de la connexion (api/profils_publics.py).
     lien_linkedin: Optional[str] = Field(default=None, max_length=300)
@@ -499,6 +528,8 @@ def mettre_a_jour_mon_profil(
         ligne["popup_chat_largeur"] = payload.popup_chat_largeur
     if payload.popup_chat_hauteur is not None:
         ligne["popup_chat_hauteur"] = payload.popup_chat_hauteur
+    if payload.volet_chat_largeur is not None:
+        ligne["volet_chat_largeur"] = payload.volet_chat_largeur
     if payload.profil_public is not None:
         ligne["profil_public"] = payload.profil_public
     if payload.est_professeur is not None:
@@ -511,6 +542,10 @@ def mettre_a_jour_mon_profil(
         ligne["modele_prefere"] = payload.modele_prefere.strip() or None
     if payload.langue_interface is not None:
         ligne["langue_interface"] = payload.langue_interface
+    if payload.mode_pedagogique_actif is not None:
+        ligne["mode_pedagogique_actif"] = payload.mode_pedagogique_actif
+    if payload.mode_reponse is not None:
+        ligne["mode_reponse"] = payload.mode_reponse
     ligne.update(profils_publics.valider_contacts(payload.lien_linkedin, payload.whatsapp, payload.email_contact))
 
     try:
@@ -582,10 +617,15 @@ def mettre_a_jour_mon_profil(
                 logging.error(f"ERREUR SUPABASE (update de repli profil {utilisateur.id}) : {e_update}")
                 raise erreur_api(500, "IMPOSSIBLE_DE_METTRE_A_JOUR_LE")
 
+    if "mode_pedagogique_actif" in ligne:
+        # Le chat et les routes lisent ce réglage avec une mémoire de quelques secondes : on l'efface
+        # pour que le changement vaille tout de suite sur ce serveur.
+        oublier_mode_pedagogique(utilisateur.id)
+
     try:
         res = (
             supabase.table("profiles")
-            .select("user_id, nom_affiche, bio, avatar_url, notifications_proactives_actives, premier_agent_id, est_createur, popup_chat_x, popup_chat_y, popup_chat_largeur, popup_chat_hauteur, profil_public, slug, github_login, lien_linkedin, whatsapp, email_contact")
+            .select("user_id, nom_affiche, bio, avatar_url, notifications_proactives_actives, premier_agent_id, est_createur, popup_chat_x, popup_chat_y, popup_chat_largeur, popup_chat_hauteur, volet_chat_largeur, profil_public, slug, github_login, lien_linkedin, whatsapp, email_contact")
             .eq("user_id", utilisateur.id)
             .maybe_single()
             .execute()
@@ -622,6 +662,7 @@ def mettre_a_jour_mon_profil(
         popup_chat_y=resultat.get("popup_chat_y"),
         popup_chat_largeur=resultat.get("popup_chat_largeur"),
         popup_chat_hauteur=resultat.get("popup_chat_hauteur"),
+        volet_chat_largeur=resultat.get("volet_chat_largeur"),
         profil_public=bool(resultat.get("profil_public")),
         slug=resultat.get("slug") or "",
         github_login=resultat.get("github_login"),
@@ -674,20 +715,17 @@ def exporter_mes_donnees(request: Request, utilisateur=Depends(utilisateur_coura
         ("invitations_crees", "invitations_classinus", "proprietaire_id"),
         ("comportements_etudiant", "comportements_etudiants", "etudiant_id"),
         ("skills_independants", "skills", "owner_id"),
-        # 24/11/2026 : skills ajoutés depuis le catalogue public (lien copie, version copiée).
-        ("skills_publics_ajoutes", "skill_activations", "active_par"),
         # 28/11/2026 : produits publiés (texte, adresse, chemins des images).
         ("produits_publics", "produits_publics", "auteur_id"),
         # 30/11/2026 : réactions, commentaires et étoiles posés sur le catalogue public (produits compris).
         ("reactions_commentaires", "reactions_commentaires_catalogue_public", "utilisateur_id"),
         ("commentaires_catalogue_public", "commentaires_catalogue_public", "utilisateur_id"),
         ("etoiles_catalogue_public", "etoiles_catalogue_public", "utilisateur_id"),
+        # 24/11/2026 : skills ajoutés depuis le catalogue public (lien copie, version copiée).
+        ("skills_publics_ajoutes", "skill_activations", "active_par"),
         ("liste_attente_modeles", "liste_attente_modeles", "user_id"),
         ("evenements_liste_attente", "evenements_liste_attente", "user_id"),
         ("deblocages_paliers", "deblocages_paliers", "user_id"),
-        ("bambara_profils", "bambara_profils", "user_id"),
-        ("bambara_conversations", "bambara_conversations", "user_id"),
-        ("bambara_gardes", "bambara_gardes", "user_id"),
         ("partages_visuels", "partages_visuels", "user_id"),
     )
     for cle_export, table, colonne in tables_par_colonne_simple:

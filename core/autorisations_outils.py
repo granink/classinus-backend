@@ -25,12 +25,14 @@ from core.permissions_outils import (  # noqa: F401  (appli_de_cle est réexport
     AUTORISER,
     LONGUEUR_MAX_CLE,
     LONGUEUR_MAX_NOM,
+    Permissions,
     appli_de_cle,
     charger_permissions,
     ecrire_etat,
     lire_lignes,
     retirer_reglage,
 )
+from taches_fond import lancer_avec_resultat
 from registre_outils import (
     AUTORISATION_PERMANENTE_INTERDITE,
     OUTILS_SENSIBLES,
@@ -51,6 +53,57 @@ def charger_autorisations(user_id):
     """Réglages de cette personne (objet Permissions). Vide en cas de panne : les valeurs par défaut
     s'appliquent donc, c'est-à-dire qu'on redemande pour les actions sensibles."""
     return charger_permissions(user_id)
+
+
+DELAI_MAX_LECTURE_AUTORISATIONS_SECONDES = 30
+
+
+class AutorisationsDuTour:
+    """
+    Réglages de permissions de la personne, lus en arrière-plan dès le début du tour et attendus
+    seulement au moment où une décision de confirmation en a besoin (01/12/2026, ordre de Bourama :
+    la réponse du chat n'attend jamais ce dont elle n'a pas besoin).
+
+    Ce n'est PAS un cache : la lecture est refaite à chaque tour, donc un réglage changé ou retiré
+    ne sert plus au tour suivant. Elle n'est simplement plus sur la voie qui mène au modèle, car
+    seule une demande d'outil la consulte.
+
+    Se comporte comme l'objet Permissions (`in`, `bool`, `etat`, `etat_explicite`,
+    `a_des_blocages`). Ces méthodes doivent toutes exister ici : le code d'exécution des outils
+    reconnaît les permissions à la présence de `etat_explicite`, et sans elle il ignorerait en
+    silence les outils bloqués. En cas de panne ou de lecture trop longue, les réglages sont
+    vides : les valeurs par défaut s'appliquent, c'est-à-dire que la confirmation est redemandée.
+    """
+
+    def __init__(self, user_id):
+        self._futur = lancer_avec_resultat(charger_autorisations, user_id, nom="autorisations_du_tour") if user_id else None
+        self._lues = None
+
+    def _permissions(self):
+        if self._lues is None:
+            lues = None
+            if self._futur is not None:
+                try:
+                    lues = self._futur.result(timeout=DELAI_MAX_LECTURE_AUTORISATIONS_SECONDES)
+                except Exception as e:
+                    logging.error(f"ERREUR (attente des permissions du tour) : {type(e).__name__}")
+            self._lues = lues if lues is not None else Permissions()
+        return self._lues
+
+    def __bool__(self):
+        return bool(self._permissions())
+
+    def __contains__(self, cle):
+        return cle in self._permissions()
+
+    def etat_explicite(self, cle):
+        return self._permissions().etat_explicite(cle)
+
+    def a_des_blocages(self):
+        return self._permissions().a_des_blocages()
+
+    def etat(self, cle_outil, groupe, type_outil, defaut=None):
+        return self._permissions().etat(cle_outil, groupe, type_outil, defaut)
 
 
 def lister_autorisations(user_id):

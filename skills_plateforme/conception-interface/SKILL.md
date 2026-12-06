@@ -5,7 +5,7 @@ description: "Official Classinus method for designing a web page, site or app in
 
 # Interface design
 
-Use this skill when the user wants a web page, landing page, site, dashboard, app screen or small tool built in HTML, CSS and JavaScript. Do not use it for a short code snippet that you only explain in chat.
+Use this skill when the user wants a web page, landing page, site, dashboard, app screen or small tool built in HTML, CSS and JavaScript. Do not use it for a short code snippet that you only explain in the reply.
 
 [English version] · [Français](SKILL.fr.md)
 

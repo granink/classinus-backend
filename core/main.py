@@ -5,8 +5,10 @@ import concurrent.futures
 from groq import Groq
 from google import genai
 from google.genai import types
+from core import sources_conversation
 from core.skills_catalogue import lister_catalogue_complet
-from core.contexte_ajoute import bloc_contexte_ajoute
+from core.chrono_etapes import ChronoEtapes
+from core.fonctions_desactivees import est_desactivee
 from core.lecture_media_conversation import media_joint_present
 from core.lecture_document_conversation import document_joint_present
 from core.lecture_zip_conversation import archive_jointe_presente
@@ -43,6 +45,10 @@ from registre_outils import CATEGORIES_OUTILS
 from fournisseurs_llm import generer_reponse_premium, creer_client_deepseek
 from identite_modele import message_systeme, systeme_avec_identite
 from clients_outils_llm import client_avec_outils, modele_a_des_outils
+import prompt_thonny
+
+# Outils de l'éditeur de code, donnés au chat dès que l'éditeur est monté, canal actif ou non.
+GROUPES_OUTILS_EDITEUR = ["lire_editeur", "montrer_dans_editeur", "ecrire_dans_editeur"]
 
 # 05/09/2026 (demande Bourama) : main.py decoupe en plusieurs fichiers pour
 # ne plus avoir un seul fichier de presque 4000 lignes -- voir
@@ -51,7 +57,6 @@ from clients_outils_llm import client_avec_outils, modele_a_des_outils
 # construction_system_prompt.py, persistance_echanges.py, execution_outils.py
 # et boucle_agent.py. Il ne reste ici que la fonction publique chat() et les
 # imports qui la font tenir ensemble -- aucun changement de comportement.
-from adaptateur_commun import DELAI_APPEL_FOURNISSEUR_SECONDES
 from constantes_agent import (
     AGENT_ID_PAR_DEFAUT, DEEPSEEK_PRIMARY, GOOGLE_MODEL, GROQ_FALLBACKS,
     GROQ_PRIMARY, MESSAGE_CONTENU_BLOQUE, MESSAGE_ERREUR,
@@ -60,17 +65,18 @@ from constantes_agent import (
     MAX_PASSAGES_CASCADE, ROUTEUR_OUTILS_AUTO_DESACTIVE,
 )
 from moderation_message import _verifier_message_utilisateur
+from core.reglages_agent import lire_reglage_agent
 from filtre_texte_streaming import _ressemble_a_du_json_casse  # réexporté pour core/proactivite.py (05/09/2026)
-from lecture_urls_externes import _construire_parts_gemini, _enrichir_message_avec_urls, _telecharger_image
+from lecture_urls_externes import _construire_parts_gemini, _telecharger_image
 from ocr_pages_scannees import ocr_tesseract_image_fiable
 from profils_agents import _nom_agent, _nom_lisible, _nom_lisible_appel, _action_appel, _champs_domaines_appel
 from routage_outils import (
     _ecrire_outils_retenus, _lire_outils_retenus, _outil_garder_outils, _outil_commenter, _router_outils,
-    _preparer_demander_outils, _catalogue_pour_demander_outils, _outils_memoire_toujours_disponibles,
+    _preparer_demander_outils, _catalogue_pour_demander_outils, _outils_memoire_toujours_disponibles, differer_outils_forces,
 )
 from prompt_voix_bambara import est_client_voix_bambara, OUTILS_TOUJOURS_VOIX_BAMBARA
 from construction_system_prompt import _construire_system_prompt, _est_timeout, _repli_si_reponse_partielle, separer_partie_variable, MARQUEUR_PARTIE_VARIABLE
-from persistance_echanges import _sauvegarder_echange, _finaliser_memoire_en_arriere_plan, _enregistrer_question, _derniere_question_sans_reponse, _question_du_dernier_echange, _sauvegarder_suite_reponse
+from persistance_echanges import _sauvegarder_echange, _finaliser_memoire_en_arriere_plan, _enregistrer_question_en_fond, _derniere_question_sans_reponse, _question_du_dernier_echange, _sauvegarder_suite_reponse
 from historique_outils import historique_texte_seul, journal_outils_historique, a_des_outils_allegers, champs_historique_outil
 from historique_conversation import (
     alleger_historique_ancien,
@@ -204,7 +210,18 @@ def _messages_agent_avec_locale(messages_agent, langue_interface):
     return messages
 
 
-def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, agent_id=None, conversation_id=None, longueur_reponse="moyenne", image_url=None, image_urls=None, localisation=None, fuseau_horaire=None, images_base64=None, recherche_forcee=False, outil_force=None, ignorer_suggestion_outils=False, modele_force=None, sans_enseignant=False, natif=False, canal_en_direct=False, message_automatique=False, parent_id=None, regenerer=False, zips_en_attente=None, etat_editeur=None, effort_reflexion=None, arret_tour=None, message_enregistre=None, client=None, libelles_client=None, origine=None, langue_interface="fr", contexte_video=None, erreurs_typees=False, utilisateur_autorisations=None, contexte_ajoute=None):
+def _si_visible(fonction, user_id, valeur_masquee, lecture, *args):
+    """
+    Lance `lecture(*args)` seulement si cette partie de l'appli est visible pour cet utilisateur (voir
+    core/fonctions_desactivees.py : masquée par défaut, rouverte par le mode pédagogique). Sinon renvoie
+    `valeur_masquee`, la valeur que le chat utilise quand la lecture n'a pas lieu, sans toucher à la base.
+    """
+    if est_desactivee(fonction, user_id):
+        return valeur_masquee
+    return lecture(*args)
+
+
+def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, agent_id=None, conversation_id=None, longueur_reponse="concis", image_url=None, image_urls=None, localisation=None, fuseau_horaire=None, images_base64=None, recherche_forcee=False, outil_force=None, ignorer_suggestion_outils=False, modele_force=None, sans_enseignant=False, natif=False, canal_en_direct=False, message_automatique=False, parent_id=None, regenerer=False, zips_en_attente=None, etat_editeur=None, effort_reflexion=None, arret_tour=None, message_enregistre=None, client=None, libelles_client=None, origine=None, langue_interface="fr", contexte_video=None, erreurs_typees=False, utilisateur_autorisations=None):
     """
     Generateur d'evenements. Chaque element produit est un dictionnaire :
     - {"type": "statut", "texte": "..."}         -> un outil MCP est en cours d'utilisation (ou, depuis le 11/09/2026, Gemini en train de lire une image/video jointe)
@@ -279,8 +296,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     Le frontend doit distinguer ces types pour savoir quoi afficher, et ne
     garder que "reponse" dans l'historique de conversation.
 
-    `longueur_reponse` (optionnel, "courte" | "moyenne" | "longue", defaut
-    "moyenne" = comportement historique inchange) pilote la longueur de la
+    `longueur_reponse` (optionnel, "concis" | "neutre" | "detaille", defaut
+    "concis"; "neutre" n'ajoute aucune consigne) pilote la longueur de la
     reponse generee via une consigne ajoutee au prompt systeme (voir
     INSTRUCTIONS_LONGUEUR_REPONSE). Migration Next.js, section 3.3 :
     modifiable a chaque message par l'utilisateur.
@@ -340,12 +357,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     `image_urls` (optionnel, 12/09/2026, correctif Bourama) : liste de
     plusieurs images jointes au MEME message (voir
     api/uploads.py:uploader_image_chat, appele plusieurs fois cote
-    frontend). Avant ce correctif, ChatIA.tsx envoyait deja ce champ mais
-    l'API ne le lisait jamais (seul `image_url` singulier existait cote
-    backend) -- toute image passait donc a cote du chemin Gemini et
-    finissait interceptee par _enrichir_message_avec_urls (lecture de
-    liens web generiques), qui echoue sur une URL d'image. Desormais
-    combinee avec `image_url` (garde par compatibilite, rare en pratique)
+    frontend). Combinee avec `image_url` (garde par compatibilite, rare en pratique)
     et `images_base64` : TOUTES les images de ces trois sources sont
     envoyees ensemble a Gemini dans le meme message, une seule description
     couvrant tout ce qui a ete joint.
@@ -376,10 +388,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     (tool-calling normal, des lors que le serveur "tavily" est active
     pour l'agent) ; ce parametre garantit juste que ca arrive.
 
-    Liens colles dans message_utilisateur (page web ou video YouTube) :
-    recuperes automatiquement (_enrichir_message_avec_urls) et ajoutes en
-    contexte APRES le message original avant envoi au modele. Le message
-    BRUT (sans ce contenu) reste ce qui est sauvegarde dans l'historique.
+    Liens colles dans message_utilisateur : jamais recuperes
+    automatiquement, le modele les lit avec ses outils s'il en a besoin.
 
     Si TOUS les maillons de la cascade (Groq principal, Gemini, fallbacks
     Groq) echouent uniquement a cause d'un timeout, on retente une seconde
@@ -402,6 +412,11 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     avant, il recoit la description au lieu de recevoir l'image elle-meme
     (generer_reponse_premium ne fait pas de vision).
     """
+    # Sources numérotées sur toute la conversation (05/12/2026) : lecture lancée tout de suite en
+    # arrière-plan, la boucle de l'agent l'utilise plus tard sans rien attendre en pratique.
+    # Rien à lire pour un tout premier message : aucune source n'existe encore.
+    if conversation_id and user_id and (historique or reprise or parent_id or regenerer):
+        sources_conversation.precharger(user_id, conversation_id)
     # Atelier de montage vidéo : le routeur HTTP a déjà vérifié la propriété
     # du fichier dans l'espace de cette conversation. Le chemin reste relatif
     # et sera revalidé par la passerelle MCP avant chaque opération.
@@ -505,7 +520,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     agent_nom=etat.get("agent_nom"), conversation_id=conversation_id,
                     catalogue_complet=catalogue_complet, table_routage_complet=table_routage_complet,
                     user_id=user_id, user_id_autorisations=utilisateur_autorisations, arret=arret_tour,
-                    erreur_si_vide=True, delai_silence=DELAI_APPEL_FOURNISSEUR_SECONDES,
+                    erreur_si_vide=True,
                 ),
                 reponse_accumulee,
                 meta_assistant,
@@ -687,7 +702,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     agent_nom=etat.get("agent_nom"), conversation_id=conversation_id,
                     catalogue_complet=catalogue_complet, table_routage_complet=table_routage_complet,
                     user_id=user_id, user_id_autorisations=utilisateur_autorisations, arret=arret_tour,
-                    erreur_si_vide=True, delai_silence=DELAI_APPEL_FOURNISSEUR_SECONDES,
+                    erreur_si_vide=True,
                 ),
                 reponse_accumulee,
                 meta_assistant,
@@ -722,6 +737,10 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # --- Chemin normal : nouvelle question --------------------------------
     if historique is None:
         historique = []
+
+    # Temps par etape (02/12/2026, chantier "le chat ne doit rien attendre") : une seule ligne
+    # TEMPS_ETAPES dans les journaux, ecrite juste avant l'appel au modele. Ne change aucun comportement.
+    chrono = ChronoEtapes("chat")
 
     # Perf (10/08, demande Bourama : "dis-moi tout ce qui se passe") : la
     # modération d'entrée (juste en dessous) est elle-même un appel LLM
@@ -849,12 +868,19 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         # l'ordre d'attente change (aucun changement de fraicheur des
         # donnees).
         with concurrent.futures.ThreadPoolExecutor() as executor:
-            f_rattachement_actif = executor.submit(rattachement_actif_pour_prompt, conversation_id, user_id) if conversation_id else None
+            # 02/12/2026 : codes masques (core/fonctions_desactivees.py) = aucun code actif, aucun comportement
+            # recu, aucune notion de programme. Le rattachement ne sert qu'a ces trois lectures, qui rendent
+            # toutes vide sans lire la base quand "codes" est masque. Le lire quand meme coutait une lecture
+            # Supabase (environ 0,2 s) que le message attendait pour rien.
+            # 02/12/2026, mode pédagogique : "codes" et les modes du chat se rouvrent pour l'utilisateur qui a
+            # activé son réglage. La vérification se fait DANS le lot parallèle (_si_visible) : la lecture du
+            # réglage se fait pendant que les autres lectures tournent, elle ne retarde pas le message.
+            f_rattachement_actif = executor.submit(_si_visible, "codes", user_id, None, rattachement_actif_pour_prompt, conversation_id, user_id) if conversation_id else None
             f_comportements_etudiant = executor.submit(lister_comportements_etudiant, agent_id, user_id)
             # Persona pédagogique (jonction items 1+8+9, 14/09/2026) : ne
             # dépend d'aucun des deux autres, lancé dans le même lot
             # parallèle -- même principe que la lecture des comportements.
-            f_persona_pedagogique = executor.submit(obtenir_persona_pedagogique, conversation_id, user_id) if conversation_id else None
+            f_persona_pedagogique = executor.submit(_si_visible, "modes_conversation", user_id, None, obtenir_persona_pedagogique, conversation_id, user_id) if conversation_id else None
             # Guide de decouverte (etape 3, 16/09/2026, demande Bourama) :
             # meme principe que persona_pedagogique juste au-dessus, ne
             # depend d'aucun des autres, lance dans le meme lot parallele.
@@ -862,12 +888,12 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # (chantier "demo + guide visuel", 20/09/2026, voir
             # core/guide_conversation.py) -- le nom de variable ne change
             # pas pour limiter le remaniement, mais ce n'est plus un bool.
-            f_guide_actif = executor.submit(obtenir_guide_actif, conversation_id, user_id) if conversation_id else None
+            f_guide_actif = executor.submit(_si_visible, "modes_conversation", user_id, {"actif": False, "sous_mode": "textuel"}, obtenir_guide_actif, conversation_id, user_id) if conversation_id else None
             # Mode source (chantier "mode source", 16/09/2026, demande
             # Bourama) : Aucun/Recherche/Sur pieces, ne depend d'aucun des
             # autres, lance dans le meme lot parallele que persona_pedagogique
             # et guide_actif juste au-dessus.
-            f_mode_source = executor.submit(obtenir_mode_source, conversation_id, user_id) if conversation_id else None
+            f_mode_source = executor.submit(_si_visible, "modes_conversation", user_id, None, obtenir_mode_source, conversation_id, user_id) if conversation_id else None
             # Sommaire de la mémoire : indépendant des autres lectures, lancé dans le même lot
             # parallèle pour ne rien ajouter au temps d'attente.
             f_sommaire_memoire = executor.submit(obtenir_sommaire_memoire, user_id)
@@ -889,6 +915,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # paie pas cette liste). Simple lecture en memoire, pas besoin du
             # lot parallele.
             actions_ecran = obtenir_actions_disponibles(user_id) if canal_en_direct else None
+        chrono.marquer("vague1_contexte")
 
         # rattachement_id_actif (voir core/mode_actif_conversation.py) vaut :
         # - None si conversation_id est absent ou si aucun mode actif n'a
@@ -913,6 +940,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             notions_programme_pertinentes = f_notions.result()
             comportements_recus = f_comportements_recus.result()
             code_actif = f_code_actif.result()
+        chrono.marquer("vague2_notions_codes")
 
         code_id_actif = code_actif["id"] if code_actif and not isinstance(code_actif, list) else None
         if code_id_actif:
@@ -935,6 +963,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         candidats_niveau1, _ = separer_comportements_par_niveau(tous_comportements)
         config_retenue, _ = separer_config_retenue(choisir_comportements_pertinents(message_utilisateur, candidats_niveau1))
         configuration_etudiant = {"regles": regles_actives, "styles": styles_actifs, "retenus": config_retenue}
+        chrono.marquer("choix_comportements")
 
     # mes_programmes toujours vide désormais -- fonctionnalité "Programme"
     # désactivée le 29/08/2026, voir
@@ -942,6 +971,9 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # lister_mes_programmes_legers(user_id) + lister_programmes_recus_legers(user_id)).
     mes_programmes = []
     reponses_qcm_recentes = reponses_qcm_a_injecter(historique, conversation_id)
+    # 16/11/2026 (cache de prompt) : ce que l'utilisateur a choisi lui-meme avec le bouton Outils, lu ICI
+    # car outil_force est fusionne avec les outils forces plus bas. Voir differer_outils_forces.
+    outils_choisis_par_utilisateur = list(outil_force) if isinstance(outil_force, (list, tuple, set)) else ([outil_force] if isinstance(outil_force, str) and outil_force else [])
     outils_forces_contexte = []
     if contexte_video:
         outils_forces_contexte.extend(["video_lister_outils", "video_executer_outil"])
@@ -1053,6 +1085,12 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # doit le supposer en dur.
     if canal_en_direct:
         outils_forces_contexte += CATEGORIES_OUTILS.get("agent_applicatif", []) + ["dire_a_l_etudiant"]
+    elif isinstance(etat_editeur, dict) and not prompt_thonny.est_client_thonny(client):
+        # Editeur de code connecte au chat meme canal inactif (02/12/2026, demande de
+        # Bourama : le bouton du canal est masque, l'editeur ne repondait plus au chat).
+        # L'editeur est monte a l'ecran (etat_editeur envoye avec ce message) : ses trois
+        # outils sont donnes, sans les autres outils du canal.
+        outils_forces_contexte += GROUPES_OUTILS_EDITEUR + ["dire_a_l_etudiant"]
 
     # Lecture de l'ecran PC lancee en parallele de la preparation du tour (04/10/2026) :
     # voir core/ecran_pc_continu.py. Remplie par _tache_prompt_optimiste, reprise plus bas.
@@ -1117,6 +1155,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # où le canal était actif.
     if not canal_en_direct:
         outils_agent_applicatif = set(CATEGORIES_OUTILS.get("agent_applicatif", [])) | {"dire_a_l_etudiant"}
+        if isinstance(etat_editeur, dict):
+            outils_agent_applicatif -= set(GROUPES_OUTILS_EDITEUR) | {"dire_a_l_etudiant"}
         outils_retenus_precedents = [o for o in (outils_retenus_precedents or []) if o not in outils_agent_applicatif]
 
     def _fusionner_outils(liste_base, extra):
@@ -1261,14 +1301,9 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # comme si l'utilisateur avait force ces outils lui-meme --
             # aucune confirmation cliquee. Les autres agents gardent le
             # comportement bouton normal (return ci-dessous inchange).
-            try:
-                agent_ligne = (
-                    supabase.table("agents").select("routeur_outils_auto").eq("id", agent_id).maybe_single().execute()
-                )
-                routeur_auto = bool((agent_ligne.data or {}).get("routeur_outils_auto"))
-            except Exception as e:
-                logging.error(f"ERREUR lecture routeur_outils_auto agent={agent_id} : {e}")
-                routeur_auto = False
+            # 02/12/2026, regle "le chat n'attend rien" (CLAUDE.md) : reglage garde en memoire
+            # du serveur (core/reglages_agent.py), jamais relu en bloquant le message.
+            routeur_auto = bool(lire_reglage_agent(agent_id, "routeur_outils_auto", defaut=False))
 
             if routeur_auto:
                 # Prompt optimiste invalide (calculé avec outil_force=None) :
@@ -1324,7 +1359,9 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             catalogue_complet, table_routage_complet = lister_outils_autorises_pour_agent(get_secret, user_id, agent_id, conversation_id, origine=origine, contexte_video=bool(contexte_video), client=client)
             outils_mcp, table_routage = filtrer_catalogue_par_outil_force(catalogue_complet, table_routage_complet, outil_force)
             outil_force_verifie = [o["function"]["name"] for o in outils_mcp] if outil_force else outil_force
+        chrono.marquer("decouverte_outils")
         system_final = _construire_system_prompt(message_utilisateur, agent_id, user_id, longueur_reponse, fuseau_horaire, recherche_forcee, outil_force_verifie, sans_enseignant, mes_programmes, notions_programme_pertinentes, signalements_pertinents, code_id_actif is not None, persona_pedagogique, guide_actif, mode_source, actions_ecran, reponses_qcm_recentes, etat_editeur, configuration_etudiant, sommaire_memoire, client=client, libelles_client=libelles_client, origine=origine, langue_interface=langue_interface, skills_catalogue=skills_catalogue, bloc_connexions=bloc_connexions)
+        chrono.marquer("construction_consigne")
 
         # PERF (10/08) : second (et dernier) point de vérification --
         # couvre tous les chemins qui ne passent PAS par le premier
@@ -1350,7 +1387,20 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # plusieurs fois pour CE MÊME tour -- cascade de secours, rattrapage
     # TOOL_CODE) : garder_outils, s'il est appelé plus loin, réécrira la
     # bonne valeur par-dessus avant la fin du tour.
-    if outils_mcp:
+    # 16/11/2026, demande Bourama (cache de prompt) : les outils forces par le contexte sortent de la
+    # liste d'outils (qui part en tete de requete) et arrivent comme un outil trouve par
+    # demander_outils : fiche a la fin du prompt, appel par appeler_outil. Ils restent dans
+    # table_routage, donc executes. garder_outils garde sa condition d'avant (liste non vide AVANT
+    # le retrait) pour que le modele puisse toujours garder les outils trouves.
+    avait_des_outils = bool(outils_mcp)
+    noms_outils_differes = set()
+    if catalogue_complet is not None and outils_mcp:
+        noms_avant_retrait = {o["function"]["name"] for o in outils_mcp}
+        outils_mcp, fiches_outils_forces = differer_outils_forces(outils_mcp, outils_forces_contexte, outils_choisis_par_utilisateur)
+        noms_outils_differes = noms_avant_retrait - {o["function"]["name"] for o in outils_mcp}
+        if fiches_outils_forces and system_final:
+            system_final += fiches_outils_forces
+    if avait_des_outils:
         outils_mcp = outils_mcp + [_outil_garder_outils()]
         _ecrire_outils_retenus(conversation_id, [])
 
@@ -1418,20 +1468,10 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             f"longitude {localisation['longitude']}."
         )
 
-    # Panneau "/" (05/12/2026) : éléments choisis pour ce message, ajoutés à la fin du prompt système
-    # comme la localisation. Aucune lecture : le modèle les consulte avec ses outils (voir
-    # core/contexte_ajoute.py). Une erreur ne bloque jamais le message.
-    if contexte_ajoute and system_final:
-        try:
-            system_final += bloc_contexte_ajoute(contexte_ajoute, langue_interface)
-        except Exception:
-            logging.warning("Contexte ajouté ignoré (bloc illisible).")
-
-    # Liens collés dans le message (page web ou vidéo YouTube) : récupérés
-    # ICI, sur le message pour le modèle uniquement -- message_utilisateur
-    # (brut, sans le contenu des liens) reste ce qui est sauvegardé dans
-    # l'historique via _sauvegarder_echange plus bas.
-    message_pour_modele = _enrichir_message_avec_urls(message_utilisateur, user_id, urls_a_ignorer=toutes_les_urls_images)
+    chrono.marquer("fin_construction_et_moderation")
+    # Un lien collé n'est plus jamais récupéré à l'envoi (05/12/2026, demande Bourama) : le
+    # message part tel quel, et c'est le modèle qui lit le lien avec ses outils s'il en a besoin.
+    message_pour_modele = message_utilisateur
 
     # Chantier 15/09/2026 (demande Bourama) : reinjecte les resultats
     # d'outils des tours precedents (lecture de bibliotheque, skill,
@@ -1454,7 +1494,10 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # les outils MCP et les 3 outils de gestion d'historique comme la cascade : DeepSeek depuis le
     # 15/10/2026, Claude, GPT, Gemini et Grok depuis le 20/10/2026. Seul un modèle resté en texte
     # seul (clé API absente) n'a aucun outil, ce que modele_a_des_outils indique.
-    noms_outils_tour = set() if (modele_force and not modele_a_des_outils(modele_force)) else {o["function"]["name"] for o in (outils_mcp or [])}
+    # Les outils forces sortis de la liste (voir differer_outils_forces) restent proposes ce tour-ci : leur
+    # fiche est a la fin du prompt. Sans les compter ici, l'allegement de l'historique, la note
+    # d'avancement et le journal des outils croiraient les trois outils d'historique absents.
+    noms_outils_tour = set() if (modele_force and not modele_a_des_outils(modele_force)) else ({o["function"]["name"] for o in (outils_mcp or [])} | noms_outils_differes)
     if a_des_messages_allegers(historique_allege) and "rappeler_echange_conversation" not in noms_outils_tour:
         historique_pour_modele = historique
     else:
@@ -1507,7 +1550,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # pour un reessai (la question existe deja) ni pour un message automatique (minuteur).
     question_id = None
     if user_id and not regenerer and not message_automatique:
-        question_id = _enregistrer_question(
+        # En arriere-plan (01/12/2026) : rend un Future, lu a la fin du tour par _sauvegarder_echange.
+        question_id = _enregistrer_question_en_fond(
             user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre),
             conversation_id, parent_id, meta_utilisateur,
         )
@@ -1768,6 +1812,9 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 "job_id": job_id,
             })
 
+    chrono.marquer("preparation_historique")
+    chrono.ecrire()
+
     if modele_force:
         # Modele premium (Claude/GPT/Gemini/DeepSeek), voir docstring de
         # chat() -- meme structure que le bloc image juste au-dessus :
@@ -1793,15 +1840,15 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # bloc d'identité, DeepSeek choisi dans le sélecteur se disait donc Classinus.
             messages_agent[0] = message_systeme(messages_base[0]["content"], modele_force)
             reponse_accumulee = []
-            meta_assistant = {}
+            # 05/12/2026 : le mode de réponse utilisé reste avec la réponse (même écriture, aucune requête en plus).
+            meta_assistant = {"longueur_reponse": longueur_reponse}
             fichiers_generes_accumules = []
             try:
                 yield from _capturer_reponse(
                     _agent_groq(client_deepseek_choisi, messages_agent, outils_mcp, table_routage, agent_nom=_nom_agent(agent_id),
                                 modele=modele_force, reasoning_effort=effort_reflexion, conversation_id=conversation_id,
                                 catalogue_complet=catalogue_complet, table_routage_complet=table_routage_complet,
-                                user_id=user_id, arret=arret_tour, erreur_si_vide=True,
-                                delai_silence=DELAI_APPEL_FOURNISSEUR_SECONDES),
+                                user_id=user_id, arret=arret_tour, erreur_si_vide=True),
                     reponse_accumulee,
                     meta_assistant,
                     fichiers_generes_accumules,
@@ -1900,7 +1947,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         # chaque appel (voir core/identite_modele.py). Le prompt de base reste intact.
         systeme_base = messages_base[0]["content"]
         reponse_accumulee = []
-        meta_assistant = {}
+        # 05/12/2026 : le mode de réponse utilisé reste avec la réponse (même écriture, aucune requête en plus).
+        meta_assistant = {"longueur_reponse": longueur_reponse}
         fichiers_generes_accumules = []
 
         # 1. DeepSeek, position principale de la cascade (07/09/2026,

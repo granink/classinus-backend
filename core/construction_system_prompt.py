@@ -6,7 +6,7 @@ import logging
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from configuration import get_system_prompt
-from profils_agents import INSTRUCTIONS_FORMATS_AFFICHAGE, INSTRUCTIONS_ARBITRAGE_CALCUL, REGLE_CONTEXTE_INVISIBLE, REGLE_ETAT_APPLICATION_TAIRE, REGLE_VISION_ECRAN, REGLE_CITATIONS_SOURCES, REGLE_DROIT_AUTEUR, REGLE_MEMOIRE_ELEVE, INSTRUCTIONS_LONGUEUR_REPONSE, MODES_PEDAGOGIQUES, REGLE_BASCULE_MODE_PEDAGOGIQUE, construire_instruction_guide, construire_instruction_guide_visuel, construire_instruction_demo, MODES_SOURCE
+from profils_agents import INSTRUCTIONS_FORMATS_AFFICHAGE, INSTRUCTIONS_ARBITRAGE_CALCUL, REGLE_CONTEXTE_INVISIBLE, REGLE_IDENTITE_CLASSINUS, REGLE_ETAT_APPLICATION_TAIRE, REGLE_VISION_ECRAN, REGLE_CITATIONS_SOURCES, REGLE_DROIT_AUTEUR, REGLE_MEMOIRE_ELEVE, INSTRUCTIONS_LONGUEUR_REPONSE, MODES_PEDAGOGIQUES, REGLE_BASCULE_MODE_PEDAGOGIQUE, construire_instruction_guide, construire_instruction_guide_visuel, construire_instruction_demo, MODES_SOURCE
 from registre_outils import OUTILS_TOUJOURS_PRESENTS
 from guide_conversation import obtenir_sections_guide
 from core.canal_agent_applicatif import obtenir_etat_editeur
@@ -14,6 +14,7 @@ from core.origine_appareil import bloc_prompt_origine, lecture_ecran_pc_autorise
 from historique_reponses_qcm import formater_reponses_qcm
 from core.configuration_etudiant import construire_bloc_configuration
 from core.memoire_eleve import construire_bloc_sommaire
+from core.fonctions_desactivees import est_desactivee
 import prompt_thonny
 import prompt_voix_bambara
 
@@ -47,9 +48,18 @@ def _regle_priorite_workspace_code():
         "command_status. "
         "Ne réécris pas un fichier entier lorsqu'une modification ciblée suffit. "
         "Les changements restent dans le workspace tant qu'ils ne sont pas publiés. "
-        "Pour les opérations distantes GitHub (branche, commit, Pull Request, issue), utilise les outils "
+        "Quand tes modifications dans le clone sont prêtes, envoie-les d'un seul coup avec l'action pousser_github "
+        "(path : dossier du clone, repo, branch, mode direct ou branche_pr, commit_message) : un seul commit pour tous "
+        "les fichiers, avec la connexion GitHub de la personne et sa confirmation. N'utilise jamais git push, et "
+        "n'envoie pas les fichiers un par un avec modifier_fichier. "
+        "Pour une page ou un petit site HTML que la personne veut voir en ligne, utilise l'action publier_page "
+        "(path : la page .html) : elle renvoie un lien. Les autres pages .html du site, atteintes par ses liens "
+        "relatifs, sont incluses, et les liens vers des sections (#...) fonctionnent : fais des liens relatifs "
+        "simples entre les pages. Après la publication, le lien se met à jour tout seul à chaque modification des "
+        "fichiers du workspace, sans que tu republies : dis à la personne que son lien reste à jour. "
+        "Pour les autres opérations distantes GitHub (branche, Pull Request, issue), utilise les outils "
         "GitHub prévus et conserve leurs confirmations explicites. Si le dépôt privé ne peut pas être "
-        "cloné avec les accès disponibles, n'invente pas de jeton et n'en demande jamais un dans le chat : "
+        "cloné avec les accès disponibles, n'invente pas de jeton et n'en demande jamais un dans la conversation : "
         "explique le blocage ou utilise le connecteur GitHub uniquement en solution de repli.\n"
         "</priorite_workspace_code>"
     )
@@ -210,7 +220,7 @@ def _texte_editeur(etat):
         "- ecrire_dans_editeur : écris ou modifie son code, il te voit taper. Trois modes : tout remplacer, remplacer des lignes, insérer après une ligne.\n"
         "- Parle-lui avec dire_a_l_etudiant pendant que tu montres ou écris : la bulle reste visible en plein écran.\n"
         "- Selon la conversation, tu écris directement quand il te l'a demandé ou l'a accepté, ou tu lui demandes d'abord dans ta réponse si tu juges plus prudent de confirmer, surtout avant de remplacer un code qu'il a écrit lui-même. Dis toujours ce que tu changes. Il peut annuler avec Ctrl+Z (Cmd+Z sur Mac).\n"
-        "- Les boutons de l'éditeur (Exécuter, Ouvrir, Enregistrer, Vers le chat, plein écran) sont dans la liste des éléments à l'écran.\n"
+        "- Les boutons de l'éditeur (Exécuter, Ouvrir, Enregistrer, Vers Classinus, plein écran) sont dans la liste des éléments à l'écran.\n"
     )
 
 # Separation du prompt en deux parties (07/11/2026, demande Bourama : l'entree coutait beaucoup
@@ -237,7 +247,7 @@ def separer_partie_variable(system_prompt):
     return tete, queue
 
 
-def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longueur_reponse="moyenne", fuseau_horaire=None, recherche_forcee=False, outil_force=None, sans_enseignant=False, mes_programmes=None, notions_pertinentes=None, signalements_pertinents=None, code_actif=False, persona_pedagogique=None, guide_actif=None, mode_source=None, actions_ecran=None, reponses_qcm_recentes=None, etat_editeur=None, configuration_etudiant=None, sommaire_memoire=None, client=None, libelles_client=None, origine=None, langue_interface="fr", skills_catalogue=None, bloc_connexions=None):
+def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longueur_reponse="concis", fuseau_horaire=None, recherche_forcee=False, outil_force=None, sans_enseignant=False, mes_programmes=None, notions_pertinentes=None, signalements_pertinents=None, code_actif=False, persona_pedagogique=None, guide_actif=None, mode_source=None, actions_ecran=None, reponses_qcm_recentes=None, etat_editeur=None, configuration_etudiant=None, sommaire_memoire=None, client=None, libelles_client=None, origine=None, langue_interface="fr", skills_catalogue=None, bloc_connexions=None):
     # Restauré le 14/08 (voir commentaire des constantes plus haut) : la
     # page Notion de l'agent (get_system_prompt) ne doit plus contenir QUE
     # la personnalité/le comportement propre à l'agent -- les 3 blocs fixes
@@ -277,7 +287,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
     if client_thonny:
         system_final = prompt_thonny.blocs_plateforme(bool(user_id)) + prompt_thonny.consignes(libelles_client)
     else:
-        system_final = INSTRUCTIONS_FORMATS_AFFICHAGE + INSTRUCTIONS_ARBITRAGE_CALCUL + REGLE_CONTEXTE_INVISIBLE + REGLE_ETAT_APPLICATION_TAIRE + REGLE_VISION_ECRAN + REGLE_CITATIONS_SOURCES + (REGLE_MEMOIRE_ELEVE if user_id else "")
+        system_final = INSTRUCTIONS_FORMATS_AFFICHAGE + INSTRUCTIONS_ARBITRAGE_CALCUL + REGLE_CONTEXTE_INVISIBLE + REGLE_IDENTITE_CLASSINUS + REGLE_ETAT_APPLICATION_TAIRE + REGLE_VISION_ECRAN + REGLE_CITATIONS_SOURCES + (REGLE_MEMOIRE_ELEVE if user_id else "")
     # Droit d'auteur (04/12/2026, demande Bourama) : regle commune a tous les clients, y compris Thonny.
     system_final += REGLE_DROIT_AUTEUR
     system_final += "\n\n" + (get_system_prompt(agent_id) or "")
@@ -315,8 +325,14 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
     # Ce bloc est TOUJOURS présent (contrairement aux blocs suivants,
     # conditionnels), pour que le modèle sache dans tous les cas s'il est
     # en mode cours ou non.
+    # 15/11/2026, cache de prompt : ce bloc change des qu'un code est rattache ou detache, donc il ne
+    # doit PAS etre dans la partie stable (avant MARQUEUR_PARTIE_VARIABLE) : la tete du prompt
+    # changerait et le fournisseur relirait tout au prix plein. Le texte est prepare ici et ajoute
+    # plus bas, juste apres le marqueur, avec exactement le meme contenu qu'avant.
+    # Reste vide quand la fonction des codes est desactivee.
+    bloc_mode_cours = ""
     if code_actif:
-        system_final += (
+        bloc_mode_cours = (
             "\n\nMODE COURS : ACTIF pour cette conversation (un code est rattaché). OBLIGATION, sans "
             "exception : avant de répondre à CE message, appelle l'outil verifier_consignes_code_actif "
             "pour les trois actions \"comportements\", \"programme\" et \"signalements\", même si les "
@@ -324,8 +340,8 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
             "avoir besoin pour cette question précise. Ce n'est pas une option laissée à ton jugement : "
             "tant que le mode cours est actif, c'est un passage obligatoire avant toute réponse."
         )
-    else:
-        system_final += "\n\nMODE COURS : inactif pour cette conversation (aucun code rattaché ou aucun mode choisi)."
+    elif not est_desactivee("codes", user_id):
+        bloc_mode_cours = "\n\nMODE COURS : inactif pour cette conversation (aucun code rattaché ou aucun mode choisi)."
 
     # 25/10/2026, demande Bourama : catalogue des skills avec dossier et fichiers
     # (nom et description seulement, chargement progressif comme chez Claude). Le
@@ -465,11 +481,11 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
     if guide_actif["actif"] and not client_thonny:
         sous_mode_decouverte = guide_actif.get("sous_mode") or "textuel"
         if sous_mode_decouverte == "visuel":
-            system_final += construire_instruction_guide_visuel(obtenir_sections_guide())
+            system_final += construire_instruction_guide_visuel(obtenir_sections_guide(user_id))
         elif sous_mode_decouverte == "demo":
             system_final += construire_instruction_demo()
         else:
-            system_final += construire_instruction_guide(obtenir_sections_guide())
+            system_final += construire_instruction_guide(obtenir_sections_guide(user_id))
 
     # Chantier "mode source" (voir contexte-mode-source-clovis.md),
     # 16/09/2026, demande Bourama. mode_source vient de
@@ -490,6 +506,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
 
     # A partir d'ici, tout depend du message ou de l'ecran du moment : voir MARQUEUR_PARTIE_VARIABLE.
     system_final += MARQUEUR_PARTIE_VARIABLE
+    system_final += bloc_mode_cours
 
     # Mode vocal bambara (13/11/2026, demande Bourama) : deux notes (texte simple, reponse en
     # bambara oral), ajoutees ici, dans la partie variable, pour ne pas toucher a la partie stable
@@ -649,7 +666,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
             "contenir aucun outil inventé ni pseudo-syntaxe d'appel (TOOL_CODE, "
             "nom_outil(...), nom_outil{...}, call:nom_outil{...})."
             + ("" if client_thonny else (
-                " Les blocs d'affichage mermaid/chart/carte/widget/animation/geometrie/svg restent disponibles : "
+                " Les blocs d'affichage mermaid/chart/carte/widget/animation/geometrie/svg/meteo/recette/itineraire/produits/etapes/suivi restent disponibles : "
                 "ce sont des formats de sortie, pas des outils."
             ))
             + "\n"
@@ -729,8 +746,6 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
         "réellement appelé (chiffre, nom de document, contenu de recherche)."
     )
 
-    system_final += INSTRUCTIONS_LONGUEUR_REPONSE.get(longueur_reponse, "")
-
     if recherche_forcee:
         # Icône de recherche dans la barre de saisie -- forçage manuel
         # pour CE message précis (voir docstring de chat()). Le modèle
@@ -793,6 +808,12 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
             "Preserve code, identifiers, quotations, source titles, and requested target languages where appropriate. "
             "Do not translate content written by the user or stored documents; answer in English."
         )
+
+    # Mode de réponse (Concis, Neutre, Détaillé), 05/12/2026 : tout à la fin du prompt, là où une
+    # consigne pèse le plus sur le modèle. Placée plus haut, elle était noyée sous les blocs de
+    # format riche et ne changeait presque rien à la longueur. Aucun effet sur le cache : cette fin
+    # change déjà à chaque minute (date) et à chaque appareil (origine).
+    system_final += INSTRUCTIONS_LONGUEUR_REPONSE.get(longueur_reponse, "")
 
     return system_final
 

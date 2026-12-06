@@ -27,6 +27,7 @@ from typing import Dict, List, Optional, Literal
 
 from api.auth import utilisateur_optionnel, supabase
 from core.erreurs import erreur_api
+from core.chrono_etapes import ChronoEtapes
 from core.video_workspaces import chemin_video, lire_metadonnees_video, workspace_dir
 from core.arret_tour import autres_tours_en_cours, demander_arret_utilisateur, fermer_arret, ouvrir_arret
 from core.canal_agent_applicatif import (
@@ -42,11 +43,11 @@ from core.plafonds_reglables import (
 )
 from core.restriction_mineur import acces_chat_bloque_pour_mineur
 from main import chat as chat_generateur  # core/main.py:chat()
-from core.contexte_ajoute import ElementContexte, NOMBRE_MAX_ELEMENTS
 from erreur_tour import classer_erreur
 from core.libelles_outils_anglais import traduire_libelle_outil
 from fournisseurs_llm import modele_id_est_autorise
 from core.deblocage_paliers import palier_pour_modeles  # 25/11/2026, palier de la personne
+from core.reglages_agent import lire_reglage_agent  # 02/12/2026, reglages de l'agent gardes en memoire
 from core.outils_page_bambara import effort_reflexion_page
 
 logging.basicConfig(level=logging.INFO)
@@ -200,8 +201,15 @@ class EnvoyerMessagePayload(BaseModel):
     agent_id: Optional[str] = Field(default=None, max_length=200)
     historique: List[MessageHistorique] = Field(default_factory=list)
     conversation_id: Optional[str] = Field(default=None, max_length=200)
-    # Barre de saisie migrée : sélecteur Courte/Moyenne/Longue, modifiable à chaque message.
-    longueur_reponse: Literal["courte", "moyenne", "longue"] = "moyenne"
+    # Barre de saisie : sélecteur Concis / Neutre / Détaillé, modifiable à chaque message.
+    longueur_reponse: Literal["concis", "neutre", "detaille"] = "concis"
+
+    # Les anciennes versions de l'appli (Android, onglets deja ouverts) envoient encore
+    # courte, moyenne ou longue : on les convertit au lieu de leur renvoyer une erreur 422.
+    @field_validator("longueur_reponse", mode="before")
+    @classmethod
+    def _convertir_anciennes_longueurs(cls, valeur):
+        return {"courte": "concis", "moyenne": "neutre", "longue": "detaille"}.get(valeur, valeur)
     # Image jointe au message (URL publique renvoyée par
     # POST /api/uploads/image-chat, voir uploads.py). Quand présente,
     # core/main.py:chat() la fait d'abord décrire/transcrire par Gemini
@@ -271,10 +279,6 @@ class EnvoyerMessagePayload(BaseModel):
     # max. Ne concerne que DeepSeek ; toute autre valeur est ignoree (voir
     # fournisseurs_llm.py:normaliser_effort_reflexion).
     effort_reflexion: Optional[str] = None
-    # Panneau "/" de la barre de saisie (05/12/2026) : skills, fichiers de la bibliothèque, connecteurs
-    # et ressources choisis pour CE message. Que des identifiants et des noms, rien n'est lu ici :
-    # voir core/contexte_ajoute.py. Absent ou vide = comportement inchangé.
-    contexte_ajoute: Optional[List[ElementContexte]] = Field(default=None, max_length=NOMBRE_MAX_ELEMENTS)
     # Bouton "Sans enseignant" (06/08/2026, demande Bourama) -- uniquement
     # pertinent pour les agents à contenu dynamique par matière (Nitrux,
     # voir core/contenu_dynamique_matiere.py) : force le prompt
@@ -349,6 +353,9 @@ class EnvoyerMessagePayload(BaseModel):
         return valeurs
 
 
+_REGLAGE_ABSENT = object()
+
+
 def _resoudre_modele_force(agent_id, modele_demande, email=None, user_id=None):
     """
     Revalide `modele_demande` (envoye par le frontend) contre ce que
@@ -362,20 +369,13 @@ def _resoudre_modele_force(agent_id, modele_demande, email=None, user_id=None):
     """
     if not modele_demande or not agent_id:
         return None
-    try:
-        res = (
-            supabase.table("agents")
-            .select("distributeur_debloque")
-            .eq("id", agent_id)
-            .maybe_single()
-            .execute()
-        )
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (verification modele premium, agent {agent_id}) : {e}")
+    # 02/12/2026, regle "le chat n'attend rien" (CLAUDE.md) : le reglage de l'agent est garde
+    # en memoire du serveur, jamais relu en bloquant le message (core/reglages_agent.py).
+    # Agent introuvable ou lecture impossible : None, repli silencieux comme avant.
+    distributeur = lire_reglage_agent(agent_id, "distributeur_debloque", defaut=_REGLAGE_ABSENT)
+    if distributeur is _REGLAGE_ABSENT:
         return None
-    if not res or not res.data:
-        return None
-    ligne = res.data
+    ligne = {"distributeur_debloque": distributeur}
     # 25/11/2026 : le palier est celui de la PERSONNE (un seul agent), pas celui de l'agent.
     if modele_id_est_autorise(modele_demande, ligne.get("distributeur_debloque"), palier_pour_modeles(user_id), email):
         return modele_demande
@@ -445,7 +445,10 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
                 erreurs_typees=bool(payload.erreurs_typees),
             )
         else:
+            chrono_avant_chat = ChronoEtapes("avant_chat")
             modele_force_tour = _resoudre_modele_force(payload.agent_id, payload.modele, email_utilisateur, user_id)
+            chrono_avant_chat.marquer("modele_force")
+            chrono_avant_chat.ecrire()
             generateur = chat_generateur(
                 message_utilisateur=payload.message,
                 historique=[m.model_dump() for m in payload.historique],
@@ -482,7 +485,6 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
                 libelles_client=payload.libelles_client,
                 origine=payload.origine,
                 contexte_video=payload.contexte_video.model_dump() if payload.contexte_video else None,
-                contexte_ajoute=[e.model_dump() for e in payload.contexte_ajoute] if payload.contexte_ajoute else None,
                 langue_interface=langue_interface,
                 erreurs_typees=bool(payload.erreurs_typees),
             )
@@ -492,7 +494,7 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
                 type_evenement = evenement.get("type")
                 # Phrase de la timeline écrite par l'IA (23/10/2026) : déjà dans la langue de la
                 # conversation, la table de traduction ne doit pas y toucher.
-                if type_evenement in ("statut", "statut_termine", "outil_resultat", "confirmation_requise") and not evenement.get("libelle_ia"):
+                if type_evenement in ("statut", "statut_termine", "outil_resultat", "outil_ecriture", "confirmation_requise") and not evenement.get("libelle_ia"):
                     evenement_affiche = dict(evenement)
                     if isinstance(evenement_affiche.get("nom_lisible"), str):
                         evenement_affiche["nom_lisible"] = traduire_libelle_outil(
@@ -766,7 +768,7 @@ def envoyer_message(request: Request, payload: EnvoyerMessagePayload, utilisateu
     if user_id and acces_chat_bloque_pour_mineur(user_id):
         return StreamingResponse(
             _evenement_bloque(
-                ("Chat access is reserved for minor accounts that have received a code from their teacher or institution. Enter a code in My space to continue." if langue_interface == "en" else "L'accès au chat est réservé aux comptes mineurs ayant reçu un code de leur professeur ou établissement. Entre un code dans \"Mon espace\" pour continuer."),
+                ("Access to Classinus is reserved for minor accounts that have received a code from their teacher or institution. Enter a code in My space to continue." if langue_interface == "en" else "L'accès à Classinus est réservé aux comptes mineurs ayant reçu un code de leur professeur ou établissement. Entre un code dans \"Mon espace\" pour continuer."),
             ),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},

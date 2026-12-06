@@ -10,6 +10,7 @@ On vérifie les promesses faites aux gens :
 import logging
 import os
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 os.environ.setdefault("SUPABASE_URL", "https://exemple.supabase.co")
@@ -110,6 +111,41 @@ class TestPresentation(unittest.TestCase):
             sortie = P.presenter(self.ligne(), {MOI: "Awa"}, MOI)
         self.assertEqual(sortie["createur_nom"], "Awa")
         self.assertTrue(sortie["est_a_moi"])
+
+
+class TestEtoiles(unittest.TestCase):
+    """29/11/2026 : étoiles sur les produits (une par personne, seul le total compte)."""
+
+    def ligne(self, **plus):
+        base = {"id": PRODUIT, "auteur_id": MOI, "nom": "N", "accroche": "Accroche", "type_produit": "appli", "url": "https://n.com",
+                "logo_chemin": None, "images": [], "etiquettes": [], "pays": []}
+        base.update(plus)
+        return base
+
+    def test_total_et_mon_etoile(self):
+        with mock.patch.object(P, "url_image", return_value=None):
+            sortie = P.presenter(self.ligne(etoiles_count=3), {}, MOI, {PRODUIT})
+        self.assertEqual(sortie["etoiles_count"], 3)
+        self.assertTrue(sortie["mon_etoile"])
+
+    def test_sans_etoile_par_defaut(self):
+        with mock.patch.object(P, "url_image", return_value=None):
+            sortie = P.presenter(self.ligne(), {}, None)
+        self.assertEqual(sortie["etoiles_count"], 0)
+        self.assertFalse(sortie["mon_etoile"])
+
+    def test_visiteur_sans_compte_n_interroge_pas_la_base(self):
+        with mock.patch.object(P, "etoiles_utilisateur") as lecture:
+            self.assertEqual(P._mes_etoiles([PRODUIT], None), set())
+        lecture.assert_not_called()
+
+    def test_echec_de_lecture_ne_bloque_pas(self):
+        with mock.patch.object(P, "etoiles_utilisateur", side_effect=RuntimeError("base")):
+            self.assertEqual(P._mes_etoiles([PRODUIT], MOI), set())
+
+    def test_type_produit_connu_du_basculement(self):
+        from core.etoiles_catalogue_public import TABLES_PAR_TYPE
+        self.assertEqual(TABLES_PAR_TYPE["produit"], "produits_publics")
 
 
 class TestPaysEtFiltres(unittest.TestCase):
@@ -253,6 +289,37 @@ class TestImages(unittest.TestCase):
                 images.capturer_site(MOI, interne)
             self.assertEqual(code(c.exception), "PRODUIT_URL_INVALIDE")
 
+    def _route(self, url, statut=200, destination=None):
+        reponse = mock.Mock(status=statut, headers={"location": destination} if destination else {})
+        return mock.Mock(request=mock.Mock(url=url), fetch=mock.Mock(return_value=reponse)), reponse
+
+    def test_redirection_vers_le_reseau_interne_coupee(self):
+        def valider(url):
+            if "127.0.0.1" in url or "169.254" in url:
+                raise images.UrlNonAutorisee("interne")
+
+        for interne in ("http://127.0.0.1:8000/admin", "http://169.254.169.254/latest"):
+            route, _ = self._route("https://exemple.org/page", 302, interne)
+            with mock.patch.object(images, "valider_url_externe", side_effect=valider):
+                images._filtrer_requete(route)
+            route.fetch.assert_called_once_with(max_redirects=0)
+            route.abort.assert_called_once()
+            route.fulfill.assert_not_called()
+
+    def test_redirection_vers_une_adresse_publique_rendue_au_navigateur(self):
+        route, reponse = self._route("https://exemple.org/page", 301, "https://www.exemple.org/page")
+        with mock.patch.object(images, "valider_url_externe", return_value=None):
+            images._filtrer_requete(route)
+        route.fulfill.assert_called_once_with(response=reponse)
+        route.abort.assert_not_called()
+
+    def test_requete_directe_vers_le_reseau_interne_coupee_sans_etre_envoyee(self):
+        route, _ = self._route("http://127.0.0.1:8000/")
+        with mock.patch.object(images, "valider_url_externe", side_effect=images.UrlNonAutorisee("interne")):
+            images._filtrer_requete(route)
+        route.abort.assert_called_once()
+        route.fetch.assert_not_called()
+
     def test_quota_de_captures_par_heure(self):
         images._historique_captures.clear()
         for _ in range(images.cfg.CAPTURES_PAR_HEURE_ET_COMPTE):
@@ -314,6 +381,98 @@ class TestClics(unittest.TestCase):
             with self.assertRaises(HTTPException) as c:
                 P.compter_clic(PRODUIT, "site")
         self.assertEqual((c.exception.status_code, code(c.exception)), (500, "IMPOSSIBLE_DE_COMPTER_CLIC"))
+
+
+class TestAdresseRetireeParAdmin(unittest.TestCase):
+    """Une adresse retirée par un administrateur n'est pas republiable par le même compte."""
+
+    def _requete(self, lignes):
+        requete = mock.MagicMock()
+        for nom in ("select", "eq", "limit"):
+            getattr(requete, nom).return_value = requete
+        requete.execute.return_value.data = lignes
+        return requete
+
+    def test_adresse_retiree_refusee(self):
+        with mock.patch.object(P.supabase, "table", return_value=self._requete([{"id": PRODUIT}])):
+            with self.assertRaises(HTTPException) as c:
+                P._verifier_adresse_non_retiree(MOI, "https://n.com")
+        self.assertEqual(code(c.exception), "PRODUIT_RETIRE_PAR_ADMIN")
+        self.assertEqual(c.exception.status_code, 409)
+
+    def test_adresse_jamais_retiree_acceptee(self):
+        with mock.patch.object(P.supabase, "table", return_value=self._requete([])):
+            P._verifier_adresse_non_retiree(MOI, "https://n.com")
+
+
+class TestImagesOrphelines(unittest.TestCase):
+    """Les images qu'aucun produit n'utilise sont effacées après le délai de grâce, jamais avant."""
+
+    def setUp(self):
+        images._dernier_nettoyage.clear()
+        self.maintenant = datetime.now(timezone.utc)
+        self.dossier = P.dossier_images(MOI)
+
+    def tearDown(self):
+        images._dernier_nettoyage.clear()
+
+    def _lancer(self, presentes, rattachees):
+        stockage = mock.MagicMock()
+        stockage.lister_avec_dates.return_value = presentes
+        with mock.patch.object(images, "chemins_rattaches", return_value=rattachees), \
+                mock.patch.object(images.stockage_r2, "from_", return_value=stockage), \
+                mock.patch.object(images, "supprimer_fichiers") as effacer:
+            nombre = images.nettoyer_images_orphelines(MOI)
+        return nombre, effacer
+
+    def test_orpheline_ancienne_effacee(self):
+        ancienne = self.maintenant - timedelta(hours=cfg_delai() + 1)
+        nombre, effacer = self._lancer([(self.dossier + "a.jpg", ancienne)], set())
+        self.assertEqual(nombre, 1)
+        effacer.assert_called_once_with([self.dossier + "a.jpg"])
+
+    def test_image_recente_gardee(self):
+        recente = self.maintenant - timedelta(hours=1)
+        nombre, effacer = self._lancer([(self.dossier + "a.jpg", recente)], set())
+        self.assertEqual(nombre, 0)
+        effacer.assert_called_once_with([])
+
+    def test_image_rattachee_a_un_produit_gardee_meme_ancienne(self):
+        ancienne = self.maintenant - timedelta(days=30)
+        chemin = self.dossier + "logo.png"
+        nombre, effacer = self._lancer([(chemin, ancienne)], {chemin})
+        self.assertEqual(nombre, 0)
+        effacer.assert_called_once_with([])
+
+    def test_seules_les_orphelines_partent(self):
+        ancienne = self.maintenant - timedelta(days=3)
+        gardee, perdue = self.dossier + "gardee.jpg", self.dossier + "perdue.jpg"
+        nombre, effacer = self._lancer([(gardee, ancienne), (perdue, ancienne)], {gardee})
+        self.assertEqual(nombre, 1)
+        effacer.assert_called_once_with([perdue])
+
+    def test_panne_du_stockage_ne_bloque_rien(self):
+        with mock.patch.object(images, "chemins_rattaches", side_effect=RuntimeError("base indisponible")):
+            self.assertEqual(images.nettoyer_images_orphelines(MOI), 0)
+
+    def test_pas_de_relance_avant_l_intervalle(self):
+        ancienne = self.maintenant - timedelta(days=3)
+        self._lancer([(self.dossier + "a.jpg", ancienne)], set())
+        nombre, effacer = self._lancer([(self.dossier + "b.jpg", ancienne)], set())
+        self.assertEqual(nombre, 0)
+        effacer.assert_not_called()
+
+    def test_un_compte_ne_touche_pas_au_dossier_d_un_autre(self):
+        stockage = mock.MagicMock()
+        stockage.lister_avec_dates.return_value = []
+        with mock.patch.object(images, "chemins_rattaches", return_value=set()), \
+                mock.patch.object(images.stockage_r2, "from_", return_value=stockage):
+            images.nettoyer_images_orphelines(MOI)
+        stockage.lister_avec_dates.assert_called_once_with(P.dossier_images(MOI))
+
+
+def cfg_delai() -> int:
+    return images.cfg.IMAGES_ORPHELINES_DELAI_HEURES
 
 
 if __name__ == "__main__":

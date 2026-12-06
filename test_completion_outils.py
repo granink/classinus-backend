@@ -298,3 +298,25 @@ def test_regle_generale_plafond_de_fournisseurs_par_identifiant():
     catalogue, routes = _serveur("s_", "https://s.example/mcp", specs)
     ajoutes = completion.completer_outils_trouves([catalogue[-1]], catalogue, set(), routes)
     assert len(ajoutes) == PLAFOND_FOURNISSEURS_PAR_IDENTIFIANT
+
+
+def test_lire_ressource_et_obtenir_prompt_ajoutent_leur_liste_du_meme_serveur():
+    # Outils ajoutes par Classinus aux MCP personnalises qui proposent ressources et prompts
+    cat_a, routes_a = _serveur("custommcp_x_aaaaaa_", "https://a.example/mcp", [
+        ("__classinus_lister_ressources", []), ("__classinus_lire_ressource", ["uri"]),
+        ("__classinus_lister_prompts", []), ("__classinus_obtenir_prompt", ["nom"]),
+    ], serveur_id="serv-a", custom_mcp=True)
+    cat_b, routes_b = _serveur("custommcp_x_bbbbbb_", "https://b.example/mcp", [
+        ("__classinus_lister_ressources", []), ("__classinus_lire_ressource", ["uri"]),
+    ], serveur_id="serv-b", custom_mcp=True)
+    catalogue = cat_a + cat_b
+    routes = {**routes_a, **routes_b}
+    ressource = completion.completer_outils_trouves([cat_a[1]], catalogue, set(), routes)
+    assert _noms_ajoutes(ressource) == ["custommcp_x_aaaaaa___classinus_lister_ressources"]
+    prompt = completion.completer_outils_trouves([cat_a[3]], catalogue, set(), routes)
+    assert _noms_ajoutes(prompt) == ["custommcp_x_aaaaaa___classinus_lister_prompts"]
+    # Les listes n'ont besoin de rien, et jamais celle de l'autre serveur
+    assert completion.completer_outils_trouves([cat_a[0]], catalogue, set(), routes) == []
+    assert _noms_ajoutes(completion.completer_outils_trouves([cat_b[1]], catalogue, set(), routes)) == [
+        "custommcp_x_bbbbbb___classinus_lister_ressources"
+    ]

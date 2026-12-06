@@ -6,9 +6,13 @@ import json
 import logging
 from groq import Groq
 from constantes_agent import get_secret, supabase, MODELE_ROUTEUR_OUTILS, MODELE_ROUTEUR_OUTILS_REPLI, DELAI_MAX_PAR_APPEL
+from taches_fond import lancer_en_fond_ordonne
+from core.cache_arriere_plan import CacheArrierePlan
 from core.mcp_tools import lister_outils_autorises_pour_agent
 from registre_outils import NOMS_CATEGORIES_PROPOSEES_A_L_IA, INDEX_CATEGORIES_OUTILS, OUTILS_TOUJOURS_PRESENTS
-from libelles_activite_ia import schema_avec_libelle, libelle_ia_de_l_appel, nettoyer_commentaire
+from libelles_activite_ia import (
+    PARAMETRE_LIBELLE_OUTIL, schema_avec_libelle, libelle_ia_de_l_appel, nettoyer_commentaire, outils_avec_libelle,
+)
 
 def _resume_description_outil(description, max_caracteres=200):
     """
@@ -41,6 +45,34 @@ def _resume_description_outil(description, max_caracteres=200):
 NOM_OUTIL_GARDER_OUTILS = "garder_outils"
 
 
+def _lire_outils_retenus_en_base(conversation_id):
+    res = (
+        supabase.table("outils_retenus_conversation")
+        .select("outils")
+        .eq("conversation_id", conversation_id)
+        .maybe_single()
+        .execute()
+    )
+    # maybe_single().execute() peut renvoyer None directement (pas un
+    # objet avec .data) quand 0 ligne correspond, selon la version de
+    # postgrest-py -- d'ou le crash 'NoneType' object has no attribute
+    # 'data' observe en logs. On tolere les deux comportements.
+    return ((res.data if res else None) or {}).get("outils") or []
+
+
+# 02/12/2026, regle "le chat n'attend rien" (CLAUDE.md, chantier chat-ne-rien-attendre-avant-la-question,
+# groupe C) : les outils retenus au tour precedent sont gardes en memoire du serveur, par conversation.
+# La fin de chaque tour les met a jour tout de suite (voir _ecrire_outils_retenus), donc le message
+# suivant ne relit rien. Delai de secours court, car cette valeur change a chaque tour et une autre
+# copie du serveur peut avoir ecrit entre-temps : a l'expiration l'ancienne valeur sert et la base est
+# relue en arriere plan (core/cache_arriere_plan.py).
+_DUREE_CACHE_OUTILS_RETENUS_SECONDES = 60
+_cache_outils_retenus = CacheArrierePlan(
+    "outils_retenus_conversation", lambda conversation_id: _lire_outils_retenus_en_base(conversation_id),
+    _DUREE_CACHE_OUTILS_RETENUS_SECONDES, attente_apres_echec=5, max_entrees=20000,
+)
+
+
 def _lire_outils_retenus(conversation_id):
     """
     Outils que le grand modele avait explicitement decide de garder au
@@ -51,22 +83,7 @@ def _lire_outils_retenus(conversation_id):
     """
     if not conversation_id:
         return []
-    try:
-        res = (
-            supabase.table("outils_retenus_conversation")
-            .select("outils")
-            .eq("conversation_id", conversation_id)
-            .maybe_single()
-            .execute()
-        )
-        # maybe_single().execute() peut renvoyer None directement (pas un
-        # objet avec .data) quand 0 ligne correspond, selon la version de
-        # postgrest-py -- d'ou le crash 'NoneType' object has no attribute
-        # 'data' observe en logs. On tolere les deux comportements.
-        return ((res.data if res else None) or {}).get("outils") or []
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (lecture outils_retenus_conversation) : {e}")
-        return []
+    return list(_cache_outils_retenus.obtenir(conversation_id, defaut=[]))
 
 
 def _ecrire_outils_retenus(conversation_id, outils):
@@ -79,10 +96,24 @@ def _ecrire_outils_retenus(conversation_id, outils):
     """
     if not conversation_id:
         return
+    # L'ecriture part en arriere-plan (01/12/2026) : aucun message du chat n'attend plus cette
+    # requete. Elle est ordonnee par conversation, pour qu'une ecriture ancienne ne passe jamais
+    # apres une plus recente (la derniere valeur lancee est toujours la derniere ecrite).
+    valeur = list(dict.fromkeys(outils or []))
+    # Valeur gardee mise a jour tout de suite : le tour suivant la lit sans attendre l'ecriture en base.
+    _cache_outils_retenus.mettre(conversation_id, valeur)
+    lancer_en_fond_ordonne(
+        conversation_id, _ecrire_outils_retenus_maintenant, conversation_id, valeur,
+        nom="outils_retenus_conversation",
+    )
+
+
+def _ecrire_outils_retenus_maintenant(conversation_id, outils):
+    """Ecriture Supabase elle-meme, appelee depuis la file d'arriere-plan."""
     try:
         supabase.table("outils_retenus_conversation").upsert({
             "conversation_id": conversation_id,
-            "outils": list(dict.fromkeys(outils or [])),
+            "outils": outils,
         }).execute()
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (ecriture outils_retenus_conversation) : {e}")
@@ -536,6 +567,44 @@ def fiches_des_outils(outils):
     return "\n".join(fiches)
 
 
+# 01/12/2026 (cache de prompt) : outils forces qui accompagnent presque CHAQUE message d'une meme
+# personne (base de connaissance, skills, activation du canal tant qu'il est coupe). Ils ne font pas
+# bouger la liste d'un message a l'autre : ils y restent et sont relus depuis le cache. Les sortir les
+# ferait au contraire repayer au prix plein a la fin du prompt, a chaque message.
+OUTILS_FORCES_CONSTANTS = ("gerer_base_connaissance", "gerer_skill", "activer_canal_en_direct")
+
+
+def differer_outils_forces(outils_mcp, noms_forces, noms_choisis_par_utilisateur=None):
+    """
+    16/11/2026, demande Bourama (cache de prompt) : les outils forces par le contexte (code actif,
+    media joint, historique allege, canal en direct...) restent envoyes AUTOMATIQUEMENT, mais ils
+    arrivent comme un outil trouve par demander_outils : leur fiche est lue dans la conversation,
+    pas dans la liste d'outils. Cette liste part en tete de chaque requete : tant qu'un outil
+    forcé y entrait ou en sortait d'un message a l'autre, le debut de la requete changeait et le
+    fournisseur relisait tout au prix plein.
+
+    Renvoie (outils_mcp sans les outils forces, texte de fiches a ajouter a la FIN du prompt
+    systeme, c'est-a-dire dans sa partie variable). Les outils que l'utilisateur a choisis lui-meme
+    (bouton Outils) ne sont pas touches : ils restent dans la liste, comme ceux de
+    OUTILS_FORCES_CONSTANTS. Un outil force absent de
+    outils_mcp (non autorise pour cet agent) est ignore. L'appel se fait par appeler_outil (voir
+    deballer_appels_appeler_outil) ou directement par son nom, les deux sont executes, car la
+    table de routage garde l'outil.
+    """
+    a_differer = set(noms_forces or []) - set(noms_choisis_par_utilisateur or []) - set(OUTILS_FORCES_CONSTANTS)
+    differes = [o for o in (outils_mcp or []) if o["function"]["name"] in a_differer]
+    if not differes:
+        return outils_mcp, ""
+    restants = [o for o in outils_mcp if o["function"]["name"] not in a_differer]
+    noms = ", ".join(o["function"]["name"] for o in differes)
+    texte = (
+        f"\n\nOUTILS DEJA OBTENUS POUR CE MESSAGE : {noms}. Pas besoin de demander_outils pour eux. "
+        "Appelle-les avec appeler_outil(nom, arguments), en suivant leur fiche :\n"
+        + fiches_des_outils(outils_avec_libelle(differes))
+    )
+    return restants, texte
+
+
 def deballer_appels_appeler_outil(appels, outils_mcp, outils_obtenus, table_routage):
     """
     Remplace chaque appel de appeler_outil par l'appel reel qu'il enveloppe, au meme identifiant et a
@@ -588,6 +657,11 @@ def deballer_appels_appeler_outil(appels, outils_mcp, outils_obtenus, table_rout
         if manquants:
             refus[appel["id"]] = f"Arguments obligatoires manquants pour {nom} : {', '.join(manquants)}. Refais l'appel complet."
             continue
+        # Le texte de ligne demande par le schema de l'enveloppe est ecrit a cote de nom et arguments
+        # (26/11/2026) : sans cette recopie il etait jete au deballage et l'ecran retombait sur le
+        # texte fixe. Celui qui est deja dans les arguments de l'outil garde la priorite.
+        if PARAMETRE_LIBELLE_OUTIL not in arguments and PARAMETRE_LIBELLE_OUTIL in contenu:
+            arguments = {**arguments, PARAMETRE_LIBELLE_OUTIL: contenu[PARAMETRE_LIBELLE_OUTIL]}
         deballes.append({"id": appel["id"], "name": nom, "arguments": json.dumps(arguments, ensure_ascii=False)})
     return deballes, refus
 

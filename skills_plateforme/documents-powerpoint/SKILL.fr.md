@@ -7,7 +7,7 @@ description: "Méthode officielle Classinus pour créer ou modifier une présent
 
 # Présentations PowerPoint (.pptx)
 
-À utiliser quand l'utilisateur veut un fichier PowerPoint, à créer ou à modifier. Pour un plan de présentation à lire dans le chat, ne fabrique pas de fichier.
+À utiliser quand l'utilisateur veut un fichier PowerPoint, à créer ou à modifier. Pour un plan de présentation à lire dans la réponse, ne fabrique pas de fichier.
 
 ## 1. Préparer le bac à sable
 

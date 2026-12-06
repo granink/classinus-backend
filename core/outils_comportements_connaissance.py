@@ -11,6 +11,7 @@ import logging
 
 from retriever import chercher_candidats as _chercher_candidats
 from contenu_dynamique_matiere import resoudre_system_prompt as _resoudre_system_prompt_matiere
+from core.fonctions_desactivees import articles_masques
 
 from core.configuration_etudiant import (
     LIBELLES_CATEGORIES as _LIBELLES_CATEGORIES,
@@ -101,7 +102,7 @@ def gerer_configuration(
         return "Erreur : impossible d'identifier l'étudiant ou l'agent."
 
     try:
-        elements = [c for c in _lister_comportements(agent_id, user_id) if c.get("categorie") in _LIBELLES_CATEGORIES]
+        elements = [c for c in _lister_comportements(agent_id, user_id, frais=True) if c.get("categorie") in _LIBELLES_CATEGORIES]
     except Exception as e:
         logging.error(f"ERREUR gerer_configuration ({action}) : {e}")
         return "Erreur : impossible de lire la configuration, réessaie."
@@ -248,10 +249,12 @@ def gerer_base_connaissance(
     """
     requete = ctx.request_context.request
     agent_id = requete.query_params.get("agent_id")
+    # 02/12/2026, mode pédagogique : les fiches du bureau reviennent pour qui a activé son réglage.
+    user_id = requete.query_params.get("user_id")
 
     if action == "chercher":
         try:
-            candidats = _chercher_candidats(question, agent_id=agent_id)
+            candidats = _chercher_candidats(question, agent_id=agent_id, user_id=user_id)
             morceaux = [c["contenu"] for c in candidats.get("prompts", [])] + [
                 c["contenu"] for c in candidats.get("documents", [])
             ]
@@ -270,7 +273,7 @@ def gerer_base_connaissance(
                 .eq("agent_id", agent_id)
                 .execute()
             )
-            noms = sorted({r["nom"] for r in (res.data or [])})
+            noms = sorted({r["nom"] for r in (res.data or [])} - articles_masques(user_id))
             if not noms:
                 return "Aucun article dans la base de connaissances pour l'instant."
             return "\n".join(noms)
@@ -279,6 +282,8 @@ def gerer_base_connaissance(
             return "Erreur : la liste des articles a échoué, réessaie."
 
     if action == "lire_article":
+        if nom in articles_masques(user_id):
+            return f"Aucun article nommé '{nom}' trouvé dans la base de connaissances."
         try:
             res = (
                 _supabase_memoire.table("documents")

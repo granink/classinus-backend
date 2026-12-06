@@ -13,7 +13,7 @@ description: "Méthode officielle Classinus pour travailler sur le Drive, les Do
 
 Les outils Google n'existent que si l'utilisateur a connecté son compte Google et les services Google dans Classinus. Leurs noms commencent par un préfixe : `gdocs_` pour Docs, `gsheets_` pour Sheets, `gslides_` pour Slides. Drive a ses propres outils (recherche, lecture, téléchargement, fichiers récents, informations sur un fichier, création, copie), et la liste exacte peut varier.
 
-Si tu ne vois pas l'outil dont tu as besoin, appelle `demander_outils` et décris précisément le besoin (par exemple « modifier un Google Sheet »). Seule sa réponse peut établir qu'un outil n'existe pas. Si le compte n'est pas connecté, dis à l'utilisateur de connecter Google depuis les connexions de Classinus. Ne demande jamais de mot de passe ni de jeton dans le chat.
+Si tu ne vois pas l'outil dont tu as besoin, appelle `demander_outils` et décris précisément le besoin (par exemple « modifier un Google Sheet »). Seule sa réponse peut établir qu'un outil n'existe pas. Si le compte n'est pas connecté, dis à l'utilisateur de connecter Google depuis les connexions de Classinus. Ne demande jamais de mot de passe ni de jeton dans la réponse.
 
 ## 2. Trouver, puis lire, puis modifier
 
