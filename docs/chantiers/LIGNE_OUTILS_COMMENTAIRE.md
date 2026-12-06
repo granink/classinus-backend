@@ -26,6 +26,10 @@ This text is mandatory: the instruction says so and the field is required in the
 
 Tools called through `appeler_outil` (the ones obtained with `demander_outils`): the wrapper schema also asks for this text, written next to `nom` and `arguments`. `deballer_appels_appeler_outil` (`core/routage_outils.py`) copies it into the real tool's arguments when they do not already carry one. Before, it was dropped and the line fell back to the fixed text (fixed on November 26, 2026, `test_libelle_appeler_outil.py`).
 
+## Duration of a run of tools
+
+Since 6 December 2026 the server measures how long each run of tools takes (`core/duree_series_outils.py`, `SuiviDureeSerie`, used by `_capturer_reponse`). A run is an uninterrupted sequence of tools, notes and reasoning, cut by a text segment. The duration, in whole seconds (only when it reaches one second), is stored as `"duree"` on the FIRST segment of the run in `meta["segments"]`; no SQL migration is needed since `meta` is a jsonb column. The frontend reads it to show the time counter when a conversation is reopened. A run interrupted by a stopped stream is still closed and saved. Older messages have no `duree`. `test_duree_series_outils.py` covers it.
+
 ## Tests
 
-`test_commenter_outil.py` plays the real loop with a fake provider: event, model reply, cap, persistence, cleaning and fixed definition.
+`test_duree_series_outils.py` covers the duration of runs (two runs, reasoning first, direct reply, interrupted stream). `test_commenter_outil.py` plays the real loop with a fake provider: event, model reply, cap, persistence, cleaning and fixed definition.

@@ -26,6 +26,10 @@ Ce texte est obligatoire : la consigne le dit et le champ est requis dans le sch
 
 Outils appelés par `appeler_outil` (ceux obtenus avec `demander_outils`) : le schéma de l'enveloppe demande aussi ce texte, écrit à côté de `nom` et `arguments`. `deballer_appels_appeler_outil` (`core/routage_outils.py`) le recopie dans les arguments de l'outil réel quand ils n'en ont pas déjà un. Avant, il était jeté et la ligne retombait sur le texte fixe (corrigé le 26 novembre 2026, `test_libelle_appeler_outil.py`).
 
+## Durée d'une suite d'outils
+
+Depuis le 6 décembre 2026, le serveur mesure la durée de chaque suite d'outils (`core/duree_series_outils.py`, `SuiviDureeSerie`, utilisé par `_capturer_reponse`). Une suite est un enchaînement ininterrompu d'outils, de notes et de réflexions, coupé par un segment de texte. La durée, en secondes entières (seulement si elle atteint une seconde), est enregistrée sous `"duree"` sur le PREMIER segment de la suite dans `meta["segments"]` ; aucune migration SQL n'est nécessaire puisque `meta` est une colonne jsonb. Le frontend la lit pour afficher le compteur de temps quand un fil est rouvert. Une suite interrompue par un flux arrêté est quand même fermée et enregistrée. Les messages plus anciens n'ont pas de `duree`. `test_duree_series_outils.py` la couvre.
+
 ## Tests
 
-`test_commenter_outil.py` joue la vraie boucle avec un faux fournisseur : événement, réponse au modèle, plafond, persistance, nettoyage et définition fixe.
+`test_duree_series_outils.py` couvre la durée des suites (deux suites, réflexion en premier, réponse directe, flux interrompu). `test_commenter_outil.py` joue la vraie boucle avec un faux fournisseur : événement, réponse au modèle, plafond, persistance, nettoyage et définition fixe.
