@@ -226,7 +226,7 @@ class MonStatutReponse(BaseModel):
     mode_pedagogique_actif: bool = False
     # 05/12/2026, demande Bourama : mode de réponse choisi dans la barre de saisie
     # ("concis", "neutre" ou "detaille"), gardé sur le compte pour le retrouver sur n'importe
-    # quel appareil. None = jamais choisi (le frontend garde alors "concis").
+    # quel appareil. None = jamais choisi (le frontend garde alors "neutre").
     mode_reponse: Optional[Literal["concis", "neutre", "detaille"]] = None
 
 

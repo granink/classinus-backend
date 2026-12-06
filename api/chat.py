@@ -202,7 +202,7 @@ class EnvoyerMessagePayload(BaseModel):
     historique: List[MessageHistorique] = Field(default_factory=list)
     conversation_id: Optional[str] = Field(default=None, max_length=200)
     # Barre de saisie : sélecteur Concis / Neutre / Détaillé, modifiable à chaque message.
-    longueur_reponse: Literal["concis", "neutre", "detaille"] = "concis"
+    longueur_reponse: Literal["concis", "neutre", "detaille"] = "neutre"
 
     # Les anciennes versions de l'appli (Android, onglets deja ouverts) envoient encore
     # courte, moyenne ou longue : on les convertit au lieu de leur renvoyer une erreur 422.
