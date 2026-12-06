@@ -39,3 +39,10 @@ PUBLICS_RECHERCHE_MOTS_MAX = _entier_env("SKILLS_PUBLICS_RECHERCHE_MOTS_MAX", 5)
 # est gardée en mémoire ce nombre de secondes pour ne pas interroger la base à chaque message.
 # Après une synchronisation, elle est à jour au plus tard après ce délai.
 PLATEFORME_CACHE_SECONDES = _entier_env("SKILLS_PLATEFORME_CACHE_SECONDES", 60)
+
+# Skills trouvés sur GitHub (06/12/2026). Jeton en lecture seule, facultatif : sans lui, GitHub refuse la
+# recherche dans le code et la recherche se rabat sur les dépôts. Ne jamais y mettre le jeton qui sert à pousser.
+GITHUB_JETON_RECHERCHE = os.environ.get("GITHUB_TOKEN_RECHERCHE") or ""
+GITHUB_RECHERCHE_RESULTATS = _entier_env("SKILLS_GITHUB_RECHERCHE_RESULTATS", 8)
+GITHUB_DELAI_SECONDES = _entier_env("SKILLS_GITHUB_DELAI_SECONDES", 8)
+GITHUB_CACHE_SECONDES = _entier_env("SKILLS_GITHUB_CACHE_SECONDES", 600)
