@@ -2,11 +2,9 @@
 
 [English version] · [Français](ARCHITECTURE.fr.md)
 
-[English version] · [Français](ARCHITECTURE.fr.md)
-
 ## Service role
 
-This repository contains the Classinus backend: a FastAPI API, AI engines, and application services. The web frontend and installed applications are maintained in [classinus-frontend](https://github.com/petitboura/classinus-frontend).
+This repository contains the Classinus backend: a FastAPI API, AI engines, and application services. The web frontend and installed applications are maintained in [classinus-frontend](https://github.com/granink/classinus-frontend).
 
 ## Overview
 

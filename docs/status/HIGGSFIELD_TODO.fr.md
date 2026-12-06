@@ -1,8 +1,10 @@
 > [English version](./HIGGSFIELD_TODO.md) · **Version française**
 
-# Higgsfield — état backend branche `feature/higgsfield-catalogue-generation`
+> **Périmètre :** ce fichier conserve les notes de développement backend de novembre 2026. Ce n'est pas un rapport de déploiement en direct. Les anciennes notes d'environnement ne doivent pas être utilisées comme instructions d'infrastructure actuelles. Voir l'[inventaire de disponibilité des fonctionnalités](FEATURES_STATUS.fr.md) pour les interrupteurs du code et les limites de cet audit.
 
-Front : voir `HIGGSFIELD_TODO.md` dans `docs/status/` de `classinus-frontend`.
+# Higgsfield — historique d'implémentation backend (novembre 2026)
+
+Pour l'interrupteur de génération frontend, consulter l'[inventaire de disponibilité du frontend](https://github.com/granink/classinus-frontend/blob/main/docs/status/FEATURES_STATUS.fr.md).
 
 ## Déjà en place
 - `api/higgsfield.py` branché dans `api/main.py` (router `/api/higgsfield`).

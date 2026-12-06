@@ -4,6 +4,13 @@
 
 Central entry point for all Classinus backend documentation. English is the default language; each document has a matching French `.fr.md` version.
 
+## Repository status and work register
+
+- [AI audit guide for external reviewers](./AI_AUDIT_GUIDE.md)
+
+- [Feature availability inventory](./status/FEATURES_STATUS.md)
+- [Current work register](../chantiers/README.md)
+
 ## API and technical reference
 
 - [Classinus API](./API.md)
@@ -19,13 +26,12 @@ Central entry point for all Classinus backend documentation. English is the defa
 
 ## Operations and project status
 
-- [Railway deployment checklist](./deployment/RAILWAY_DEPLOY.md)
-- [Higgsfield backend status](./status/HIGGSFIELD_TODO.md)
+- [Railway configuration snapshot (historical)](./deployment/RAILWAY_DEPLOY.md)
+- [Higgsfield implementation history (November 2026)](./status/HIGGSFIELD_TODO.md)
 - [Waiting list for "Coming soon" models](./chantiers/LISTE_ATTENTE_MODELES.md)
 - [Plan unlock per person (and the one-agent rule)](./chantiers/DEBLOCAGE_PALIERS.md)
 - [External exposure switch for tools](./chantiers/OUTILS_EXTERNES_INTERRUPTEUR.md)
 - [Model unlock for everyone or a list of addresses](./chantiers/DEBLOCAGE_MODELES.md)
-- [Bambara page: profiles, history and kept items](./chantiers/PAGE_BAMBARA_PROFILS.md)
 - [Chat sources numbered across the whole conversation](./chantiers/SOURCES_CONVERSATION.md)
 - [Working on attached documents (edit a file, work on PDFs)](./chantiers/OUTILS_DOCUMENTS_JOINTS.md)
 - [Attached zip archives (read on demand, never unzipped automatically)](./chantiers/ZIP_JOINT.md)
@@ -34,11 +40,12 @@ Central entry point for all Classinus backend documentation. English is the defa
 - [Browser: one box, phone screens, build then open](./chantiers/NAVIGATEUR_MOBILE.md)
 - [Hidden sections, Community and Perso](./chantiers/sections-communaute-perso/README.md)
 - [Public products](./chantiers/produits-publics/README.md)
-- [Sandbox service (Vultr boxes, terminal and browser)](../boites_service/README.md)
+- [Optional Docker sandbox provider (Vultr/Coolify)](../boites_service/README.md)
 - [Public skills (publish, search, add, update)](./chantiers/skills-publics/README.md)
 
 ## Project history and archived work
 
+- [Vultr Agent Rush: Blast Radius Zero (historical hackathon note)](./project-history/VULTR_AGENT_RUSH.md)
 - [Branch consolidation, 31 October 2026](./project-history/BRANCHES-CONSOLIDATION-2026-10-31.md)
 - [Pedagogical reporting redesign status](./archive/reports/ETAT_SIGNALEMENTS_10-09.md)
 - [Programme feature deactivation](./archive/PROGRAMME_DESACTIVE.md)

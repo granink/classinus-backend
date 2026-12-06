@@ -1,8 +1,10 @@
-# Higgsfield: backend status for branch `feature/higgsfield-catalogue-generation`
+# Higgsfield: historical backend implementation notes (November 2026)
 
 [English version] · [Français](HIGGSFIELD_TODO.fr.md)
 
-For frontend status, see the `docs/status/HIGGSFIELD_TODO.md` in `classinus-frontend`.
+> **Scope:** this file records backend implementation work from November 2026. It is not a live deployment report. Historical environment notes must not be used as current infrastructure instructions. See [Feature availability inventory](FEATURES_STATUS.md) for the source-level gates and the limits of this audit.
+
+For the frontend generation gate, see the [frontend feature availability inventory](https://github.com/granink/classinus-frontend/blob/main/docs/status/FEATURES_STATUS.md).
 
 ## Already implemented
 

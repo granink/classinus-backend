@@ -1,12 +1,16 @@
 # Classinus x Vultr: Blast Radius Zero
 
+[English version] · [Français](VULTR_AGENT_RUSH.fr.md)
+
+> **Historical hackathon note, not a live product or deployment guarantee.** This file preserves a technical description prepared for Vultr Agent Rush. The current server configuration, provider credentials, network rules, and running services must be verified independently before relying on them. Demo, video, and slide URLs are not recorded in this repository.
+
 Submission for the **Vultr Agent Rush** hackathon (lablab.ai), track 1, **Blast Radius Zero**.
 
 Classinus is an AI assistant with a chat interface. For this hackathon, its agent can run code and drive a real web browser, and both happen **inside disposable, locked-down Docker boxes on a Vultr server**. If the agent (or a page it reads) goes wrong, the damage stays inside a box that has no secrets, no open network, and a short lifetime.
 
-- Demo (public URL): _to be added before submission_
-- Video (under 5 minutes): _to be added before submission_
-- Slides (PDF): _to be added before submission_
+- Demo URL: not recorded in this repository.
+- Demo video: not recorded in this repository.
+- Slides (PDF): not recorded in this repository.
 
 ## How Vultr is used
 
@@ -21,7 +25,7 @@ The frontend stays on Vercel, which the organizers accepted. Authentication and 
 
 ```mermaid
 flowchart LR
-    U[Student in the chat] --> F[Frontend on Vercel]
+    U[Person using Classinus] --> F[Frontend on Vercel]
     F --> B[Classinus backend on the Vultr server]
     B -->|LLM calls| V[Vultr Serverless Inference]
     B -->|HTTP + token| S[Box service]
@@ -95,4 +99,4 @@ Without `EXECUTION_CODE_FOURNISSEUR=docker`, the backend keeps using its previou
 
 Offline tests: `python3 -m unittest test_boites_isolees test_boites_service`
 
-The frontend lives in [classinus-frontend](https://github.com/petitboura/classinus-frontend).
+The frontend lives in [classinus-frontend](https://github.com/granink/classinus-frontend).

@@ -7,6 +7,14 @@ Décision de Bourama (29/08/2026) : la fonctionnalité **"Programme"**
 plugins de programme, audits, classement de la bibliothèque dans le
 programme) est **complètement désactivée et isolée**.
 
+## Périmètre : système distinct de notions liées à un code
+
+La désactivation décrite ci-dessus concerne l'ancienne implémentation Programme de type classe/matière/chapitre et les fichiers listés dans ce dossier. Elle ne signifie pas que tout nouveau chemin de code contenant le mot `programme` est désactivé.
+
+Un système distinct de notions existe dans le code actif : `api/programme_notions.py`, `core/programme_notions.py`, `api/programme_catalogue_public.py` et `core/programme_catalogue_public.py`. Il rattache un arbre de notions libre à un `code_id` de partage et utilise les ensembles de données `notions` et `programmes_catalogue_public`. Les modules métier précisent qu'ils ne réutilisent ni les anciennes tables ni l'ancien code Programme. Leurs routeurs sont enregistrés dans `api/main.py` derrière l'interrupteur `bureau`. Celui-ci est masqué par défaut et peut être rouvert pour une personne qui active le mode pédagogique personnel.
+
+Ces nouveaux modules ne font pas partie de ce dossier désactivé. Leur existence n'autorise pas la réutilisation d'un fichier de ce dossier.
+
 ## Ce qui a été fait
 
 - Les 9 fichiers qui appartenaient EXCLUSIVEMENT à cette fonctionnalité ont

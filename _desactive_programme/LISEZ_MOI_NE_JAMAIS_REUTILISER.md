@@ -4,6 +4,14 @@
 
 Bourama's decision from 29 August 2026: the **Programme** feature (class/subject/chapter structure, attached documents/exercises/exams, Programme plugins, audits, and library classification within a Programme) is **fully disabled and isolated**.
 
+## Scope boundary: separate code-linked notion system
+
+The disabled declaration above applies to the legacy class/subject/chapter Programme implementation and the files listed in this folder. Do not interpret it as saying that every newer code path containing the word `programme` is disabled.
+
+A separate notion system is present in active source: `api/programme_notions.py`, `core/programme_notions.py`, `api/programme_catalogue_public.py`, and `core/programme_catalogue_public.py`. It attaches a freely nested notion tree to a share-code `code_id` and uses the `notions` and `programmes_catalogue_public` data sets. The core modules explicitly state that this system does not reuse the legacy Programme tables or code. Its API routers are registered in `api/main.py` behind the `bureau` feature gate. That gate is hidden by default and may be reopened for a person who enables the personal Pedagogical mode.
+
+These newer modules are not part of this disabled folder. Their existence does not authorize reuse of any file in this folder.
+
 ## What was done
 
 - The nine files belonging exclusively to this feature were moved here unchanged:

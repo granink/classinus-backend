@@ -1,24 +1,30 @@
-# Titre du chantier
+# Work item title
 
-- **Statut** : à confirmer (en cours, en pause, en attente d'une décision de Bourama, prêt à fusionner)
-- **Dernière mise à jour** : AAAA-MM-JJ
-- **Dépôts concernés** : à confirmer (classinus-frontend, classinus-backend, Supabase, Railway, Vercel...)
-- **Branche(s)** : à confirmer
+- **Status:** to confirm (in progress, paused, awaiting a decision, ready to merge)
+- **Last updated:** YYYY-MM-DD
+- **Repositories and services involved:** to confirm (frontend, backend, Supabase, deployment provider, external APIs)
+- **Branch(es):** to confirm
 
-## Le but, en langage clair
-Ce que Bourama veut obtenir, expliqué simplement.
+## Goal in plain language
 
-## Ce qui est déjà fait
-Ce qui est vérifié dans le dépôt, pas ce qu'on croit.
+Describe the requested result without assuming implementation details.
 
-## Ce qui reste à faire
-Les étapes restantes, dans l'ordre.
+## Verified work completed
 
-## Décisions prises par Bourama
-Ce qu'il a tranché, avec ses mots si possible.
+List only changes confirmed in the current repository or external service. Link to exact files, commits, tests, or deployment records.
 
-## Points ouverts
-Les questions à poser à Bourama avant de continuer.
+## Remaining work
 
-## Pour l'IA qui reprend ce chantier
-Ce qu'il faut vérifier en premier dans le dépôt avant d'agir.
+List the steps that are still required, in order.
+
+## Decisions made by the project owner
+
+Record confirmed decisions. Do not turn suggestions into decisions.
+
+## Open questions and uncertainty
+
+List missing decisions, unverified assumptions, and anything that needs the project owner's input.
+
+## Instructions for the next reviewer or AI
+
+State what must be checked first in the actual repository before continuing. Do not rely on this summary instead of inspecting the current branch and code.

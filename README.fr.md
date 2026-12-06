@@ -4,11 +4,13 @@
 
 Le backend de **[Classinus](https://classinus.com)**. Ce dépôt expose l’API FastAPI utilisée par le frontend et héberge les moteurs IA, les outils, les traitements de documents et les services MCP de Classinus.
 
-Le frontend est maintenu séparément : [classinus-frontend](https://github.com/petitboura/classinus-frontend).
+Le frontend est maintenu séparément : [classinus-frontend](https://github.com/granink/classinus-frontend).
 
-## Hackathon : Vultr Agent Rush (« Blast Radius Zero »)
+## Exécution via Vultr : chemin technique et note de déploiement
 
-Les agents Classinus peuvent exécuter du code et piloter un vrai navigateur web. Pour que les dégâts possibles restent à zéro, chacune de ces actions se déroule dans une boîte fermée sur un **serveur Vultr** : quoi que fasse le modèle, ou quoi que tente une page malveillante, rien ne peut atteindre un vrai secret, le réseau interne, ou un site que la personne n'a pas approuvé.
+> **L'état réel de l'exécution n'est pas certifié par ce README.** Le dépôt contient un fournisseur de sandbox Docker et des instructions de déploiement Vultr/Coolify. Le backend n'utilise ce fournisseur que lorsque `EXECUTION_CODE_FOURNISSEUR=docker` est configuré ; sinon, le chemin E2B reste disponible dans le code. L'environnement actuellement déployé, les identifiants API, les quotas et l'état réel du service n'ont pas été vérifiés lors de la rédaction de ce README.
+
+Classinus possède un chemin d'exécution de code avec sandbox Docker et un véritable navigateur Web. Lorsque `EXECUTION_CODE_FOURNISSEUR=docker` est configuré avec un service de boîtes joignable, ces actions s'exécutent dans des boîtes Docker isolées sur un **serveur Vultr**. Lorsque ce réglage est absent, le backend utilise E2B par défaut pour l'exécution de code ; l'outil navigateur n'est disponible qu'en mode Docker. Les garanties d'isolation décrites ci-dessous concernent le chemin Docker, pas tous les fournisseurs d'exécution possibles.
 
 ### Services Vultr utilisés
 
@@ -152,5 +154,5 @@ Index complet : [English](docs/README.md) · [Français](docs/README.fr.md).
 
 ## Dépôts liés
 
-- **Frontend :** [petitboura/classinus-frontend](https://github.com/petitboura/classinus-frontend)
-- **Backend — ce dépôt :** [petitboura/classinus-backend](https://github.com/petitboura/classinus-backend)
+- **Frontend :** [granink/classinus-frontend](https://github.com/granink/classinus-frontend)
+- **Backend — ce dépôt :** [granink/classinus-backend](https://github.com/granink/classinus-backend)

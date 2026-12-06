@@ -2,38 +2,50 @@
 
 [English version] · [Français](DEPLOIEMENT.fr.md)
 
-[English version] · [Français](DEPLOIEMENT.fr.md)
+## Important: repository configuration is not live deployment status
 
-## API deployment
+This repository contains more than one deployment path. The files in Git show how a service can be built and started; they do not prove which provider, host, environment variables, or commit currently serves production.
 
-The production configuration documented in this repository uses Railway and Railpack:
+The repository's root README describes a Vultr/Coolify deployment. The repository also retains a Railpack-compatible configuration and a Railway deployment checklist. No live Railway or Vultr dashboard was inspected for this document. Do not state that Railway or Vultr is the current production host without checking the actual service dashboard and deployed commit.
 
-- `Procfile` defines the Uvicorn command for the API.
-- `railpack.json` describes the required system packages.
-- `requirements.txt` contains the Python dependencies.
+## Deployment paths present in the repository
+
+### FastAPI service with Railpack
+
+- `Procfile` defines the Uvicorn startup command.
+- `railpack.json` defines system packages for a Railpack build.
+- `requirements.txt` contains the main Python dependencies.
 - `api/main.py` is the FastAPI entry point.
+- `docs/deployment/RAILWAY_DEPLOY.md` preserves a Railway configuration snapshot from an earlier audit. Treat its variables and service details as historical until checked in the current Railway dashboard.
 
-The operational checklist and environment-variable list are maintained in [`RAILWAY_DEPLOY.md`](./deployment/RAILWAY_DEPLOY.md). Consult it before changing a service or its configuration, then compare it with the Railway dashboard. This file records configuration observed at a particular time; it is not live access to the infrastructure.
+These files allow a Railpack-compatible deployment. Their presence alone does not prove that production currently runs on Railway.
 
-## Separate video montage service
+### Docker and Vultr sandbox service
 
-The repository also contains `api/main_montage.py` and `Dockerfile.montage` for the separate montage service. The main backend can delegate montage work to it when `MONTAGE_VIDEO_URL` is configured. The service-specific settings and variables are described in `RAILWAY_DEPLOY.md`.
+The repository also contains a Docker deployment path. The optional sandbox service is in `boites_service/` and has Coolify/Vultr deployment instructions.
 
-## Docker and test environments
+The backend selects the execution-code provider through `EXECUTION_CODE_FOURNISSEUR`:
+- `e2b` is the default when the variable is absent or invalid.
+- `docker` selects the Docker boxes and requires `BOITES_URL` and `BOITES_TOKEN`.
 
-The root `Dockerfile` describes a Docker build separate from the Railpack build. Its comments note its use for Docker builds and test environments. Do not assume that the main Railway production deployment uses this Dockerfile; verify the build configuration of the actual service.
+The browser tool is available only when Docker mode is configured and the box service is reachable. The presence of `boites_service/` does not prove that the service is currently deployed or connected.
+
+### Separate video montage service
+
+The repository contains `api/main_montage.py` and `Dockerfile.montage` for a separate montage service. The main backend can delegate montage work when `MONTAGE_VIDEO_URL` is configured. Verify the target service and environment variable before treating this path as active.
 
 ## Pre-deployment checklist
 
-1. Verify the branch and commit to deploy.
-2. Verify the environment variables for the target environment. Do not copy secrets into Git.
-3. Apply the required Supabase migrations before enabling the related code.
-4. Verify external services and OAuth callback URLs.
-5. Check the build, startup logs, and `/health`.
+1. Check the actual target service, provider, branch, and commit in its dashboard.
+2. Check the environment variables for that exact service. Never copy secret values into Git or documentation.
+3. Apply required Supabase migrations before enabling the related code.
+4. Verify external services and OAuth callback URLs against the public URL actually used by the service.
+5. Check build logs, startup logs, and `/health`.
 6. Test sensitive features in the destination environment.
+7. Confirm that background workers and optional services are running where required.
 
-Rolling back the code does not automatically restore the database. Check migration compatibility separately.
+Rolling back code does not automatically restore the database. Check migration compatibility separately.
 
-## Official skills
+## Official skills synchronization
 
-The official skills (`skills_plateforme/`) are synchronized to the database and storage by the server itself, in the background, at every startup (`core/synchro_skills_demarrage.py`). It never blocks startup. Set `SKILLS_PLATEFORME_SYNCHRO=non` to disable it. Before, only the Railway pre-deploy command did this, so it stopped running when the server moved to Vultr.
+The official skills in `skills_plateforme/` are synchronized to the database and storage by the server in the background at startup (`core/synchro_skills_demarrage.py`). Set `SKILLS_PLATEFORME_SYNCHRO=non` to disable this synchronization. Verify the deployed process and its logs before claiming that the synchronization currently runs in production.

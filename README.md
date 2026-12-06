@@ -4,13 +4,13 @@
 
 The backend for **[Classinus](https://classinus.com)**. This repository exposes the FastAPI API used by the frontend and hosts Classinus AI engines, tools, document processing, and MCP services.
 
-The frontend is maintained separately: [classinus-frontend](https://github.com/petitboura/classinus-frontend).
+The frontend is maintained separately: [classinus-frontend](https://github.com/granink/classinus-frontend).
 
-[Français](README.fr.md)
+## Vultr-backed execution path (implementation and deployment note)
 
-## Hackathon: Vultr Agent Rush ("Blast Radius Zero")
+> **Runtime status is not certified by this README.** The repository contains a Docker sandbox provider and Vultr/Coolify deployment instructions. The backend uses that provider only when `EXECUTION_CODE_FOURNISSEUR=docker` is configured; otherwise the code retains its E2B provider path. The current deployment environment, API credentials, quotas, and live service health were not checked while preparing this README.
 
-Classinus agents can run code and drive a real web browser. To keep the blast radius at zero, every one of those actions happens inside a sealed box on a **Vultr server**: whatever the model does, or whatever a malicious page tries, it cannot reach a real secret, the internal network, or any site the person did not approve.
+Classinus includes a Docker sandbox path for code execution and a real web browser. When `EXECUTION_CODE_FOURNISSEUR=docker` is configured with a reachable box service, those actions run inside sealed Docker boxes on a **Vultr server**. When that setting is absent, the backend defaults to E2B for code execution; the browser tool is available only in Docker mode. The isolation guarantees below describe the Docker path, not every possible execution provider.
 
 ### Vultr services used
 
@@ -155,5 +155,5 @@ Full documentation index: [English](docs/README.md) · [Français](docs/README.f
 
 ## Related repositories
 
-- **Frontend:** [petitboura/classinus-frontend](https://github.com/petitboura/classinus-frontend)
-- **Backend, this repository:** [petitboura/classinus-backend](https://github.com/petitboura/classinus-backend)
+- **Frontend:** [granink/classinus-frontend](https://github.com/granink/classinus-frontend)
+- **Backend, this repository:** [granink/classinus-backend](https://github.com/granink/classinus-backend)
