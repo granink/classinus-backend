@@ -24,6 +24,7 @@ from api.agents import router as agents_router
 from api.profiles import router as profiles_router
 from api.uploads import router as uploads_router
 from api.historique import router as historique_router
+from api.creations import router as creations_router  # 22/10/2026, Mes créations
 from api.notifications_push import router as notifications_push_router
 from api.notifications import router as notifications_router
 from api.import_ia import router as import_ia_router
@@ -947,6 +948,7 @@ app.include_router(agents_router)
 app.include_router(profiles_router)
 app.include_router(uploads_router)
 app.include_router(historique_router)
+app.include_router(creations_router)
 app.include_router(chat_router)
 app.include_router(feedback_router)
 app.include_router(traduction_erreurs_router)

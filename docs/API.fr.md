@@ -12,7 +12,7 @@ L’endpoint de santé public est `GET /health`. `GET /health/me` est protégé 
 
 | Domaine | Modules principaux |
 |---|---|
-| Chat et conversations | `api/chat.py`, `api/historique.py`, routes du mode actif, persona et guide |
+| Chat et conversations | `api/chat.py`, `api/historique.py`, `api/creations.py` (liste des animations et fiches retrouvées dans l'historique), routes du mode actif, persona et guide |
 | Comptes et profils | `api/auth.py`, `api/profiles.py`, `api/agents.py` |
 | Fichiers et documents | `api/uploads.py`, `api/fichiers_r2.py`, `api/fichiers_archive.py`, `api/fichiers_externes.py` |
 | Bibliothèques | `api/bibliotheque_utilisateur.py`, `api/bibliotheque_publique.py`, dossiers, commentaires, étoiles et compteurs |
