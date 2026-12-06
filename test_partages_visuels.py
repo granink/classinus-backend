@@ -130,7 +130,7 @@ class TestCreation(unittest.TestCase):
         c = _FauxClient()
         r = creer_partage(c, "u1", "widget", "<div>x</div>")
         ouvert = obtenir_partage_public(c, r["id"])
-        self.assertEqual(set(ouvert), {"id", "type", "titre", "code", "cree_a"})
+        self.assertEqual(set(ouvert), {"id", "type", "titre", "code", "cree_a", "version"})
         self.assertNotIn("u1", str(ouvert))
 
     def test_meme_contenu_meme_lien(self):
@@ -177,6 +177,39 @@ class TestCreation(unittest.TestCase):
             second = creer_partage(c, "u1", "svg", SVG)
         self.assertEqual(second["id"], premier["id"])
         self.assertEqual(len(c.tables["partages_visuels"]), 1)
+
+
+class TestVersionEtMiseAJour(unittest.TestCase):
+    """06/12/2026 : la version change dès que le code change, et rien d'autre."""
+
+    def test_version_change_avec_le_code_seulement(self):
+        from core.partages_visuels import mettre_a_jour_partage, obtenir_version_publique
+
+        c = _FauxClient()
+        r = creer_partage(c, "u1", "widget", "<p>v1</p>")
+        v1 = obtenir_version_publique(c, r["id"])["version"]
+        self.assertEqual(len(v1), 16)
+        self.assertEqual(obtenir_partage_public(c, r["id"])["version"], v1)
+        # Même code : pas de changement de version, rien d'écrit.
+        self.assertTrue(mettre_a_jour_partage(c, "u1", r["id"], "<p>v1</p>")["inchange"])
+        self.assertEqual(obtenir_version_publique(c, r["id"])["version"], v1)
+        # Code différent : la version change, l'adresse reste la même.
+        self.assertFalse(mettre_a_jour_partage(c, "u1", r["id"], "<p>v2</p>")["inchange"])
+        v2 = obtenir_version_publique(c, r["id"])["version"]
+        self.assertNotEqual(v1, v2)
+        self.assertEqual(obtenir_partage_public(c, r["id"])["code"], "<p>v2</p>")
+
+    def test_version_d_un_lien_inconnu_ou_arrete(self):
+        from core.partages_visuels import obtenir_version_publique
+
+        c = _FauxClient()
+        with self.assertRaises(ErreurPartageVisuel) as e:
+            obtenir_version_publique(c, "A" * 22)
+        self.assertEqual(e.exception.code, "PARTAGE_VISUEL_INTROUVABLE")
+        r = creer_partage(c, "u1", "widget", "<p>x</p>")
+        retirer_partage(c, "u1", r["id"])
+        with self.assertRaises(ErreurPartageVisuel):
+            obtenir_version_publique(c, r["id"])
 
 
 class TestRefus(unittest.TestCase):

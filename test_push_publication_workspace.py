@@ -197,6 +197,84 @@ class ClientFactice:
     def table(self, nom): return Requete(self, nom)
 
 
+class TestSiteMultiPages(unittest.TestCase):
+    """06/12/2026 : pages liées embarquées, republication automatique."""
+
+    def setUp(self):
+        self.fichiers = {
+            "site/index.html": '<body><a href="a-propos.html">A</a><a href="#bas">bas</a><a href="https://x.y/z.html">ext</a>'
+                               '<a href="../hors.html">h</a><a href="docs/">d</a></body>',
+            "site/a-propos.html": '<body><a href="index.html">accueil</a><a href="contact.html#haut">c</a></body>',
+            "site/contact.html": "<body>contact</body>",
+            "site/docs/index.html": "<body>docs</body>",
+        }
+        self.lt = lambda c: self.fichiers.get(c)
+        self.lo = lambda c: None
+
+    def test_pages_liees_embarquees_une_seule_fois(self):
+        code, _, manquants, nb, ignorees = pub.assembler_site("site/index.html", self.lt, self.lo)
+        self.assertEqual(nb, 4)
+        self.assertEqual(ignorees, [])
+        # ../hors.html pointe dans le workspace mais le fichier n'existe pas : signalé, jamais bloquant.
+        self.assertEqual(manquants, ["hors.html"])
+        self.assertIn('<script id="dj-pages" type="application/json">', code)
+        donnees = code.split('<script id="dj-pages" type="application/json">')[1].split("</script>")[0]
+        import json
+        pages = json.loads(donnees)
+        self.assertEqual(pages["principal"], "site/index.html")
+        self.assertEqual(sorted(pages["pages"]), ["site/a-propos.html", "site/contact.html", "site/docs/index.html"])
+        # La page principale n'est pas répétée dans la balise.
+        self.assertNotIn("site/index.html", pages["pages"])
+        self.assertTrue(code.rstrip().endswith("</body>") or "</body>" in code)
+
+    def test_page_seule_sans_balise(self):
+        self.fichiers = {"index.html": "<body>seule</body>"}
+        code, _, _, nb, _ = pub.assembler_site("index.html", self.lt, self.lo)
+        self.assertEqual(nb, 1)
+        self.assertNotIn("dj-pages", code)
+
+    def test_limite_de_pages(self):
+        code, _, _, nb, ignorees = pub.assembler_site("site/index.html", self.lt, self.lo, limite_pages=2)
+        self.assertEqual(nb, 2)
+        self.assertEqual(len(ignorees), 2)
+
+    def test_balise_json_ne_peut_pas_se_refermer(self):
+        self.fichiers["site/contact.html"] = "<body></script><!-- piege --><script>alert(1)</script></body>"
+        code, _, _, _, _ = pub.assembler_site("site/index.html", self.lt, self.lo)
+        donnees = code.split('<script id="dj-pages" type="application/json">')[1]
+        reste = donnees.split("</script>")
+        # Un seul </script> ferme la balise de données : le contenu des pages n'en contient aucun brut.
+        self.assertTrue(reste[1].lstrip().startswith("</body>") or reste[1].strip() == "")
+        self.assertNotIn("<!--", reste[0])
+
+    def test_republication_automatique_et_sans_changement(self):
+        client = ClientFactice()
+        pub.publier(client, "u1", "site/index.html", self.lt, self.lo, "T", conversation_id="c1")
+        ligne = client.lignes[0]
+        self.assertEqual(ligne["source_conversation_id"], "c1")
+        self.assertEqual(ligne["source_chemin"], "site/index.html")
+        # Rien n'a changé : aucune adresse mise à jour.
+        self.assertEqual(pub.republier_conversation(client, "u1", "c1", self.lt, self.lo), [])
+        # Une page liée change : le lien est mis à jour, la même adresse.
+        self.fichiers["site/contact.html"] = "<body>contact v2</body>"
+        adresses = pub.republier_conversation(client, "u1", "c1", self.lt, self.lo)
+        self.assertEqual(len(adresses), 1)
+        self.assertIn(ligne["id"], adresses[0])
+        self.assertIn("contact v2", client.lignes[0]["code"])
+        self.assertEqual(len(client.lignes), 1)
+        # Une autre conversation ne touche pas ce site.
+        self.fichiers["site/contact.html"] = "<body>contact v3</body>"
+        self.assertEqual(pub.republier_conversation(client, "u1", "autre", self.lt, self.lo), [])
+
+    def test_page_supprimee_garde_derniere_version(self):
+        client = ClientFactice()
+        pub.publier(client, "u1", "site/index.html", self.lt, self.lo, conversation_id="c1")
+        avant = client.lignes[0]["code"]
+        del self.fichiers["site/index.html"]
+        self.assertEqual(pub.republier_conversation(client, "u1", "c1", self.lt, self.lo), [])
+        self.assertEqual(client.lignes[0]["code"], avant)
+
+
 class TestPublier(unittest.TestCase):
     def test_creer_puis_mettre_a_jour_meme_adresse(self):
         client = ClientFactice()

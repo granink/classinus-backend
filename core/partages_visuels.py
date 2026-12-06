@@ -162,7 +162,7 @@ def obtenir_partage_public(client, partage_id) -> dict:
     try:
         lignes = (
             client.table("partages_visuels")
-            .select("id,type,titre,code,cree_a")
+            .select("id,type,titre,code,cree_a,empreinte")
             .eq("id", identifiant)
             .is_("retire_a", "null")
             .limit(1)
@@ -181,6 +181,7 @@ def obtenir_partage_public(client, partage_id) -> dict:
         "titre": ligne.get("titre"),
         "code": ligne["code"],
         "cree_a": ligne.get("cree_a"),
+        "version": _version_publique(ligne.get("empreinte")),
     }
 
 
@@ -226,7 +227,7 @@ def mettre_a_jour_partage(client, user_id: str, partage_id, code, titre=None) ->
     try:
         lignes = (
             client.table("partages_visuels")
-            .select("id,type,titre")
+            .select("id,type,titre,empreinte")
             .eq("id", identifiant)
             .eq("user_id", user_id)
             .is_("retire_a", "null")
@@ -241,6 +242,10 @@ def mettre_a_jour_partage(client, user_id: str, partage_id, code, titre=None) ->
         raise ErreurPartageVisuel("PARTAGE_VISUEL_INTROUVABLE")
     type_ = lignes[0]["type"]
     champs = {"code": code, "empreinte": _empreinte(type_, code)}
+    if lignes[0].get("empreinte") == champs["empreinte"]:
+        # Même contenu : rien à écrire, et le lien garde sa date de dernière mise à jour.
+        return {"id": identifiant, "type": type_, "inchange": True}
+    champs["mis_a_jour_a"] = datetime.now(timezone.utc).isoformat()
     nouveau_titre = _nettoyer_titre(titre)
     if nouveau_titre:
         champs["titre"] = nouveau_titre
@@ -260,4 +265,69 @@ def mettre_a_jour_partage(client, user_id: str, partage_id, code, titre=None) ->
             raise ErreurPartageVisuel("PARTAGE_VISUEL_DOUBLON")
         logging.error("ERREUR SUPABASE (mise à jour partage visuel %s pour %s) : %s", identifiant, user_id, e)
         raise ErreurPartageVisuel("PARTAGE_VISUEL_INDISPONIBLE")
-    return {"id": identifiant, "type": type_}
+    return {"id": identifiant, "type": type_, "inchange": False}
+
+
+def _version_publique(empreinte) -> str:
+    """Courte signature du contenu actuel du lien : change dès que le code change, sans rien révéler d'autre."""
+    return str(empreinte or "")[:16]
+
+
+def obtenir_version_publique(client, partage_id) -> dict:
+    """Seulement la version du lien, très légère : les pages ouvertes la relisent à intervalle régulier pour se
+    recharger toutes seules quand le site est mis à jour (06/12/2026)."""
+    identifiant = _identifiant(partage_id)
+    try:
+        lignes = (
+            client.table("partages_visuels")
+            .select("empreinte")
+            .eq("id", identifiant)
+            .is_("retire_a", "null")
+            .limit(1)
+            .execute()
+            .data
+        )
+    except Exception as e:
+        logging.error("ERREUR SUPABASE (version partage visuel %s) : %s", identifiant, e)
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_INDISPONIBLE")
+    if not lignes:
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_INTROUVABLE")
+    return {"version": _version_publique(lignes[0].get("empreinte"))}
+
+
+def enregistrer_source_partage(client, user_id: str, partage_id, conversation_id: str, chemin: str) -> None:
+    """Retient d'où vient un site publié (conversation et page du workspace), pour le republier tout seul quand les
+    fichiers changent. Ne lève jamais : la publication elle-même a déjà réussi."""
+    if not conversation_id or not chemin:
+        return
+    try:
+        (
+            client.table("partages_visuels")
+            .update({"source_conversation_id": str(conversation_id)[:200], "source_chemin": str(chemin)[:500]})
+            .eq("id", _identifiant(partage_id))
+            .eq("user_id", user_id)
+            .is_("retire_a", "null")
+            .execute()
+        )
+    except Exception as e:
+        logging.error("ERREUR SUPABASE (source du partage visuel %s) : %s", partage_id, e)
+
+
+def partages_publies_conversation(client, user_id: str, conversation_id: str) -> list[dict]:
+    """Les sites encore actifs publiés depuis le workspace de cette conversation : [{id, source_chemin}]."""
+    if not conversation_id:
+        return []
+    try:
+        return (
+            client.table("partages_visuels")
+            .select("id,source_chemin")
+            .eq("user_id", user_id)
+            .eq("source_conversation_id", str(conversation_id)[:200])
+            .is_("retire_a", "null")
+            .limit(20)
+            .execute()
+            .data
+        ) or []
+    except Exception as e:
+        logging.error("ERREUR SUPABASE (sites publiés de la conversation %s) : %s", conversation_id, e)
+        return []
