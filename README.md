@@ -159,3 +159,5 @@ Full documentation index: [English](docs/README.md) · [Français](docs/README.f
 
 - **Frontend:** [granink/classinus-frontend](https://github.com/granink/classinus-frontend)
 - **Backend, this repository:** [granink/classinus-backend](https://github.com/granink/classinus-backend)
+
+Full map of the Classinus repositories, their roles and how they are connected: [docs/REPOSITORIES.md](docs/REPOSITORIES.md).

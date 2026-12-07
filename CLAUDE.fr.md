@@ -4,7 +4,7 @@
 
 ## Jamais de tirets doubles ("--") dans un texte AFFICHÉ
 
-le guide de style interdit les "--" (substitut d'em-dash) dans tout texte
+Les "--" (substitut d'em-dash) sont interdits dans tout texte
 qu'un utilisateur ou lui-même voit à l'écran. Concrètement, jamais dans :
 - les messages d'erreur renvoyés par l'API (`erreur_api`, exceptions, etc.)
 - le texte que les outils MCP renvoient à l'IA pour être relayé en chat
@@ -22,11 +22,11 @@ parenthèse, ou reformuler la phrase. Exemple concret corrigé le 20/08/2026 :
 `f"(Source : {nom} -- {url})"` → `f"(Source : {nom}, {url})"`.
 
 Cette règle est un standing instruction : la vérifier avant de livrer tout
-texte destiné à être affiché, et doit être vérifiée avant chaque livraison.
+texte destiné à être affiché.
 
 ## Classinus n'a qu'un seul agent
 
-Règle permanente du projet. Règle d'architecture, pas une question : ne jamais la remettre en cause ni en reparler.
+Ordre du responsable du projet du 25 novembre 2026. Règle d'architecture, pas une question : ne jamais la remettre en cause ni en reparler.
 
 - Classinus n'est pas une plateforme multi-agents. Il n'y a qu'**un seul agent**.
 - Un palier, un abonnement ou un déblocage appartient à **la personne**, jamais à un agent (table `deblocages_paliers`, voir `docs/chantiers/DEBLOCAGE_PALIERS.fr.md`).
@@ -43,7 +43,7 @@ la main restait en base : bibliothèque et fichiers, jetons Notion et Google,
 temps d'écran, rappels, réponses aux QCM, etc. Google Play et la loi
 tunisienne 2004-63 exigent de supprimer les données liées au compte.
 
-Règle, à appliquer et doit être vérifiée avant chaque livraison : chaque fois qu'on
+Règle, à appliquer sans attendre qu'on la répète : chaque fois qu'on
 crée une table, une colonne ou un fichier de stockage qui contient une
 donnée d'un utilisateur (colonne `user_id`, `owner_id`, `proprietaire_id`,
 `etudiant_id`, `auteur_id`, etc.), dans la même livraison :
@@ -65,7 +65,9 @@ Aucune table liée à un compte ne doit être livrée sans passer par ces points
 Décision du responsable du projet du 4 novembre 2026. Cette règle est obligatoire : l'appliquer à chaque fois, sans demande de rappel.
 
 - **Toujours à jour.** Dès que le code, un comportement, une configuration ou une décision change, mettre à jour la documentation concernée dans la même modification.
-- **Documentation interne.** Les registres de travail internes et notes de session sont des documents de maintenance privés. Ils ne doivent pas être recréés dans ce dépôt public. Les guides techniques de `docs/` restent publics, autonomes et indexés.
+- **Chantier terminé, chantier supprimé.** Celui qui termine un chantier a l'obligation de supprimer son dossier et sa ligne dans le registre des chantiers, dans la même livraison. Le registre est interne : il vit dans `chantiers/` de le dépôt privé `granink/classinus-docs`, pas dans ce dépôt public. Ne jamais laisser un chantier terminé derrière soi et ne jamais laisser la suppression à quelqu'un d'autre.
+- **Branches d'un chantier.** Toute branche créée pendant un chantier, ou sur laquelle on a travaillé pendant ce chantier, doit être supprimée (en local et sur GitHub) une fois le chantier terminé et fusionné dans `main`. C'est une obligation et un ordre. Tant que cette branche n'est pas supprimée, ne jamais en créer une autre : tout le travail se fait sur cette même branche.
+- **Documentation interne.** Les registres de travail, notes de session, brouillons de coordination et listes de nettoyage des branches sont internes : ils vivent dans le dépôt privé `granink/classinus-docs` et ne sont pas recréés dans ce dépôt public. La documentation technique destinée aux lecteurs et contributeurs reste dans `docs/` et doit être autonome. La carte de tous les dépôts Classinus est dans `docs/REPOSITORIES.fr.md`.
 - **Jamais de bazar.** Ne jamais déposer un fichier Markdown en vrac à la racine du dépôt. Tout nouveau document va dans `docs/`, ou dans un sous-dossier thématique (par exemple `docs/chantiers/`, `docs/specs/`) quand un sujet grossit. Créer un nouveau document ou un nouveau dossier dès que cela rend les choses plus claires, sans demander.
 - **Toujours rangée.** Chaque nouveau document est ajouté à l'index de `docs/README.md` et `docs/README.fr.md` dans la même modification. Quand on modifie un ancien document encore à la racine (voir cet index), le déplacer dans `docs/` et corriger toutes ses références, dans les commentaires de code et dans les autres documents.
 - **Toujours traduite.** Chaque document existe en anglais (par défaut, `.md`) et en français (`.fr.md`), avec la ligne de choix de langue en tête des deux. Mettre à jour les deux versions ensemble, jamais une seule.
@@ -80,7 +82,7 @@ Décision du responsable du projet du 4 novembre 2026. Cette règle est obligato
 
 ## Tout texte visible doit exister en anglais, sinon le travail n'est pas fini
 
-Règle permanente du projet. C'est une règle, pas une question : ne jamais demander s'il faut traduire.
+Ordre du responsable du projet du 7 novembre 2026. C'est une règle, pas une question : ne jamais demander s'il faut traduire.
 
 - Tout texte qu'une personne peut lire existe en anglais comme en français : libellés de l'interface, données de catalogue (noms, descriptions, textes d'effets), textes préremplis dans un champ et envoyés à un modèle, messages d'erreur, et documentation.
 - Les textes de catalogue et de données portent leur version anglaise à côté du français (par exemple `descriptionEn`), et l'écran choisit selon la langue réglée dans les paramètres. Les erreurs du serveur passent par un code stable avec un message français et un message anglais (`core/erreurs.py` et `lib/erreurs.ts`).
@@ -89,7 +91,7 @@ Règle permanente du projet. C'est une règle, pas une question : ne jamais dema
 
 ## Tout modèle doit avoir son réglage d'effort branché, sans exception
 
-Règle permanente du projet. C'est une règle qu'on ne saute jamais, pas une question : ne jamais demander s'il faut le brancher.
+Ordre du responsable du projet du 13 novembre 2026. C'est une règle qu'on ne saute jamais, pas une question : ne jamais demander s'il faut le brancher.
 
 - Tout modèle du sélecteur suit la même règle que Claude, GPT, Gemini, Grok, DeepSeek et Meta, quel que soit le fournisseur qui le sert (API directe, Vultr, Baseten ou toute future route) et quelle que soit la personne qui l'ajoute.
 - À l'ajout d'un modèle, dans la même livraison : lire la documentation du fournisseur pour connaître les niveaux acceptés et le défaut, les ajouter dans `core/efforts_modeles.py` (règle précise par préfixe, ou liste du fournisseur), et vérifier que l'adaptateur envoie bien l'effort choisi à l'API. Un adaptateur ne doit jamais retirer l'effort en silence.
@@ -100,7 +102,7 @@ Règle permanente du projet. C'est une règle qu'on ne saute jamais, pas une que
 
 ## La réponse du chat n'attend jamais ce dont elle n'a pas besoin
 
-Règle permanente du projet. C'est une règle jamais sautée, pas une
+Ordre du responsable du projet du 01/12/2026. C'est une règle jamais sautée, pas une
 question : ne jamais demander s'il faut l'appliquer. Quiconque construit une
 infrastructure qui la viole l'a mal construite.
 

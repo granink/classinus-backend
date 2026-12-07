@@ -11,6 +11,7 @@ Central entry point for all Classinus backend documentation. English is the defa
 - [What is configured in Supabase and not in the code](./SUPABASE_CONFIGURATION.md)
 
 - [Feature availability inventory](./status/FEATURES_STATUS.md)
+- [Classinus repositories: roles and links](./REPOSITORIES.md)
 
 ## API and technical reference
 

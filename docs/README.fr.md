@@ -11,6 +11,7 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 - [Ce qui est configuré dans Supabase et pas dans le code](./SUPABASE_CONFIGURATION.fr.md)
 
 - [Inventaire de disponibilité des fonctionnalités](./status/FEATURES_STATUS.fr.md)
+- [Les dépôts Classinus : rôles et liens](./REPOSITORIES.fr.md)
 
 ## API et références techniques
 

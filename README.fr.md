@@ -158,3 +158,5 @@ Index complet : [English](docs/README.md) · [Français](docs/README.fr.md).
 
 - **Frontend :** [granink/classinus-frontend](https://github.com/granink/classinus-frontend)
 - **Backend — ce dépôt :** [granink/classinus-backend](https://github.com/granink/classinus-backend)
+
+Carte complète des dépôts Classinus, de leurs rôles et de leurs liens : [docs/REPOSITORIES.fr.md](docs/REPOSITORIES.fr.md).
