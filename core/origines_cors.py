@@ -10,7 +10,7 @@ ont une forme fixe, qui se termine par le nom de l'équipe propriétaire du proj
 Seules ces formes, avec une équipe connue, sont acceptées, plus l'adresse de production
 <projet>.vercel.app que seul le propriétaire du projet peut posséder.
 
-Réglage : CORS_EQUIPES_VERCEL, liste séparée par des virgules (défaut : petitbouras-projects).
+Réglage : CORS_EQUIPES_VERCEL, liste séparée par des virgules (défaut : granink).
 À mettre à jour si les projets Vercel changent d'équipe (par exemple après la migration vers
 l'organisation granink).
 """
@@ -19,7 +19,7 @@ import os
 import re
 
 PROJETS_VERCEL = ("classinus", "maame-frontend")
-EQUIPES_VERCEL_PAR_DEFAUT = ("petitbouras-projects",)
+EQUIPES_VERCEL_PAR_DEFAUT = ("granink",)
 
 METHODES_AUTORISEES = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
 

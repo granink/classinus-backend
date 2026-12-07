@@ -6,7 +6,7 @@ Ce document répond à un audit extérieur du 07/12/2026 (points 7 à 13). Pour 
 
 ## 7. CORS
 
-- Corrigé. Le motif d'origines Vercel n'accepte plus `classinus-evil.vercel.app`. Il exige le nom de l'équipe Vercel à la fin de l'adresse de preview (`core/origines_cors.py`). Réglage : `CORS_EQUIPES_VERCEL` (défaut `petitbouras-projects`, liste séparée par des virgules). À mettre à jour si les projets Vercel changent d'équipe.
+- Corrigé. Le motif d'origines Vercel n'accepte plus `classinus-evil.vercel.app`. Il exige le nom de l'équipe Vercel à la fin de l'adresse de preview (`core/origines_cors.py`). Réglage : `CORS_EQUIPES_VERCEL` (défaut `granink`, liste séparée par des virgules). À mettre à jour si les projets Vercel changent d'équipe.
 - Corrigé. Les méthodes et les en-têtes sont une liste explicite au lieu de `*`.
 - Gardé : `allow_credentials=True`. L'authentification passe par l'en-tête `Authorization: Bearer`, pas par un cookie, donc une origine tierce ne peut pas rejouer la session de l'utilisateur.
 

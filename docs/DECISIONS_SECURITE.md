@@ -6,7 +6,7 @@ This document answers an external audit dated 2026-12-07 (points 7 to 13). For e
 
 ## 7. CORS
 
-- Fixed. The Vercel origin pattern no longer accepts `classinus-evil.vercel.app`. It requires the Vercel team name at the end of the preview address (`core/origines_cors.py`). Setting: `CORS_EQUIPES_VERCEL` (default `petitbouras-projects`, comma separated list). Update it if the Vercel projects move to another team.
+- Fixed. The Vercel origin pattern no longer accepts `classinus-evil.vercel.app`. It requires the Vercel team name at the end of the preview address (`core/origines_cors.py`). Setting: `CORS_EQUIPES_VERCEL` (default `granink`, comma separated list). Update it if the Vercel projects move to another team.
 - Fixed. Methods and headers are an explicit list instead of `*`.
 - Kept: `allow_credentials=True`. Authentication uses the `Authorization: Bearer` header, not a cookie, so a third party origin cannot replay the user's session.
 

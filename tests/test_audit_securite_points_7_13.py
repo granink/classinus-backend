@@ -21,9 +21,11 @@ class TestOriginesCors(unittest.TestCase):
     def test_adresses_legitimes_acceptees(self):
         for origine in (
             "https://classinus.vercel.app",
-            "https://classinus-ab12cd-petitbouras-projects.vercel.app",
-            "https://classinus-git-feature-x-petitbouras-projects.vercel.app",
-            "https://maame-frontend-git-staging-petitbouras-projects.vercel.app",
+            "https://classinus-hlfvzhq2z-granink.vercel.app",
+            "https://classinus-1dg7cvo2j-granink.vercel.app",
+            "https://classinus-ab12cd-granink.vercel.app",
+            "https://classinus-git-feature-x-granink.vercel.app",
+            "https://maame-frontend-git-staging-granink.vercel.app",
         ):
             self.assertTrue(self.motif.fullmatch(origine), origine)
 
@@ -32,17 +34,17 @@ class TestOriginesCors(unittest.TestCase):
             "https://classinus-evil.vercel.app",
             "https://classinusevil.vercel.app",
             "https://classinus-ab12-autre-equipe.vercel.app",
-            "https://evil-classinus-ab12-petitbouras-projects.vercel.app",
+            "https://evil-classinus-ab12-granink.vercel.app",
             "https://classinus.vercel.app.evil.com",
             "http://classinus.vercel.app",
         ):
             self.assertFalse(self.motif.fullmatch(origine), origine)
 
     def test_equipes_reglables_par_variable(self):
-        with patch.dict(os.environ, {"CORS_EQUIPES_VERCEL": "granink-projects, autre"}):
+        with patch.dict(os.environ, {"CORS_EQUIPES_VERCEL": "autre-equipe, test"}):
             motif = re.compile(origines_cors.motif_origines_vercel())
-        self.assertTrue(motif.fullmatch("https://classinus-ab12-granink-projects.vercel.app"))
-        self.assertFalse(motif.fullmatch("https://classinus-ab12-petitbouras-projects.vercel.app"))
+        self.assertTrue(motif.fullmatch("https://classinus-ab12-autre-equipe.vercel.app"))
+        self.assertFalse(motif.fullmatch("https://classinus-ab12-granink.vercel.app"))
 
     def test_equipe_invalide_ignoree(self):
         with patch.dict(os.environ, {"CORS_EQUIPES_VERCEL": ".*"}):
