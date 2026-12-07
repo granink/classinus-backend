@@ -45,9 +45,7 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 
 ## Historique et travaux archivés
 
-- [État de la refonte des signalements pédagogiques](./archive/reports/ETAT_SIGNALEMENTS_10-09.fr.md)
 - [Désactivation de la fonctionnalité Programme](./archive/PROGRAMME_DESACTIVE.fr.md)
-- [Historique du chantier produit étudiant](./archive/chantier-programme-etudiant.fr.md)
 
 ## Fichiers opérationnels conservés près de leur source
 
