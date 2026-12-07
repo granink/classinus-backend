@@ -28,7 +28,6 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 ## Exploitation et état du projet
 
 - [Instantané historique de configuration Railway](./deployment/RAILWAY_DEPLOY.fr.md)
-- [Historique d'implémentation Higgsfield (novembre 2026)](./status/HIGGSFIELD_TODO.fr.md)
 - [Liste d'attente des modèles « Bientôt »](./chantiers/LISTE_ATTENTE_MODELES.fr.md)
 - [Déblocage de palier par personne (et règle de l'agent unique)](./chantiers/DEBLOCAGE_PALIERS.fr.md)
 - [Interrupteur d'exposition externe des outils](./chantiers/OUTILS_EXTERNES_INTERRUPTEUR.fr.md)
