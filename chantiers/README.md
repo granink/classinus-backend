@@ -33,6 +33,7 @@ A work item is a multi-step change that has not yet been merged or accepted. A m
 - [The conversation should not wait before sending the question to the model](chat-ne-rien-attendre-avant-la-question/RESUME.md): the notes describe work performed directly on `main` from 2 December and list remaining groups and checks. Revalidate the current code and tests before claiming the work is complete.
 - [Published sites](sites-publies/RESUME.md): the 6 December note records backend changes on `main`, including publication updates when workspace files change. It records the database migration as applied in production, but that live database state was not independently verified in this audit. The related tests are present in the repository but were not run here.
 - [Source citations in conversation text](sources-puces-citations/RESUME.md): the 5 December note records server-side changes in `main`; production behavior still awaits the project owner's verification. The existence of the source prompt and helper code is not proof of a successful live citation flow.
+- [Security audit fixes](correctifs-audit-securite/RESUME.md): fixes for the first six points of the 7 December repository audit (encrypted OAuth tokens, Row Level Security guaranteed, Docker socket proxy, security headers, signed updates). Code and Supabase migration done; the encryption key still has to be set on Railway and the box service redeployed.
 
 ## Source of truth
 

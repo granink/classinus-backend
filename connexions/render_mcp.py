@@ -11,6 +11,7 @@ import os
 import requests
 from supabase import create_client, ClientOptions
 from core.client_http_supabase import nouveau_client_http_supabase
+from core.chiffrement_jetons import chiffrer_jeton, dechiffrer_jeton
 
 _supabase = create_client(
     os.environ.get("SUPABASE_URL"),
@@ -40,7 +41,7 @@ def enregistrer_token(user_id: str, token: str) -> None:
     try:
         _supabase.table("render_mcp_tokens").upsert({
             "user_id": user_id,
-            "access_token": token,
+            "access_token": chiffrer_jeton(token),
         }, on_conflict="user_id").execute()
     except Exception as exc:
         logging.error("Stockage de la clé Render échoué: %s", type(exc).__name__)
@@ -56,7 +57,7 @@ def obtenir_token_valide(user_id: str):
             .eq("user_id", user_id)
             .limit(1)
             .execute())
-        return result.data[0]["access_token"] if result.data else None
+        return dechiffrer_jeton(result.data[0]["access_token"]) if result.data else None
     except Exception as exc:
         logging.error("Lecture de la clé Render échouée: %s", type(exc).__name__)
         return None

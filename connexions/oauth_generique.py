@@ -51,6 +51,7 @@ from urllib.parse import urlencode
 import httpx
 from supabase import create_client, ClientOptions
 from core.client_http_supabase import nouveau_client_http_supabase
+from core.chiffrement_jetons import chiffrer_jeton, dechiffrer_jeton, dechiffrer_ligne
 
 MARGE_RAFRAICHISSEMENT = timedelta(minutes=5)
 
@@ -384,8 +385,8 @@ def finaliser_connexion(service, code, state):
         supabase.table("connexions_oauth").upsert({
             "user_id": user_id,
             "service": service,
-            "access_token": tokens["access_token"],
-            "refresh_token": tokens.get("refresh_token"),
+            "access_token": chiffrer_jeton(tokens["access_token"]),
+            "refresh_token": chiffrer_jeton(tokens.get("refresh_token")),
             "expires_at": expires_at.isoformat(),
             "meta": {k: v for k, v in tokens.items() if k not in ("access_token", "refresh_token", "expires_in")},
             "updated_at": datetime.now(timezone.utc).isoformat(),
@@ -430,12 +431,12 @@ def _rafraichir(service, config, connexion):
     expires_at = _calculer_expiration(tokens)
 
     supabase.table("connexions_oauth").update({
-        "access_token": tokens["access_token"],
+        "access_token": chiffrer_jeton(tokens["access_token"]),
         # Beaucoup de fournisseurs ne renvoient PAS de nouveau
         # refresh_token à chaque rafraîchissement (contrairement à
         # Notion) -> on garde l'ancien si absent, plutôt que de le
         # perdre.
-        "refresh_token": tokens.get("refresh_token", connexion["refresh_token"]),
+        "refresh_token": chiffrer_jeton(tokens.get("refresh_token", connexion["refresh_token"])),
         "expires_at": expires_at.isoformat(),
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }).eq("user_id", connexion["user_id"]).eq("service", service).execute()
@@ -481,7 +482,7 @@ def obtenir_token_valide(service, user_id):
         _cache_token[cle] = {"valeur": None, "expire_a": maintenant + _DUREE_CACHE_SECONDES}
         return None
 
-    connexion = ligne.data[0]
+    connexion = dechiffrer_ligne(ligne.data[0], ("access_token", "refresh_token"))
     expire_le = datetime.fromisoformat(connexion["expires_at"])
     if datetime.now(timezone.utc) + MARGE_RAFRAICHISSEMENT < expire_le:
         token = connexion["access_token"]
