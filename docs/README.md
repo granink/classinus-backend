@@ -28,7 +28,6 @@ Central entry point for all Classinus backend documentation. English is the defa
 ## Operations and project status
 
 - [Railway configuration snapshot (historical)](./deployment/RAILWAY_DEPLOY.md)
-- [Higgsfield implementation history (November 2026)](./status/HIGGSFIELD_TODO.md)
 - [Waiting list for "Coming soon" models](./chantiers/LISTE_ATTENTE_MODELES.md)
 - [Plan unlock per person (and the one-agent rule)](./chantiers/DEBLOCAGE_PALIERS.md)
 - [External exposure switch for tools](./chantiers/OUTILS_EXTERNES_INTERRUPTEUR.md)
