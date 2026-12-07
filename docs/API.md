@@ -45,3 +45,12 @@ List, read, create and edit articles, and upload a cover image (`POST /api/admin
 
 - the login of an account whose `profiles.role` is `admin` (the `/admin/blog` page);
 - a service key sent in the `X-Blog-Cle` header, compared with the `BLOG_CLE_SERVICE` environment variable, so that a script or a connected tool can publish without a session. With no variable set, the key is refused. It opens these blog routes only.
+
+## Context added from the input bar (`contexte_ajoute`)
+
+Since 6 December 2026 the chat message (`POST /api/chat`) accepts an optional `contexte_ajoute` list: the items a person picked with the `/` panel of the input bar (a skill, a library file, a connector, a connector resource). Since 7 December 2026 they apply to the whole conversation, like a standing mention: the browser sends the list again with every message until the person removes an item, and the server keeps nothing. Only identifiers and display names travel.
+
+- `core/contexte_ajoute.py` turns the list into a short block of instructions appended to the system prompt, like the location. It reads nothing in the database and calls no network: the chat never waits for it. The usual tools (`gerer_skill`, `gerer_document_bibliotheque`, the connector resource reader) check that each item belongs to the person, so an invented identifier gives access to nothing.
+- The block tells the model to read a skill, file or resource only if it has not already read it in the conversation, and to keep using it while it is listed. Limits: 20 items per message, 120 characters per name, 2048 per resource address.
+- `GET /api/mcp-personnalises/{serveur_id}/ressources` lists the resources of one connector for that panel. It is called only when the person opens that connector in the panel.
+- The guide article of the conversation (table `documents`, `1.6-classinus-utiliser-la-conversation.md`) gets its section 9 from `migrations/2026_12_06_guide_panneaux_contexte_chat.sql`, applied when the branch is merged.

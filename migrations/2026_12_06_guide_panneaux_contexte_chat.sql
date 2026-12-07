@@ -1,5 +1,5 @@
 /*
-  06/12/2026 : guide de la conversation, section sur les panneaux "/" et "@" de la barre de saisie.
+  06/12/2026 (texte revu le 07/12/2026 : onglets, noms colorés, mention constante) : guide de la conversation, section sur les panneaux "/" et "@" de la barre de saisie.
 
   A APPLIQUER AU MOMENT DE LA FUSION dans main (chantier panneaux-contexte-chat), pas avant :
   tant que la fonctionnalité n'est pas en production, le guide ne doit pas la décrire.
@@ -20,45 +20,45 @@ set
       '*À lire aussi : **Classinus ' || chr(8212) || ' conversation et fonctionnalités**.*',
       $section$## 9. Ajouter du contexte avec « / » et choisir le modèle avec « @ »
 
-Dans la zone de saisie, tapez **/** au début d'un mot pour ouvrir une liste juste au-dessus. Elle propose vos skills, vos applications connectées, les fichiers de votre bibliothèque et, en ouvrant une application avec la flèche, ses ressources. Continuez à taper pour filtrer la liste, puis choisissez un élément avec la souris, le doigt, ou les flèches du clavier et Entrée. Échap ferme la liste.
+Dans la zone de saisie, tapez **/** au début d'un mot pour ouvrir un petit panneau juste au-dessus. Il a quatre onglets : Skills, Connecteurs, Ressources et Bibliothèque. Passez d'un onglet à l'autre avec la souris, le doigt ou la touche Tab, continuez à taper pour filtrer, puis choisissez un élément avec la souris, le doigt, ou les flèches du clavier et Entrée. Dans l'onglet Ressources, choisissez d'abord une application connectée, puis l'une de ses ressources. Échap ferme le panneau.
 
-Les éléments choisis apparaissent au-dessus de la zone de saisie, rangés par type. Chacun se retire d'un clic, et la liste peut se replier. Ils partent avec le message en cours, puis la liste se vide. Si vous renvoyez, régénérez ou modifiez ce message, les mêmes éléments sont repris, tant que la page n'est pas rechargée.
+Le nom de chaque élément choisi s'affiche en couleur dans la zone de saisie, une couleur par type, avec une petite croix pour le retirer. Il reste actif pour tout le reste de la conversation, comme une mention : Classinus en tient compte à chaque message tant que vous ne le retirez pas. Un skill, un fichier ou une ressource sont lus avant de répondre. Chaque conversation a sa propre liste, qui survit à un rechargement de la page.
 
-Tapez **@** au début d'un mot pour changer de modèle. La liste se filtre aussi pendant la frappe. Le modèle choisi reste actif pour les messages suivants, comme avec le nom du modèle en haut de la conversation. Un modèle verrouillé mène à la page des abonnements.
+Tapez **@** au début d'un mot pour changer de modèle, dans un panneau étroit lui aussi. La liste se filtre pendant la frappe. Le modèle choisi reste actif pour les messages suivants, comme avec le nom du modèle en haut de la conversation. Un modèle verrouillé mène à la page des abonnements.
 
-Ces deux listes fonctionnent aussi dans la zone de saisie agrandie en plein écran.
+Ces deux panneaux fonctionnent aussi dans la zone de saisie agrandie en plein écran.
 
 ## 9. Adding context with "/" and choosing the model with "@" (English version)
 
-In the message box, type **/** at the start of a word to open a list just above it. It offers your skills, your connected apps, the files in your library and, by opening an app with the arrow, its resources. Keep typing to filter the list, then pick an item with the mouse, your finger, or the arrow keys and Enter. Escape closes the list.
+In the message box, type **/** at the start of a word to open a small panel just above it. It has four tabs: Skills, Connectors, Resources and Library. Switch tabs with the mouse, your finger or the Tab key, keep typing to filter, then pick an item with the mouse, your finger, or the arrow keys and Enter. In the Resources tab, first pick a connected app, then one of its resources. Escape closes the panel.
 
-The items you pick appear above the message box, grouped by type. Each one is removed with a click, and the list can be collapsed. They are sent with the current message, then the list is emptied. If you resend, regenerate or edit that message, the same items are reused, as long as the page is not reloaded.
+The name of each item you pick is shown in color in the message box, one color per type, with a small cross to remove it. It stays active for the rest of the conversation, like a standing mention: Classinus takes it into account in every message until you remove it. A skill, a file or a resource is read before answering. Each conversation has its own list, which survives a page reload.
 
-Type **@** at the start of a word to change the model. The list also filters as you type. The chosen model stays active for the following messages, like the model name at the top of the conversation. A locked model leads to the subscriptions page.
+Type **@** at the start of a word to change the model, in a narrow panel too. The list filters as you type. The chosen model stays active for the following messages, like the model name at the top of the conversation. A locked model leads to the subscriptions page.
 
-Both lists also work in the expanded full screen message box.
+Both panels also work in the expanded full screen message box.
 
 $section$ || E'\n' || '*À lire aussi : **Classinus ' || chr(8212) || ' conversation et fonctionnalités**.*'
     )
     else rtrim(contenu, E'\n') || E'\n\n' || $fin$## 9. Ajouter du contexte avec « / » et choisir le modèle avec « @ »
 
-Dans la zone de saisie, tapez **/** au début d'un mot pour ouvrir une liste juste au-dessus. Elle propose vos skills, vos applications connectées, les fichiers de votre bibliothèque et, en ouvrant une application avec la flèche, ses ressources. Continuez à taper pour filtrer la liste, puis choisissez un élément avec la souris, le doigt, ou les flèches du clavier et Entrée. Échap ferme la liste.
+Dans la zone de saisie, tapez **/** au début d'un mot pour ouvrir un petit panneau juste au-dessus. Il a quatre onglets : Skills, Connecteurs, Ressources et Bibliothèque. Passez d'un onglet à l'autre avec la souris, le doigt ou la touche Tab, continuez à taper pour filtrer, puis choisissez un élément avec la souris, le doigt, ou les flèches du clavier et Entrée. Dans l'onglet Ressources, choisissez d'abord une application connectée, puis l'une de ses ressources. Échap ferme le panneau.
 
-Les éléments choisis apparaissent au-dessus de la zone de saisie, rangés par type. Chacun se retire d'un clic, et la liste peut se replier. Ils partent avec le message en cours, puis la liste se vide. Si vous renvoyez, régénérez ou modifiez ce message, les mêmes éléments sont repris, tant que la page n'est pas rechargée.
+Le nom de chaque élément choisi s'affiche en couleur dans la zone de saisie, une couleur par type, avec une petite croix pour le retirer. Il reste actif pour tout le reste de la conversation, comme une mention : Classinus en tient compte à chaque message tant que vous ne le retirez pas. Un skill, un fichier ou une ressource sont lus avant de répondre. Chaque conversation a sa propre liste, qui survit à un rechargement de la page.
 
-Tapez **@** au début d'un mot pour changer de modèle. La liste se filtre aussi pendant la frappe. Le modèle choisi reste actif pour les messages suivants, comme avec le nom du modèle en haut de la conversation. Un modèle verrouillé mène à la page des abonnements.
+Tapez **@** au début d'un mot pour changer de modèle, dans un panneau étroit lui aussi. La liste se filtre pendant la frappe. Le modèle choisi reste actif pour les messages suivants, comme avec le nom du modèle en haut de la conversation. Un modèle verrouillé mène à la page des abonnements.
 
-Ces deux listes fonctionnent aussi dans la zone de saisie agrandie en plein écran.
+Ces deux panneaux fonctionnent aussi dans la zone de saisie agrandie en plein écran.
 
 ## 9. Adding context with "/" and choosing the model with "@" (English version)
 
-In the message box, type **/** at the start of a word to open a list just above it. It offers your skills, your connected apps, the files in your library and, by opening an app with the arrow, its resources. Keep typing to filter the list, then pick an item with the mouse, your finger, or the arrow keys and Enter. Escape closes the list.
+In the message box, type **/** at the start of a word to open a small panel just above it. It has four tabs: Skills, Connectors, Resources and Library. Switch tabs with the mouse, your finger or the Tab key, keep typing to filter, then pick an item with the mouse, your finger, or the arrow keys and Enter. In the Resources tab, first pick a connected app, then one of its resources. Escape closes the panel.
 
-The items you pick appear above the message box, grouped by type. Each one is removed with a click, and the list can be collapsed. They are sent with the current message, then the list is emptied. If you resend, regenerate or edit that message, the same items are reused, as long as the page is not reloaded.
+The name of each item you pick is shown in color in the message box, one color per type, with a small cross to remove it. It stays active for the rest of the conversation, like a standing mention: Classinus takes it into account in every message until you remove it. A skill, a file or a resource is read before answering. Each conversation has its own list, which survives a page reload.
 
-Type **@** at the start of a word to change the model. The list also filters as you type. The chosen model stays active for the following messages, like the model name at the top of the conversation. A locked model leads to the subscriptions page.
+Type **@** at the start of a word to change the model, in a narrow panel too. The list filters as you type. The chosen model stays active for the following messages, like the model name at the top of the conversation. A locked model leads to the subscriptions page.
 
-Both lists also work in the expanded full screen message box.
+Both panels also work in the expanded full screen message box.
 $fin$ || E'\n',
   embedding = null
 where nom = '1.6-classinus-utiliser-la-conversation.md'

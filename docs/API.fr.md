@@ -43,3 +43,13 @@ Lister, lire, créer et modifier des articles, et envoyer une couverture (`POST 
 
 - la connexion d'un compte dont `profiles.role` vaut `admin` (la page `/admin/blog`) ;
 - une clé de service envoyée dans l'en-tête `X-Blog-Cle`, comparée à la variable d'environnement `BLOG_CLE_SERVICE`, pour qu'un script ou un outil connecté publie sans session. Sans variable posée, la clé est refusée. Elle n'ouvre que ces routes du blog.
+
+## Contexte ajouté depuis la barre de saisie (`contexte_ajoute`)
+
+Depuis le 6 décembre 2026, le message du chat (`POST /api/chat`) accepte une liste facultative `contexte_ajoute` : les éléments choisis par la personne avec le panneau « / » de la barre de saisie (un skill, un fichier de la bibliothèque, un connecteur, une ressource d'un connecteur). Depuis le 7 décembre 2026 ils valent pour toute la conversation, comme une mention constante : le navigateur renvoie la liste avec chaque message tant que la personne ne retire pas un élément, et le serveur ne garde rien. Seuls des identifiants et des noms affichés voyagent.
+
+- `core/contexte_ajoute.py` transforme la liste en un court bloc de consignes ajouté au prompt système, comme la localisation. Il ne lit rien en base et n'appelle aucun réseau : le chat n'attend jamais après lui. Les outils habituels (`gerer_skill`, `gerer_document_bibliotheque`, la lecture des ressources d'un connecteur) vérifient que chaque élément appartient bien à la personne, donc un identifiant inventé ne donne accès à rien.
+- Le bloc demande au modèle de lire un skill, un fichier ou une ressource seulement s'il ne l'a pas déjà lu dans la conversation, et de continuer à s'en servir tant qu'il est listé.
+- Plafonds : 20 éléments par message, 120 caractères par nom, 2048 par adresse de ressource.
+- `GET /api/mcp-personnalises/{serveur_id}/ressources` liste les ressources d'un connecteur pour ce panneau. Elle n'est appelée que lorsque la personne ouvre ce connecteur dans le panneau.
+- L'article du guide de la conversation (table `documents`, `1.6-classinus-utiliser-la-conversation.md`) reçoit sa section 9 par `migrations/2026_12_06_guide_panneaux_contexte_chat.sql`, à appliquer à la fusion de la branche.
