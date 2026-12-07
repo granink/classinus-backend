@@ -26,11 +26,11 @@ texte destiné à être affiché, et doit être vérifiée avant chaque livraiso
 
 ## Classinus n'a qu'un seul agent
 
-Ordre de le responsable du projet du 25 novembre 2026. Règle d'architecture, pas une question : ne jamais la remettre en cause ni en reparler.
+Règle permanente du projet. Règle d'architecture, pas une question : ne jamais la remettre en cause ni en reparler.
 
 - Classinus n'est pas une plateforme multi-agents. Il n'y a qu'**un seul agent**.
 - Un palier, un abonnement ou un déblocage appartient à **la personne**, jamais à un agent (table `deblocages_paliers`, voir `docs/chantiers/DEBLOCAGE_PALIERS.fr.md`).
-- Ne jamais proposer de réglage, de palier ou de choix « par agent », et ne jamais demander à le responsable du projet de décider quelque chose « pour un agent ».
+- Ne jamais proposer de réglage, de palier ou de choix « par agent », et ne jamais demander au responsable du projet de décider quelque chose « pour un agent ».
 - La même règle est écrite dans le commentaire de la table `agents` dans Supabase.
 
 ## Toute nouvelle donnée liée à un utilisateur doit être purgée à la suppression du compte
@@ -80,7 +80,7 @@ Décision du responsable du projet du 4 novembre 2026. Cette règle est obligato
 
 ## Tout texte visible doit exister en anglais, sinon le travail n'est pas fini
 
-Ordre de le responsable du projet du 7 novembre 2026. C'est une règle, pas une question : ne jamais demander s'il faut traduire.
+Règle permanente du projet. C'est une règle, pas une question : ne jamais demander s'il faut traduire.
 
 - Tout texte qu'une personne peut lire existe en anglais comme en français : libellés de l'interface, données de catalogue (noms, descriptions, textes d'effets), textes préremplis dans un champ et envoyés à un modèle, messages d'erreur, et documentation.
 - Les textes de catalogue et de données portent leur version anglaise à côté du français (par exemple `descriptionEn`), et l'écran choisit selon la langue réglée dans les paramètres. Les erreurs du serveur passent par un code stable avec un message français et un message anglais (`core/erreurs.py` et `lib/erreurs.ts`).
@@ -89,7 +89,7 @@ Ordre de le responsable du projet du 7 novembre 2026. C'est une règle, pas une 
 
 ## Tout modèle doit avoir son réglage d'effort branché, sans exception
 
-Ordre de le responsable du projet du 13 novembre 2026. C'est une règle qu'on ne saute jamais, pas une question : ne jamais demander s'il faut le brancher.
+Règle permanente du projet. C'est une règle qu'on ne saute jamais, pas une question : ne jamais demander s'il faut le brancher.
 
 - Tout modèle du sélecteur suit la même règle que Claude, GPT, Gemini, Grok, DeepSeek et Meta, quel que soit le fournisseur qui le sert (API directe, Vultr, Baseten ou toute future route) et quelle que soit la personne qui l'ajoute.
 - À l'ajout d'un modèle, dans la même livraison : lire la documentation du fournisseur pour connaître les niveaux acceptés et le défaut, les ajouter dans `core/efforts_modeles.py` (règle précise par préfixe, ou liste du fournisseur), et vérifier que l'adaptateur envoie bien l'effort choisi à l'API. Un adaptateur ne doit jamais retirer l'effort en silence.
@@ -100,7 +100,7 @@ Ordre de le responsable du projet du 13 novembre 2026. C'est une règle qu'on ne
 
 ## La réponse du chat n'attend jamais ce dont elle n'a pas besoin
 
-Ordre de le responsable du projet du 01/12/2026. C'est une règle jamais sautée, pas une
+Règle permanente du projet. C'est une règle jamais sautée, pas une
 question : ne jamais demander s'il faut l'appliquer. Quiconque construit une
 infrastructure qui la viole l'a mal construite.
 
@@ -124,7 +124,7 @@ infrastructure qui la viole l'a mal construite.
 - Avant de livrer tout changement situé sur le chemin d'un message du chat,
   tracer ce que le message attend et prouver que chaque attente est
   nécessaire. Si une attente ne l'est pas, la retirer ou la passer en
-  arrière-plan dans la même livraison, ou le dire clairement à le responsable du projet.
+  arrière-plan dans la même livraison, ou le signaler clairement au responsable du projet.
   Jamais la laisser en silence.
 - Exemple trouvé le 01/12/2026 : la configuration des modèles
   (`core/fournisseurs_llm.py`, fonction `_config_modeles`) était lue dans
