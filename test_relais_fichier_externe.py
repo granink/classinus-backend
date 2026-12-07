@@ -185,7 +185,7 @@ class Relais(unittest.TestCase):
 
     def test_creation_du_lien_dockerfile_garde_son_nom(self):
         amont = _amont(contenu=b"FROM python:3.12\nCMD [\"python\"]\n", entetes={})
-        with _sans_ssrf(), patch("requests.request", return_value=amont), patch("api.fichiers_externes._base_publique", return_value="https://api.test"):
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=amont), patch("api.fichiers_externes._base_publique", return_value="https://api.test"):
             r = self._app().post("/api/fichiers-externes/lien", json={"url": "https://exemple.org/code/Dockerfile.dev"})
         self.assertEqual(r.status_code, 200)
         corps = r.json()
