@@ -316,7 +316,7 @@ class LectureSupabase(unittest.TestCase):
     def tables(self):
         return {
             "fournisseurs_llm": [
-                {"distributeur": "deepseek", "ordre": 4, "bientot": False, "cle_api_requise": True,
+                {"distributeur": "deepseek", "ordre": 4, "reserve_abonnement": False, "cle_api_requise": True,
                  "variable_cle_api": "DEEPSEEK_API_KEY", "nom_affiche": "DeepSeek",
                  "baseten_actif": False, "vultr_actif": True},
             ],
@@ -328,7 +328,7 @@ class LectureSupabase(unittest.TestCase):
                  "label": "DeepSeek V4 Pro", "actif": True, "modele_id_baseten": None,
                  "modele_id_vultr": None},
             ],
-            "textes_modeles_llm": [{"cle": "bientot", "langue": "fr", "texte": "Bientôt"}],
+            "textes_modeles_llm": [{"cle": "reserve_abonnement", "langue": "fr", "texte": "Bientôt"}],
         }
 
     def lire(self, colonnes_absentes=()):

@@ -386,17 +386,16 @@ def _distributeur_disponible(distributeur, config=None):
 
 # Valeur de repli (14/10/2026, demande de Bourama : DeepSeek est utilisable, les autres
 # s'affichent grisés dans le sélecteur de modèle du chat mais ne se choisissent pas
-# encore). Depuis le 15/10/2026 le statut Bientôt se règle dans Supabase, colonne
-# bientot de la table fournisseurs_llm. Cette liste ne sert plus que si Supabase ne
-# répond pas ou si les tables sont vides.
-# Z.ai, Alibaba et NVIDIA (04/11/2026, demande de Bourama) ne sont volontairement PAS ici : jamais en Bientot.
-DISTRIBUTEURS_BIENTOT = ["claude", "gpt", "gemini", "grok", "meta"]
+# encore). Depuis le 15/10/2026 le statut réservé aux abonnés se règle dans Supabase, colonne
+# reserve_abonnement de la table fournisseurs_llm (renommée le 07/12/2026, avant : bientot). Cette liste ne
+# sert plus que si Supabase ne répond pas ou si les tables sont vides.
+# Z.ai, Alibaba et NVIDIA (04/11/2026, demande de Bourama) ne sont volontairement PAS ici : jamais réservés.
+DISTRIBUTEURS_RESERVE_ABONNEMENT = ["claude", "gpt", "gemini", "grok", "meta"]
 
-# Mot affiché sur les modèles Bientôt, par langue. Valeur de repli : le texte se règle
-# dans la table textes_modeles_llm de Supabase (cle = bientot).
-# Le mot "Bientôt" n'est plus affiché (17/11/2026, demande de Bourama) : un modèle à crédit montre un
-# verrou, et ce texte ne sert plus que d'info-bulle et de nom accessible du verrou.
-LIBELLE_BIENTOT_DE_REPLI = {"fr": "Disponible avec un abonnement", "en": "Available with a plan"}
+# Aucun texte affiché ne vit dans le code (ordre de Bourama du 07/12/2026) : l'info-bulle du verrou
+# (clé reserve_abonnement), le badge (badge_groupe_<n>) et les noms des niveaux d'effort (effort_<niveau>)
+# viennent tous de la table textes_modeles_llm de Supabase, en français et en anglais. Si Supabase ne répond
+# pas, ces textes sont simplement vides : le verrou s'affiche sans info-bulle, rien ne casse.
 
 # Configuration des modèles (demande de Bourama du 15/10/2026 : tout doit se régler
 # depuis Supabase, sans toucher au code). Trois tables : fournisseurs_llm (ordre de la
@@ -436,7 +435,7 @@ def _config_modeles_de_repli():
     fournisseurs = {}
     for distributeur in ORDRE_DISTRIBUTEURS:
         fournisseurs[distributeur] = {
-            "bientot": distributeur in DISTRIBUTEURS_BIENTOT,
+            "reserve_abonnement": distributeur in DISTRIBUTEURS_RESERVE_ABONNEMENT,
             "cle_api_requise": True,
             "variable_cle_api": VARIABLES_CLE_PAR_DISTRIBUTEUR.get(distributeur),
             # None : core/identite_modele.py prend alors son nom de repli.
@@ -453,7 +452,7 @@ def _config_modeles_de_repli():
         "fournisseurs": fournisseurs,
         "paliers": list(ORDRE_PALIERS),
         "modeles": {distributeur: dict(paliers) for distributeur, paliers in HIERARCHIE_MODELES.items()},
-        "textes": {"bientot": dict(LIBELLE_BIENTOT_DE_REPLI)},
+        "textes": {},
         "acces_anticipe": {},
         "deblocages_modeles": {"tous": set(), "emails": {}},
     }
@@ -593,7 +592,7 @@ def _lire_config_modeles_supabase():
     fournisseurs = {}
     for ligne in lignes_fournisseurs:
         fournisseurs[ligne["distributeur"]] = {
-            "bientot": bool(ligne.get("bientot")),
+            "reserve_abonnement": bool(ligne.get("reserve_abonnement", ligne.get("bientot"))),
             "cle_api_requise": bool(ligne.get("cle_api_requise", True)),
             "variable_cle_api": ligne.get("variable_cle_api"),
             "nom_affiche": ligne.get("nom_affiche"),
@@ -624,8 +623,8 @@ def _lire_config_modeles_supabase():
             entree_modele["vultr_seul"] = True
         # Modeles Bientot un par un (04/11/2026, demande de Bourama) : DeepSeek Pro et Muse Spark Open
         # restent Bientot meme si leur fournisseur est ouvert.
-        if ligne.get("bientot"):
-            entree_modele["bientot"] = True
+        if ligne.get("reserve_abonnement", ligne.get("bientot")):
+            entree_modele["reserve_abonnement"] = True
         # Groupe de chaque modele, de 1 a 5 (17/11/2026, demande de Bourama) : 1 = frontiere (badge Max),
         # 2 a 4 = autres modeles a credit, 5 = tres bon marche (hors credit).
         groupe = _groupe_en_entier(ligne.get("groupe"))
@@ -713,9 +712,21 @@ def reinitialiser_cache_config_modeles():
     _cache_config_modeles["expire_a"] = 0
 
 
-def libelles_bientot():
+def libelles_reserve_abonnement():
     """Mot affiché sur les modèles Bientôt, par langue (table textes_modeles_llm)."""
-    return dict(_config_modeles()["textes"].get("bientot") or LIBELLE_BIENTOT_DE_REPLI)
+    return dict(_config_modeles()["textes"].get("reserve_abonnement") or {})
+
+
+def libelles_efforts(efforts):
+    """Nom de chaque niveau d'effort de reflexion, par langue (textes effort_<niveau> de textes_modeles_llm).
+    Seuls les niveaux du modele sont renvoyes ; un niveau sans texte dans Supabase est simplement absent."""
+    textes = _config_modeles()["textes"]
+    resultat = {}
+    for niveau in efforts or []:
+        libelles = textes.get(f"effort_{niveau}")
+        if libelles:
+            resultat[niveau] = dict(libelles)
+    return resultat
 
 
 def libelles_badge(groupe):
@@ -804,7 +815,7 @@ def modeles_disponibles_pour_agent(distributeur_debloque, palier_debloque, email
     for distributeur in distributeurs_autorises:
         # Fournisseur utilisable : pas Bientot (sauf acces anticipe) et cle API presente.
         fournisseur_ouvert = not (
-            config["fournisseurs"][distributeur]["bientot"] and not _a_acces_anticipe(config, distributeur, email)
+            config["fournisseurs"][distributeur]["reserve_abonnement"] and not _a_acces_anticipe(config, distributeur, email)
         ) and _distributeur_disponible(distributeur, config)
         # Un modele debloque a la main passe aussi un fournisseur Bientot, mais pas une cle API absente.
         cle_disponible = _distributeur_disponible(distributeur, config)
@@ -831,7 +842,7 @@ def modeles_disponibles_pour_agent(distributeur_debloque, palier_debloque, email
             # Modele Bientot un par un (04/11/2026) : ferme a tout le monde, sauf aux adresses de
             # la table acces_anticipe_modeles pour ce fournisseur (ceux qui voient tout) et aux
             # modeles debloques a la main.
-            if info.get("bientot") and not _a_acces_anticipe(config, distributeur, email) and not debloque_a_la_main:
+            if info.get("reserve_abonnement") and not _a_acces_anticipe(config, distributeur, email) and not debloque_a_la_main:
                 continue
             if info.get("baseten_seul"):
                 # Modele servi seulement par Baseten (Muse Spark Open, 30/10/2026) : ouvert a
@@ -864,6 +875,9 @@ def modeles_disponibles_pour_agent(distributeur_debloque, palier_debloque, email
                 "groupe": info.get("groupe"),
                 "libelles_badge": libelles_badge(info.get("groupe")),
                 "efforts": efforts,
+                "libelles_efforts": libelles_efforts(efforts),
+                # Titre de la ligne d'efforts du panneau (texte effort_titre), par langue.
+                "libelle_effort_titre": dict(_config_modeles()["textes"].get("effort_titre") or {}),
                 "effort_defaut": effort_defaut(efforts),
             })
         # Dans chaque fournisseur, du plus puissant au moins puissant (21/10/2026, demande
@@ -873,12 +887,12 @@ def modeles_disponibles_pour_agent(distributeur_debloque, palier_debloque, email
     return resultats
 
 
-def modeles_bientot_pour_agent(distributeur_debloque, palier_debloque, email=None, avec_verrous_palier=False):
+def modeles_reserve_abonnement_pour_agent(distributeur_debloque, palier_debloque, email=None, avec_verrous_palier=False):
     """
     Modèles affichés grisés avec un verrou (plus de mot "Bientôt" depuis le 17/11/2026) : tous les niveaux de
     chaque fournisseur marqué Bientôt dans Supabase (table fournisseurs_llm),
     dans l'ordre de la hiérarchie puis des niveaux. Même forme d'élément que
-    modeles_disponibles_pour_agent, plus la clé libelles_bientot (le mot
+    modeles_disponibles_pour_agent, plus la clé libelles_reserve_abonnement (le mot
     Bientôt par langue, réglé dans la table textes_modeles_llm).
 
     Vide quand l'agent n'a aucun modèle choisissable : le frontend n'affiche
@@ -898,11 +912,11 @@ def modeles_bientot_pour_agent(distributeur_debloque, palier_debloque, email=Non
         return []
 
     config = _config_modeles()
-    libelles = libelles_bientot()
+    libelles = libelles_reserve_abonnement()
     ids_a_exclure = {m["modele_id"] for m in disponibles}
     resultats = []
     for distributeur in config["distributeurs"]:
-        fournisseur_bientot = config["fournisseurs"][distributeur]["bientot"]
+        fournisseur_reserve_abonnement = config["fournisseurs"][distributeur]["reserve_abonnement"]
         modeles_du_distributeur = []
         for palier in config["paliers"]:
             info = config["modeles"].get(distributeur, {}).get(palier)
@@ -910,7 +924,7 @@ def modeles_bientot_pour_agent(distributeur_debloque, palier_debloque, email=Non
                 continue
             # Bientot : un modele marque Bientot lui-meme (04/11/2026), ou tout modele d'un
             # fournisseur Bientot sauf ceux servis seulement par Baseten ou Vultr (ouverts a tous).
-            if not (info.get("bientot") or (fournisseur_bientot and not info.get("baseten_seul") and not info.get("vultr_seul"))):
+            if not (info.get("reserve_abonnement") or (fournisseur_reserve_abonnement and not info.get("baseten_seul") and not info.get("vultr_seul"))):
                 continue
             ids_a_exclure.add(info["id"])
             modeles_du_distributeur.append({
@@ -921,6 +935,9 @@ def modeles_bientot_pour_agent(distributeur_debloque, palier_debloque, email=Non
                 "palier": palier,
                 "groupe": info.get("groupe"),
                 "libelles_badge": libelles_badge(info.get("groupe")),
+                "libelles_reserve_abonnement": dict(libelles),
+                # Ancien nom du champ, gardé pour les applications installees avant le 07/12/2026 (Android, iPhone,
+                # Windows) qui ne se mettent a jour qu'avec leur propre version. A retirer quand elles ont disparu.
                 "libelles_bientot": dict(libelles),
             })
         # Même ordre que les modèles disponibles : du plus puissant au moins puissant.
@@ -955,6 +972,8 @@ def _modeles_verrouilles_par_palier(distributeur_debloque, email, ids_deja_liste
             "palier": m["palier"],
             "groupe": m["groupe"],
             "libelles_badge": m["libelles_badge"],
+            "libelles_reserve_abonnement": dict(libelles),
+            # Ancien nom du champ, voir plus haut.
             "libelles_bientot": dict(libelles),
         })
     return verrouilles

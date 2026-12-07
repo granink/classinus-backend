@@ -47,7 +47,7 @@ Les routes demandent `profiles.role = 'admin'` pour le compte qui appelle. Aucun
 
 - `core/deblocage_paliers.py` : toute la logique (`debloquer`, `revoquer`, `deblocages_actifs`, `palier_debloque_de`, `etat`). Le futur webhook appellera `debloquer(..., source="paiement")`.
 - `api/deblocage_paliers.py` : la couche HTTP.
-- `core/fournisseurs_llm.py` : `ordre_des_paliers()` donne l'ordre des paliers ; `modeles_bientot_pour_agent(..., avec_verrous_palier=True)` ajoute les modèles verrouillés.
+- `core/fournisseurs_llm.py` : `ordre_des_paliers()` donne l'ordre des paliers ; `modeles_reserve_abonnement_pour_agent(..., avec_verrous_palier=True)` ajoute les modèles verrouillés.
 - `migrations/2026_11_25_deblocages_paliers.sql` : la table et le commentaire de la règle sur `agents`.
 - `test_deblocage_paliers.py` : tests sans accès au réseau.
 
@@ -56,7 +56,7 @@ Les routes demandent `profiles.role = 'admin'` pour le compte qui appelle. Aucun
 Décidé par Bourama le 25 novembre 2026 : **tout le monde voit tous les modèles et tous les paliers**, ceux au-dessus de son abonnement sont **grisés avec le verrou** (comme les modèles « Bientôt », le badge Max reste comme aujourd'hui), et chacun n'accède qu'à ce que son palier permet.
 
 - **Quel palier ?** Le plus haut déblocage actif de la personne (`core/deblocage_paliers.py`, `palier_pour_modeles`). Sans déblocage, un visiteur sans compte ou une personne sans abonnement a le **palier le plus bas**. Si la base ne répond pas, on retombe aussi sur le plus bas : on ne donne jamais plus que ce qu'on sait.
-- **La liste** (`GET /api/agents/{id}`, `api/agents.py`) : `modeles_disponibles` contient ce que le palier de la personne permet de choisir. `modeles_bientot` contient les modèles « Bientôt » **et** ceux d'un palier au-dessus du sien (même forme, donc le frontend les montre grisés avec le verrou sans changement ; un clic ouvre le même parcours qu'aujourd'hui). Fonction : `modeles_bientot_pour_agent(..., avec_verrous_palier=True)` dans `core/fournisseurs_llm.py`.
+- **La liste** (`GET /api/agents/{id}`, `api/agents.py`) : `modeles_disponibles` contient ce que le palier de la personne permet de choisir. `modeles_reserve_abonnement` contient (ancien nom `modeles_bientot`, toujours envoyé pour les applications installées avant le 7 décembre 2026) les modèles « Bientôt » **et** ceux d'un palier au-dessus du sien (même forme, donc le frontend les montre grisés avec le verrou sans changement ; un clic ouvre le même parcours qu'aujourd'hui). Fonction : `modeles_reserve_abonnement_pour_agent(..., avec_verrous_palier=True)` dans `core/fournisseurs_llm.py`.
 - **La vérification** (`api/chat.py`, `_resoudre_modele_force`) : le modèle envoyé par le client est revalidé côté serveur avec le palier de la personne. Un modèle grisé ne peut jamais être imposé.
 - **Le palier de l'agent** (`agents.palier_debloque`) ne décide plus de l'accès des personnes : il n'y a qu'un seul agent. `distributeur_debloque` reste lu (il dit quels fournisseurs sont ouverts). Les écrans de création et de modification de l'agent (réservés à son créateur) n'ont pas changé.
 - **Le palier `specialise`** (accès anticipé) ne s'accorde jamais par un déblocage : il reste réservé à la table `acces_anticipe_modeles`.

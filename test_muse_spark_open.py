@@ -72,7 +72,7 @@ class BaseTest(unittest.TestCase):
 
 
 class DansLaListe(BaseTest):
-    def test_open_disponible_a_tous_malgre_le_bientot_de_meta(self):
+    def test_open_disponible_a_tous_malgre_le_reserve_abonnement_de_meta(self):
         self.env({**CLES_AUTRES, "BASETEN_API_KEY": "b"})
         # Depuis le 04/11/2026 Muse Spark Open est au niveau intermediaire (le niveau essentiel
         # est Muse Glimmer, qui demande la cle Vultr absente ici) : un agent debloque a
@@ -84,10 +84,10 @@ class DansLaListe(BaseTest):
         disponibles = fournisseurs_llm.modeles_disponibles_pour_agent("deepseek", "essentiel")
         self.assertEqual([m["modele_id"] for m in disponibles if m["distributeur"] == "meta"], [])
 
-    def test_spark_et_wonder_restent_bientot_et_open_n_y_est_pas(self):
+    def test_spark_et_wonder_restent_reserve_abonnement_et_open_n_y_est_pas(self):
         self.env({**CLES_AUTRES, "BASETEN_API_KEY": "b"})
-        bientot = fournisseurs_llm.modeles_bientot_pour_agent("claude", "max")
-        ids_meta = [m["modele_id"] for m in bientot if m["distributeur"] == "meta"]
+        reserve_abonnement = fournisseurs_llm.modeles_reserve_abonnement_pour_agent("claude", "max")
+        ids_meta = [m["modele_id"] for m in reserve_abonnement if m["distributeur"] == "meta"]
         self.assertEqual(ids_meta, ["muse-wonder-1.0", "muse-spark-1.3"])
 
     def test_open_est_choix_valide_cote_serveur(self):
@@ -98,8 +98,8 @@ class DansLaListe(BaseTest):
     def test_sans_cle_baseten_open_n_apparait_nulle_part(self):
         self.env(CLES_AUTRES)
         disponibles = fournisseurs_llm.modeles_disponibles_pour_agent("claude", "max")
-        bientot = fournisseurs_llm.modeles_bientot_pour_agent("claude", "max")
-        self.assertNotIn(OPEN_ID, [m["modele_id"] for m in disponibles + bientot])
+        reserve_abonnement = fournisseurs_llm.modeles_reserve_abonnement_pour_agent("claude", "max")
+        self.assertNotIn(OPEN_ID, [m["modele_id"] for m in disponibles + reserve_abonnement])
         self.assertFalse(fournisseurs_llm.modele_id_est_autorise(OPEN_ID, "claude", "max"))
 
     def test_agent_sans_selecteur_ne_voit_rien(self):
@@ -214,8 +214,8 @@ class FauxSupabase:
             raise RuntimeError("column modeles_llm.baseten_seul does not exist")
         if nom == "fournisseurs_llm":
             lignes = [
-                {"distributeur": "deepseek", "ordre": 4, "bientot": False, "cle_api_requise": True, "variable_cle_api": "DEEPSEEK_API_KEY", "nom_affiche": "DeepSeek", "baseten_actif": True},
-                {"distributeur": "meta", "ordre": 6, "bientot": True, "cle_api_requise": True, "variable_cle_api": "MODEL_API_KEY", "nom_affiche": "Meta", "baseten_actif": False},
+                {"distributeur": "deepseek", "ordre": 4, "reserve_abonnement": False, "cle_api_requise": True, "variable_cle_api": "DEEPSEEK_API_KEY", "nom_affiche": "DeepSeek", "baseten_actif": True},
+                {"distributeur": "meta", "ordre": 6, "reserve_abonnement": True, "cle_api_requise": True, "variable_cle_api": "MODEL_API_KEY", "nom_affiche": "Meta", "baseten_actif": False},
             ]
         elif nom == "modeles_llm":
             lignes = [
@@ -224,7 +224,7 @@ class FauxSupabase:
                 {"distributeur": "meta", "palier": "essentiel", "niveau": 1, "modele_id": OPEN_ID, "label": "Muse Spark Open", "actif": True, "modele_id_baseten": OPEN_SLUG, "baseten_seul": True},
             ]
         elif nom == "textes_modeles_llm":
-            lignes = [{"cle": "bientot", "langue": "fr", "texte": "Bientôt"}]
+            lignes = [{"cle": "reserve_abonnement", "langue": "fr", "texte": "Bientôt"}]
         else:
             lignes = []
         if not self.presente:
