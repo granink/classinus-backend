@@ -33,6 +33,7 @@ import re
 from urllib.parse import unquote, urljoin, urlparse
 
 import requests
+from core import requests_externe_sur
 from fastapi import APIRouter, Response
 
 from core.securite_url import valider_url_externe, UrlNonAutorisee
@@ -149,7 +150,7 @@ def apercu_lien(url: str, response: Response):
         return {}
 
     try:
-        with requests.get(
+        with requests_externe_sur.get(
             url,
             timeout=DELAI_MAX_S,
             stream=True,

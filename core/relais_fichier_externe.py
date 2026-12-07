@@ -50,6 +50,7 @@ import time
 from urllib.parse import urljoin, urlparse
 
 import requests
+from core import requests_externe_sur
 
 from core.securite_url import UrlNonAutorisee, valider_url_externe
 
@@ -407,7 +408,7 @@ def _requete_amont(url, methode, plage):
         if plage:
             entetes["Range"] = plage
         try:
-            reponse = requests.request(
+            reponse = requests_externe_sur.request(
                 "HEAD" if methode == "HEAD" else "GET",
                 courante,
                 headers=entetes,

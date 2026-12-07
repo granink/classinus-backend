@@ -61,5 +61,6 @@ Ce ne sont pas des guides généraux. Leur emplacement est requis par le synchro
 - [Compétence Google Workspace](../skills_plateforme/google-workspace/SKILL.fr.md)
 - [Compétence Fichiers joints](../skills_plateforme/lecture-fichiers/SKILL.fr.md)
 - [Compétence Lecture de PDF](../skills_plateforme/lecture-pdf/SKILL.fr.md)
+- [Décisions de sécurité](./DECISIONS_SECURITE.fr.md)
 - [Avertissement du code Programme désactivé](../_desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.fr.md)
 - [Avertissement de la hiérarchie des rôles désactivée](../_desactive_roles_hierarchie/LISEZ_MOI_NE_JAMAIS_REUTILISER.fr.md)

@@ -61,5 +61,6 @@ These are not general project guides. Their locations are required by the skill 
 - [Google Workspace skill](../skills_plateforme/google-workspace/SKILL.md)
 - [Attached files skill](../skills_plateforme/lecture-fichiers/SKILL.md)
 - [PDF reading skill](../skills_plateforme/lecture-pdf/SKILL.md)
+- [Security decisions](./DECISIONS_SECURITE.md)
 - [Disabled Programme code warning](../_desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md)
 - [Disabled role hierarchy warning](../_desactive_roles_hierarchie/LISEZ_MOI_NE_JAMAIS_REUTILISER.md)

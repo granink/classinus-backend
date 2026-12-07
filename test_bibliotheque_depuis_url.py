@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, patch
 os.environ.setdefault("RELAIS_EXTERNE_SECRET", "secret-de-test")
 # Les modules de bibliotheque creent un client Supabase a l'import (sans se connecter).
 os.environ.setdefault("SUPABASE_URL", "https://test.supabase.co")
-os.environ.setdefault("SUPABASE_SECRET", "eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.test")
+os.environ.setdefault("SUPABASE_SECRET", "cle-factice.pour-tests.sans-valeur")
 os.environ.setdefault("SUPABASE_KEY", os.environ["SUPABASE_SECRET"])
 for cle in ("R2_ENDPOINT", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET_NAME"):
     os.environ.setdefault(cle, "https://r2.test" if cle == "R2_ENDPOINT" else "test")
