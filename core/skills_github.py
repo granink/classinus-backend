@@ -183,7 +183,11 @@ def _candidats_par_code(mots: str) -> list[tuple[str, str]]:
     return trouves
 
 
-def _candidats_par_depots(mots: str) -> list[tuple[str, str]]:
+def _est_limite(erreur: Exception) -> bool:
+    return getattr(erreur, "status_code", None) == 429
+
+
+def _candidats_par_depots(mots: str, limites: list) -> list[tuple[str, str]]:
     d = _appeler(f"{_API}/search/repositories",
                  {"q": f"{mots} SKILL.md in:readme,description".strip(), "sort": "stars", "per_page": 12}).json()
     depots = [i["full_name"] for i in d.get("items", []) if i.get("full_name")]
@@ -192,9 +196,12 @@ def _candidats_par_depots(mots: str) -> list[tuple[str, str]]:
         try:
             info = _info_depot(depot)
             chemins = [e["path"] for e in _arbre(depot, info["branche"]) if e["path"].split("/")[-1] == _FICHIER_PRINCIPAL]
-        except Exception:
+        except Exception as e:
+            if _est_limite(e):
+                limites.append(e)
             return []
-        chemins.sort(key=lambda c: c.count("/"))
+        # Les dossiers dont le nom reprend les mots cherchés passent devant, puis les moins profonds.
+        chemins.sort(key=lambda c: (not any(m in c.lower() for m in mots.split()), c.count("/")))
         return [(depot, c[: -len(_FICHIER_PRINCIPAL)].strip("/")) for c in chemins[:_SKILLS_PAR_DEPOT]]
 
     with ThreadPoolExecutor(max_workers=6) as pool:
@@ -207,7 +214,8 @@ def chercher(mot_cle: str) -> list[dict]:
     mots = _mots(mot_cle)
 
     def fabriquer():
-        candidats = _candidats_par_code(mots) if config_skills.GITHUB_JETON_RECHERCHE else _candidats_par_depots(mots)
+        limites: list = []
+        candidats = _candidats_par_code(mots) if config_skills.GITHUB_JETON_RECHERCHE else _candidats_par_depots(mots, limites)
         # Pas plus de _SKILLS_PAR_DEPOT skills du même dépôt, pour que la liste ne soit pas un seul auteur.
         par_depot: dict[str, int] = {}
         retenus = []
@@ -226,12 +234,17 @@ def chercher(mot_cle: str) -> list[dict]:
                     return None
                 chemin = f"{dossier}/{_FICHIER_PRINCIPAL}" if dossier else _FICHIER_PRINCIPAL
                 texte = _lire_brut(depot, info["branche"], chemin, config_skills.TAILLE_FICHIER_MAX)
-            except Exception:
+            except Exception as e:
+                if _est_limite(e):
+                    limites.append(e)
                 return None
             return _resume_skill(depot, dossier, texte, info) if texte else None
 
         with ThreadPoolExecutor(max_workers=6) as pool:
             completes = [r for r in pool.map(completer, retenus) if r]
+        # Une liste vide à cause de la limite de GitHub n'est pas « rien trouvé » : on le dit, et on ne la garde pas.
+        if limites and not completes:
+            raise erreur_api(429, "SKILLS_GITHUB_LIMITE")
         # Sans description le skill ne dit pas ce qu'il fait : il passe après les autres.
         completes.sort(key=lambda r: (not r["description"], -r["etoiles"]))
         return completes[: config_skills.GITHUB_RECHERCHE_RESULTATS]

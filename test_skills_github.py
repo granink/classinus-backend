@@ -172,6 +172,21 @@ class TestRecherche(BaseTest):
         G.chercher("pdf")
         self.assertEqual(len(self.gh.appels), avant)
 
+    def test_limite_pendant_la_lecture_des_depots_n_est_pas_une_liste_vide(self):
+        self.avec_jeton("")
+
+        def faux(url, *a, **k):
+            if url.endswith("/search/repositories"):
+                reponse = mock.Mock(status_code=200)
+                reponse.json.return_value = {"items": [{"full_name": "alice/limite"}]}
+                return reponse
+            return Reponse(403)
+
+        with mock.patch.object(G.requests, "get", faux):
+            with self.assertRaises(HTTPException) as c:
+                G.chercher("limite")
+        self.assertEqual(_code(c.exception), "SKILLS_GITHUB_LIMITE")
+
     def test_limite_de_github_donne_un_message_clair(self):
         self.avec_jeton("")
         with mock.patch.object(G.requests, "get", lambda *a, **k: Reponse(403)):
