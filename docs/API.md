@@ -16,7 +16,7 @@ The public health endpoint is `GET /health`. `GET /health/me` requires user auth
 |---|---|
 | Chat and conversations | `api/chat.py`, `api/historique.py`, active-mode, persona, and guide routes |
 | Accounts and profiles | `api/auth.py`, `api/profiles.py`, `api/agents.py` |
-| Files and documents | `api/uploads.py`, `api/fichiers_r2.py`, `api/fichiers_archive.py`, `api/fichiers_externes.py` |
+| Files and documents | `api/uploads.py`, `api/lecteurs.py` (conversion of old Office files for the readers, `core/conversion_office.py`), `api/fichiers_r2.py`, `api/fichiers_archive.py`, `api/fichiers_externes.py` |
 | Libraries | `api/bibliotheque_utilisateur.py`, `api/bibliotheque_publique.py`, folders, comments, stars, and counters |
 | Memory, behaviors, and skills | `api/memoire_eleve.py`, `api/comportements_etudiants.py`, `api/skills.py` |
 | Generation and media | `api/generation.py`, `api/higgsfield.py`, `api/rendu_animation.py`, link previews |
