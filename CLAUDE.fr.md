@@ -4,7 +4,7 @@
 
 ## Jamais de tirets doubles ("--") dans un texte AFFICHÉ
 
-Bourama déteste totalement les "--" (substitut d'em-dash) dans tout texte
+le guide de style interdit les "--" (substitut d'em-dash) dans tout texte
 qu'un utilisateur ou lui-même voit à l'écran. Concrètement, jamais dans :
 - les messages d'erreur renvoyés par l'API (`erreur_api`, exceptions, etc.)
 - le texte que les outils MCP renvoient à l'IA pour être relayé en chat
@@ -22,15 +22,15 @@ parenthèse, ou reformuler la phrase. Exemple concret corrigé le 20/08/2026 :
 `f"(Source : {nom} -- {url})"` → `f"(Source : {nom}, {url})"`.
 
 Cette règle est un standing instruction : la vérifier avant de livrer tout
-texte destiné à être affiché, sans que Bourama ait à la répéter.
+texte destiné à être affiché, et doit être vérifiée avant chaque livraison.
 
 ## Classinus n'a qu'un seul agent
 
-Ordre de Bourama du 25 novembre 2026. Règle d'architecture, pas une question : ne jamais la remettre en cause ni en reparler.
+Ordre de le responsable du projet du 25 novembre 2026. Règle d'architecture, pas une question : ne jamais la remettre en cause ni en reparler.
 
 - Classinus n'est pas une plateforme multi-agents. Il n'y a qu'**un seul agent**.
 - Un palier, un abonnement ou un déblocage appartient à **la personne**, jamais à un agent (table `deblocages_paliers`, voir `docs/chantiers/DEBLOCAGE_PALIERS.fr.md`).
-- Ne jamais proposer de réglage, de palier ou de choix « par agent », et ne jamais demander à Bourama de décider quelque chose « pour un agent ».
+- Ne jamais proposer de réglage, de palier ou de choix « par agent », et ne jamais demander à le responsable du projet de décider quelque chose « pour un agent ».
 - La même règle est écrite dans le commentaire de la table `agents` dans Supabase.
 
 ## Toute nouvelle donnée liée à un utilisateur doit être purgée à la suppression du compte
@@ -43,7 +43,7 @@ la main restait en base : bibliothèque et fichiers, jetons Notion et Google,
 temps d'écran, rappels, réponses aux QCM, etc. Google Play et la loi
 tunisienne 2004-63 exigent de supprimer les données liées au compte.
 
-Règle, à appliquer sans que Bourama ait à la répéter : chaque fois qu'on
+Règle, à appliquer et doit être vérifiée avant chaque livraison : chaque fois qu'on
 crée une table, une colonne ou un fichier de stockage qui contient une
 donnée d'un utilisateur (colonne `user_id`, `owner_id`, `proprietaire_id`,
 `etudiant_id`, `auteur_id`, etc.), dans la même livraison :
@@ -62,11 +62,10 @@ Aucune table liée à un compte ne doit être livrée sans passer par ces points
 
 ## Documentation : toujours à jour, toujours rangée, toujours traduite
 
-Décision de Bourama du 4 novembre 2026. Cette règle est obligatoire : l'appliquer à chaque fois, sans demander et sans attendre qu'il la répète.
+Décision du responsable du projet du 4 novembre 2026. Cette règle est obligatoire : l'appliquer à chaque fois, sans demande de rappel.
 
 - **Toujours à jour.** Dès que le code, un comportement, une configuration ou une décision change, mettre à jour la documentation concernée dans la même modification.
 - **Suivi de travail interne.** Les registres de chantiers et notes de session sont centralisés dans le dépôt privé `granink/classinus-docs`. Ne pas les recréer dans ce dépôt public. Les guides techniques de `docs/` restent publics, autonomes et indexés.
-- **Branches d'un chantier.** Toute branche créée pendant un chantier, ou sur laquelle on a travaillé pendant ce chantier, doit être supprimée (en local et sur GitHub) une fois le chantier terminé et fusionné dans `main`. C'est une obligation et un ordre. Tant que cette branche n'est pas supprimée, ne jamais en créer une autre : tout le travail se fait sur cette même branche.
 - **Jamais de bazar.** Ne jamais déposer un fichier Markdown en vrac à la racine du dépôt. Tout nouveau document va dans `docs/`, ou dans un sous-dossier thématique (par exemple `docs/chantiers/`, `docs/specs/`) quand un sujet grossit. Créer un nouveau document ou un nouveau dossier dès que cela rend les choses plus claires, sans demander.
 - **Toujours rangée.** Chaque nouveau document est ajouté à l'index de `docs/README.md` et `docs/README.fr.md` dans la même modification. Quand on modifie un ancien document encore à la racine (voir cet index), le déplacer dans `docs/` et corriger toutes ses références, dans les commentaires de code et dans les autres documents.
 - **Toujours traduite.** Chaque document existe en anglais (par défaut, `.md`) et en français (`.fr.md`), avec la ligne de choix de langue en tête des deux. Mettre à jour les deux versions ensemble, jamais une seule.
@@ -81,7 +80,7 @@ Décision de Bourama du 4 novembre 2026. Cette règle est obligatoire : l'appliq
 
 ## Tout texte visible doit exister en anglais, sinon le travail n'est pas fini
 
-Ordre de Bourama du 7 novembre 2026. C'est une règle, pas une question : ne jamais demander s'il faut traduire.
+Ordre de le responsable du projet du 7 novembre 2026. C'est une règle, pas une question : ne jamais demander s'il faut traduire.
 
 - Tout texte qu'une personne peut lire existe en anglais comme en français : libellés de l'interface, données de catalogue (noms, descriptions, textes d'effets), textes préremplis dans un champ et envoyés à un modèle, messages d'erreur, et documentation.
 - Les textes de catalogue et de données portent leur version anglaise à côté du français (par exemple `descriptionEn`), et l'écran choisit selon la langue réglée dans les paramètres. Les erreurs du serveur passent par un code stable avec un message français et un message anglais (`core/erreurs.py` et `lib/erreurs.ts`).
@@ -90,7 +89,7 @@ Ordre de Bourama du 7 novembre 2026. C'est une règle, pas une question : ne jam
 
 ## Tout modèle doit avoir son réglage d'effort branché, sans exception
 
-Ordre de Bourama du 13 novembre 2026. C'est une règle qu'on ne saute jamais, pas une question : ne jamais demander s'il faut le brancher.
+Ordre de le responsable du projet du 13 novembre 2026. C'est une règle qu'on ne saute jamais, pas une question : ne jamais demander s'il faut le brancher.
 
 - Tout modèle du sélecteur suit la même règle que Claude, GPT, Gemini, Grok, DeepSeek et Meta, quel que soit le fournisseur qui le sert (API directe, Vultr, Baseten ou toute future route) et quelle que soit la personne qui l'ajoute.
 - À l'ajout d'un modèle, dans la même livraison : lire la documentation du fournisseur pour connaître les niveaux acceptés et le défaut, les ajouter dans `core/efforts_modeles.py` (règle précise par préfixe, ou liste du fournisseur), et vérifier que l'adaptateur envoie bien l'effort choisi à l'API. Un adaptateur ne doit jamais retirer l'effort en silence.
@@ -101,7 +100,7 @@ Ordre de Bourama du 13 novembre 2026. C'est une règle qu'on ne saute jamais, pa
 
 ## La réponse du chat n'attend jamais ce dont elle n'a pas besoin
 
-Ordre de Bourama du 01/12/2026. C'est une règle jamais sautée, pas une
+Ordre de le responsable du projet du 01/12/2026. C'est une règle jamais sautée, pas une
 question : ne jamais demander s'il faut l'appliquer. Quiconque construit une
 infrastructure qui la viole l'a mal construite.
 
@@ -125,7 +124,7 @@ infrastructure qui la viole l'a mal construite.
 - Avant de livrer tout changement situé sur le chemin d'un message du chat,
   tracer ce que le message attend et prouver que chaque attente est
   nécessaire. Si une attente ne l'est pas, la retirer ou la passer en
-  arrière-plan dans la même livraison, ou le dire clairement à Bourama.
+  arrière-plan dans la même livraison, ou le dire clairement à le responsable du projet.
   Jamais la laisser en silence.
 - Exemple trouvé le 01/12/2026 : la configuration des modèles
   (`core/fournisseurs_llm.py`, fonction `_config_modeles`) était lue dans
@@ -135,7 +134,7 @@ infrastructure qui la viole l'a mal construite.
 
 ## Classinus est l'IA et le chat : ne jamais dire « le chat de Classinus »
 
-Décision de Bourama du 3 décembre 2026. Classinus est l'IA, et Classinus est le chat. Il n'existe pas de « chat de Classinus » séparé.
+Décision du responsable du projet du 3 décembre 2026. Classinus est l'IA, et Classinus est le chat. Il n'existe pas de « chat de Classinus » séparé.
 
 - Dans tout texte lu par une personne ou par le modèle (erreurs, libellés, consignes, documentation), dire « Classinus » ou « la conversation », jamais « le chat de Classinus ».
 - La règle d'identité donnée au modèle est `REGLE_IDENTITE_CLASSINUS` dans `core/profils_agents.py`. La conserver.
