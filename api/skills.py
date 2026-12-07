@@ -214,7 +214,7 @@ def _nom_depuis_zip(nom_zip: str | None) -> str:
     return (nom[:-4] if nom.lower().endswith(".zip") else nom).strip()
 
 
-def _creer_skill(payload: SkillPayload, utilisateur):
+def _creer_skill(payload: SkillPayload, utilisateur, origine_github: str | None = None):
     files = _prepare(payload)
     try:
         nb = supabase.table("skills").select("id", count="exact").eq("owner_id", utilisateur.id).limit(1).execute().count or 0
@@ -226,6 +226,8 @@ def _creer_skill(payload: SkillPayload, utilisateur):
     skill_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc).isoformat()
     row = {"id": skill_id, "owner_id": utilisateur.id, "nom": payload.nom.strip(), "description": payload.description.strip(), "actif": payload.actif, "created_at": now, "updated_at": now}
+    if origine_github:
+        row["origine_github"] = origine_github
     file_rows: list[dict] = []
     try:
         file_rows = _upload(utilisateur.id, skill_id, files)

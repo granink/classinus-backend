@@ -51,6 +51,7 @@ class AjoutGithub(BaseModel):
     nom: str
     description: str = ""
     fichiers_ignores: list[str] = Field(default_factory=list)
+    deja_ajoute: bool = False
 
 
 @router.get("", response_model=list[SkillGithubResume])

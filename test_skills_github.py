@@ -216,11 +216,11 @@ class TestApercuEtAjout(BaseTest):
 
         recu = {}
 
-        def faux_creer(payload, utilisateur):
-            recu["payload"], recu["user"] = payload, utilisateur.id
+        def faux_creer(payload, utilisateur, origine_github=None):
+            recu["payload"], recu["user"], recu["origine"] = payload, utilisateur.id, origine_github
             return {"id": "nouveau-id", "nom": payload.nom, "description": payload.description}
 
-        with mock.patch.object(api_skills, "_creer_skill", faux_creer):
+        with mock.patch.object(api_skills, "_creer_skill", faux_creer), mock.patch.object(G, "_deja_chez", lambda *a: None):
             resultat = G.ajouter("user-1", "alice/pdf-skills", "pdf")
         self.assertEqual(recu["user"], "user-1")
         self.assertEqual(recu["payload"].nom, "Lecteur PDF")
@@ -229,11 +229,25 @@ class TestApercuEtAjout(BaseTest):
         self.assertNotIn("autre/SKILL.md", chemins, "un autre skill du même dépôt n'est jamais mélangé")
         self.assertEqual(resultat["fichiers_ignores"], ["logo.png"])
         self.assertEqual(resultat["id"], "nouveau-id")
+        self.assertEqual(recu["origine"], "alice/pdf-skills:pdf")
+        self.assertFalse(resultat["deja_ajoute"])
+
+    def test_un_second_ajout_rend_le_skill_existant(self):
+        from api import skills as api_skills
+
+        existant = {"id": "ancien", "nom": "Lecteur PDF", "description": "d"}
+        with mock.patch.object(G, "_deja_chez", lambda user, origine: existant), \
+             mock.patch.object(api_skills, "_creer_skill", side_effect=AssertionError("copie en double")):
+            resultat = G.ajouter("user-1", "Alice/PDF-Skills", "pdf")
+        self.assertTrue(resultat["deja_ajoute"])
+        self.assertEqual(resultat["id"], "ancien")
+        self.assertEqual(self.gh.appels, [], "aucun appel à GitHub pour un skill déjà là")
 
     def test_ajout_refuse_un_skill_trop_gros(self):
         self.gh.arbres["alice/pdf-skills"] = [{"type": "blob", "path": "pdf/SKILL.md", "size": config_skills.TAILLE_TOTALE_MAX + 1}]
         with self.assertRaises(HTTPException) as c:
-            G.ajouter("user-1", "alice/pdf-skills", "pdf")
+            with mock.patch.object(G, "_deja_chez", lambda *a: None):
+                G.ajouter("user-1", "alice/pdf-skills", "pdf")
         self.assertEqual(_code(c.exception), "SKILL_TROP_VOLUMINEUX")
 
 

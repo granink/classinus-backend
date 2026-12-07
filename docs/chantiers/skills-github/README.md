@@ -42,4 +42,4 @@ No new table and no new column. A skill added from GitHub becomes a normal row o
 
 ## Status
 
-Written and tested locally on the branch `feat/skills-github`. Not tried on a real server yet. To get the code search, add `GITHUB_TOKEN_RECHERCHE` (a read only token) on Railway.
+Written and tested locally on the branch `feat/skills-github`. Not tried on a real server yet. To get the code search, add `GITHUB_TOKEN_RECHERCHE` (a read only token) on the server (Coolify). The migration `migrations/2026_12_07_skills_origine_github.sql` adds the column that prevents duplicates: adding the same skill again returns the existing copy.

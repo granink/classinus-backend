@@ -42,4 +42,4 @@ Aucune nouvelle table, aucune nouvelle colonne. Un skill ajouté depuis GitHub d
 
 ## Statut
 
-Écrit et testé en local sur la branche `feat/skills-github`. Pas encore essayé sur un vrai serveur. Pour avoir la recherche dans le code, ajouter `GITHUB_TOKEN_RECHERCHE` (un jeton en lecture seule) sur Railway.
+Écrit et testé en local sur la branche `feat/skills-github`. Pas encore essayé sur un vrai serveur. Pour avoir la recherche dans le code, ajouter `GITHUB_TOKEN_RECHERCHE` (un jeton en lecture seule) sur le serveur (Coolify). La migration `migrations/2026_12_07_skills_origine_github.sql` ajoute la colonne qui évite les doublons : un second ajout du même skill rend la copie existante.

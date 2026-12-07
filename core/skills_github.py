@@ -259,11 +259,30 @@ def apercu(depot: str, dossier: str) -> dict:
     }
 
 
+def _deja_chez(user_id: str, origine: str) -> dict | None:
+    """Le skill de la personne qui vient déjà de cet endroit de GitHub, sinon None."""
+    from api import skills as _api
+
+    try:
+        lignes = (_api.supabase.table("skills").select("id,nom,description")
+                  .eq("owner_id", user_id).eq("origine_github", origine).limit(1).execute().data) or []
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (doublon skill GitHub {user_id}) : {e}")
+        raise erreur_api(500, "IMPOSSIBLE_DE_CREER_SKILL")
+    return lignes[0] if lignes else None
+
+
 def ajouter(user_id: str, depot: str, dossier: str) -> dict:
     """Copie le skill chez la personne, comme un skill qu'elle aurait écrit. Seuls les fichiers texte passent."""
     from api import skills as _api  # import tardif : api.skills importe déjà une partie de core
 
     depot, dossier = verifier_reference(depot, dossier)
+    # GitHub ignore la casse du nom de dépôt, pas celle des dossiers.
+    origine = f"{depot.lower()}:{dossier}"
+    existant = _deja_chez(user_id, origine)
+    if existant:
+        return {"id": existant["id"], "nom": existant["nom"], "description": existant.get("description") or "",
+                "fichiers_ignores": [], "deja_ajoute": True}
     info = _info_depot(depot)
     fichiers = _fichiers_du_skill(_arbre(depot, info["branche"]), dossier)
     if not any(f["chemin"] == _FICHIER_PRINCIPAL for f in fichiers):
@@ -289,5 +308,5 @@ def ajouter(user_id: str, depot: str, dossier: str) -> dict:
         nom=resume["nom"][:120], description=resume["description"][:1000], actif=True,
         fichiers=[_api.Fichier(chemin=c, contenu=t) for c, t in membres],
     )
-    cree = _api._creer_skill(payload, SimpleNamespace(id=user_id))
-    return {"id": cree["id"], "nom": cree["nom"], "description": cree["description"], "fichiers_ignores": ignores}
+    cree = _api._creer_skill(payload, SimpleNamespace(id=user_id), origine_github=origine)
+    return {"id": cree["id"], "nom": cree["nom"], "description": cree["description"], "fichiers_ignores": ignores, "deja_ajoute": False}
