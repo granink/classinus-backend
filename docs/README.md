@@ -45,9 +45,7 @@ Central entry point for all Classinus backend documentation. English is the defa
 
 ## Project history and archived work
 
-- [Pedagogical reporting redesign status](./archive/reports/ETAT_SIGNALEMENTS_10-09.md)
 - [Programme feature deactivation](./archive/PROGRAMME_DESACTIVE.md)
-- [Student product project history](./archive/chantier-programme-etudiant.md)
 
 ## Operational files intentionally kept beside their source
 
