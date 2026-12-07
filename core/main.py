@@ -90,6 +90,7 @@ from historique_reponses_qcm import reponses_qcm_a_injecter
 from execution_outils import _resultat_pour_affichage, cle_autorisation_appel, _champs_timeline
 from core import captures_modele
 from autorisations_outils import enregistrer_autorisation
+from recherche_imposee import DEBUT_RESULTATS, requete_de_recherche
 from boucle_agent import _agent_groq, _capturer_reponse, _ajouter_segment_texte, retirer_consigne_de_fin, consigne_de_reprise
 from erreur_tour import evenement_echec
 
@@ -381,12 +382,9 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     envoyé ici : il est transcrit à part (Whisper) et injecté comme texte
     dans message_utilisateur par le frontend, avant l'appel à chat().
 
-    `recherche_forcee` (optionnel, 2026-07-23, defaut False) : icône de
-    recherche dans la barre de saisie (djiguigne-frontend) -- force une
-    consigne de recherche web systematique pour CE message. Le modele
-    peut de toute facon decider seul d'utiliser Tavily sans ce flag
-    (tool-calling normal, des lors que le serveur "tavily" est active
-    pour l'agent) ; ce parametre garantit juste que ca arrive.
+    `recherche_forcee` (optionnel, defaut False) : bouton « Forcer une recherche web ». Le serveur
+    lance lui-même la recherche avant la réponse du modèle (voir core/recherche_imposee.py), ce qui
+    garantit qu'elle a lieu ; le modèle peut en lancer d'autres.
 
     Liens colles dans message_utilisateur : jamais recuperes
     automatiquement, le modele les lit avec ses outils s'il en a besoin.
@@ -1815,6 +1813,12 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     chrono.marquer("preparation_historique")
     chrono.ecrire()
 
+    # Bouton « Forcer une recherche web » (07/12/2026) : la boucle d'agent cherche avant de répondre.
+    recherche_imposee = (
+        requete_de_recherche(_texte_a_enregistrer(message_utilisateur, message_enregistre), historique)
+        if recherche_forcee else None
+    )
+
     if modele_force:
         # Modele premium (Claude/GPT/Gemini/DeepSeek), voir docstring de
         # chat() -- meme structure que le bloc image juste au-dessus :
@@ -1848,7 +1852,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     _agent_groq(client_deepseek_choisi, messages_agent, outils_mcp, table_routage, agent_nom=_nom_agent(agent_id),
                                 modele=modele_force, reasoning_effort=effort_reflexion, conversation_id=conversation_id,
                                 catalogue_complet=catalogue_complet, table_routage_complet=table_routage_complet,
-                                user_id=user_id, arret=arret_tour, erreur_si_vide=True),
+                                user_id=user_id, arret=arret_tour, erreur_si_vide=True,
+                                recherche_imposee=recherche_imposee),
                     reponse_accumulee,
                     meta_assistant,
                     fichiers_generes_accumules,
@@ -1965,7 +1970,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     _agent_groq(client_deepseek, messages_agent, outils_mcp, table_routage, agent_nom=agent_nom,
                                 modele=DEEPSEEK_PRIMARY, reasoning_effort=effort_reflexion, conversation_id=conversation_id,
                                 catalogue_complet=catalogue_complet, table_routage_complet=table_routage_complet,
-                                user_id=user_id, arret=arret_tour),
+                                user_id=user_id, arret=arret_tour, recherche_imposee=recherche_imposee),
                     reponse_accumulee,
                     meta_assistant,
                     fichiers_generes_accumules,
@@ -1994,7 +1999,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                             reasoning_effort=MODELES_AVEC_REASONING_EFFORT.get(GROQ_PRIMARY),
                             conversation_id=conversation_id,
                             catalogue_complet=catalogue_complet, table_routage_complet=table_routage_complet,
-                            user_id=user_id, arret=arret_tour),
+                            user_id=user_id, arret=arret_tour, recherche_imposee=recherche_imposee),
                 reponse_accumulee,
                 meta_assistant,
                 fichiers_generes_accumules,
@@ -2039,7 +2044,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                         modele=model, reasoning_effort=reasoning_pour_ce_modele, agent_nom=agent_nom,
                         conversation_id=conversation_id,
                         catalogue_complet=catalogue_complet, table_routage_complet=table_routage_complet,
-                        user_id=user_id, arret=arret_tour,
+                        user_id=user_id, arret=arret_tour, recherche_imposee=recherche_imposee,
                     ),
                     reponse_accumulee,
                     meta_assistant,
@@ -2092,7 +2097,9 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 api_key=get_secret("GOOGLE_API_KEY"),
                 http_options=types.HttpOptions(api_version="v1beta"),
             )
-            outil_deja_execute = any(m.get("role") == "tool" for m in messages_agent)
+            outil_deja_execute = any(
+                m.get("role") == "tool" or DEBUT_RESULTATS in str(m.get("content")) for m in messages_agent
+            )
             gemini_messages = []
             for m in messages_agent:
                 if m["role"] == "system":
