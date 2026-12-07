@@ -46,6 +46,25 @@ class TypeDepuisOctets(unittest.TestCase):
         self.assertEqual(rel.type_depuis_octets(b"PK\x03\x04" + b"0" * 20, "https://a.org/c.docx"), "docx")
         self.assertEqual(rel.type_depuis_octets(b"bonjour,monde\n1,2\n", "https://a.org/d.csv"), "texte")
 
+    def test_dockerfile_et_makefile_sans_extension(self):
+        docker = b"FROM python:3.12\nRUN pip install fastapi\nCMD [\"python\", \"app.py\"]\n"
+        make = b"CC := gcc\nall:\n\t$(CC) -o app main.c\n"
+        self.assertEqual(rel.type_depuis_octets(docker, "https://a.org/code/Dockerfile"), "texte")
+        self.assertEqual(rel.type_depuis_octets(docker, "https://a.org/code/abc-Dockerfile.dev"), "texte")
+        self.assertEqual(rel.type_depuis_octets(docker, "https://a.org/code/Dockerfile.prod"), "texte")
+        self.assertEqual(rel.type_depuis_octets(make, "https://a.org/code/Makefile"), "texte")
+        self.assertEqual(rel.type_depuis_octets(make, "https://a.org/code/build.mk"), "texte")
+        self.assertEqual(rel.type_depuis_octets(docker, "https://a.org/app.dockerfile"), "texte")
+
+    def test_nom_sans_extension_ne_confond_pas_une_page_web(self):
+        self.assertEqual(rel.nom_texte_sans_extension("https://a.org/Dockerfile.dev"), "dockerfile")
+        self.assertEqual(rel.nom_texte_sans_extension("https://a.org/x/uuid-Makefile"), "makefile")
+        self.assertIsNone(rel.nom_texte_sans_extension("https://a.org/ma-dockerfile.html"))
+        self.assertIsNone(rel.nom_texte_sans_extension("https://a.org/dockerfile-guide"))
+        self.assertIsNone(rel.nom_texte_sans_extension("https://a.org/cours.pdf"))
+        # Le code qui s'execute reste refuse, meme nomme comme un Dockerfile
+        self.assertIsNone(rel.type_depuis_octets(HTML, "https://a.org/Dockerfile"))
+
     def test_html_svg_et_inconnu_refuses(self):
         self.assertIsNone(rel.type_depuis_octets(HTML, "https://a.org/page.html"))
         self.assertIsNone(rel.type_depuis_octets(SVG, "https://a.org/image.svg"))
@@ -163,6 +182,15 @@ class Relais(unittest.TestCase):
         self.assertEqual((corps["type"], corps["nom"]), ("pdf", "cours.pdf"))
         self.assertTrue(corps["url"].startswith("https://api.test/fichiers/externe/"))
         self.assertTrue(corps["url"].endswith("/cours.pdf"))
+
+    def test_creation_du_lien_dockerfile_garde_son_nom(self):
+        amont = _amont(contenu=b"FROM python:3.12\nCMD [\"python\"]\n", entetes={})
+        with _sans_ssrf(), patch("requests.request", return_value=amont), patch("api.fichiers_externes._base_publique", return_value="https://api.test"):
+            r = self._app().post("/api/fichiers-externes/lien", json={"url": "https://exemple.org/code/Dockerfile.dev"})
+        self.assertEqual(r.status_code, 200)
+        corps = r.json()
+        self.assertEqual((corps["type"], corps["nom"]), ("texte", "Dockerfile.dev"))
+        self.assertTrue(corps["url"].endswith("/Dockerfile.dev"))
 
     def test_creation_du_lien_refuse_html(self):
         amont = _amont(contenu=HTML, entetes={})

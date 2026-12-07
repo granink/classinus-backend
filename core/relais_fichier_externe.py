@@ -133,7 +133,31 @@ EXTENSIONS_TEXTE = frozenset({
     "yaml", "yml", "toml", "ini", "cfg", "conf", "properties", "lock", "gitignore",
     # Patchs Git
     "patch", "diff",
+    # Construction : un Makefile (.mk) et un Dockerfile (.dockerfile) sont du texte brut
+    "mk", "dockerfile", "makefile",
 })
+
+# Fichiers connus sans extension. Le suffixe d'environnement est permis (Dockerfile.dev,
+# Dockerfile.prod, Makefile.am), pas un suffixe qui annonce un autre format (page web, image...).
+_MOTIF_SANS_EXTENSION = re.compile(r"(?:^|-)(dockerfile|makefile)(?:\.([a-z0-9_]+))?$")
+_SUFFIXES_AUTRES_FORMATS = frozenset({
+    "html", "htm", "md", "txt", "pdf", "png", "jpg", "jpeg", "gif", "webp", "svg", "zip",
+    "doc", "docx", "json", "xml", "csv", "yml", "yaml",
+})
+
+
+def nom_texte_sans_extension(nom_ou_url):
+    """Renvoie "dockerfile" ou "makefile" si le nom du fichier (ou de l'adresse) est l'un d'eux, sinon None."""
+    from urllib.parse import unquote, urlparse
+
+    dernier = unquote(urlparse(nom_ou_url or "").path.rsplit("/", 1)[-1]).strip().lower()
+    trouve = _MOTIF_SANS_EXTENSION.search(dernier)
+    if not trouve:
+        return None
+    if trouve.group(2) and trouve.group(2) in _SUFFIXES_AUTRES_FORMATS:
+        return None
+    return trouve.group(1)
+
 _EXTENSIONS_OFFICE_OLE = {"doc": "ole", "xls": "ole", "ppt": "ole"}
 # Formats construits sur un zip : la signature est la meme, l'extension les departage.
 _EXTENSIONS_ZIP = {"docx", "xlsx", "pptx", "zip", "epub", "odt", "ods", "odp"}
@@ -229,6 +253,8 @@ def type_depuis_octets(debut, nom_ou_url=""):
     partagent une meme signature (Office et zip, ancien Office, texte).
     """
     extension = (urlparse(nom_ou_url).path.rsplit(".", 1)[-1] if "." in urlparse(nom_ou_url).path else "").lower()
+    # Dockerfile et Makefile n'ont pas d'extension (ou un suffixe d'environnement : Dockerfile.dev)
+    extension = nom_texte_sans_extension(nom_ou_url) or extension
 
     # Documents et images les plus courants
     if debut.startswith(b"%PDF-"):
