@@ -40,7 +40,7 @@ class FauxClientCompteur:
         nom = self._table
         if nom == "fournisseurs_llm":
             lignes = [{
-                "distributeur": "deepseek", "ordre": 4, "bientot": False, "cle_api_requise": True,
+                "distributeur": "deepseek", "ordre": 4, "reserve_abonnement": False, "cle_api_requise": True,
                 "variable_cle_api": "DEEPSEEK_API_KEY", "nom_affiche": "DeepSeek",
                 "baseten_actif": False, "vultr_actif": True,
             }]
@@ -49,10 +49,10 @@ class FauxClientCompteur:
                 "distributeur": "deepseek", "palier": "essentiel", "niveau": 1, "modele_id": "deepseek-v4-flash",
                 "label": "DeepSeek V4.1 Flash", "actif": True, "modele_id_baseten": "slug-baseten",
                 "modele_id_vultr": "id-vultr", "baseten_seul": False, "vultr_seul": False,
-                "bientot": True, "groupe": 5,
+                "reserve_abonnement": True, "groupe": 5,
             }]
         elif nom == "textes_modeles_llm":
-            lignes = [{"cle": "bientot", "langue": "fr", "texte": "Bientôt"}]
+            lignes = [{"cle": "reserve_abonnement", "langue": "fr", "texte": "Bientôt"}]
         else:
             lignes = []
         return NS(data=lignes)
@@ -80,7 +80,7 @@ class NombreDeLectures(unittest.TestCase):
         modele = config["modeles"]["deepseek"]["essentiel"]
         self.assertEqual(modele["baseten"], "slug-baseten")
         self.assertEqual(modele["vultr"], "id-vultr")
-        self.assertTrue(modele["bientot"])
+        self.assertTrue(modele["reserve_abonnement"])
         self.assertEqual(modele["groupe"], 5)
         self.assertNotIn("baseten_seul", modele)
         self.assertNotIn("vultr_seul", modele)

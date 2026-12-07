@@ -16,7 +16,7 @@ from core import deblocage_paliers as d
 from core import fournisseurs_llm
 from core.fournisseurs_llm import (
     modele_id_est_autorise,
-    modeles_bientot_pour_agent,
+    modeles_reserve_abonnement_pour_agent,
     modeles_disponibles_pour_agent,
     reinitialiser_cache_config_modeles,
 )
@@ -295,7 +295,7 @@ class TestVerrousParPalier(unittest.TestCase):
     def listes(self, palier, avec_verrous=True):
         with patch.dict(os.environ, CLES_DEEPSEEK_SEULE, clear=True):
             dispo = modeles_disponibles_pour_agent("claude", palier)
-            grises = modeles_bientot_pour_agent("claude", palier, avec_verrous_palier=avec_verrous)
+            grises = modeles_reserve_abonnement_pour_agent("claude", palier, avec_verrous_palier=avec_verrous)
         return dispo, grises
 
     def test_les_modeles_au_dessus_du_palier_sont_grises(self):
@@ -307,7 +307,7 @@ class TestVerrousParPalier(unittest.TestCase):
         self.assertTrue(all(m["modele_id"] not in ids_dispo for m in en_plus))
         self.assertTrue(all(m["palier"] != "pro" for m in en_plus))
         # Meme forme que les autres modeles grises : le frontend les montre avec le verrou sans changement.
-        self.assertTrue(all("libelles_bientot" in m and "label" in m and "distributeur" in m for m in en_plus))
+        self.assertTrue(all("libelles_reserve_abonnement" in m and "label" in m and "distributeur" in m for m in en_plus))
 
     def test_sans_la_demande_la_liste_ne_change_pas(self):
         _, sans = self.listes("pro", avec_verrous=False)

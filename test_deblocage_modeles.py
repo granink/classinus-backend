@@ -206,11 +206,11 @@ class TestListeDesModeles(unittest.TestCase):
             cfg = extra(cfg)
         return cfg
 
-    def ids(self, cfg, palier="pro", email=None, env=None, bientot=False):
+    def ids(self, cfg, palier="pro", email=None, env=None, reserve_abonnement=False):
         env = {"DEEPSEEK_API_KEY": "x"} if env is None else env
         with patch("core.fournisseurs_llm._config_modeles", return_value=cfg), patch.dict(os.environ, env, clear=True):
             dispo = f.modeles_disponibles_pour_agent("claude", palier, email)
-            grises = f.modeles_bientot_pour_agent("claude", palier, email, avec_verrous_palier=True) if bientot else []
+            grises = f.modeles_reserve_abonnement_pour_agent("claude", palier, email, avec_verrous_palier=True) if reserve_abonnement else []
         return {m["modele_id"] for m in dispo}, {m["modele_id"] for m in grises}
 
     def test_sans_deblocage_le_modele_du_palier_superieur_est_ferme(self):
@@ -232,11 +232,11 @@ class TestListeDesModeles(unittest.TestCase):
 
     def test_un_modele_debloque_n_est_plus_grise(self):
         cfg = self.config(tous={"deepseek-v4-pro"})
-        dispo, grises = self.ids(cfg, bientot=True)
+        dispo, grises = self.ids(cfg, reserve_abonnement=True)
         self.assertIn("deepseek-v4-pro", dispo)
         self.assertNotIn("deepseek-v4-pro", grises)
 
-    def test_debloque_malgre_le_bientot_du_fournisseur_si_la_cle_existe(self):
+    def test_debloque_malgre_le_reserve_abonnement_du_fournisseur_si_la_cle_existe(self):
         # Claude est marque Bientot pour tout le monde ; un modele debloque l'ouvre, mais pas sans cle.
         cfg = self.config(tous={"claude-opus-5-5"})
         avec_cle = self.ids(cfg, palier="ultra", env={"ANTHROPIC_API_KEY": "x"})[0]

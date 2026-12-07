@@ -34,7 +34,7 @@ from storage import upload_document, list_documents, delete_document  # noqa: E4
 from bibliotheque_fichiers import enregistrer_fichier, enregistrer_lien, lister_fichiers, supprimer_fichier  # noqa: E402
 from core.mcp_tools import lister_outils_autorises_pour_agent  # noqa: E402
 from core.erreurs import erreur_api
-from core.fournisseurs_llm import modeles_disponibles_pour_agent, modeles_bientot_pour_agent, modele_id_est_autorise
+from core.fournisseurs_llm import modeles_disponibles_pour_agent, modeles_reserve_abonnement_pour_agent, modele_id_est_autorise
 from core.deblocage_paliers import palier_pour_modeles
 
 logging.basicConfig(level=logging.INFO)
@@ -311,9 +311,12 @@ class AgentDetailPublic(BaseModel):
     # AgentEditable -- un visiteur/étudiant a juste besoin de savoir QUELS
     # modèles il peut choisir, pas la mécanique d'abonnement derrière.
     modeles_disponibles: List[dict] = Field(default_factory=list)
-    # Ajouté le 14/10/2026 : modèles montrés grisés avec la mention "Bientôt" dans
-    # le sélecteur du chat, voir core/fournisseurs_llm.py:modeles_bientot_pour_agent.
+    # Ajouté le 14/10/2026 : modèles montrés grisés avec un verrou dans le sélecteur du chat (réservés aux
+    # abonnés, renommé le 07/12/2026), voir core/fournisseurs_llm.py:modeles_reserve_abonnement_pour_agent.
     # Jamais choisissables : le backend ne les accepte pas (modele_id_est_autorise).
+    modeles_reserve_abonnement: List[dict] = Field(default_factory=list)
+    # Ancien nom du même champ, rempli avec la même liste pour les applications installées avant le 07/12/2026
+    # (Android, iPhone, Windows), qui ne se mettent à jour qu'avec leur propre version. À retirer quand elles ont disparu.
     modeles_bientot: List[dict] = Field(default_factory=list)
     modele_choisi: Optional[str] = None
     # Ajouté 2026-08-06 (agent "Nitrux", contenu dynamique par matière) :
@@ -387,6 +390,12 @@ def obtenir_agent_public(agent_id: str, utilisateur=Depends(utilisateur_optionne
         raise erreur_api(404, "AGENT_INTROUVABLE")
 
     _ui_config = ligne.get("ui_config") or {}
+    modeles_reserve_abonnement = modeles_reserve_abonnement_pour_agent(
+        ligne.get("distributeur_debloque"),
+        palier_pour_modeles(getattr(utilisateur, "id", None)),
+        getattr(utilisateur, "email", None),
+        avec_verrous_palier=True,
+    )
     return AgentDetailPublic(
         id=ligne["id"],
         nom=ligne["nom"],
@@ -406,18 +415,14 @@ def obtenir_agent_public(agent_id: str, utilisateur=Depends(utilisateur_optionne
         domaine=ligne.get("domaine"),
         # 25/11/2026 (demande de Bourama) : Classinus n'a qu'un seul agent, le palier est celui de la PERSONNE
         # (core/deblocage_paliers.py), pas celui de l'agent. Tout le monde voit tous les modeles ; ceux
-        # au-dessus de son palier sont grises avec le verrou (modeles_bientot, avec_verrous_palier).
+        # au-dessus de son palier sont grises avec le verrou (modeles_reserve_abonnement, avec_verrous_palier).
         modeles_disponibles=modeles_disponibles_pour_agent(
             ligne.get("distributeur_debloque"),
             palier_pour_modeles(getattr(utilisateur, "id", None)),
             getattr(utilisateur, "email", None),
         ),
-        modeles_bientot=modeles_bientot_pour_agent(
-            ligne.get("distributeur_debloque"),
-            palier_pour_modeles(getattr(utilisateur, "id", None)),
-            getattr(utilisateur, "email", None),
-            avec_verrous_palier=True,
-        ),
+        modeles_reserve_abonnement=modeles_reserve_abonnement,
+        modeles_bientot=modeles_reserve_abonnement,
         modele_choisi=ligne.get("modele_choisi"),
         contenu_dynamique_par_matiere=bool(ligne.get("contenu_dynamique_par_matiere")),
         bouton_sans_enseignant=ligne.get("bouton_sans_enseignant") if ligne.get("bouton_sans_enseignant") is not None else True,

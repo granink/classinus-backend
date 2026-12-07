@@ -1,8 +1,8 @@
-# Liste d'attente des modèles « Bientôt »
+# Liste d'attente des modèles réservés aux abonnés
 
 [English version](LISTE_ATTENTE_MODELES.md) · **Version française**
 
-Ajoutée le 16 novembre 2026 à la demande de Bourama. Une fausse porte mesure la demande réelle avant de brancher Claude, GPT et Gemini. Dans le sélecteur de modèles, ces modèles apparaissent grisés avec la mention « Bientôt ». Un clic ouvre un formulaire d'inscription à une liste d'attente payante. **Aucun paiement n'est pris**, et le formulaire le dit.
+Ajoutée le 16 novembre 2026 à la demande de Bourama. Une fausse porte mesure la demande réelle avant de brancher Claude, GPT et Gemini. Dans le sélecteur de modèles, ces modèles apparaissent grisés avec un verrou. Un clic ouvre un formulaire d'inscription à une liste d'attente payante. **Aucun paiement n'est pris**, et le formulaire le dit.
 
 ## Ce que demande le formulaire
 
@@ -49,8 +49,8 @@ Les erreurs passent par des codes stables (`LISTE_ATTENTE_*` dans `core/erreurs.
 Ajouté le 17 novembre 2026 à la demande de Bourama. Le mot « Bientôt » n'existe plus dans le sélecteur : un modèle à crédit montre un **verrou**, et les modèles frontière (groupe 1) portent en plus un badge **Max**.
 
 - `modeles_llm.groupe` (1 à 5) : 1 frontière, 2 à 4 autres modèles à crédit, 5 très bon marché et hors crédit. Il est lu avec le reste de `modeles_llm` dans `core/fournisseurs_llm.py` : une colonne absente ne casse rien (pas de groupe, pas de badge). Muse Spark Open n'a pas encore de groupe.
-- Les deux listes de modèles (`modeles_disponibles_pour_agent`, `modeles_bientot_pour_agent`) envoient `groupe` et `libelles_badge` (le badge par langue, lu dans les textes `badge_groupe_<n>`).
-- Le texte de la clé `bientot` dit maintenant « Disponible avec un abonnement » : c'est seulement l'info-bulle et le nom accessible du verrou.
+- Les deux listes de modèles (`modeles_disponibles_pour_agent`, `modeles_reserve_abonnement_pour_agent`) envoient `groupe` et `libelles_badge` (le badge par langue, lu dans les textes `badge_groupe_<n>`).
+- Le texte de la clé `reserve_abonnement` (renommée depuis `bientot` le 7 décembre 2026) est seulement l'info-bulle et le nom accessible du verrou. Il vit uniquement dans Supabase, en français et en anglais : plus aucune copie dans le code du backend ni du frontend.
 - Placements à confirmer : Muse Spark 1.3, GPT-6 Luna, Gemini 4 Hydrogen et Grok 4.3. Migration : `migrations/2026_11_17_groupe_modeles.sql`.
 
 ## Lire les chiffres
