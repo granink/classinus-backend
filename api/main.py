@@ -14,6 +14,7 @@ from fastapi import FastAPI, Depends, HTTPException, Query
 from fastapi.exceptions import RequestValidationError
 from starlette.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from core.origines_cors import EN_TETES_AUTORISES, METHODES_AUTORISEES, motif_origines_vercel
 from fastapi.middleware.gzip import GZipMiddleware
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
@@ -876,6 +877,10 @@ ORIGINES_AUTORISEES = [
     # 24/10/2026, demande de Bourama : copie de test (staging). Sans cette ligne,
     # le navigateur bloque tout appel du site staging.classinus.com vers ce backend.
     "https://staging.classinus.com",
+    # 06/12/2026, demande de Bourama : Maame, la page bambara, a maintenant son propre site (depot maame-frontend)
+    # servi sur maame.classinus.com. Sans cette ligne, le navigateur bloque tous les appels de ce site vers ce
+    # backend (profils, historique, voix, chat) : seule la connexion anonyme a Supabase passerait.
+    "https://maame.classinus.com",
     # Alias historique conserve comme domaine actif sur le projet Vercel
     # apres son renommage clovis-ai -> classinus (27/09/2026) -- toujours
     # appelable, mais ne correspond plus au nouveau motif ci-dessous donc
@@ -903,15 +908,20 @@ ORIGINES_AUTORISEES = [
 # 27/09/2026 : projet Vercel renomme clovis-ai -> classinus (Bourama) --
 # motif mis a jour en consequence (l'ancien motif "clovis-ai*" ne
 # correspond a aucune des nouvelles URLs de deploiement/branche).
-MOTIF_ORIGINES_CLOVIS = r"https://classinus[a-z0-9\-]*\.vercel\.app"
+# 06/12/2026 : le motif couvre aussi les adresses Vercel du site de Maame (projet maame-frontend), pour que ses
+# deploiements de test (branche staging, previsualisations) puissent appeler ce backend.
+# 07/12/2026, audit de securite : l'ancien motif acceptait aussi "classinus-evil.vercel.app", creable par
+# n'importe qui. Le motif est maintenant construit dans core/origines_cors.py : il exige le nom de l'equipe Vercel
+# (reglable par CORS_EQUIPES_VERCEL) a la fin de l'adresse de preview.
+MOTIF_ORIGINES_CLOVIS = motif_origines_vercel()
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ORIGINES_AUTORISEES,
     allow_origin_regex=MOTIF_ORIGINES_CLOVIS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=METHODES_AUTORISEES,
+    allow_headers=EN_TETES_AUTORISES,
     # 10/10/2026, demande Bourama : le frontend affiche le pourcentage d'un
     # téléchargement. Sans cette liste, le navigateur masque ces en-têtes aux
     # appels venant d'un autre domaine (Content-Length illisible, donc pas de

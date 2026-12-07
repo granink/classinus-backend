@@ -187,8 +187,8 @@ def desinscrire_push_token(token: str, utilisateur=Depends(utilisateur_courant))
 
 # --- Lot 1A : canal de decision generique (brancher le cerveau) ---
 #
-# Aucune route ici ne DECIDE une action -- ca reste a construire cote agent
-# (voir core/actions_appareil_mobile.py, TODO note en tete de ce module).
+# Aucune route ici ne DECIDE une action : l'outil agent gerer_dossier_telephone la cree
+# (voir core/actions_appareil_mobile.py, creer_action).
 # Ces routes exposent seulement le canal generique de lecture/rapport.
 
 

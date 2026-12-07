@@ -51,12 +51,13 @@ def _cle_limitation(request: Request) -> str:
             else:
                 try:
                     from api.auth import supabase  # import tardif : évite un cycle avec api.auth
+                    from core.verification_jeton import utilisateur_depuis_jeton
 
-                    reponse = supabase.auth.get_user(token)
-                    if reponse and reponse.user:
-                        cle = f"user:{reponse.user.id}"
+                    utilisateur = utilisateur_depuis_jeton(supabase, token)
+                    if utilisateur is not None:
+                        cle = f"user:{utilisateur.id}"
                         request.state._token_supabase_verifie = token
-                        request.state._utilisateur_supabase_verifie = reponse.user
+                        request.state._utilisateur_supabase_verifie = utilisateur
                 except Exception:
                     # Token invalide/expire : repli sur l'IP ; la route protegee
                     # renverra ensuite une 401.

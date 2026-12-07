@@ -4,6 +4,15 @@
 
 Point d'entrée central de toute la documentation du backend Classinus. L'anglais est la langue par défaut ; chaque document possède une version française correspondante en `.fr.md`.
 
+## État du dépôt et registre des travaux
+
+- [Avis aux IA qui lisent ce dépôt](./AI_NOTICE.fr.md)
+- [Guide d'audit IA pour les relecteurs externes](./AI_AUDIT_GUIDE.fr.md)
+- [Ce qui est configuré dans Supabase et pas dans le code](./SUPABASE_CONFIGURATION.fr.md)
+
+- [Inventaire de disponibilité des fonctionnalités](./status/FEATURES_STATUS.fr.md)
+- [Les dépôts Classinus : rôles et liens](./REPOSITORIES.fr.md)
+
 ## API et références techniques
 
 - [API Classinus](./API.fr.md)
@@ -19,13 +28,11 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 
 ## Exploitation et état du projet
 
-- [Checklist de déploiement Railway](./deployment/RAILWAY_DEPLOY.fr.md)
-- [État backend Higgsfield](./status/HIGGSFIELD_TODO.fr.md)
+- [Instantané historique de configuration Railway](./deployment/RAILWAY_DEPLOY.fr.md)
 - [Liste d'attente des modèles « Bientôt »](./chantiers/LISTE_ATTENTE_MODELES.fr.md)
 - [Déblocage de palier par personne (et règle de l'agent unique)](./chantiers/DEBLOCAGE_PALIERS.fr.md)
 - [Interrupteur d'exposition externe des outils](./chantiers/OUTILS_EXTERNES_INTERRUPTEUR.fr.md)
 - [Déblocage d'un modèle pour tout le monde ou une liste d'adresses](./chantiers/DEBLOCAGE_MODELES.fr.md)
-- [Page bambara : profils, historique et éléments gardés](./chantiers/PAGE_BAMBARA_PROFILS.fr.md)
 - [Sources du chat numérotées sur toute la conversation](./chantiers/SOURCES_CONVERSATION.fr.md)
 - [Travail sur les documents joints (modifier un fichier, travailler sur des PDF)](./chantiers/OUTILS_DOCUMENTS_JOINTS.fr.md)
 - [Archives zip jointes (lues à la demande, jamais dézippées automatiquement)](./chantiers/ZIP_JOINT.fr.md)
@@ -34,16 +41,13 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 - [Navigateur : une seule boîte, écrans de téléphone, construire puis ouvrir](./chantiers/NAVIGATEUR_MOBILE.fr.md)
 - [Sections masquées, Communauté et Perso](./chantiers/sections-communaute-perso/README.fr.md)
 - [Produits publics](./chantiers/produits-publics/README.fr.md)
-- [Service de boîtes (boîtes Vultr, terminal et navigateur)](../boites_service/README.fr.md)
+- [Fournisseur facultatif de sandbox Docker (Vultr/Coolify)](../boites_service/README.fr.md)
 - [Skills publics (publier, chercher, ajouter, mettre à jour)](./chantiers/skills-publics/README.fr.md)
 - [Skills trouvés sur GitHub (recherche, aperçu, ajout)](./chantiers/skills-github/README.fr.md)
 
 ## Historique et travaux archivés
 
-- [Consolidation des branches, 31 octobre 2026](./project-history/BRANCHES-CONSOLIDATION-2026-10-31.fr.md)
-- [État de la refonte des signalements pédagogiques](./archive/reports/ETAT_SIGNALEMENTS_10-09.fr.md)
 - [Désactivation de la fonctionnalité Programme](./archive/PROGRAMME_DESACTIVE.fr.md)
-- [Historique du chantier produit étudiant](./archive/chantier-programme-etudiant.fr.md)
 
 ## Fichiers opérationnels conservés près de leur source
 
@@ -58,5 +62,6 @@ Ce ne sont pas des guides généraux. Leur emplacement est requis par le synchro
 - [Compétence Google Workspace](../skills_plateforme/google-workspace/SKILL.fr.md)
 - [Compétence Fichiers joints](../skills_plateforme/lecture-fichiers/SKILL.fr.md)
 - [Compétence Lecture de PDF](../skills_plateforme/lecture-pdf/SKILL.fr.md)
+- [Décisions de sécurité](./DECISIONS_SECURITE.fr.md)
 - [Avertissement du code Programme désactivé](../_desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.fr.md)
 - [Avertissement de la hiérarchie des rôles désactivée](../_desactive_roles_hierarchie/LISEZ_MOI_NE_JAMAIS_REUTILISER.fr.md)

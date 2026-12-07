@@ -1,17 +1,16 @@
 > [English version](./RAILWAY_DEPLOY.md) · **Version française**
 
-# Déploiement Railway — checklist
+# Instantané de configuration du déploiement Railway
 
-Établie en lisant le code réel (grep de `get_secret("...")` sur tout le
-dépôt) et la config Railway réelle du service `web` (projet `adequate-joy`,
-domaine `web-production-16d21.up.railway.app`), pas en devinant.
+> [English version](./RAILWAY_DEPLOY.md) · **Version française**
 
-Depuis le retrait complet de Streamlit (25/07/2026), il n'existe plus
-qu'un seul service de prod pour ce dépôt : l'API FastAPI (`api/main.py`),
-buildée par Railpack (`railpack.json` à la racine, `nixpacks.toml` n'existe
-plus).
+> **Instantané historique, pas état live de l'infrastructure.** Cette checklist conserve une ancienne inspection du service Railway `web` (projet `adequate-joy`, domaine `web-production-16d21.up.railway.app`) et du code source à cette époque. La date exacte de consultation du tableau de bord n'est pas notée ici. Ce document ne prouve pas que Railway héberge encore la production ni que ces variables sont toujours configurées. Vérifier chaque point dans le tableau de bord actuel avant de l'utiliser.
 
-## Variables actuellement configurées sur Railway
+Au moment de l'inspection initiale, Streamlit avait été retiré et le projet Railway inspecté utilisait un service FastAPI (`api/main.py`) construit avec Railpack (`railpack.json`, sans `nixpacks.toml`). Il s'agit d'une observation datée, pas d'une preuve de la topologie actuelle de production.
+
+## Variables relevées dans l'instantané historique Railway
+
+Le tableau ci-dessous reprend ce que l'ancien audit avait observé. Ce n'est pas une consultation en direct et son contenu peut ne plus correspondre au tableau de bord Railway.
 
 | Variable | Utilisée par |
 |---|---|
@@ -34,13 +33,15 @@ plus).
 
 - `CLASSTECH_URL_MCP` — adresse complète du serveur MCP de diagnostic (lue par `core/registre_outils.py`). Absente ou vide : valeur par défaut `https://class-tech.up.railway.app/mcp/diagnostic` (service `class-tech`, projet Granink). À renseigner seulement si le serveur change d'adresse. Côté class-tech, la variable `MCP_HOTE_PUBLIC` doit contenir l'hôte public du service, sinon le serveur refuse les appels (protection anti-rebond DNS).
 
-## Variable à ajouter pour l'intégration E2B (avant activation)
+## Variable E2B mentionnée dans l'ancien audit
+
+La note ci-dessous décrit une configuration E2B envisagée au moment de cet audit. Vérifier le fournisseur sélectionné et l'environnement déployé actuellement avant toute action.
 
 - `E2B_API_KEY` — clé serveur E2B, lue par `core/outils_execution_code.py`. À configurer uniquement côté Railway, jamais dans le frontend.
 
 Avant d'activer cette branche, exécuter `migrations/2026_10_23_execution_code_e2b.sql` dans le bon projet Supabase et vérifier que `gerer_execution_code` est activé dans `registre_outils_plateforme`. Le plafond de 100 USD est un garde-fou applicatif basé sur le coût estimé; il ne remplace pas un plafond de facturation configuré directement chez E2B. La concurrence n'est pas plafonnée arbitrairement par Classinus : les limites de capacité du compte E2B font autorité.
 
-## Variable configurée mais non utilisée par le code (volontaire)
+## Variable relevée comme configurée mais inutilisée au moment de l'audit
 
 - `HF_API_TOKEN` — présente sur Railway, aucune référence dans le code
   actuellement. Intégration Hugging Face prévue mais pas encore branchée :
@@ -48,9 +49,9 @@ Avant d'activer cette branche, exécuter `migrations/2026_10_23_execution_code_e
   pas encore en place. Laissée telle quelle en attendant, à récupérer plus
   tard une fois le moyen de paiement disponible.
 
-## Variables obsolètes (ne plus chercher à les reporter)
+## Variables précédemment identifiées comme inutilisées (revérifier avant suppression)
 
-Ne sont lues nulle part dans le code actuel :
+L'ancienne recherche dans le code avait identifié les noms suivants comme non lus à ce moment-là. Revérifier la branche et l'environnement déployé actuels avant de les supprimer :
 - `OPENROUTER_API_KEY` (remplacé par `GOOGLE_API_KEY`, migration Gemini)
 - `NOTION_PAGE_ID` (remplacé par la colonne `agents.notion_page_id`, multi-agent)
 - `AGENT_ID` (existait comme secret de repli avant le multi-agent ; l'app

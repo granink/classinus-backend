@@ -84,8 +84,8 @@ def creer_action(user_id: str, type_action: str, parametres: dict, appareil_id_c
         envoyer_action_appareil(user_id, action_id, type_action, appareil_id_cible)
     except Exception as e:
         # L'action reste en base meme si le push echoue (ex: aucun token
-        # enregistre, ou canaux FCM/APNs pas encore configures -- voir
-        # TODO Bourama dans notifications_push.py) : l'app la retrouvera
+        # enregistre, ou canaux FCM/APNs non configures, voir la section
+        # "Configuration requise" de notifications_push.py) : l'app la retrouvera
         # au prochain lancement via GET /actions/en-attente.
         logging.error(f"ERREUR envoi push action (action_id={action_id}) : {e}")
 

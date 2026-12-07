@@ -101,7 +101,7 @@ class Efforts(unittest.TestCase):
         avec_cles = {"ANTHROPIC_API_KEY": "x", "DEEPSEEK_API_KEY": "x"}
         fournisseurs_llm.reinitialiser_cache_config_modeles()
         config = fournisseurs_llm._config_modeles_de_repli()
-        config["fournisseurs"]["claude"]["bientot"] = False
+        config["fournisseurs"]["claude"]["reserve_abonnement"] = False
         with patch.object(fournisseurs_llm, "_lire_config_modeles_supabase", return_value=config), \
                 patch.dict("os.environ", avec_cles, clear=True):
             modeles = fournisseurs_llm.modeles_disponibles_pour_agent("claude", "max")

@@ -1,14 +1,14 @@
-# Railway deployment checklist
+# Railway deployment configuration snapshot
 
 [English version] · [Français](RAILWAY_DEPLOY.fr.md)
 
-Prepared by inspecting the actual code (searching for `get_secret("...")` throughout the repository) and the actual Railway configuration of the `web` service (project `adequate-joy`, domain `web-production-16d21.up.railway.app`). This was not guessed.
+> **Historical snapshot, not live infrastructure status.** This checklist preserves a previous inspection of the Railway `web` service (project `adequate-joy`, domain `web-production-16d21.up.railway.app`) and the source code at that time. The exact date of the dashboard snapshot is not recorded here. It does not establish that Railway currently hosts production or that these variables are still configured. Verify every item in the current dashboard before using it.
 
-Since Streamlit was fully removed on 25 July 2026, this repository has only one production service: the FastAPI API (`api/main.py`), built by Railpack (`railpack.json` at the repository root; `nixpacks.toml` no longer exists).
+At the time of the original inspection, Streamlit had been removed and the inspected Railway project used one FastAPI service (`api/main.py`) built with Railpack (`railpack.json`; no `nixpacks.toml`). Treat that as a dated observation, not proof of the current production topology.
 
-[English version] · [Français](RAILWAY_DEPLOY.fr.md)
+## Environment variables recorded in the historical Railway snapshot
 
-## Environment variables currently configured on Railway
+The table below records what the earlier audit observed. It is not a live query and may no longer match the Railway dashboard.
 
 | Variable | Used by |
 |---|---|
@@ -31,7 +31,9 @@ Since Streamlit was fully removed on 25 July 2026, this repository has only one 
 
 - `CLASSTECH_URL_MCP`: full address of the diagnostic MCP server, read by `core/registre_outils.py`. If missing or empty, the default is `https://class-tech.up.railway.app/mcp/diagnostic` (the `class-tech` service in the Granink project). Set it only if the server address changes. On the class-tech side, `MCP_HOTE_PUBLIC` must contain the public host; otherwise the server rejects calls as DNS-rebinding protection.
 
-## Variable to add before enabling E2B
+## E2B variable noted in the earlier audit
+
+The note below describes a planned E2B configuration at the time of that audit. Recheck the current provider selection and deployed environment before acting.
 
 - `E2B_API_KEY`: E2B server key, read by `core/outils_execution_code.py`. Configure it only on Railway, never in the frontend.
 
@@ -39,13 +41,13 @@ Before enabling this branch, run `migrations/2026_10_23_execution_code_e2b.sql` 
 
 The USD 100 cap is an application-level safeguard based on estimated cost. It does not replace a billing limit configured directly with E2B. Classinus does not impose an arbitrary concurrency cap; the E2B account's capacity limits are authoritative.
 
-## Configured variable intentionally unused by the code
+## Variable recorded as configured but unused at the time of the audit
 
 - `HF_API_TOKEN`: present on Railway, but currently not referenced anywhere in the code. Hugging Face integration is planned but not connected yet. A payment method/card is required to enable it on Hugging Face, and that is not available yet. Leave the variable as it is for now and revisit it when a payment method is available.
 
-## Obsolete variables (do not carry them forward)
+## Variables previously identified as unused (recheck before removal)
 
-These are no longer read anywhere in the current code:
+The earlier code search identified these names as no longer read at that time. Recheck the current branch and deployed environment before removing them:
 
 - `OPENROUTER_API_KEY` (replaced by `GOOGLE_API_KEY` during the Gemini migration).
 - `NOTION_PAGE_ID` (replaced by the `agents.notion_page_id` column for multi-agent support).

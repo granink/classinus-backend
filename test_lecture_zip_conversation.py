@@ -18,7 +18,7 @@ from unittest import mock
 import pytest
 
 os.environ.setdefault("SUPABASE_URL", "https://exemple.supabase.co")
-os.environ.setdefault("SUPABASE_SECRET", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.x")
+os.environ.setdefault("SUPABASE_SECRET", "cle-factice.pour-tests.sans-valeur")
 
 sys.path.append("core")  # comme les autres tests
 

@@ -53,8 +53,10 @@ def _regle_priorite_workspace_code():
         "les fichiers, avec la connexion GitHub de la personne et sa confirmation. N'utilise jamais git push, et "
         "n'envoie pas les fichiers un par un avec modifier_fichier. "
         "Pour une page ou un petit site HTML que la personne veut voir en ligne, utilise l'action publier_page "
-        "(path : la page .html) : elle renvoie un lien, et republier avec le même share_id met à jour la même "
-        "adresse. "
+        "(path : la page .html) : elle renvoie un lien. Les autres pages .html du site, atteintes par ses liens "
+        "relatifs, sont incluses, et les liens vers des sections (#...) fonctionnent : fais des liens relatifs "
+        "simples entre les pages. Après la publication, le lien se met à jour tout seul à chaque modification des "
+        "fichiers du workspace, sans que tu republies : dis à la personne que son lien reste à jour. "
         "Pour les autres opérations distantes GitHub (branche, Pull Request, issue), utilise les outils "
         "GitHub prévus et conserve leurs confirmations explicites. Si le dépôt privé ne peut pas être "
         "cloné avec les accès disponibles, n'invente pas de jeton et n'en demande jamais un dans la conversation : "
@@ -245,7 +247,7 @@ def separer_partie_variable(system_prompt):
     return tete, queue
 
 
-def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longueur_reponse="concis", fuseau_horaire=None, recherche_forcee=False, outil_force=None, sans_enseignant=False, mes_programmes=None, notions_pertinentes=None, signalements_pertinents=None, code_actif=False, persona_pedagogique=None, guide_actif=None, mode_source=None, actions_ecran=None, reponses_qcm_recentes=None, etat_editeur=None, configuration_etudiant=None, sommaire_memoire=None, client=None, libelles_client=None, origine=None, langue_interface="fr", skills_catalogue=None, bloc_connexions=None):
+def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longueur_reponse="neutre", fuseau_horaire=None, recherche_forcee=False, outil_force=None, sans_enseignant=False, mes_programmes=None, notions_pertinentes=None, signalements_pertinents=None, code_actif=False, persona_pedagogique=None, guide_actif=None, mode_source=None, actions_ecran=None, reponses_qcm_recentes=None, etat_editeur=None, configuration_etudiant=None, sommaire_memoire=None, client=None, libelles_client=None, origine=None, langue_interface="fr", skills_catalogue=None, bloc_connexions=None):
     # Restauré le 14/08 (voir commentaire des constantes plus haut) : la
     # page Notion de l'agent (get_system_prompt) ne doit plus contenir QUE
     # la personnalité/le comportement propre à l'agent -- les 3 blocs fixes
@@ -744,8 +746,6 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
         "réellement appelé (chiffre, nom de document, contenu de recherche)."
     )
 
-    system_final += INSTRUCTIONS_LONGUEUR_REPONSE.get(longueur_reponse, "")
-
     if recherche_forcee:
         # Icône de recherche dans la barre de saisie -- forçage manuel
         # pour CE message précis (voir docstring de chat()). Le modèle
@@ -808,6 +808,12 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
             "Preserve code, identifiers, quotations, source titles, and requested target languages where appropriate. "
             "Do not translate content written by the user or stored documents; answer in English."
         )
+
+    # Mode de réponse (Concis, Neutre, Détaillé), 05/12/2026 : tout à la fin du prompt, là où une
+    # consigne pèse le plus sur le modèle. Placée plus haut, elle était noyée sous les blocs de
+    # format riche et ne changeait presque rien à la longueur. Aucun effet sur le cache : cette fin
+    # change déjà à chaque minute (date) et à chaque appareil (origine).
+    system_final += INSTRUCTIONS_LONGUEUR_REPONSE.get(longueur_reponse, "")
 
     return system_final
 

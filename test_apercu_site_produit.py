@@ -15,7 +15,7 @@ import unittest
 from unittest import mock
 
 os.environ.setdefault("SUPABASE_URL", "https://exemple.supabase.co")
-os.environ.setdefault("SUPABASE_SECRET", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.x")
+os.environ.setdefault("SUPABASE_SECRET", "cle-factice.pour-tests.sans-valeur")
 logging.disable(logging.CRITICAL)
 
 from fastapi import HTTPException
@@ -249,7 +249,7 @@ class TestTelechargement(unittest.TestCase):
 
         reponses = [FausseReponse(302, {"Location": "http://interne.exemple.com/secret"})]
         with mock.patch.object(A, "valider_url_externe", side_effect=valider), \
-                mock.patch.object(A.requests, "get", side_effect=reponses) as appel:
+                mock.patch.object(A.requests_externe_sur, "get", side_effect=reponses) as appel:
             self.assertIsNone(A._telecharger("https://monsite.com/", 1000, A.time.monotonic() + 10))
         self.assertEqual(appel.call_count, 1)
         self.assertTrue(reponses[0].fermee)
@@ -260,29 +260,29 @@ class TestTelechargement(unittest.TestCase):
             FausseReponse(200, {"Content-Type": "image/png; charset=x"}, [b"abc", b"def"]),
         ]
         with mock.patch.object(A, "valider_url_externe", return_value=None), \
-                mock.patch.object(A.requests, "get", side_effect=reponses):
+                mock.patch.object(A.requests_externe_sur, "get", side_effect=reponses):
             octets, type_contenu, finale = A._telecharger("https://monsite.com/a", 1000, A.time.monotonic() + 10)
         self.assertEqual((octets, type_contenu, finale), (b"abcdef", "image/png", "https://monsite.com/ailleurs"))
 
     def test_contenu_trop_gros_refuse(self):
         reponses = [FausseReponse(200, {"Content-Type": "image/png"}, [b"x" * 600, b"x" * 600])]
-        with mock.patch.object(A, "valider_url_externe", return_value=None), mock.patch.object(A.requests, "get", side_effect=reponses):
+        with mock.patch.object(A, "valider_url_externe", return_value=None), mock.patch.object(A.requests_externe_sur, "get", side_effect=reponses):
             self.assertIsNone(A._telecharger("https://monsite.com/a", 1000, A.time.monotonic() + 10))
 
     def test_annonce_de_taille_trop_grande_refusee_sans_lecture(self):
         reponses = [FausseReponse(200, {"Content-Type": "image/png", "Content-Length": "999999"}, [b"x"])]
-        with mock.patch.object(A, "valider_url_externe", return_value=None), mock.patch.object(A.requests, "get", side_effect=reponses):
+        with mock.patch.object(A, "valider_url_externe", return_value=None), mock.patch.object(A.requests_externe_sur, "get", side_effect=reponses):
             self.assertIsNone(A._telecharger("https://monsite.com/a", 1000, A.time.monotonic() + 10))
 
     def test_page_lue_jusqu_a_la_fin_du_head(self):
         reponses = [FausseReponse(200, {"Content-Type": "text/html"}, [b"<head></HEAD>", b"x" * 5000])]
-        with mock.patch.object(A, "valider_url_externe", return_value=None), mock.patch.object(A.requests, "get", side_effect=reponses):
+        with mock.patch.object(A, "valider_url_externe", return_value=None), mock.patch.object(A.requests_externe_sur, "get", side_effect=reponses):
             octets, _, _ = A._telecharger("https://monsite.com/", 1000, A.time.monotonic() + 10, page=True)
         self.assertEqual(octets, b"<head></HEAD>")
 
     def test_page_plus_grosse_que_le_plafond_tronquee_sans_erreur(self):
         reponses = [FausseReponse(200, {"Content-Type": "text/html"}, [b"a" * 600, b"b" * 600, b"c" * 600])]
-        with mock.patch.object(A, "valider_url_externe", return_value=None), mock.patch.object(A.requests, "get", side_effect=reponses):
+        with mock.patch.object(A, "valider_url_externe", return_value=None), mock.patch.object(A.requests_externe_sur, "get", side_effect=reponses):
             octets, _, _ = A._telecharger("https://monsite.com/", 1000, A.time.monotonic() + 10, page=True)
         self.assertEqual(len(octets), 1200)
 
@@ -292,9 +292,9 @@ class TestTelechargement(unittest.TestCase):
 
     def test_statut_en_erreur_ou_site_injoignable(self):
         with mock.patch.object(A, "valider_url_externe", return_value=None):
-            with mock.patch.object(A.requests, "get", return_value=FausseReponse(404)):
+            with mock.patch.object(A.requests_externe_sur, "get", return_value=FausseReponse(404)):
                 self.assertIsNone(A._telecharger("https://monsite.com/", 1000, A.time.monotonic() + 10))
-            with mock.patch.object(A.requests, "get", side_effect=A.requests.ConnectionError("non")):
+            with mock.patch.object(A.requests_externe_sur, "get", side_effect=A.requests.ConnectionError("non")):
                 self.assertIsNone(A._telecharger("https://monsite.com/", 1000, A.time.monotonic() + 10))
 
 

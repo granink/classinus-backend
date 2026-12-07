@@ -11,6 +11,7 @@ from fastapi import Header, HTTPException, Request
 from supabase import create_client, ClientOptions
 from core.client_http_supabase import nouveau_client_http_supabase
 from core.erreurs import erreur_api
+from core.verification_jeton import utilisateur_depuis_jeton
 
 logging.basicConfig(level=logging.INFO)
 
@@ -64,17 +65,17 @@ def utilisateur_courant(request: Request, authorization: str = Header(default=No
         return utilisateur_cache
 
     try:
-        reponse = supabase.auth.get_user(token)
+        utilisateur = utilisateur_depuis_jeton(supabase, token)
     except Exception as e:
         logging.error(f"ERREUR verification token Supabase : {e}")
         raise erreur_api(401, "TOKEN_INVALIDE")
 
-    if not reponse or not reponse.user:
+    if utilisateur is None:
         raise erreur_api(401, "TOKEN_INVALIDE")
 
-    _memoriser_utilisateur_requete(request, token, reponse.user)
-    _prechauffer_si_arrivee(request, reponse.user)
-    return reponse.user
+    _memoriser_utilisateur_requete(request, token, utilisateur)
+    _prechauffer_si_arrivee(request, utilisateur)
+    return utilisateur
 
 
 def _prechauffer_si_arrivee(request: Request, utilisateur):
@@ -110,12 +111,12 @@ def utilisateur_optionnel(request: Request, authorization: str = Header(default=
         return utilisateur_cache
 
     try:
-        reponse = supabase.auth.get_user(token)
+        utilisateur = utilisateur_depuis_jeton(supabase, token)
     except Exception:
         return None
 
-    if not reponse or not reponse.user:
+    if utilisateur is None:
         return None
 
-    _memoriser_utilisateur_requete(request, token, reponse.user)
-    return reponse.user
+    _memoriser_utilisateur_requete(request, token, utilisateur)
+    return utilisateur

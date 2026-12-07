@@ -15,6 +15,7 @@ from core.partages_visuels import (
     ErreurPartageVisuel,
     creer_partage,
     obtenir_partage_public,
+    obtenir_version_publique,
     retirer_partage,
 )
 
@@ -64,6 +65,20 @@ def ouvrir(request: Request, response: Response, partage_id: str):
         raise _erreur(e)
     # Du contenu écrit par un utilisateur : jamais dans un moteur de recherche, jamais gardé en cache partagé,
     # pour qu'un partage arrêté cesse de marcher tout de suite.
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    response.headers["Cache-Control"] = "no-store"
+    return resultat
+
+
+@router.get("/{partage_id}/version")
+@limiteur.limit("240/minute")
+def version(request: Request, response: Response, partage_id: str):
+    """Public : seulement la version actuelle du lien (très léger). Les pages ouvertes la relisent pour se
+    recharger toutes seules quand le site est mis à jour."""
+    try:
+        resultat = obtenir_version_publique(_supabase_memoire, partage_id)
+    except ErreurPartageVisuel as e:
+        raise _erreur(e)
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     response.headers["Cache-Control"] = "no-store"
     return resultat

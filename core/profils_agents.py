@@ -557,19 +557,30 @@ Discrétion. N'annonce jamais que tu consultes ou que tu enregistres quelque cho
 
 INSTRUCTIONS_LONGUEUR_REPONSE = {
     # Sélecteur Concis / Neutre / Détaillé dans la barre de saisie, modifiable
-    # à chaque message. "neutre" n'ajoute aucune consigne : le modèle suit
-    # seulement le ton et la personnalité de la page Notion du system prompt.
-    # La page Notion ne donne plus aucune consigne de longueur, chaque mode
-    # porte donc la sienne ici. "concis" est la valeur par défaut.
+    # à chaque message (la personne peut changer de mode pour comparer les réponses).
+    # "neutre" n'ajoute aucune consigne : le modèle suit seulement le ton et la
+    # personnalité de la page Notion du system prompt. La page Notion ne donne plus
+    # aucune consigne de longueur, chaque mode porte donc la sienne ici.
+    # 05/12/2026 : consignes chiffrées et placées en toute fin de prompt (voir
+    # _construire_system_prompt), car la phrase vague d'avant était ignorée au profit des
+    # blocs de format riche : un essai donnait presque la même longueur dans les trois modes.
+    # "neutre" est la valeur par défaut (06/12/2026).
     "concis": (
-        "\n\nCONSIGNE DE LONGUEUR : réponds de façon concise. Commence par l'information "
-        "qui répond à la question, sans introduction ni récapitulatif, et ne développe "
-        "que ce qui aide vraiment à comprendre. Reste exact."
+        "\n\nCONSIGNE DE LONGUEUR (mode Concis, elle l'emporte sur toute consigne de format ou de "
+        "développement donnée plus haut) : réponds en 2 à 4 phrases au maximum, soit environ 60 mots, "
+        "en un seul paragraphe. Aucun titre, aucune liste, aucun tableau, aucune introduction, "
+        "aucune conclusion. Donne seulement l'essentiel, même si le sujet est vaste : la personne "
+        "pourra demander d'approfondir. Seule exception : un bloc de code, un calcul ou un affichage "
+        "riche (diagramme, graphique, fiche) que la personne a réellement demandé."
     ),
     "neutre": "",
     "detaille": (
-        "\n\nCONSIGNE DE LONGUEUR : développe ta réponse en détail (explications, "
-        "exemples, étapes intermédiaires si utile), sans être verbeux pour rien."
+        "\n\nCONSIGNE DE LONGUEUR (mode Détaillé, elle l'emporte sur toute consigne de brièveté "
+        "donnée plus haut) : donne une réponse complète et approfondie, nettement plus longue qu'une "
+        "réponse habituelle : au moins 400 mots pour une question de fond. Organise-la avec des "
+        "titres courts, explique le contexte, les causes, des exemples concrets, les nuances et les "
+        "étapes utiles, puis termine par l'essentiel à retenir. Ne résume pas, n'abrège pas. Pour une "
+        "demande très simple (salutation, question fermée), reste proportionné."
     ),
 }
 

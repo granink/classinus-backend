@@ -16,6 +16,7 @@ import logging
 import os
 
 import requests
+from core import requests_externe_sur
 from PIL import Image
 
 from core.generation_images import _est_image_valide, _televerser_image
@@ -31,7 +32,7 @@ def sam_disponible() -> bool:
 
 def _telecharger_image(url: str) -> bytes:
     valider_url_externe(url)
-    reponse = requests.get(url, timeout=30)
+    reponse = requests_externe_sur.get(url, timeout=30)
     reponse.raise_for_status()
     if not _est_image_valide(reponse.content):
         raise RuntimeError("Le fichier joint n'est pas une image lisible.")

@@ -12,7 +12,7 @@ from unittest import mock
 os.environ.setdefault("SUPABASE_URL", "https://exemple.supabase.co")
 os.environ.setdefault(
     "SUPABASE_SECRET",
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.x",
+    "cle-factice.pour-tests.sans-valeur",
 )
 logging.disable(logging.CRITICAL)
 

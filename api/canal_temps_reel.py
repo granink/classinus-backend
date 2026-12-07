@@ -18,6 +18,7 @@ import logging
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
 from api.auth import supabase, utilisateur_courant
+from core.verification_jeton import utilisateur_depuis_jeton
 from core.canal_temps_reel import (
     CANAL_NON_CONNECTE,
     connecter,
@@ -33,24 +34,21 @@ router = APIRouter(prefix="/api/canal-temps-reel", tags=["canal-temps-reel"])
 
 def _verifier_token(token: str):
     """
-    Equivalent de api.auth.utilisateur_courant, adapte au WebSocket : le
-    token Supabase arrive en parametre de l'URL de connexion (?token=...)
-    plutot qu'en en-tete Authorization -- un client WebSocket JS ne peut
-    pas fixer d'en-tete personnalise a la connexion (voir
-    01-canal-temps-reel.md). Renvoie None (plutot que de lever) si le
-    token est absent/invalide/expire : la route appelante ferme alors
-    proprement la connexion.
+    Equivalent de api.auth.utilisateur_courant, adapte au WebSocket : un client
+    WebSocket JS ne peut pas fixer d'en-tete Authorization a la connexion. Le token
+    Supabase n'est donc PAS dans l'URL (les URLs peuvent etre journalisees par des
+    proxies) : il arrive dans le premier message JSON apres l'ouverture, champ
+    "auth_token" (voir la route ci-dessous, delai de 10 secondes). Renvoie None
+    (plutot que de lever) si le token est absent/invalide/expire : la route
+    appelante ferme alors proprement la connexion.
     """
     if not token:
         return None
     try:
-        reponse = supabase.auth.get_user(token)
+        return utilisateur_depuis_jeton(supabase, token)
     except Exception as e:
         logging.error(f"ERREUR verification token canal temps reel : {e}")
         return None
-    if not reponse or not reponse.user:
-        return None
-    return reponse.user
 
 
 @router.websocket("/ws")

@@ -221,7 +221,7 @@ def _si_visible(fonction, user_id, valeur_masquee, lecture, *args):
     return lecture(*args)
 
 
-def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, agent_id=None, conversation_id=None, longueur_reponse="concis", image_url=None, image_urls=None, localisation=None, fuseau_horaire=None, images_base64=None, recherche_forcee=False, outil_force=None, ignorer_suggestion_outils=False, modele_force=None, sans_enseignant=False, natif=False, canal_en_direct=False, message_automatique=False, parent_id=None, regenerer=False, zips_en_attente=None, etat_editeur=None, effort_reflexion=None, arret_tour=None, message_enregistre=None, client=None, libelles_client=None, origine=None, langue_interface="fr", contexte_video=None, erreurs_typees=False, utilisateur_autorisations=None):
+def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, agent_id=None, conversation_id=None, longueur_reponse="neutre", image_url=None, image_urls=None, localisation=None, fuseau_horaire=None, images_base64=None, recherche_forcee=False, outil_force=None, ignorer_suggestion_outils=False, modele_force=None, sans_enseignant=False, natif=False, canal_en_direct=False, message_automatique=False, parent_id=None, regenerer=False, zips_en_attente=None, etat_editeur=None, effort_reflexion=None, arret_tour=None, message_enregistre=None, client=None, libelles_client=None, origine=None, langue_interface="fr", contexte_video=None, erreurs_typees=False, utilisateur_autorisations=None):
     """
     Generateur d'evenements. Chaque element produit est un dictionnaire :
     - {"type": "statut", "texte": "..."}         -> un outil MCP est en cours d'utilisation (ou, depuis le 11/09/2026, Gemini en train de lire une image/video jointe)
@@ -297,7 +297,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     garder que "reponse" dans l'historique de conversation.
 
     `longueur_reponse` (optionnel, "concis" | "neutre" | "detaille", defaut
-    "concis"; "neutre" n'ajoute aucune consigne) pilote la longueur de la
+    "neutre", qui n'ajoute aucune consigne) pilote la longueur de la
     reponse generee via une consigne ajoutee au prompt systeme (voir
     INSTRUCTIONS_LONGUEUR_REPONSE). Migration Next.js, section 3.3 :
     modifiable a chaque message par l'utilisateur.
@@ -1840,7 +1840,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # bloc d'identité, DeepSeek choisi dans le sélecteur se disait donc Classinus.
             messages_agent[0] = message_systeme(messages_base[0]["content"], modele_force)
             reponse_accumulee = []
-            meta_assistant = {}
+            # 05/12/2026 : le mode de réponse utilisé reste avec la réponse (même écriture, aucune requête en plus).
+            meta_assistant = {"longueur_reponse": longueur_reponse}
             fichiers_generes_accumules = []
             try:
                 yield from _capturer_reponse(
@@ -1946,7 +1947,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         # chaque appel (voir core/identite_modele.py). Le prompt de base reste intact.
         systeme_base = messages_base[0]["content"]
         reponse_accumulee = []
-        meta_assistant = {}
+        # 05/12/2026 : le mode de réponse utilisé reste avec la réponse (même écriture, aucune requête en plus).
+        meta_assistant = {"longueur_reponse": longueur_reponse}
         fichiers_generes_accumules = []
 
         # 1. DeepSeek, position principale de la cascade (07/09/2026,

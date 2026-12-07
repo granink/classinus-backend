@@ -1,9 +1,8 @@
-# Sandbox service (Vultr hackathon)
+# Optional Docker sandbox provider (Vultr/Coolify deployment)
 
-[English] · [Français](README.fr.md)
+[English version] · [Français](README.fr.md)
 
-Replaces E2B with Docker boxes on the Vultr server. The Classinus backend calls this service over
-HTTP with a token. Only this service touches the Docker socket.
+This service provides Docker boxes as an optional execution-code provider. The backend selects it only when `EXECUTION_CODE_FOURNISSEUR=docker` is set and both `BOITES_URL` and `BOITES_TOKEN` are configured. Without that setting, the backend defaults to E2B. These instructions describe how to deploy the Docker service; they do not prove that it is currently deployed or connected to production. The backend calls this service over HTTP with a token. Only this service touches the Docker socket.
 
 **One box per conversation.** The terminal (code, commands, files) and the Chromium browser (driven by
 Playwright, see `pilote.py`) live in the same box. The terminal can start an app (`npm run dev`,

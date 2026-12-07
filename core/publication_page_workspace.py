@@ -11,20 +11,33 @@ Le site est un fichier HTML du workspace. Ses feuilles de style, scripts et imag
 (un seul document), car le lien sert un seul document. Les ressources distantes (https://...) restent des liens.
 Republier avec le même partage_id met à jour la même adresse. Les liens sont réservés à leur propriétaire pour la mise
 à jour et arrêtables à tout moment.
+
+06/12/2026 (demande de Bourama : les sites cassaient dès qu'on changeait de page ou de section, et ne se mettaient pas
+à jour) :
+- Les autres pages .html atteintes par des liens du site (<a href="contact.html">) sont embarquées dans le même
+  document, dans une balise JSON #dj-pages. Le navigateur qui affiche le lien (iframe isolée du frontend) change de page
+  à l'intérieur du document : tous les liens entre pages et vers des sections (#...) fonctionnent. Nombre de pages
+  limité par PUBLICATION_PAGES_MAX.
+- Le lien retient la conversation et la page d'origine. Dès qu'un fichier du workspace change, le serveur republie la
+  page au même lien (republier_conversation), sans que le modèle ait à le demander.
 """
 import base64
+import json
+import logging
 import mimetypes
 import os
 import posixpath
 import re
 
 TAILLE_IMAGE_MAX_PAR_DEFAUT = 400_000
+PAGES_MAX_PAR_DEFAUT = 30
 URL_SITE_PAR_DEFAUT = "https://classinus.com"
 
 _LIEN_CSS = re.compile(r"<link\b[^>]*>", re.IGNORECASE)
 _SCRIPT = re.compile(r"<script\b([^>]*)\bsrc\s*=\s*(\"[^\"]*\"|'[^']*')([^>]*)>\s*</script>", re.IGNORECASE)
 _IMG = re.compile(r"(<img\b[^>]*?\bsrc\s*=\s*)(\"[^\"]*\"|'[^']*')", re.IGNORECASE)
 _ATTR_HREF = re.compile(r"\bhref\s*=\s*(\"[^\"]*\"|'[^']*')", re.IGNORECASE)
+_LIEN_A = re.compile(r"<a\b[^>]*?\bhref\s*=\s*(\"[^\"]*\"|'[^']*')", re.IGNORECASE)
 _ATTR_REL = re.compile(r"\brel\s*=\s*(\"[^\"]*\"|'[^']*')", re.IGNORECASE)
 
 
@@ -109,18 +122,84 @@ def assembler(html: str, chemin_page: str, lire_texte, lire_octets, taille_image
     return html, inclus, manquants
 
 
+def pages_max() -> int:
+    try:
+        valeur = int(os.environ.get("PUBLICATION_PAGES_MAX", ""))
+    except ValueError:
+        return PAGES_MAX_PAR_DEFAUT
+    return max(1, min(100, valeur))
+
+
+def _page_liee(dossier_page: str, adresse: str):
+    """Chemin (dans le workspace) de la page .html visée par un lien, ou None si ce n'est pas une page du site."""
+    if not est_local(adresse):
+        return None
+    brut = adresse.split("#", 1)[0].split("?", 1)[0].strip()
+    if not brut:
+        return None
+    if brut.endswith("/"):
+        brut += "index.html"
+    chemin = posixpath.normpath(posixpath.join(dossier_page, brut))
+    if chemin.startswith("..") or chemin.startswith("/") or chemin == ".":
+        return None
+    if not chemin.lower().endswith((".html", ".htm")):
+        return None
+    return chemin
+
+
+def assembler_site(chemin_page: str, lire_texte, lire_octets, taille_image_max: int = TAILLE_IMAGE_MAX_PAR_DEFAUT,
+                   limite_pages: int | None = None):
+    """Assemble la page et toutes les pages .html qu'elle atteint par ses liens (ressources locales fondues dans chacune).
+    Renvoie (code, inclus, manquants, nombre_de_pages, ignorees) : `code` est la page principale, suivie d'une balise
+    JSON #dj-pages avec les autres pages quand il y en a. Lève ErreurPublication si la page principale n'existe pas."""
+    limite = limite_pages if limite_pages is not None else pages_max()
+    pages: dict[str, str] = {}
+    inclus, manquants, ignorees = [], [], []
+    vues = {chemin_page}
+    file = [chemin_page]
+    while file:
+        chemin = file.pop(0)
+        html = lire_texte(chemin)
+        if html is None:
+            if chemin == chemin_page:
+                raise ErreurPublication(f"Fichier introuvable : {chemin_page}")
+            manquants.append(chemin)
+            continue
+        if len(pages) >= limite:
+            ignorees.append(chemin)
+            continue
+        code, inc, manq = assembler(html, chemin, lire_texte, lire_octets, taille_image_max)
+        pages[chemin] = code
+        inclus.extend(inc)
+        manquants.extend(manq)
+        dossier = posixpath.dirname(chemin)
+        for m in _LIEN_A.finditer(html):
+            cible = _page_liee(dossier, m.group(1)[1:-1])
+            if cible and cible not in vues:
+                vues.add(cible)
+                file.append(cible)
+    principal = pages[chemin_page]
+    autres = {c: h for c, h in pages.items() if c != chemin_page}
+    if autres:
+        donnees = json.dumps({"principal": chemin_page, "pages": autres}, ensure_ascii=False)
+        # Une balise JSON ne doit jamais pouvoir se refermer ni ouvrir un commentaire avant son contenu.
+        donnees = donnees.replace("</", "<\\/").replace("<!--", "<\\u0021--")
+        balise = f'<script id="dj-pages" type="application/json">{donnees}</script>'
+        fin = principal.lower().rfind("</body>")
+        principal = principal[:fin] + balise + principal[fin:] if fin >= 0 else principal + balise
+    return principal, inclus, manquants, len(pages), ignorees
+
+
 def publier(client, user_id: str, chemin_page: str, lire_texte, lire_octets, titre: str = "", partage_id: str = "",
-            taille_image_max: int = TAILLE_IMAGE_MAX_PAR_DEFAUT) -> str:
+            taille_image_max: int = TAILLE_IMAGE_MAX_PAR_DEFAUT, conversation_id: str = "") -> str:
     """Crée ou met à jour le lien de la page. Renvoie le texte pour le modèle. Lève ErreurPublication ou
     ErreurPartageVisuel (traduite par l'appelant)."""
-    from core.partages_visuels import creer_partage, mettre_a_jour_partage
+    from core.partages_visuels import creer_partage, enregistrer_source_partage, mettre_a_jour_partage
 
     if not chemin_page.lower().endswith((".html", ".htm")):
         raise ErreurPublication("Le fichier à publier doit être une page .html du workspace.")
-    html = lire_texte(chemin_page)
-    if html is None:
-        raise ErreurPublication(f"Fichier introuvable : {chemin_page}")
-    code, inclus, manquants = assembler(html, chemin_page, lire_texte, lire_octets, taille_image_max)
+    code, inclus, manquants, nb_pages, ignorees = assembler_site(
+        chemin_page, lire_texte, lire_octets, taille_image_max)
     if partage_id.strip():
         resultat = mettre_a_jour_partage(client, user_id, partage_id.strip(), code, titre)
         identifiant, verbe = resultat["id"], "mis à jour (même adresse)"
@@ -128,13 +207,43 @@ def publier(client, user_id: str, chemin_page: str, lire_texte, lire_octets, tit
         resultat = creer_partage(client, user_id, "widget", code, titre)
         identifiant = resultat["id"]
         verbe = "déjà publié, même adresse" if resultat.get("deja_partage") else "publié"
+    enregistrer_source_partage(client, user_id, identifiant, conversation_id, chemin_page)
     lignes = [
         f"Page {verbe} : {adresse_publique(identifiant)}",
-        f"partage_id : {identifiant} (à redonner pour republier au même endroit après une modification).",
+        f"partage_id : {identifiant}",
         f"Ressources locales fondues dans la page : {len(inclus)}.",
-        "Le lien est public pour qui le possède et peut être arrêté depuis les partages. "
-        "Une seule page est servie : les autres pages .html du site ne sont pas accessibles par ce lien.",
+        f"Pages du site incluses : {nb_pages}. Les liens entre ces pages et vers les sections (#...) fonctionnent dans le lien.",
+        "Le lien se met à jour tout seul : dès qu'un fichier du workspace change, la page est republiée à la même "
+        "adresse, sans que tu aies à rappeler publier_page. Le lien est public pour qui le possède et peut être "
+        "arrêté depuis les partages.",
     ]
+    if ignorees:
+        lignes.append(f"Pages non incluses (limite de {pages_max()} pages) : " + " ; ".join(ignorees) + ".")
     if manquants:
-        lignes.append("Ressources locales introuvables ou trop grosses, laissées telles quelles : " + " ; ".join(manquants) + ".")
+        lignes.append("Ressources ou pages locales introuvables ou trop grosses, laissées telles quelles : " + " ; ".join(manquants) + ".")
     return "\n".join(lignes)
+
+
+def republier_conversation(client, user_id: str, conversation_id: str, lire_texte, lire_octets,
+                           taille_image_max: int = TAILLE_IMAGE_MAX_PAR_DEFAUT) -> list[str]:
+    """Republie au même lien chaque site publié depuis cette conversation, après un changement du workspace.
+    Renvoie les adresses réellement mises à jour (celles dont le contenu a changé). Ne lève jamais : un échec ici ne
+    doit jamais faire échouer l'action de fichier qui vient de réussir, il est seulement journalisé."""
+    from core.partages_visuels import mettre_a_jour_partage, partages_publies_conversation
+
+    mises_a_jour = []
+    for partage in partages_publies_conversation(client, user_id, conversation_id):
+        chemin = partage.get("source_chemin")
+        if not chemin:
+            continue
+        try:
+            code, _, _, _, _ = assembler_site(chemin, lire_texte, lire_octets, taille_image_max)
+            resultat = mettre_a_jour_partage(client, user_id, partage["id"], code)
+            if not resultat.get("inchange"):
+                mises_a_jour.append(adresse_publique(partage["id"]))
+        except ErreurPublication:
+            # La page a été supprimée ou renommée : le lien garde sa dernière version.
+            continue
+        except Exception as e:
+            logging.error("ERREUR republication automatique du site %s : %s", partage.get("id"), type(e).__name__)
+    return mises_a_jour

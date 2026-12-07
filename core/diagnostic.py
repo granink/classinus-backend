@@ -2,12 +2,11 @@
 Script de diagnostic — teste chaque maillon de la chaîne indépendamment
 et affiche clairement où ça casse.
 
-Lancement :
-    cd core
-    python ../diagnostic.py [agent_id]
+Lancement, depuis la racine du dépôt :
+    python core/diagnostic.py [agent_id]
 
-(agent_id est optionnel, défaut "tutorat-maths" ; les variables
-d'environnement / st.secrets doivent être disponibles, donc lance-le
+(agent_id est optionnel, défaut "clovis" ; les variables
+d'environnement doivent être disponibles, donc lance-le
 depuis un environnement où GROQ_API_KEY, NOTION_TOKEN, SUPABASE_URL,
 SUPABASE_SECRET, GOOGLE_API_KEY, etc. sont déjà exportées, comme pour
 l'app elle-même. NOTION_PAGE_ID n'est plus un secret global : depuis le
@@ -18,13 +17,13 @@ chercher lui-même pour l'agent_id donné)
 import os
 import sys
 
-sys.path.append(os.path.join(os.path.dirname(__file__), "core"))
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 OK = "✅"
 KO = "❌"
 WARN = "⚠️ "
 
-AGENT_ID_PAR_DEFAUT = "clovis"  # 12/08 : ce depot isole ne sert plus que Clovis
+AGENT_ID_PAR_DEFAUT = "clovis"
 
 
 def check_env_vars():

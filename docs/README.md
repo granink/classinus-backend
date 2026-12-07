@@ -4,6 +4,15 @@
 
 Central entry point for all Classinus backend documentation. English is the default language; each document has a matching French `.fr.md` version.
 
+## Repository status and work register
+
+- [Notice to AI systems reading this repository](./AI_NOTICE.md)
+- [AI audit guide for external reviewers](./AI_AUDIT_GUIDE.md)
+- [What is configured in Supabase and not in the code](./SUPABASE_CONFIGURATION.md)
+
+- [Feature availability inventory](./status/FEATURES_STATUS.md)
+- [Classinus repositories: roles and links](./REPOSITORIES.md)
+
 ## API and technical reference
 
 - [Classinus API](./API.md)
@@ -19,13 +28,11 @@ Central entry point for all Classinus backend documentation. English is the defa
 
 ## Operations and project status
 
-- [Railway deployment checklist](./deployment/RAILWAY_DEPLOY.md)
-- [Higgsfield backend status](./status/HIGGSFIELD_TODO.md)
+- [Railway configuration snapshot (historical)](./deployment/RAILWAY_DEPLOY.md)
 - [Waiting list for "Coming soon" models](./chantiers/LISTE_ATTENTE_MODELES.md)
 - [Plan unlock per person (and the one-agent rule)](./chantiers/DEBLOCAGE_PALIERS.md)
 - [External exposure switch for tools](./chantiers/OUTILS_EXTERNES_INTERRUPTEUR.md)
 - [Model unlock for everyone or a list of addresses](./chantiers/DEBLOCAGE_MODELES.md)
-- [Bambara page: profiles, history and kept items](./chantiers/PAGE_BAMBARA_PROFILS.md)
 - [Chat sources numbered across the whole conversation](./chantiers/SOURCES_CONVERSATION.md)
 - [Working on attached documents (edit a file, work on PDFs)](./chantiers/OUTILS_DOCUMENTS_JOINTS.md)
 - [Attached zip archives (read on demand, never unzipped automatically)](./chantiers/ZIP_JOINT.md)
@@ -34,16 +41,13 @@ Central entry point for all Classinus backend documentation. English is the defa
 - [Browser: one box, phone screens, build then open](./chantiers/NAVIGATEUR_MOBILE.md)
 - [Hidden sections, Community and Perso](./chantiers/sections-communaute-perso/README.md)
 - [Public products](./chantiers/produits-publics/README.md)
-- [Sandbox service (Vultr boxes, terminal and browser)](../boites_service/README.md)
+- [Optional Docker sandbox provider (Vultr/Coolify)](../boites_service/README.md)
 - [Public skills (publish, search, add, update)](./chantiers/skills-publics/README.md)
 - [Skills found on GitHub (search, preview, add)](./chantiers/skills-github/README.md)
 
 ## Project history and archived work
 
-- [Branch consolidation, 31 October 2026](./project-history/BRANCHES-CONSOLIDATION-2026-10-31.md)
-- [Pedagogical reporting redesign status](./archive/reports/ETAT_SIGNALEMENTS_10-09.md)
 - [Programme feature deactivation](./archive/PROGRAMME_DESACTIVE.md)
-- [Student product project history](./archive/chantier-programme-etudiant.md)
 
 ## Operational files intentionally kept beside their source
 
@@ -58,5 +62,6 @@ These are not general project guides. Their locations are required by the skill 
 - [Google Workspace skill](../skills_plateforme/google-workspace/SKILL.md)
 - [Attached files skill](../skills_plateforme/lecture-fichiers/SKILL.md)
 - [PDF reading skill](../skills_plateforme/lecture-pdf/SKILL.md)
+- [Security decisions](./DECISIONS_SECURITE.md)
 - [Disabled Programme code warning](../_desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md)
 - [Disabled role hierarchy warning](../_desactive_roles_hierarchie/LISEZ_MOI_NE_JAMAIS_REUTILISER.md)

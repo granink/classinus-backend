@@ -164,5 +164,14 @@ class ErreurTypeeVide(unittest.TestCase):
         self.assertTrue(evenement["texte"])
 
 
+class PlafondSortieClaude(unittest.TestCase):
+    """22/11/2026 (demande de Bourama) : 16000 coupait la reponse de Claude a un effort eleve."""
+
+    def test_le_plafond_est_assez_large_et_reste_sous_la_limite_publiee(self):
+        import adaptateur_claude
+        self.assertGreaterEqual(adaptateur_claude.MAX_TOKENS_SORTIE_CLAUDE, 64000)
+        self.assertLessEqual(adaptateur_claude.MAX_TOKENS_SORTIE_CLAUDE, 128000)
+
+
 if __name__ == "__main__":
     unittest.main()

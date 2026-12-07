@@ -62,6 +62,7 @@ from filtre_texte_streaming import (
 )
 from profils_agents import _nom_lisible_appel, _nom_lisible
 from ecriture_outils import SuiviEcritureOutils
+from duree_series_outils import SuiviDureeSerie
 
 # Plafond de notes de l'outil interne commenter par tour (25/11/2026, demande de Bourama) : assez pour
 # commenter un long travail, assez bas pour qu'une IA qui n'appellerait plus que cet outil s'arrete.
@@ -1270,7 +1271,21 @@ def _capturer_reponse(generateur, accumulateur, meta=None, fichiers_generes_accu
     liste sert a core/main.py pour ajouter un bloc equivalent, garanti
     par le code, au texte sauvegarde -- voir _texte_avec_fichiers_generes.
     """
+    # Duree de chaque serie d'outils (06/12/2026, demande Bourama) : notee dans le premier segment de
+    # la serie, pour que le compteur de temps survive a la reouverture d'une conversation.
+    suivi_duree = SuiviDureeSerie(meta) if meta is not None else None
+    try:
+        yield from _relayer_evenements(generateur, accumulateur, meta, fichiers_generes_accumules, suivi_duree)
+    finally:
+        if suivi_duree is not None:
+            suivi_duree.terminer()
+
+
+def _relayer_evenements(generateur, accumulateur, meta, fichiers_generes_accumules, suivi_duree):
+    """Corps de _capturer_reponse : relaie chaque evenement en capturant ce qui doit etre persiste."""
     for event in generateur:
+        if suivi_duree is not None:
+            suivi_duree.evenement(event["type"])
         if event["type"] == "reponse":
             accumulateur.append(event["texte"])
             if meta is not None:

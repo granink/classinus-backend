@@ -4,7 +4,7 @@
 
 ## Rôle du service
 
-Le dépôt contient le backend de Classinus : une API FastAPI, les moteurs IA et les services applicatifs. Le frontend Web et les applications installées sont maintenus dans [classinus-frontend](https://github.com/petitboura/classinus-frontend).
+Le dépôt contient le backend de Classinus : une API FastAPI, les moteurs IA et les services applicatifs. Le frontend Web et les applications installées sont maintenus dans [classinus-frontend](https://github.com/granink/classinus-frontend).
 
 ## Vue d’ensemble
 

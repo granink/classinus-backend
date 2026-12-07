@@ -4,7 +4,7 @@
 -- et MettreAJourProfilPayload).
 --
 -- mode_reponse : "concis", "neutre" ou "detaille". NULL tant que la personne n'a jamais choisi :
--- le frontend garde alors "concis". Pas de table à purger : la colonne vit dans profiles, déjà
+-- le frontend garde alors "neutre". Pas de table à purger : la colonne vit dans profiles, déjà
 -- supprimée avec le compte et déjà incluse dans l'export des données.
 --
 -- À appliquer AVANT de déployer le backend : GET /moi/statut lit cette colonne.

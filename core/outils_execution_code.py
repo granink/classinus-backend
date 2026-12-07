@@ -1164,8 +1164,51 @@ def _travailler_dans_workspace(user_id: str, conversation_id: str, reservation: 
     return resultat
 
 
+def _lecteurs_workspace(sandbox, configuration: dict):
+    """Lecteurs du workspace (texte et octets, chemins relatifs, None si absent), pour la publication d'une page et
+    sa republication automatique (06/12/2026)."""
+    timeout_fichier = max(1, int(configuration.get("file_operation_reserve_seconds", 10)))
+    limite_lecture = max(1024, int(configuration.get("max_download_bytes", 5000000)))
+
+    def lire_octets_relatif(chemin):
+        try:
+            distant = _chemin_distant(chemin)
+            taille = _taille_fichier(sandbox, distant, timeout_fichier)
+            return _lire_octets_fichier(sandbox, distant, taille, timeout_fichier, limite_lecture)
+        except (FileNotFoundError, OSError, ValueError):
+            return None
+
+    def lire_texte_relatif(chemin):
+        octets = lire_octets_relatif(chemin)
+        return None if octets is None else octets.decode("utf-8", "replace")
+
+    return lire_texte_relatif, lire_octets_relatif
+
+
+# Actions qui peuvent changer les fichiers du workspace : après elles, les sites publiés depuis cette conversation sont
+# republiés au même lien (06/12/2026, demande de Bourama : les sites ne se mettaient pas à jour tout seuls).
+_ACTIONS_QUI_MODIFIENT = frozenset({"write_file", "edit_file", "run_code", "run_command"})
+
+
+def _republier_sites_publies(sandbox, configuration: dict, user_id: str, conversation_id: str) -> str:
+    """Texte à ajouter au résultat de l'action si un site publié a été mis à jour, sinon chaîne vide. Ne lève jamais."""
+    try:
+        from core import publication_page_workspace as publication
+        from core.outils_generation_commun import _supabase_memoire
+
+        lire_texte, lire_octets = _lecteurs_workspace(sandbox, configuration)
+        adresses = publication.republier_conversation(_supabase_memoire, user_id, conversation_id, lire_texte, lire_octets)
+    except Exception as e:
+        logging.error("ERREUR republication automatique : %s", type(e).__name__)
+        return ""
+    if not adresses:
+        return ""
+    return "\n\nSite publié mis à jour automatiquement au même lien : " + " ; ".join(adresses)
+
+
 def _pousser_ou_publier(sandbox, configuration: dict, action: str, user_id: str, path: str, jeton_github,
-                        repo: str, branch: str, mode: str, commit_message: str, title: str, share_id: str) -> str:
+                        repo: str, branch: str, mode: str, commit_message: str, title: str, share_id: str,
+                        conversation_id: str = "") -> str:
     """Actions pousser_github et publier_page (04/12/2026, demande de Bourama). Ne lève jamais : renvoie un texte."""
     timeout_fichier = max(1, int(configuration.get("file_operation_reserve_seconds", 10)))
     limite_lecture = max(1024, int(configuration.get("max_download_bytes", 5000000)))
@@ -1190,20 +1233,13 @@ def _pousser_ou_publier(sandbox, configuration: dict, action: str, user_id: str,
     from core.partages_visuels import ErreurPartageVisuel
     from core.erreurs import MESSAGES_FR
 
-    def lire_texte_relatif(chemin):
-        octets = lire_octets(_chemin_distant(chemin))
-        if octets is None:
-            return None
-        return octets.decode("utf-8", "replace")
-
-    def lire_octets_relatif(chemin):
-        return lire_octets(_chemin_distant(chemin))
+    lire_texte_relatif, lire_octets_relatif = _lecteurs_workspace(sandbox, configuration)
 
     try:
         from core.outils_generation_commun import _supabase_memoire
         return publication.publier(
             _supabase_memoire, user_id, _chemin_relatif_sur(path), lire_texte_relatif, lire_octets_relatif,
-            title, share_id,
+            title, share_id, conversation_id=conversation_id,
         )
     except publication.ErreurPublication as e:
         return f"Erreur : {e}"
@@ -1275,8 +1311,10 @@ def gerer_execution_code(
     dans le workspace : ne le demande pas et ne l'utilise pas avec git push. Prefère-la à modifier_fichier de
     l'outil GitHub dès que plusieurs fichiers changent.
     publier_page publie la page .html du workspace donnée par path et renvoie un lien en ligne, sans compte tiers :
-    les feuilles de style, scripts et images locaux sont fondus dans la page. title est optionnel. Pour republier
-    au même lien après une modification, redonne share_id (renvoyé à la première publication).
+    les feuilles de style, scripts et images locaux sont fondus dans la page, et les autres pages .html du site
+    atteintes par ses liens sont incluses (liens entre pages et vers les sections #... fonctionnels). title est
+    optionnel. Après la première publication le lien se met à jour tout seul à chaque modification des fichiers du
+    workspace : ne republie pas à la main (share_id reste possible pour forcer une mise à jour).
     Le réseau sortant est limité à une liste de domaines configurée côté serveur : network renvoie
     cette liste (sans ouvrir de workspace ni consommer de quota). À consulter avant de dire qu'un
     accès réseau est impossible (clonage d'un dépôt, installation de paquets).
@@ -1409,17 +1447,21 @@ def gerer_execution_code(
             user_id, conversation_id, reservation, action,
             lambda sandbox, config: _pousser_ou_publier(
                 sandbox, config, action, user_id, path, jeton_github, repo, branch, mode, commit_message, title, share_id,
+                conversation_id,
             ),
         )
         return _tronquer(resultat, max(1000, int(configuration.get("max_output_chars", 20000))))
 
-    resultat = _travailler_dans_workspace(
-        user_id, conversation_id, reservation, action,
-        lambda sandbox, config: _executer_action(
+    def _travail(sandbox, config):
+        retour = _executer_action(
             sandbox, action, language, code, command, path, content, config, fichier_importe,
             pattern, old_text, new_text, start_line, end_line, replace_all, glob, job_id,
-        ),
-    )
+        )
+        if action in _ACTIONS_QUI_MODIFIENT:
+            retour += _republier_sites_publies(sandbox, config, user_id, conversation_id)
+        return retour
+
+    resultat = _travailler_dans_workspace(user_id, conversation_id, reservation, action, _travail)
     return _tronquer(resultat, max(1000, int(configuration.get("max_output_chars", 20000))))
 
 

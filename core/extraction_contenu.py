@@ -37,6 +37,7 @@ CONTEXTE_extraction_contenu_bibliotheques.md pour la suite prévue).
 import os
 import tempfile
 
+from core.relais_fichier_externe import nom_texte_sans_extension
 from core.bibliotheque_rag import extraire_pages_pdf
 from core.description_multimedia import (
     decrire_image_bibliotheque,
@@ -57,11 +58,21 @@ _EXTENSIONS_TEXTE_CONNUES = {
     "py", "js", "jsx", "ts", "tsx", "html", "htm", "css", "scss", "sql",
     "sh", "bash", "java", "c", "cpp", "h", "hpp", "go", "rs", "rb", "php",
     "ini", "toml", "log", "kt",
+    # Patchs Git, configuration, donnees et documentation en texte
+    "patch", "diff", "cfg", "conf", "properties", "lock", "gitignore",
+    "jsonl", "ndjson", "geojson", "ipynb", "rst", "adoc",
+    # Autres langages courants
+    "mjs", "cjs", "cc", "cxx", "hh", "cs", "swift", "scala", "dart", "lua", "r",
+    "vue", "svelte", "bat", "ps1", "mk", "dockerfile", "makefile",
 }
 
 
 def _extension(nom_fichier: str) -> str:
     nom_fichier = nom_fichier or ""
+    # Dockerfile et Makefile n'ont pas d'extension : le nom entier (suffixe .dev, .prod compris) fait foi
+    nom_connu = nom_texte_sans_extension(nom_fichier)
+    if nom_connu:
+        return nom_connu
     return nom_fichier.rsplit(".", 1)[-1].lower() if "." in nom_fichier else ""
 
 
