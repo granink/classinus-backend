@@ -11,7 +11,6 @@ Central entry point for all Classinus backend documentation. English is the defa
 - [What is configured in Supabase and not in the code](./SUPABASE_CONFIGURATION.md)
 
 - [Feature availability inventory](./status/FEATURES_STATUS.md)
-- [Current work register](../chantiers/README.md)
 
 ## API and technical reference
 
@@ -47,8 +46,6 @@ Central entry point for all Classinus backend documentation. English is the defa
 
 ## Project history and archived work
 
-- [Vultr Agent Rush: Blast Radius Zero (historical hackathon note)](./project-history/VULTR_AGENT_RUSH.md)
-- [Branch consolidation, 31 October 2026](./project-history/BRANCHES-CONSOLIDATION-2026-10-31.md)
 - [Pedagogical reporting redesign status](./archive/reports/ETAT_SIGNALEMENTS_10-09.md)
 - [Programme feature deactivation](./archive/PROGRAMME_DESACTIVE.md)
 - [Student product project history](./archive/chantier-programme-etudiant.md)
