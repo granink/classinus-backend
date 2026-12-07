@@ -390,16 +390,16 @@ class AccesAnticipe(unittest.TestCase):
         reinitialiser_cache_config_modeles()
 
     def test_adresse_autorisee_voit_et_peut_utiliser_meta(self):
-        with patch.dict(os.environ, CLES_DEEPSEEK_ET_META, clear=True), _avec_acces_meta(["petitboura26@gmail.com"]):
-            disponibles = modeles_disponibles_pour_agent("claude", "ultra", "petitboura26@gmail.com")
-            reserve_abonnement = modeles_reserve_abonnement_pour_agent("claude", "ultra", "petitboura26@gmail.com")
-            autorise = modele_id_est_autorise("muse-spark-1.3", "claude", "ultra", "petitboura26@gmail.com")
+        with patch.dict(os.environ, CLES_DEEPSEEK_ET_META, clear=True), _avec_acces_meta(["proprietaire.test@exemple.com"]):
+            disponibles = modeles_disponibles_pour_agent("claude", "ultra", "proprietaire.test@exemple.com")
+            reserve_abonnement = modeles_reserve_abonnement_pour_agent("claude", "ultra", "proprietaire.test@exemple.com")
+            autorise = modele_id_est_autorise("muse-spark-1.3", "claude", "ultra", "proprietaire.test@exemple.com")
         self.assertIn("meta", {m["distributeur"] for m in disponibles})
         self.assertNotIn("meta", {m["distributeur"] for m in reserve_abonnement})
         self.assertTrue(autorise)
 
     def test_autre_adresse_ne_voit_meta_que_grise_et_ne_peut_pas_l_imposer(self):
-        with patch.dict(os.environ, CLES_DEEPSEEK_ET_META, clear=True), _avec_acces_meta(["petitboura26@gmail.com"]):
+        with patch.dict(os.environ, CLES_DEEPSEEK_ET_META, clear=True), _avec_acces_meta(["proprietaire.test@exemple.com"]):
             for email in ("autre@exemple.com", None, ""):
                 disponibles = modeles_disponibles_pour_agent("claude", "ultra", email)
                 reserve_abonnement = modeles_reserve_abonnement_pour_agent("claude", "ultra", email)
@@ -409,13 +409,13 @@ class AccesAnticipe(unittest.TestCase):
                 self.assertFalse(modele_id_est_autorise("muse-wonder-1.0", "claude", "ultra", email))
 
     def test_adresse_comparee_sans_tenir_compte_des_majuscules(self):
-        with patch.dict(os.environ, CLES_DEEPSEEK_ET_META, clear=True), _avec_acces_meta(["petitboura26@gmail.com"]):
-            self.assertTrue(modele_id_est_autorise("muse-wonder-1.0", "claude", "ultra", "  PetitBoura26@Gmail.com "))
+        with patch.dict(os.environ, CLES_DEEPSEEK_ET_META, clear=True), _avec_acces_meta(["proprietaire.test@exemple.com"]):
+            self.assertTrue(modele_id_est_autorise("muse-wonder-1.0", "claude", "ultra", "  Proprietaire.Test@Exemple.COM "))
 
     def test_sans_cle_api_meme_une_adresse_autorisee_ne_peut_pas_utiliser_meta(self):
-        with patch.dict(os.environ, CLES_DEEPSEEK_SEULE, clear=True), _avec_acces_meta(["petitboura26@gmail.com"]):
-            disponibles = modeles_disponibles_pour_agent("claude", "ultra", "petitboura26@gmail.com")
-            reserve_abonnement = modeles_reserve_abonnement_pour_agent("claude", "ultra", "petitboura26@gmail.com")
+        with patch.dict(os.environ, CLES_DEEPSEEK_SEULE, clear=True), _avec_acces_meta(["proprietaire.test@exemple.com"]):
+            disponibles = modeles_disponibles_pour_agent("claude", "ultra", "proprietaire.test@exemple.com")
+            reserve_abonnement = modeles_reserve_abonnement_pour_agent("claude", "ultra", "proprietaire.test@exemple.com")
         self.assertNotIn("meta", {m["distributeur"] for m in disponibles})
         # Sans clé, Meta reste affiché grisé : jamais en double, jamais choisissable.
         self.assertIn("meta", {m["distributeur"] for m in reserve_abonnement})
@@ -425,8 +425,8 @@ class AccesAnticipe(unittest.TestCase):
         # débloqué seulement à un fournisseur d'ordre plus grand que meta ne verrait pas meta.
         config = _config_modeles_de_repli()
         self.assertIn("meta", config["distributeurs"])
-        with patch.dict(os.environ, CLES_DEEPSEEK_ET_META, clear=True), _avec_acces_meta(["petitboura26@gmail.com"]):
-            self.assertEqual(modeles_disponibles_pour_agent("aucun", "max", "petitboura26@gmail.com"), [])
+        with patch.dict(os.environ, CLES_DEEPSEEK_ET_META, clear=True), _avec_acces_meta(["proprietaire.test@exemple.com"]):
+            self.assertEqual(modeles_disponibles_pour_agent("aucun", "max", "proprietaire.test@exemple.com"), [])
 
     def test_table_acces_anticipe_absente_ne_casse_pas_la_configuration(self):
         class ClientSansTable:

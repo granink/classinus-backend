@@ -114,7 +114,7 @@ create trigger trg_notifier_annonce_etablissement
 -- -- `actif`, sauf pour le propriétaire qui voit toujours tout).
 --
 -- update public.profiles set role = 'admin'
---   where user_id = '44f90ccc-09aa-45e2-9cf2-f5251733e05e'; -- Bourama (petitboura26@gmail.com)
+--   where user_id = '<identifiant du compte du propriétaire>'; -- compte du propriétaire (identifiant retiré du dépôt public le 07/12/2026)
 --
 -- insert into public.agents (id, nom, system_prompt, ui_config,
 --   knowledge_source, owner_id, description, publiable) values

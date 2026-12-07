@@ -110,6 +110,11 @@ _TABLES_SIMPLES = (
     ("reactions_commentaires_catalogue_public", "utilisateur_id"),
     ("commentaires_catalogue_public", "utilisateur_id"),
     ("etoiles_catalogue_public", "utilisateur_id"),
+    # 07/12/2026, audit de confidentialite : deux tables trouvees dans le schema reel de la base, avec une colonne
+    # de compte sans cle etrangere et sans purge. contenus_par_matiere (contenus d'un enseignant, vide aujourd'hui)
+    # et une sauvegarde ponctuelle du 15/11/2026 qui contenait des lignes de comptes (31 lignes, 3 comptes).
+    ("contenus_par_matiere", "enseignant_id"),
+    ("sauvegarde_avant_recuperation_20261115", "user_id"),
 )
 
 
@@ -224,7 +229,12 @@ def _purger_deblocages_modeles(supabase, user_id: str) -> None:
         reponse = supabase.auth.admin.get_user_by_id(user_id)
         email = (getattr(getattr(reponse, "user", None), "email", None) or "").strip().lower()
         if email:
-            supabase.table("deblocages_modeles").delete().eq("email", email).execute()
+            # Tables indexees par adresse e-mail, pas par compte (07/12/2026 : acces_anticipe_modeles ajoutee).
+            for table in ("deblocages_modeles", "acces_anticipe_modeles"):
+                try:
+                    supabase.table(table).delete().eq("email", email).execute()
+                except Exception as e:
+                    logging.error(f"ERREUR SUPABASE (purge compte, table {table}.email pour {user_id}) : {e}")
     except Exception as e:
         logging.error(f"ERREUR purge compte (deblocages de modeles pour {user_id}) : {e}")
 

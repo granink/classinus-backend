@@ -902,7 +902,7 @@ ORIGINES_AUTORISEES = [
 
 # Vercel donne une URL DIFFERENTE a chaque deploiement de preview, et une
 # URL par branche (ex. classinus-git-integration-editeur-pont-traduction-
-# petitbouras-projects.vercel.app) -- ce motif autorise automatiquement
+# <equipe>.vercel.app), ce motif autorise automatiquement
 # toutes les URLs Vercel du projet, sans avoir a retoucher ce fichier a
 # chaque nouveau lien ou nouvelle branche.
 # 27/09/2026 : projet Vercel renomme clovis-ai -> classinus (Bourama) --

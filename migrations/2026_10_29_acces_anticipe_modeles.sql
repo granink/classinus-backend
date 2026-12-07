@@ -29,6 +29,8 @@ ALTER TABLE public.acces_anticipe_modeles ENABLE ROW LEVEL SECURITY;
 COMMENT ON TABLE public.acces_anticipe_modeles IS 'Adresses e-mail autorisées à utiliser un fournisseur encore marqué Bientôt (fournisseurs_llm.bientot = true). Lu par le backend (cache environ 1 minute).';
 COMMENT ON COLUMN public.acces_anticipe_modeles.email IS 'Adresse e-mail du compte, en minuscules et sans espaces.';
 
-INSERT INTO public.acces_anticipe_modeles (distributeur, email) VALUES
-    ('meta', 'petitboura26@gmail.com')
-ON CONFLICT (distributeur, email) DO NOTHING;
+-- Les adresses autorisées sont des données personnelles : elles ne s'écrivent JAMAIS dans une migration,
+-- ce dépôt étant public. Elles s'ajoutent à la main dans la table (tableau de bord Supabase), par exemple :
+--   INSERT INTO public.acces_anticipe_modeles (distributeur, email) VALUES ('meta', 'adresse@exemple.com');
+-- Audit de confidentialité du 07/12/2026 : l'ancienne ligne d'exemple contenait une vraie adresse, retirée.
+-- Les lignes déjà présentes en base ne changent pas. La purge du compte les supprime (core/purge_compte.py).
