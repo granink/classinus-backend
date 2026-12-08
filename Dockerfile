@@ -18,6 +18,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     nodejs \
     npm \
     libatomic1 \
+    libreoffice-writer \
+    libreoffice-calc \
+    libreoffice-impress \
     && rm -rf /var/lib/apt/lists/*
 # nodejs et npm : requis par les outils Remotion du montage vidéo (remotion_create_project,
 # remotion_render). Sans eux la passerelle les déclare indisponibles. railpack.json les
@@ -26,6 +29,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # pas la version) refuse de démarrer sans elle ("libatomic.so.1: cannot open shared object file",
 # code 127), ce qui faisait échouer `playwright install` et donc tout le déploiement Coolify.
 # Elle doit être installée AVANT `playwright install --with-deps`, qui lance ce pilote.
+# libreoffice-writer, -calc et -impress (05/12/2026) : conversion des anciens fichiers .doc, .xls et .ppt en
+# fichiers modernes pour les lecteurs de Classinus (core/conversion_office.py). Sans eux, la route répond
+# « indisponible » et le frontend garde l'ancien aperçu : rien ne casse.
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

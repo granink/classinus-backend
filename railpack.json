@@ -29,7 +29,10 @@
       "tesseract-ocr",
       "tesseract-ocr-fra",
       "nodejs",
-      "npm"
+      "npm",
+      "libreoffice-writer",
+      "libreoffice-calc",
+      "libreoffice-impress"
     ]
   }
 }

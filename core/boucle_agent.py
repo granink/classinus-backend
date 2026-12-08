@@ -63,6 +63,7 @@ from filtre_texte_streaming import (
 from profils_agents import _nom_lisible_appel, _nom_lisible
 from ecriture_outils import SuiviEcritureOutils
 from duree_series_outils import SuiviDureeSerie
+from recherche_imposee import lancer_recherche_imposee
 
 # Plafond de notes de l'outil interne commenter par tour (25/11/2026, demande de Bourama) : assez pour
 # commenter un long travail, assez bas pour qu'une IA qui n'appellerait plus que cet outil s'arrete.
@@ -405,7 +406,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                  appels_en_cours_a_finir=None, modele=GROQ_PRIMARY, reasoning_effort=None, agent_nom=None,
                  rattrapage_tool_code_restant=1, conversation_id=None,
                  catalogue_complet=None, table_routage_complet=None, user_id=None, arret=None,
-                 user_id_autorisations=None, erreur_si_vide=False):
+                 user_id_autorisations=None, erreur_si_vide=False, recherche_imposee=None):
     """
     Boucle d'agent generique sur le modele Groq utilise (par defaut
     GROQ_PRIMARY, mais peut recevoir n'importe quel modele Groq qui sait
@@ -421,6 +422,9 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
     `arret` (12/10/2026, bouton Arrêter) : jeton d'arrêt du tour (core/arret_tour.py).
     Dès qu'il est levé, la boucle s'arrête sans exception (la cascade de chat() ne doit
     pas basculer sur un autre modèle) : plus d'appel au modèle, plus de nouvel outil.
+
+    `recherche_imposee` (07/12/2026) : requête à chercher sur le web avant le premier appel au
+    modèle (bouton « Forcer une recherche web »), voir core/recherche_imposee.py.
 
     `erreur_si_vide` (01/11/2026) : si vrai, un passage du modele sans texte ni appel d'outil leve
     ReponseVideErreur au lieu de s'arreter en silence. Faux par defaut : la cascade de modeles
@@ -508,6 +512,12 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         except _AttenteConfirmation as attente:
             yield _evenement_confirmation(attente, messages_agent, outils_mcp, table_routage, modele, reasoning_effort, agent_nom)
             return
+
+    if recherche_imposee:
+        yield from lancer_recherche_imposee(
+            recherche_imposee, messages_agent, {**(table_routage_complet or {}), **(table_routage or {})},
+            compteur_sources, arret=arret, autorisations=autorisations,
+        )
 
     # Budget dynamique d'aller-retours "outil" (02/09/2026, remplace
     # MAX_ETAPES_OUTILS fixe -- voir sa note plus haut) : demarre a

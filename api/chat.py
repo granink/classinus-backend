@@ -244,12 +244,8 @@ class EnvoyerMessagePayload(BaseModel):
     # POST /api/uploads/zip-chat/demarrer, appelé DÈS l'upload (avant
     # l'envoi) -- voir core/zip_chat.py et core/main.py:chat().
     zips_en_attente: Optional[List[str]] = Field(default=None, max_length=PLAFOND_ZIPS_JOINTS)
-    # Icône de recherche web dans la barre de saisie (djiguigne-frontend,
-    # 2026-07-23) -- forçage manuel EN PLUS de l'activation automatique
-    # déjà possible : le modèle peut de toute façon décider seul
-    # d'utiliser Tavily (tool-calling normal, voir INSTRUCTIONS_RECHERCHE_FORCEE
-    # dans core/main.py). Ce flag garantit que ça arrive pour CE message
-    # précis, quand l'étudiant veut être sûr d'avoir une recherche fraîche.
+    # Bouton « Forcer une recherche web » : le serveur lance la recherche avant la réponse du
+    # modèle pour CE message, voir core/recherche_imposee.py.
     recherche_forcee: Optional[bool] = None
     # Bouton "Outils" (2026-07-25, étendu à la MULTI-sélection le 26/07 --
     # voir core/mcp_tools.py:lister_tous_les_outils) : liste des outils

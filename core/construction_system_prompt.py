@@ -747,16 +747,13 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
     )
 
     if recherche_forcee:
-        # Icône de recherche dans la barre de saisie -- forçage manuel
-        # pour CE message précis (voir docstring de chat()). Le modèle
-        # peut de toute façon décider seul d'utiliser Tavily sans ce
-        # flag (tool-calling normal) ; ceci garantit que ça arrive
-        # quand l'étudiant veut être sûr.
+        # La recherche est lancée par le serveur (core/recherche_imposee.py) ; cette consigne dit
+        # au modèle quoi faire des résultats.
         system_final += (
-            "\n\nCONSIGNE DE RECHERCHE : pour ce message précis, utilise "
-            "systématiquement un outil de recherche web (tavily_search) avant de "
-            "répondre, même si tu penses déjà connaître la réponse -- l'utilisateur a "
-            "explicitement demandé une recherche fraîche."
+            "\n\nCONSIGNE DE RECHERCHE : l'utilisateur a demandé une recherche web pour ce message. "
+            "Elle est lancée automatiquement et ses résultats sont joints à la fin de son message : "
+            "appuie ta réponse dessus. S'ils sont absents ou à côté du sujet, lance toi-même "
+            "tavily_search avec une meilleure requête avant de répondre."
         )
 
     # Contexte système "date/heure actuelle" (2026-07-20) : sans ça, le

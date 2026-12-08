@@ -24,6 +24,7 @@ from api.auth import utilisateur_courant, supabase
 from api.agents import router as agents_router
 from api.profiles import router as profiles_router
 from api.uploads import router as uploads_router
+from api.lecteurs import router as lecteurs_router
 from api.historique import router as historique_router
 from api.notifications_push import router as notifications_push_router
 from api.notifications import router as notifications_router
@@ -979,6 +980,7 @@ app.add_middleware(
 app.include_router(agents_router)
 app.include_router(profiles_router)
 app.include_router(uploads_router)
+app.include_router(lecteurs_router)
 app.include_router(historique_router)
 app.include_router(chat_router)
 app.include_router(feedback_router)
