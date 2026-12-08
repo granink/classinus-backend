@@ -81,6 +81,8 @@ DUREE_TOLERANCE_PERIME = _nombre_env("MCP_PERSO_DUREE_TOLERANCE_SECONDES", 3600)
 # Attente maximale d'un serveur lent : pendant un message du chat, puis à l'ajout ou au test.
 DELAI_DECOUVERTE_CHAT = _nombre_env("MCP_PERSO_DELAI_DECOUVERTE_CHAT_SECONDES", 5)
 DELAI_DECOUVERTE_AJOUT = _nombre_env("MCP_PERSO_DELAI_DECOUVERTE_AJOUT_SECONDES", 15)
+# Liste des ressources d'un serveur montrée dans le panneau "/" de la barre de saisie (05/12/2026).
+DELAI_LISTE_RESSOURCES = _nombre_env("MCP_PERSO_DELAI_LISTE_RESSOURCES_SECONDES", 8)
 # Temps pendant lequel l'envoi d'un message accepte d'attendre la découverte des outils.
 # 0 par défaut (01/12/2026, ordre de Bourama : la réponse du chat n'attend jamais ce dont elle
 # n'a pas besoin) : la liste connue, même périmée, sert tout de suite et la mise à jour se fait
@@ -286,6 +288,40 @@ def _lister_outils_reseau(url: str, headers: dict | None, delai: float = DELAI_D
             return list(collecte)
         logging.info("Découverte MCP personnalisée impossible (hôte %s, type %s).", urlparse(adresse).hostname, type(exc).__name__)
         raise ValueError("Impossible de joindre ce serveur MCP. Vérifie son URL, son accessibilité et son authentification.")
+
+
+async def _lister_ressources_async(url: str, headers: dict | None):
+    """Ressources d'un serveur pour le panneau "/" : (liste, coupée). Pas de lecture de contenu."""
+    async with creer_client_http_mcp(headers=headers) as client:
+        async with streamable_http_client(url, http_client=client) as (read, write):
+            async with ClientSession(read, write) as session:
+                resultat_init = await session.initialize()
+                _noter_capacites(url, resultat_init)
+                capacites = getattr(resultat_init, "capabilities", None)
+                if getattr(capacites, "resources", None) is None:
+                    return [], False
+                ressources, tronque = await _toutes_les_pages(session.list_resources, "resources")
+                lignes = []
+                for r in ressources:
+                    uri = str(getattr(r, "uri", "") or "")
+                    if not uri:
+                        continue
+                    lignes.append({
+                        "uri": uri,
+                        "nom": _couper(str(getattr(r, "name", "") or uri), 120),
+                        "description": _couper(str(getattr(r, "description", "") or ""), 200),
+                        "mime": str(getattr(r, "mimeType", None) or getattr(r, "mime_type", None) or ""),
+                    })
+                return lignes, tronque
+
+
+def _lister_ressources_reseau(url: str, headers: dict | None, delai: float = DELAI_LISTE_RESSOURCES):
+    adresse = valider_url_mcp(url)
+    try:
+        return asyncio.run(asyncio.wait_for(_lister_ressources_async(adresse, headers), timeout=delai))
+    except Exception as exc:
+        logging.info("Liste des ressources MCP impossible (hôte %s, type %s).", urlparse(adresse).hostname, type(exc).__name__)
+        raise ValueError("Impossible de lire les ressources de ce serveur MCP.")
 
 
 async def appeler_outil_personnalise_async(
@@ -1649,6 +1685,23 @@ def tester_serveur(serveur_id: str, utilisateur=Depends(utilisateur_courant)):
         ]}
     except ValueError as exc:
         _erreur("MCP_TEST_ECHOUE", str(exc), 502)
+
+
+@router.get("/{serveur_id}/ressources")
+def lister_ressources_serveur(serveur_id: str, utilisateur=Depends(utilisateur_courant)):
+    """Ressources que le serveur met à disposition, pour les choisir dans le panneau "/" (05/12/2026).
+
+    Appelée seulement quand la personne ouvre ce connecteur dans le panneau : jamais avant l'envoi
+    d'un message. Le propriétaire est vérifié comme pour le test du serveur."""
+    serveur = _serveur_pour_utilisateur(serveur_id, utilisateur.id)
+    headers = _headers_serveur(serveur, utilisateur.id)
+    if headers is None:
+        _erreur("MCP_NON_CONNECTE", "Connecte ce serveur MCP avant de lire ses ressources.")
+    try:
+        ressources, tronque = _lister_ressources_reseau(serveur["url"], headers)
+        return {"ressources": ressources, "tronque": bool(tronque)}
+    except ValueError as exc:
+        _erreur("MCP_RESSOURCES_ECHOUE", str(exc), 502)
 
 
 @router.post("/sonder")

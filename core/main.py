@@ -8,6 +8,7 @@ from google.genai import types
 from core import sources_conversation
 from core.skills_catalogue import lister_catalogue_complet
 from core.chrono_etapes import ChronoEtapes
+from core.contexte_ajoute import bloc_contexte_ajoute
 from core.fonctions_desactivees import est_desactivee
 from core.lecture_media_conversation import media_joint_present
 from core.lecture_document_conversation import document_joint_present
@@ -221,7 +222,7 @@ def _si_visible(fonction, user_id, valeur_masquee, lecture, *args):
     return lecture(*args)
 
 
-def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, agent_id=None, conversation_id=None, longueur_reponse="neutre", image_url=None, image_urls=None, localisation=None, fuseau_horaire=None, images_base64=None, recherche_forcee=False, outil_force=None, ignorer_suggestion_outils=False, modele_force=None, sans_enseignant=False, natif=False, canal_en_direct=False, message_automatique=False, parent_id=None, regenerer=False, zips_en_attente=None, etat_editeur=None, effort_reflexion=None, arret_tour=None, message_enregistre=None, client=None, libelles_client=None, origine=None, langue_interface="fr", contexte_video=None, erreurs_typees=False, utilisateur_autorisations=None):
+def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, agent_id=None, conversation_id=None, longueur_reponse="neutre", image_url=None, image_urls=None, localisation=None, fuseau_horaire=None, images_base64=None, recherche_forcee=False, outil_force=None, ignorer_suggestion_outils=False, modele_force=None, sans_enseignant=False, natif=False, canal_en_direct=False, message_automatique=False, parent_id=None, regenerer=False, zips_en_attente=None, etat_editeur=None, effort_reflexion=None, arret_tour=None, message_enregistre=None, client=None, libelles_client=None, origine=None, langue_interface="fr", contexte_video=None, erreurs_typees=False, utilisateur_autorisations=None, contexte_ajoute=None):
     """
     Generateur d'evenements. Chaque element produit est un dictionnaire :
     - {"type": "statut", "texte": "..."}         -> un outil MCP est en cours d'utilisation (ou, depuis le 11/09/2026, Gemini en train de lire une image/video jointe)
@@ -1467,6 +1468,15 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             f"question) : latitude {localisation['latitude']}, "
             f"longitude {localisation['longitude']}."
         )
+
+    # Panneau "/" (05/12/2026) : éléments choisis pour ce message, ajoutés à la fin du prompt système
+    # comme la localisation. Aucune lecture : le modèle les consulte avec ses outils (voir
+    # core/contexte_ajoute.py). Une erreur ne bloque jamais le message.
+    if contexte_ajoute and system_final:
+        try:
+            system_final += bloc_contexte_ajoute(contexte_ajoute, langue_interface)
+        except Exception:
+            logging.warning("Contexte ajouté ignoré (bloc illisible).")
 
     chrono.marquer("fin_construction_et_moderation")
     # Un lien collé n'est plus jamais récupéré à l'envoi (05/12/2026, demande Bourama) : le
