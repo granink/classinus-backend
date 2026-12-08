@@ -38,6 +38,7 @@ from connexions.mcp_reseau_securise import (
     verifier_ip_publique,
 )
 from connexions.mcp_site_officiel import adresse_du_site_officiel, hote_de
+from core.chiffrement_jetons import chiffrer_jeton, dechiffrer_jeton, dechiffrer_ligne
 from connexions.mcp_connexions_reutilisees import (
     appeler_avec_connexion_reutilisee,
     connexions_reutilisees_actives,
@@ -214,7 +215,7 @@ def _headers_serveur(serveur: dict, user_id: str) -> dict | None:
     if mode == "none":
         return {}
     if mode == "bearer":
-        jeton = serveur.get("bearer_token")
+        jeton = dechiffrer_jeton(serveur.get("bearer_token"))
         return {"Authorization": f"Bearer {jeton}"} if jeton else None
     if mode == "oauth":
         jeton = obtenir_token_oauth(serveur["id"], user_id)
@@ -1261,7 +1262,7 @@ def demarrer_oauth(serveur_id: str, user_id: str) -> str:
         ).execute()
         _SUPABASE.table("mcp_personnalises_oauth_temp").insert({
             "state": state, "server_id": serveur_id, "user_id": user_id, "server_url": url_mcp,
-            "code_verifier": verifier, "client_id": client_id, "client_secret": client_secret,
+            "code_verifier": verifier, "client_id": client_id, "client_secret": chiffrer_jeton(client_secret),
             "token_endpoint": valider_url_mcp(metadata["token_endpoint"]),
             "issuer": metadata.get("_issuer") or metadata.get("issuer") or issuers[0],
             "resource_url": resource_url, "redirect_uri": URL_RETOUR, "token_auth_method": methode_retenue,
@@ -1307,7 +1308,7 @@ def finaliser_oauth(code: str, state: str) -> tuple[bool, str, str | None]:
         )
         if not rows:
             return False, "Session OAuth MCP expirée ou déjà utilisée.", None
-        pending = rows[0]
+        pending = dechiffrer_ligne(rows[0], ("client_secret",))
         _SUPABASE.table("mcp_personnalises_oauth_temp").delete().eq("state", state).execute()
         endpoint = valider_url_mcp(pending["token_endpoint"])
         method = pending.get("token_auth_method") or "none"
@@ -1332,10 +1333,10 @@ def finaliser_oauth(code: str, state: str) -> tuple[bool, str, str | None]:
         expire = datetime.now(timezone.utc) + timedelta(seconds=max(60, int(tokens.get("expires_in", 3600))))
         _SUPABASE.table("mcp_personnalises_oauth_connections").upsert({
             "server_id": pending["server_id"], "user_id": pending["user_id"],
-            "client_id": pending["client_id"], "client_secret": pending.get("client_secret"),
+            "client_id": pending["client_id"], "client_secret": chiffrer_jeton(pending.get("client_secret")),
             "token_endpoint": pending["token_endpoint"], "token_auth_method": method,
-            "resource_url": pending["resource_url"], "access_token": tokens["access_token"],
-            "refresh_token": tokens.get("refresh_token"), "expires_at": expire.isoformat(),
+            "resource_url": pending["resource_url"], "access_token": chiffrer_jeton(tokens["access_token"]),
+            "refresh_token": chiffrer_jeton(tokens.get("refresh_token")), "expires_at": expire.isoformat(),
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }, on_conflict="server_id").execute()
         _invalider_cache_serveur(pending["server_id"])
@@ -1357,7 +1358,7 @@ def obtenir_token_oauth(serveur_id: str, user_id: str) -> str | None:
         return None
     if not rows:
         return None
-    ligne = rows[0]
+    ligne = dechiffrer_ligne(rows[0], ("access_token", "refresh_token", "client_secret"))
     try:
         expire = datetime.fromisoformat(ligne["expires_at"].replace("Z", "+00:00"))
     except Exception:
@@ -1384,7 +1385,7 @@ def obtenir_token_oauth(serveur_id: str, user_id: str) -> str | None:
                 return None
             expire = maintenant + timedelta(seconds=max(60, int(tokens.get("expires_in", 3600))))
             _SUPABASE.table("mcp_personnalises_oauth_connections").update({
-                "access_token": tokens["access_token"], "refresh_token": tokens.get("refresh_token", refresh),
+                "access_token": chiffrer_jeton(tokens["access_token"]), "refresh_token": chiffrer_jeton(tokens.get("refresh_token", refresh)),
                 "expires_at": expire.isoformat(), "updated_at": maintenant.isoformat(),
             }).eq("server_id", serveur_id).eq("user_id", user_id).execute()
             ligne["access_token"] = tokens["access_token"]
@@ -1548,7 +1549,7 @@ def ajouter_serveur(payload: ServeurPayload, utilisateur=Depends(utilisateur_cou
             outils_reseau = _lister_outils_reseau(url, {"Authorization": f"Bearer {token}"} if token else {})
         lignes = _SUPABASE.table("mcp_personnalises").insert({
             "user_id": utilisateur.id, "nom": nom, "url": url, "auth_type": payload.auth_type,
-            "bearer_token": token, "actif": True, "updated_at": datetime.now(timezone.utc).isoformat(),
+            "bearer_token": chiffrer_jeton(token), "actif": True, "updated_at": datetime.now(timezone.utc).isoformat(),
             "autoriser_non_sensibles": bool(payload.autoriser_non_sensibles),
         }).execute().data or []
         _oublier_serveurs_du_compte(utilisateur.id)
@@ -1596,7 +1597,7 @@ def modifier_serveur(serveur_id: str, payload: ServeurPayload, utilisateur=Depen
             # L'ancien jeton ne part jamais vers une autre adresse : si elle a changé, il faut le ressaisir.
             adresse_changee = url != precedent.get("url")
             if precedent.get("auth_type") == "bearer" and not adresse_changee:
-                token = precedent.get("bearer_token")
+                token = dechiffrer_jeton(precedent.get("bearer_token"))
             if not token:
                 _erreur(
                     "MCP_JETON_REQUIS",
@@ -1613,7 +1614,7 @@ def modifier_serveur(serveur_id: str, payload: ServeurPayload, utilisateur=Depen
             _erreur("MCP_INACCESSIBLE", str(exc))
     try:
         modifications = {
-            "nom": nom, "url": url, "auth_type": payload.auth_type, "bearer_token": token,
+            "nom": nom, "url": url, "auth_type": payload.auth_type, "bearer_token": chiffrer_jeton(token),
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }
         if payload.autoriser_non_sensibles is not None:

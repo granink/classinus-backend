@@ -17,6 +17,7 @@ from urllib.parse import urlencode, urlparse
 import httpx
 from supabase import create_client, ClientOptions
 from core.client_http_supabase import nouveau_client_http_supabase
+from core.chiffrement_jetons import chiffrer_jeton, dechiffrer_jeton, dechiffrer_ligne
 
 URL_RETOUR = os.environ.get("URL_RETOUR_APP")
 MARGE_RAFRAICHISSEMENT = timedelta(minutes=5)
@@ -238,7 +239,7 @@ def demarrer_connexion(service, user_id, agent_id=None):
             "agent_id": agent_id,
             "code_verifier": verifier,
             "client_id": client_id,
-            "client_secret": client_secret,
+            "client_secret": chiffrer_jeton(client_secret),
             "token_endpoint": metadata["token_endpoint"],
             "issuer": metadata.get("_issuer") or metadata.get("issuer") or config.get("issuer"),
             "resource_url": metadata["_resource"],
@@ -316,7 +317,7 @@ def finaliser_connexion(service, code, state):
     )
     if not result.data:
         return False, "Session de connexion expirée ou déjà utilisée."
-    pending = result.data[0]
+    pending = dechiffrer_ligne(result.data[0], ("client_secret",))
     _supabase.table("platform_mcp_oauth_temp").delete().eq("state", state).execute()
     try:
         payload = {
@@ -335,12 +336,12 @@ def finaliser_connexion(service, code, state):
             "user_id": pending["user_id"],
             "service": service,
             "client_id": pending["client_id"],
-            "client_secret": pending.get("client_secret"),
+            "client_secret": chiffrer_jeton(pending.get("client_secret")),
             "token_endpoint": pending["token_endpoint"],
             "token_auth_method": pending.get("token_auth_method"),
             "resource_url": pending["resource_url"],
-            "access_token": tokens["access_token"],
-            "refresh_token": tokens.get("refresh_token"),
+            "access_token": chiffrer_jeton(tokens["access_token"]),
+            "refresh_token": chiffrer_jeton(tokens.get("refresh_token")),
             "expires_at": expiry.isoformat(),
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }, on_conflict="user_id,service").execute()
@@ -366,7 +367,7 @@ def obtenir_token_valide(service, user_id):
     if not result.data:
         _cache[key] = {"token": None, "until": now + CACHE_TTL}
         return None
-    row = result.data[0]
+    row = dechiffrer_ligne(result.data[0], ("access_token", "refresh_token", "client_secret"))
     token = row["access_token"]
     try:
         expires = datetime.fromisoformat(row["expires_at"])
@@ -384,8 +385,8 @@ def obtenir_token_valide(service, user_id):
                 raise RuntimeError("Rafraîchissement OAuth sans access_token.")
             expiry = datetime.now(timezone.utc) + timedelta(seconds=int(tokens.get("expires_in", 3600)))
             _supabase.table("platform_mcp_oauth_connections").update({
-                "access_token": token,
-                "refresh_token": tokens.get("refresh_token", refresh),
+                "access_token": chiffrer_jeton(token),
+                "refresh_token": chiffrer_jeton(tokens.get("refresh_token", refresh)),
                 "expires_at": expiry.isoformat(),
                 "updated_at": datetime.now(timezone.utc).isoformat(),
             }).eq("user_id", user_id).eq("service", service).execute()

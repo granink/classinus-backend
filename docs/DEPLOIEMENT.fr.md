@@ -30,6 +30,12 @@ Le backend choisit le fournisseur d'exécution de code avec `EXECUTION_CODE_FOUR
 
 L'outil navigateur est disponible uniquement lorsque le mode Docker est configuré et que le service de boîtes est joignable. La présence de `boites_service/` ne prouve pas que le service est actuellement déployé ou connecté.
 
+Le service de boîtes parle à Docker par un proxy filtrant (`socket-proxy` dans `boites_service/docker-compose.yml`), et son port écoute sur `127.0.0.1` sauf si `BOITES_ECOUTE` dit autre chose. Si le backend joint le service par l'adresse publique du serveur et son port, et non par le proxy inverse en HTTPS, définir `BOITES_ECOUTE=0.0.0.0` et protéger le port par un pare feu. Voir `DONNEES_ET_SECURITE.fr.md`.
+
+### Clé de chiffrement des jetons stockés
+
+Définir `JETONS_CLE_CHIFFREMENT` sur le backend (Railway, production et staging) pour activer le chiffrement des jetons OAuth stockés. Générer la clé avec `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` et en garder une copie dans un gestionnaire de mots de passe : sans elle, les jetons chiffrés sont illisibles et les personnes doivent reconnecter leurs comptes. Lancer ensuite une fois `python -m scripts.chiffrer_jetons_existants simuler` puis `appliquer` pour chiffrer les lignes déjà stockées. Utiliser une clé différente pour staging et pour la production.
+
 ### Service séparé de montage vidéo
 
 Le dépôt contient `api/main_montage.py` et `Dockerfile.montage` pour un service de montage distinct. Le backend principal peut lui déléguer le montage lorsque `MONTAGE_VIDEO_URL` est configurée. Vérifier le service cible et la variable d'environnement avant de considérer ce chemin comme actif.

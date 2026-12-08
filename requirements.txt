@@ -31,3 +31,4 @@ google-auth
 PyJWT[crypto]
 h2
 playwright
+cryptography>=43
