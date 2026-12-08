@@ -33,7 +33,7 @@ Apply this rule without waiting for the project owner to repeat it. Whenever you
 
 1. Add it to `core/purge_compte.py` (the `_TABLES_SIMPLES` list, or a dedicated step if files or non-cascading links are involved).
 2. Add it to the `exporter_mes_donnees` export in `api/profiles.py`.
-3. Prefer `ON DELETE CASCADE` to `auth.users` in the migration. Never create a foreign key to an account without cascading deletion; it blocks account deletion and can cause `PROFIL_FERMETURE_PARTIELLE`.
+3. Prefer `ON DELETE CASCADE` to `auth.users` in the migration. Never create a foreign key to an account without cascading deletion and without a step in the purge: since 7 December 2026 the whole deletion is one transaction (`purger_compte_atomique`), so an unlisted foreign key makes it fail (`PROFIL_FERMETURE_PARTIELLE`) for that person.
 4. Verify the actual database schema (foreign keys and columns), not just the code. Code does not reliably reveal every column.
 5. If data is intentionally retained (such as `journal_actions`, which is retained for security), disclose that in the Privacy Policy.
 

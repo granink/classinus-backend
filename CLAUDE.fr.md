@@ -51,8 +51,10 @@ donnée d'un utilisateur (colonne `user_id`, `owner_id`, `proprietaire_id`,
    dédiée si des fichiers ou des liens sans cascade sont en jeu) ;
 2. l'ajouter à l'export `exporter_mes_donnees` dans `api/profiles.py` ;
 3. préférer `ON DELETE CASCADE` vers `auth.users` dans la migration, et ne
-   jamais créer de clé étrangère sans cascade vers un compte : elle bloque la
-   suppression (erreur `PROFIL_FERMETURE_PARTIELLE`) ;
+   jamais créer de clé étrangère vers un compte sans cascade et sans étape
+   dans la purge : depuis le 07/12/2026 toute la suppression est une seule
+   transaction (`purger_compte_atomique`), donc une clé non listée la fait
+   échouer (erreur `PROFIL_FERMETURE_PARTIELLE`) pour cette personne ;
 4. vérifier le schéma réel de la base (clés étrangères et colonnes), pas
    seulement le code : le code ne montre pas les colonnes de façon fiable ;
 5. si la donnée est volontairement gardée (comme `journal_actions`, gardé

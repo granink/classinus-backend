@@ -67,10 +67,16 @@ What a provider never receives:
 
 Why the text itself is not pseudonymized: the conversation and the memory are what the person wants the model to use. Replacing names inside them would break the feature without protecting the person from the provider that reads the conversation anyway.
 
-Open points that depend on the project owner, not on the code: the provider settings (no training on the data, retention, data processing agreements), the age of the people using the service (this repository has no age check), and the list of providers in the privacy policy.
+Open points that depend on the project owner, not on the code: the provider settings (no training on the data, retention, data processing agreements).
+
+## Minimum age
+
+The repository does not check age at sign-up: this is an owner decision of 9 August (a person is treated like everyone else until they enter an institution code, see `core/restriction_mineur.py`). Since 7 December 2026, a minimum age of 15 is written in the privacy policy and in the terms of use (table `contenu_legal`, section "Minimum age" of each text, in French and English). To change it, edit the number in those two sections in Supabase. Starting value chosen on the owner's order: reasonable and easy to change, until the owner decides.
 
 ## Account deletion
 
-`api/profiles.py` (`supprimer_mon_compte`) and `core/purge_compte.py` delete the data of an account step by step, then the Auth account. Steps are best effort and logged: one failing table must not block the rest. This is deliberate, and it is why every table with an account column must be listed in the purge or cascade from `auth.users`. The test `TestPurgeCouvreLesTablesDeCompte` checks the migrations against the purge. The real database schema must also be checked, because a table can exist without a migration (7 December 2026: two tables found this way, now purged).
+`api/profiles.py` (`supprimer_mon_compte`) first deletes the agents of the account, then `core/purge_compte.py` sends all the steps at once to the SQL function `purger_compte_atomique` (migration `2026_12_07_suppression_compte_atomique.sql`). That function deletes every row of the account and the Auth account in ONE transaction: if a step fails, nothing is deleted and the person can try again (error `PROFIL_FERMETURE_PARTIELLE`). Objects outside the database (R2 files, execution sandboxes, videos, images) are handled before or after the transaction, and their errors are logged without blocking. Consequence: a table with an account column must be listed in the purge, in the right order, or cascade from `auth.users`, otherwise its foreign key makes the whole deletion fail. The test `TestPurgeCouvreLesTablesDeCompte` checks the migrations against the purge. The real database schema must also be checked, because a table can exist without a migration (7 December 2026: two tables found this way, now purged).
 
-Kept on purpose: `journal_actions` (security). Its `user_id` becomes NULL, and the `compte.supprime` line keeps the e-mail address. The privacy policy must say so.
+Kept on purpose: `journal_actions` (security). Its `user_id` becomes NULL, and the `compte.suppression_demandee` line keeps the e-mail address. The privacy policy says so.
+
+Copyright complaints (`signalements_bibliotheque`): the complaint is kept, because it documents the decision taken. When the e-mail address of the person who filed it is the one of the deleted account, the SQL function replaces `plaignant_email`, `plaignant_nom` and `plaignant_organisation` (required columns, so replaced rather than emptied). The copyright policy says so.

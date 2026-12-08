@@ -26,7 +26,7 @@ from api.agents import supprimer_agent_completement
 from api.journal import journaliser
 from core import config_skills, profils_publics, stockage_r2
 from core.limitation_debit import limiteur
-from core.purge_compte import purger_donnees_compte
+from core import purge_compte
 from core.erreurs import erreur_api
 from core.fonctions_desactivees import oublier_mode_pedagogique
 
@@ -929,29 +929,17 @@ def exporter_mes_donnees(request: Request, utilisateur=Depends(utilisateur_coura
 def supprimer_mon_compte(request: Request, utilisateur=Depends(utilisateur_courant)):
     """
     "Supprimer mon compte" dans la zone de danger de Mon espace (demande
-    Bourama, 2026-07-15). Purge dans l'ordre : chaque agent possédé (via
+    Bourama, 2026-07-15). Supprime d'abord chaque agent possédé (via
     api.agents.supprimer_agent_completement, même fonction que "Supprimer
-    un agent" pour ne pas dupliquer cette logique), les publications
-    (posts), les traces laissées sur le contenu des AUTRES (commentaires,
-    notes, likes/commentaires de mises à jour, follows dans les deux
-    sens), le profil, puis enfin le compte Supabase Auth lui-même via
-    l'API admin (le client `supabase` de api.auth utilise déjà la service
-    role key, seule capable d'appeler `auth.admin`).
+    un agent" pour ne pas dupliquer cette logique), puis le reste du compte.
 
-    Purge aussi les conversations de l'élève (historique_conversations,
-    conversations, historique_fils_meta, conversation_summaries), demande de
-    Bourama du 12/10/2026 : plus aucun échange ne doit rester en base après
-    la suppression du compte.
+    Purge aussi les conversations de l'élève, la mémoire, la bibliothèque, les connexions et le reste des données
+    liées au compte (core/purge_compte.py), sauf le journal des actions, gardé pour la sécurité.
 
-    Purge ensuite toutes les autres données liées au compte via
-    core/purge_compte.py (demande de Bourama du 12/10/2026), sauf le journal
-    des actions, gardé pour la sécurité.
-
-    Chaque étape est best-effort (log et continue) sauf la suppression
-    finale du compte Auth, seule à faire échouer la requête si elle
-    plante -- mieux vaut un compte orphelin nettoyé à 95% qu'un compte qui
-    ne se supprime jamais parce qu'une seule ligne annexe a fait échouer
-    tout le reste.
+    Depuis le 07/12/2026 (audit de confidentialité, point 16), tout ce qui est en base part dans UNE seule
+    transaction, compte Auth compris (fonction SQL purger_compte_atomique) : si elle échoue, rien n'est supprimé et la
+    personne peut réessayer. Les agents (fichiers propres à l'application) sont supprimés avant, un par un, et cette
+    étape peut être rejouée sans risque.
     """
     user_id = utilisateur.id
 
@@ -965,63 +953,21 @@ def supprimer_mon_compte(request: Request, utilisateur=Depends(utilisateur_coura
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (liste agents à purger, compte {user_id}) : {e}")
 
-    # memoire_eleve a une cle etrangere vers profiles SANS suppression en
-    # cascade : sans cette purge, la suppression du profil plus bas echouait
-    # (loguee puis ignoree, etape best-effort) et laissait la memoire de
-    # l'eleve en base apres la suppression du compte.
-    for table, colonne in (
-        ("memoire_eleve", "user_id"),
-        ("memoire_fichiers", "user_id"),
-        ("posts", "user_id"),
-        ("agent_comments", "user_id"),
-        ("agent_ratings", "user_id"),
-        ("agent_updates", "user_id"),
-        ("agent_update_likes", "user_id"),
-        ("agent_update_comments", "user_id"),
-        ("notifications", "user_id"),
-        ("historique_conversations", "user_id"),
-        ("conversations", "user_id"),
-        ("historique_fils_meta", "user_id"),
-        ("conversation_summaries", "user_id"),
-    ):
-        try:
-            supabase.table(table).delete().eq(colonne, user_id).execute()
-        except Exception as e:
-            logging.error(f"ERREUR SUPABASE (purge table {table} pour compte {user_id}) : {e}")
-
-    # Tout le reste des données liées au compte (bibliothèque et ses fichiers,
-    # connexions Notion et Google, temps d'écran, rappels, réponses aux QCM,
-    # contenu partagé ou publié, etc.), voir core/purge_compte.py. Doit passer
-    # AVANT la suppression du profil : des liens vers lui n'ont pas de cascade.
-    purger_donnees_compte(supabase, user_id)
-
-    for table, colonne in (("follows", "follower_id"), ("follows", "creator_id")):
-        try:
-            supabase.table(table).delete().eq(colonne, user_id).execute()
-        except Exception as e:
-            logging.error(f"ERREUR SUPABASE (purge follows.{colonne} pour compte {user_id}) : {e}")
-
-    try:
-        supabase.table("profiles").delete().eq("user_id", user_id).execute()
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (suppression profil, compte {user_id}) : {e}")
-
-    # Journalisé avant la suppression Auth elle-même (pas après) : une fois
-    # le compte supprimé, journal_actions.user_id passe à NULL (ON DELETE
-    # SET NULL) -- cible_id (non lié par contrainte) garde la trace de qui
-    # a été supprimé, mais autant capturer l'e-mail pendant qu'il est
-    # encore disponible sur `utilisateur`.
+    # Toutes les lignes du compte (mémoire, conversations, bibliothèque, connexions, profil, etc.) et le compte Auth
+    # partent dans UNE seule transaction (core/purge_compte.py, fonction SQL purger_compte_atomique). Si elle échoue,
+    # rien n'est supprimé et la personne peut réessayer : plus de compte à moitié vidé.
+    # Le journal est écrit avant la suppression, pendant que l'adresse e-mail est encore disponible.
+    email = getattr(utilisateur, "email", None)
     journaliser(
-        action="compte.supprime",
+        action="compte.suppression_demandee",
         user_id=user_id,
         cible_type="profile",
         cible_id=user_id,
-        details={"email": getattr(utilisateur, "email", None)},
+        details={"email": email},
         request=request,
     )
-
     try:
-        supabase.auth.admin.delete_user(user_id)
+        purger_compte.supprimer_compte_atomique(supabase, user_id, email)
     except Exception as e:
-        logging.error(f"ERREUR SUPABASE AUTH (suppression compte {user_id}) : {e}")
+        logging.error(f"ERREUR SUPABASE (suppression atomique du compte {user_id}, rien n'a été supprimé) : {e}")
         raise erreur_api(500, "PROFIL_FERMETURE_PARTIELLE")

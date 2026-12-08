@@ -6,6 +6,7 @@
 """
 
 import ast
+import hashlib
 import os
 import re
 import subprocess
@@ -43,21 +44,34 @@ def _litteraux_chaines(chemin):
     return {n.value for n in ast.walk(arbre) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
 
 
+# Empreintes SHA-256 (et non les valeurs elles-mêmes : un test qui les écrirait les publierait dans le dépôt public)
+# de : la partie locale de l'adresse e-mail personnelle du propriétaire, l'identifiant de son compte et le nom de son
+# espace Vercel personnel. Pour en ajouter une : sha256 de la valeur en minuscules, jamais la valeur.
+EMPREINTES_INTERDITES = {
+    "aa90515924128734edffe25c7f40d115a5e725af57d15e9e1720ad5e293bec39",
+    "d90b2c5fde8d005b200689c791a1156d3f63a5c5146494c961084ac15bd63c38",
+    "ec1781cdc6e89200198c5ff8a908ba6e43b811d812c6a78a28aa37048a0c5ed5",
+}
+MOTIFS_A_EMPREINTER = (
+    re.compile(r"([a-z0-9._%+-]+)@[a-z0-9.-]+"),  # partie locale d'une adresse e-mail
+    re.compile(r"\b([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b"),  # identifiant de compte
+    re.compile(r"([a-z0-9-]+)\.vercel\.app"),  # nom d'un espace Vercel
+)
+
+
 class TestPasDeDonneesPersonnellesDansLeDepot(unittest.TestCase):
     def test_pas_d_adresse_ni_d_identifiant_du_proprietaire(self):
-        interdits = ("petitboura26", "44f90ccc-09aa-45e2-9cf2-f5251733e05e", "petitbouras-projects")
         trouves = []
         for chemin in _fichiers_suivis():
-            if chemin == "tests/test_audit_confidentialite.py":
-                continue
             try:
                 with open(os.path.join(RACINE, chemin), encoding="utf-8") as f:
                     texte = f.read().lower()
             except (UnicodeDecodeError, OSError):
                 continue
-            for mot in interdits:
-                if mot in texte:
-                    trouves.append(f"{chemin} : {mot}")
+            for motif in MOTIFS_A_EMPREINTER:
+                for valeur in motif.findall(texte):
+                    if hashlib.sha256(valeur.encode()).hexdigest() in EMPREINTES_INTERDITES:
+                        trouves.append(f"{chemin} : une valeur personnelle du propriétaire")
         self.assertEqual(trouves, [], "donnée personnelle dans un fichier d'un dépôt public")
 
     def test_une_migration_n_insere_pas_d_adresse_e_mail(self):
@@ -126,6 +140,87 @@ class TestPurgeCouvreLesTablesDeCompte(unittest.TestCase):
             "table avec une colonne de compte, ni purgée dans core/purge_compte.py ni en ON DELETE CASCADE vers auth.users. "
             "Voir la règle de CLAUDE.md sur la suppression du compte.",
         )
+
+
+class TestSuppressionAtomique(unittest.TestCase):
+    """07/12/2026, point 16 : toutes les lignes du compte et le compte Auth partent dans une seule transaction."""
+
+    OPERATIONS = {"supprimer", "supprimer_et_lire", "annuler", "supprimer_par_parent", "lire_par_parent", "supprimer_par_email"}
+
+    def test_etapes_valides_et_profil_en_dernier(self):
+        from core import purge_compte
+
+        etapes = purge_compte.etapes_base_de_donnees()
+        for etape in etapes:
+            self.assertIn(etape["op"], self.OPERATIONS)
+            self.assertTrue(etape["table"])
+        self.assertEqual((etapes[-1]["table"], etapes[-1]["col"]), ("profiles", "user_id"))
+        # La mémoire et les établissements (liens sans cascade vers le profil) passent avant le profil.
+        ordre = [e["table"] for e in etapes]
+        self.assertLess(ordre.index("memoire_eleve"), ordre.index("profiles", ordre.index("memoire_eleve")))
+        self.assertLess(ordre.index("etablissements"), len(ordre) - 1)
+
+    def test_un_seul_appel_en_base_et_nettoyage_apres(self):
+        from unittest import mock
+
+        from core import purge_compte
+
+        appels = []
+
+        class Appel:
+            def __init__(self, nom, args):
+                appels.append((nom, args))
+
+            def execute(self):
+                return mock.Mock(data={
+                    "lignes_supprimees": 3,
+                    "lues": {"fichiers_uploades.chemin_stockage": ["a/b.pdf"], "skill_files.cle_stockage": ["s/1"]},
+                    "ignorees": [],
+                })
+
+        class Base:
+            def rpc(self, nom, args):
+                return Appel(nom, args)
+
+        with mock.patch.object(purge_compte, "_purger_sandboxes_execution_code"), \
+                mock.patch.object(purge_compte, "_purger_videos"), \
+                mock.patch.object(purge_compte, "_purger_images_produits"), \
+                mock.patch.object(purge_compte.tours_detaches, "oublier_utilisateur"), \
+                mock.patch.object(purge_compte, "supprimer_stockage_si_dernier_usage") as stockage, \
+                mock.patch.object(purge_compte.stockage_r2, "from_") as r2:
+            resultat = purge_compte.supprimer_compte_atomique(Base(), "u1", "  Adresse@Exemple.com ")
+        self.assertEqual(len(appels), 1)
+        self.assertEqual(appels[0][0], "purger_compte_atomique")
+        self.assertEqual(appels[0][1]["p_email"], "adresse@exemple.com")
+        self.assertTrue(appels[0][1]["p_supprimer_auth"])
+        self.assertEqual(resultat["lignes_supprimees"], 3)
+        stockage.assert_called_once()
+        r2.return_value.remove.assert_called_once_with(["s/1"])
+
+    def test_echec_en_base_ne_touche_pas_au_stockage(self):
+        from unittest import mock
+
+        from core import purge_compte
+
+        class Base:
+            def rpc(self, nom, args):
+                raise RuntimeError("echec simule")
+
+        with mock.patch.object(purge_compte, "_purger_sandboxes_execution_code"), \
+                mock.patch.object(purge_compte, "_purger_videos"), \
+                mock.patch.object(purge_compte, "_purger_images_produits"), \
+                mock.patch.object(purge_compte.tours_detaches, "oublier_utilisateur"), \
+                mock.patch.object(purge_compte, "supprimer_stockage_si_dernier_usage") as stockage:
+            with self.assertRaises(RuntimeError):
+                purge_compte.supprimer_compte_atomique(Base(), "u1", "a@exemple.com")
+        stockage.assert_not_called()
+
+    def test_la_migration_reserve_la_fonction_au_service(self):
+        with open(os.path.join(RACINE, "migrations", "2026_12_07_suppression_compte_atomique.sql"), encoding="utf-8") as f:
+            sql = f.read()
+        self.assertIn("security definer", sql)
+        self.assertIn("revoke all on function public.purger_compte_atomique", sql)
+        self.assertIn("to service_role", sql)
 
 
 if __name__ == "__main__":

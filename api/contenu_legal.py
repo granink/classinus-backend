@@ -1,5 +1,5 @@
 """
-Contenu légal (CGU, politique de copyright). 22/08/2026, chantier
+Contenu légal (CGU, politique de copyright, politique de confidentialité). 22/08/2026, chantier
 "rendre la bibliothèque publique plus sérieuse" (voir guide Notion
 "Guide pour droit d'auteur"). Lecture publique uniquement, aucune
 route d'écriture ici : la table `contenu_legal` est éditée directement
@@ -26,6 +26,9 @@ class ContenuLegalReponse(BaseModel):
     titre: str
     contenu_markdown: str
     updated_at: str
+    # Version anglaise (7 décembre 2026) : l'écran choisit selon la langue de la personne, le français sert de repli.
+    titre_en: str | None = None
+    contenu_markdown_en: str | None = None
 
 
 @router.get("/{cle}", response_model=ContenuLegalReponse)
