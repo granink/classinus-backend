@@ -45,6 +45,7 @@ class ArticleBlogPayload(BaseModel):
     """Création : slug et les six textes sont requis. Modification : seuls les champs envoyés changent."""
 
     slug: Optional[str] = None
+    rubrique: Optional[str] = None
     statut: Optional[str] = None
     publie_le: Optional[datetime] = None
     parent_id: Optional[str] = None

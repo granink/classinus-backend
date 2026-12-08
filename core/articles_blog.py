@@ -29,10 +29,12 @@ IMAGE_LARGEUR_MAX = 2400
 IMAGE_QUALITE_WEBP = 84
 TYPES_IMAGE_ACCEPTES = ("image/png", "image/jpeg", "image/webp")
 STATUTS = ("brouillon", "publie")
+# 08/12/2026 : la même table sert le blog, la documentation et les news, chacun à sa propre adresse.
+RUBRIQUES = ("blog", "documentation", "news")
 LONGUEUR_SLUG_MAX = 80
 _MOTIF_SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
-COLONNES_LISTE = "id, slug, statut, publie_le, modifie_le, titre_fr, titre_en, parent_id, ordre"
+COLONNES_LISTE = "id, rubrique, slug, statut, publie_le, modifie_le, titre_fr, titre_en, parent_id, ordre"
 CHAMPS_TEXTE = ("titre_fr", "titre_en", "resume_fr", "resume_en", "contenu_fr", "contenu_en")
 CHAMPS_IMAGE_URL = ("image_couverture_url", "image_couverture_sombre_url")
 CHAMPS_IMAGE_ALT = ("image_couverture_alt_fr", "image_couverture_alt_en")
@@ -78,6 +80,11 @@ def _nettoyer(donnees: dict, creation: bool) -> dict:
             propre[champ] = (donnees.get(champ) or "").strip() or None
     if "statut" in donnees or creation:
         propre["statut"] = _valider_statut(donnees.get("statut", "brouillon"))
+    if "rubrique" in donnees or creation:
+        rubrique = donnees.get("rubrique") or "blog"
+        if rubrique not in RUBRIQUES:
+            raise erreur_api(400, "BLOG_RUBRIQUE_INVALIDE")
+        propre["rubrique"] = rubrique
     if "publie_le" in donnees:
         valeur = donnees.get("publie_le")
         if isinstance(valeur, datetime):
@@ -124,14 +131,15 @@ def lire(article_id: str) -> dict:
     return res.data[0]
 
 
-def _verifier_parent(parent_id, article_id=None) -> None:
-    """Message clair avant la base : le parent existe, n'est pas l'article lui-même et n'est pas un sous-article."""
+def _verifier_parent(parent_id, article_id=None, rubrique="blog") -> None:
+    """Message clair avant la base : le parent existe, n'est pas l'article lui-même, n'est pas un sous-article et
+    appartient à la même rubrique."""
     if not parent_id:
         return
     if article_id and parent_id == article_id:
         raise erreur_api(400, "BLOG_PARENT_INVALIDE")
     parent = lire(parent_id)
-    if parent.get("parent_id"):
+    if parent.get("parent_id") or (parent.get("rubrique") or "blog") != rubrique:
         raise erreur_api(400, "BLOG_PARENT_INVALIDE")
 
 
@@ -139,7 +147,7 @@ def creer(donnees: dict) -> dict:
     slug = valider_slug(donnees.get("slug"))
     propre = _nettoyer(donnees, creation=True)
     propre["slug"] = slug
-    _verifier_parent(propre.get("parent_id"))
+    _verifier_parent(propre.get("parent_id"), rubrique=propre["rubrique"])
     if propre["statut"] == "publie" and not propre.get("publie_le"):
         propre["publie_le"] = datetime.now(timezone.utc).isoformat()
     try:
@@ -156,13 +164,18 @@ def modifier(article_id: str, donnees: dict) -> dict:
     propre = _nettoyer({k: v for k, v in donnees.items() if k != "slug"}, creation=False)
     if not propre:
         return actuel
-    if "parent_id" in propre:
-        _verifier_parent(propre["parent_id"], article_id)
+    rubrique = propre.get("rubrique") or actuel.get("rubrique") or "blog"
+    change_de_rubrique = rubrique != (actuel.get("rubrique") or "blog")
+    if "parent_id" in propre or change_de_rubrique:
+        _verifier_parent(propre.get("parent_id", actuel.get("parent_id")), article_id, rubrique)
     # Un article passé de brouillon à publié sans date prend la date du jour ; une date déjà posée est gardée.
     if propre.get("statut") == "publie" and not (propre.get("publie_le") or actuel.get("publie_le")):
         propre["publie_le"] = datetime.now(timezone.utc).isoformat()
     try:
         res = supabase.table(TABLE).update(propre).eq("id", article_id).execute()
+        # Un pilier qui change de rubrique emmène ses sous-articles avec lui.
+        if change_de_rubrique:
+            supabase.table(TABLE).update({"rubrique": rubrique}).eq("parent_id", article_id).execute()
     except Exception as e:
         raise _traduire_erreur_base(e)
     if not res.data:
