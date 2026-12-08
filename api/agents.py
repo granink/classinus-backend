@@ -34,7 +34,7 @@ from storage import upload_document, list_documents, delete_document  # noqa: E4
 from bibliotheque_fichiers import enregistrer_fichier, enregistrer_lien, lister_fichiers, supprimer_fichier  # noqa: E402
 from core.mcp_tools import lister_outils_autorises_pour_agent  # noqa: E402
 from core.erreurs import erreur_api
-from core.fournisseurs_llm import modeles_disponibles_pour_agent, modeles_reserve_abonnement_pour_agent, modele_id_est_autorise
+from core.fournisseurs_llm import filtres_modeles, modeles_disponibles_pour_agent, modeles_reserve_abonnement_pour_agent, modele_id_est_autorise
 from core.deblocage_paliers import palier_pour_modeles
 
 logging.basicConfig(level=logging.INFO)
@@ -318,6 +318,10 @@ class AgentDetailPublic(BaseModel):
     # Ancien nom du même champ, rempli avec la même liste pour les applications installées avant le 07/12/2026
     # (Android, iPhone, Windows), qui ne se mettent à jour qu'avec leur propre version. À retirer quand elles ont disparu.
     modeles_bientot: List[dict] = Field(default_factory=list)
+    # Ajouté le 07/12/2026 (demande de Bourama) : catalogue des filtres du panneau des modèles (spécialités,
+    # puissances et mots des onglets, par langue), voir core/fournisseurs_llm.py:filtres_modeles. Vide : le
+    # frontend n'affiche aucun filtre. Les applications installées avant cette date ignorent ce champ.
+    filtres_modeles: dict = Field(default_factory=dict)
     modele_choisi: Optional[str] = None
     # Ajouté 2026-08-06 (agent "Nitrux", contenu dynamique par matière) :
     # dit au frontend d'afficher l'entrée "Matières" (écrire du contenu /
@@ -423,6 +427,7 @@ def obtenir_agent_public(agent_id: str, utilisateur=Depends(utilisateur_optionne
         ),
         modeles_reserve_abonnement=modeles_reserve_abonnement,
         modeles_bientot=modeles_reserve_abonnement,
+        filtres_modeles=filtres_modeles(),
         modele_choisi=ligne.get("modele_choisi"),
         contenu_dynamique_par_matiere=bool(ligne.get("contenu_dynamique_par_matiere")),
         bouton_sans_enseignant=ligne.get("bouton_sans_enseignant") if ligne.get("bouton_sans_enseignant") is not None else True,
