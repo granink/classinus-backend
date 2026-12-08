@@ -33,8 +33,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # fichiers modernes pour les lecteurs de Classinus (core/conversion_office.py). Sans eux, la route répond
 # « indisponible » et le frontend garde l'ancien aperçu : rien ne casse.
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements.txt constraints.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -c constraints.txt
 
 # Navigateur sans écran du rendu vidéo des animations (07/10/2026). En production
 # Railway construit avec Railpack, pas avec ce fichier : voir docs/deployment/RAILWAY_DEPLOY.md.

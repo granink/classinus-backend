@@ -12,11 +12,14 @@ d'écran, rappels, réponses aux QCM, etc. restaient en base.
 
 Ce qui est volontairement GARDÉ : le journal des actions (journal_actions),
 pour la sécurité. Sa colonne user_id passe à NULL à la suppression du compte
-(ON DELETE SET NULL), la ligne "compte.supprime" garde l'e-mail.
+(ON DELETE SET NULL), la ligne "compte.suppression_demandee" garde l'e-mail.
 
-Chaque étape est best-effort (log et continue) : une table en erreur ne doit
-pas empêcher la suppression du reste ni du compte. Les erreurs sont loguées
-avec le nom de la table pour pouvoir être reprises à la main.
+7 décembre 2026, audit de confidentialité (point 16), ordre de Bourama : la suppression des lignes de base de
+données est ATOMIQUE. Toutes les étapes ci-dessous sont envoyées en une fois à la fonction SQL
+public.purger_compte_atomique (migrations/2026_12_07_suppression_compte_atomique.sql), qui les exécute dans une seule
+transaction puis supprime le compte Auth : si une étape échoue, rien n'est supprimé et la personne peut réessayer.
+Seuls les objets hors base (fichiers R2, boîtes d'exécution, vidéos, images) sont traités à part, avant ou après, et
+leurs erreurs sont journalisées sans bloquer.
 """
 
 import logging
@@ -94,7 +97,7 @@ _TABLES_SIMPLES = (
     ("codes_partage", "proprietaire_id"),
     # 24/11/2026 : suivi des skills publics ajoutés. Déjà supprimé en cascade avec le compte, listé ici
     # pour que la purge soit lisible. Les skills du compte (publics compris) sont purgés avec leurs
-    # fichiers R2 dans purger_donnees_compte ; les copies des autres gardent leur contenu (skill_source_id passe à null).
+    # fichiers R2 dans etapes_base_de_donnees ; les copies des autres gardent leur contenu (skill_source_id passe à null).
     ("skill_activations", "active_par"),
     ("comportements_publics", "auteur_id"),
     ("programmes_catalogue_public", "publie_par"),
@@ -110,73 +113,100 @@ _TABLES_SIMPLES = (
     ("reactions_commentaires_catalogue_public", "utilisateur_id"),
     ("commentaires_catalogue_public", "utilisateur_id"),
     ("etoiles_catalogue_public", "utilisateur_id"),
+    # 07/12/2026, audit de confidentialite : deux tables trouvees dans le schema reel de la base, avec une colonne
+    # de compte sans cle etrangere et sans purge. contenus_par_matiere (contenus d'un enseignant, vide aujourd'hui)
+    # et une sauvegarde ponctuelle du 15/11/2026 qui contenait des lignes de comptes (31 lignes, 3 comptes).
+    ("contenus_par_matiere", "enseignant_id"),
+    ("sauvegarde_avant_recuperation_20261115", "user_id"),
 )
 
 
-def _supprimer(supabase, table: str, colonne: str, user_id: str) -> None:
-    try:
-        supabase.table(table).delete().eq(colonne, user_id).execute()
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (purge compte, table {table}.{colonne} pour {user_id}) : {e}")
+# Tables liées au profil ou à la mémoire de l'élève, supprimées en premier (certaines ont une clé étrangère vers
+# profiles SANS suppression en cascade). Avant le 07/12/2026 cette liste vivait dans api/profiles.py.
+_TABLES_AVANT = (
+    ("memoire_eleve", "user_id"),
+    ("memoire_fichiers", "user_id"),
+    ("posts", "user_id"),
+    ("agent_comments", "user_id"),
+    ("agent_ratings", "user_id"),
+    ("agent_updates", "user_id"),
+    ("agent_update_likes", "user_id"),
+    ("agent_update_comments", "user_id"),
+    ("notifications", "user_id"),
+    ("historique_conversations", "user_id"),
+    ("conversations", "user_id"),
+    ("historique_fils_meta", "user_id"),
+    ("conversation_summaries", "user_id"),
+)
+
+# Quatre liens vers le compte n'ont PAS de suppression en cascade : on supprime ces lignes.
+_ETABLISSEMENTS_A_SUPPRIMER = (
+    ("etablissements_rattachements", "utilisateur_id"),
+    ("etablissements_publications", "auteur_id"),
+    ("annonces_etablissement", "etablissement_id"),
+    ("etablissements", "profile_id"),
+)
+
+# Colonnes qui peuvent rester vides : on retire seulement la référence au compte.
+_REFERENCES_A_ANNULER = (
+    ("etablissements_publications", "valide_par"),
+    ("profiles", "enseignant_id"),
+    ("profiles", "etablissement_id"),
+    ("signalements", "prof_id"),
+)
+
+# Bibliothèque : lignes de métadonnées dont on lit le chemin de stockage avant de les supprimer.
+_TABLES_FICHIERS = (
+    ("fichiers_uploades", "user_id"),
+    ("fichiers_dossier_designe", "user_id"),
+    ("bibliotheque_publique", "ajoute_par"),
+)
+
+# Tables indexées par adresse e-mail, pas par compte (07/12/2026 : acces_anticipe_modeles ajoutée). Les lignes
+# "pour tout le monde" (e-mail vide) ne sont pas liées à une personne et restent.
+_TABLES_PAR_EMAIL = (
+    ("deblocages_modeles", "email"),
+    ("acces_anticipe_modeles", "email"),
+)
+
+# Tables en liaison, suppression ordonnée : les activations de skills publics pointent vers le comportement de
+# l'élève avec SET NULL, on les supprime avant pour ne pas laisser de lignes orphelines.
+_ACTIVATIONS_COMPORTEMENTS = {
+    "op": "supprimer_par_parent",
+    "table": "comportement_public_activations",
+    "col": "comportement_etudiant_id",
+    "parent_table": "comportements_etudiants",
+    "parent_col": "etudiant_id",
+    "parent_cle": "id",
+}
 
 
-def _purger_fichiers(supabase, user_id: str) -> None:
+def etapes_base_de_donnees() -> list[dict]:
     """
-    Supprime les fichiers de la bibliothèque du compte : lignes de
-    métadonnées PUIS objets physiques. Les lignes sont supprimées avant le
-    stockage parce que supprimer_stockage_si_dernier_usage ne supprime
-    l'objet que si plus aucune ligne ne le référence (un même objet peut être
-    partagé entre plusieurs comptes grâce à la déduplication).
+    Liste ordonnée des étapes envoyées à public.purger_compte_atomique. L'ordre compte : il respecte les clés
+    étrangères sans cascade (mémoire et établissements avant le profil, profil en dernier).
     """
-    chemins = set()
-    for table, colonne in (
-        ("fichiers_uploades", "user_id"),
-        ("fichiers_dossier_designe", "user_id"),
-        ("bibliotheque_publique", "ajoute_par"),
-    ):
-        try:
-            res = supabase.table(table).select("chemin_stockage").eq(colonne, user_id).execute()
-            for ligne in res.data or []:
-                if ligne.get("chemin_stockage"):
-                    chemins.add(ligne["chemin_stockage"])
-        except Exception as e:
-            logging.error(f"ERREUR SUPABASE (purge compte, lecture chemins {table} pour {user_id}) : {e}")
-            continue
-        _supprimer(supabase, table, colonne, user_id)
-
-    for chemin in chemins:
-        try:
-            supprimer_stockage_si_dernier_usage(supabase, chemin)
-        except Exception as e:
-            logging.error(f"ERREUR purge compte (stockage {chemin} pour {user_id}) : {e}")
-
-
-def _detacher_etablissements(supabase, user_id: str) -> None:
-    """
-    Quatre liens vers le compte n'ont PAS de suppression en cascade et
-    faisaient échouer la suppression (erreur PROFIL_FERMETURE_PARTIELLE) pour
-    un compte qui avait publié un programme, géré un établissement ou
-    enseigné à d'autres comptes.
-    """
-    for table, colonne in (
-        ("etablissements_rattachements", "utilisateur_id"),
-        ("etablissements_publications", "auteur_id"),
-        ("annonces_etablissement", "etablissement_id"),
-        ("etablissements", "profile_id"),
-    ):
-        _supprimer(supabase, table, colonne, user_id)
-
-    # Colonnes qui peuvent rester vides : on retire seulement la référence.
-    for table, colonne in (
-        ("etablissements_publications", "valide_par"),
-        ("profiles", "enseignant_id"),
-        ("profiles", "etablissement_id"),
-        ("signalements", "prof_id"),
-    ):
-        try:
-            supabase.table(table).update({colonne: None}).eq(colonne, user_id).execute()
-        except Exception as e:
-            logging.error(f"ERREUR SUPABASE (purge compte, détachement {table}.{colonne} pour {user_id}) : {e}")
+    etapes: list[dict] = []
+    etapes += [{"op": "supprimer", "table": t, "col": c} for t, c in _TABLES_AVANT]
+    etapes += [{"op": "supprimer", "table": t, "col": c} for t, c in _ETABLISSEMENTS_A_SUPPRIMER]
+    etapes += [{"op": "annuler", "table": t, "col": c} for t, c in _REFERENCES_A_ANNULER]
+    # Fichiers des skills : les clés R2 sont lues avant la suppression des lignes (qui partent avec le skill).
+    etapes.append({
+        "op": "lire_par_parent", "table": "skill_files", "col": "skill_id", "lire": "cle_stockage",
+        "parent_table": "skills", "parent_col": "owner_id", "parent_cle": "id",
+    })
+    etapes.append({"op": "supprimer", "table": "skills", "col": "owner_id"})
+    etapes += [{"op": "supprimer_et_lire", "table": t, "col": c, "lire": "chemin_stockage"} for t, c in _TABLES_FICHIERS]
+    etapes += [{"op": "supprimer_par_email", "table": t, "col": c} for t, c in _TABLES_PAR_EMAIL]
+    etapes.append(dict(_ACTIVATIONS_COMPORTEMENTS))
+    etapes.append({"op": "supprimer", "table": "comportements_etudiants", "col": "etudiant_id"})
+    etapes += [{"op": "supprimer", "table": t, "col": c} for t, c in _TABLES_SIMPLES]
+    etapes += [
+        {"op": "supprimer", "table": "follows", "col": "follower_id"},
+        {"op": "supprimer", "table": "follows", "col": "creator_id"},
+        {"op": "supprimer", "table": "profiles", "col": "user_id"},
+    ]
+    return etapes
 
 
 def _purger_sandboxes_execution_code(supabase, user_id: str) -> None:
@@ -214,21 +244,6 @@ def _purger_sandboxes_execution_code(supabase, user_id: str) -> None:
             logging.warning("ERREUR arrêt sandbox pendant purge: %s", type(e).__name__)
 
 
-def _purger_deblocages_modeles(supabase, user_id: str) -> None:
-    """
-    Deblocages de modeles (26/11/2026) : la table est indexee par adresse e-mail, pas par compte. On retrouve
-    l'adresse du compte avant sa suppression et on retire ses lignes. Les lignes "pour tout le monde"
-    (email vide) ne sont pas liees a une personne et restent.
-    """
-    try:
-        reponse = supabase.auth.admin.get_user_by_id(user_id)
-        email = (getattr(getattr(reponse, "user", None), "email", None) or "").strip().lower()
-        if email:
-            supabase.table("deblocages_modeles").delete().eq("email", email).execute()
-    except Exception as e:
-        logging.error(f"ERREUR purge compte (deblocages de modeles pour {user_id}) : {e}")
-
-
 def _purger_videos(user_id: str) -> None:
     """Vidéos du montage (originaux et fichiers produits, dans R2 et en cache local)."""
     try:
@@ -250,45 +265,59 @@ def _purger_images_produits(user_id: str) -> None:
         logging.error(f"ERREUR purge compte (images des produits pour {user_id}) : {e}")
 
 
-def purger_donnees_compte(supabase, user_id: str) -> None:
-    """Point d'entrée, à appeler avant la suppression du profil."""
-    # Tours de chat gardés en mémoire du serveur pour la reprise (core/tours_detaches.py) : rien en
-    # base, mais le contenu des échanges récents du compte ne doit pas survivre à sa suppression.
+def _nettoyer_stockage_apres_suppression(supabase, user_id: str, lues: dict) -> None:
+    """
+    Objets hors base, après la transaction. Les lignes sont déjà supprimées : supprimer_stockage_si_dernier_usage ne
+    supprime l'objet que si plus aucune ligne ne le référence (un même objet peut être partagé entre plusieurs
+    comptes grâce à la déduplication). Une erreur est journalisée avec le chemin, sans rien bloquer : la personne n'a
+    plus aucune ligne en base à ce stade.
+    """
+    chemins = set()
+    for cle in ("fichiers_uploades.chemin_stockage", "fichiers_dossier_designe.chemin_stockage", "bibliotheque_publique.chemin_stockage"):
+        chemins.update(c for c in (lues.get(cle) or []) if c)
+    for chemin in chemins:
+        try:
+            supprimer_stockage_si_dernier_usage(supabase, chemin)
+        except Exception as e:
+            logging.error(f"ERREUR purge compte (stockage {chemin} pour {user_id}) : {e}")
+
+    for cle_r2 in lues.get("skill_files.cle_stockage") or []:
+        try:
+            stockage_r2.from_(config_skills.BUCKET).remove([cle_r2])
+        except Exception as e:
+            logging.error(f"ERREUR purge compte (fichier skill R2 {cle_r2} pour {user_id}) : {e}")
+
+
+def supprimer_compte_atomique(supabase, user_id: str, email: str | None) -> dict:
+    """
+    Point d'entrée, à appeler quand les objets propres à l'application (agents) sont déjà supprimés.
+
+    1. Objets hors base qui n'ont besoin d'aucune ligne : tours en mémoire, boîtes d'exécution, vidéos, images.
+    2. UNE transaction en base : toutes les lignes du compte, puis le compte Auth (fonction SQL
+       purger_compte_atomique). Si elle échoue, l'exception remonte et RIEN n'est supprimé, le compte reste entier.
+    3. Fichiers R2 des lignes supprimées (chemins renvoyés par la transaction).
+
+    Renvoie le résultat de la fonction SQL (lignes supprimées, tables absentes ignorées).
+    """
     try:
         tours_detaches.oublier_utilisateur(user_id)
     except Exception as e:
         logging.error(f"ERREUR purge compte (tours de chat en mémoire pour {user_id}) : {e}")
     _purger_sandboxes_execution_code(supabase, user_id)
-    _detacher_etablissements(supabase, user_id)
-    # Les objets R2 des skills sont indépendants des lignes Supabase.
-    try:
-        ids = [row["id"] for row in (supabase.table("skills").select("id").eq("owner_id", user_id).execute().data or [])]
-        if ids:
-            rows = supabase.table("skill_files").select("cle_stockage").in_("skill_id", ids).execute().data or []
-            for row in rows:
-                try:
-                    stockage_r2.from_(config_skills.BUCKET).remove([row["cle_stockage"]])
-                except Exception as e:
-                    logging.error(f"ERREUR purge compte (fichier skill R2 {user_id}) : {e}")
-            supabase.table("skills").delete().eq("owner_id", user_id).execute()
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (purge skills {user_id}) : {e}")
-    _purger_fichiers(supabase, user_id)
     _purger_videos(user_id)
     _purger_images_produits(user_id)
-    _purger_deblocages_modeles(supabase, user_id)
 
-    # Les activations de skills publics pointent vers le comportement de
-    # l'élève avec SET NULL : on les supprime avant, pour ne pas laisser de
-    # lignes orphelines.
-    try:
-        ids = supabase.table("comportements_etudiants").select("id").eq("etudiant_id", user_id).execute()
-        liste = [ligne["id"] for ligne in (ids.data or [])]
-        if liste:
-            supabase.table("comportement_public_activations").delete().in_("comportement_etudiant_id", liste).execute()
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE (purge compte, activations de skills pour {user_id}) : {e}")
-    _supprimer(supabase, "comportements_etudiants", "etudiant_id", user_id)
-
-    for table, colonne in _TABLES_SIMPLES:
-        _supprimer(supabase, table, colonne, user_id)
+    reponse = supabase.rpc(
+        "purger_compte_atomique",
+        {
+            "p_user_id": user_id,
+            "p_email": (email or "").strip().lower(),
+            "p_etapes": etapes_base_de_donnees(),
+            "p_supprimer_auth": True,
+        },
+    ).execute()
+    resultat = reponse.data if isinstance(reponse.data, dict) else {}
+    if resultat.get("ignorees"):
+        logging.warning(f"purge compte : tables absentes de la base, ignorées : {resultat['ignorees']}")
+    _nettoyer_stockage_apres_suppression(supabase, user_id, resultat.get("lues") or {})
+    return resultat

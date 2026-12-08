@@ -449,6 +449,10 @@ async def _lifespan(app: FastAPI):
     # RAM disponible sur Railway (chaque thread a un coût mémoire).
     to_thread.current_default_thread_limiter().total_tokens = 100
 
+    # Alerte si la config contredit l'hypothèse du process unique (docs/ECHELLE.md).
+    from core.garde_processus_unique import verifier_au_demarrage
+    verifier_au_demarrage()
+
     # Rendu vidéo des animations : retire les fichiers temporaires laissés par
     # un précédent démarrage (voir core/rendu_animation_travaux.py).
     nettoyer_anciens_fichiers()
@@ -903,7 +907,7 @@ ORIGINES_AUTORISEES = [
 
 # Vercel donne une URL DIFFERENTE a chaque deploiement de preview, et une
 # URL par branche (ex. classinus-git-integration-editeur-pont-traduction-
-# petitbouras-projects.vercel.app) -- ce motif autorise automatiquement
+# <equipe>.vercel.app), ce motif autorise automatiquement
 # toutes les URLs Vercel du projet, sans avoir a retoucher ce fichier a
 # chaque nouveau lien ou nouvelle branche.
 # 27/09/2026 : projet Vercel renomme clovis-ai -> classinus (Bourama) --

@@ -39,3 +39,44 @@ Ne jamais committer des secrets réels, envoyer une clé privée dans une variab
 ## Fichiers et stockage
 
 Les flux de fichiers utilisent plusieurs modules selon leur origine et leur destination, notamment les uploads, les bibliothèques, les fichiers R2 et les relais de fichiers externes. Vérifier les permissions de lecture/écriture et le propriétaire du fichier à chaque ajout de route ou d’outil.
+
+## Dépôt public : ce qui est public, ce qui ne doit jamais être commité
+
+Ce dépôt est public. Le schéma (`migrations/`), les noms de tables et de fonctions et la documentation technique sont publics volontairement : ils permettent à un contributeur ou à un auditeur de comprendre le système, et la sécurité des données repose sur les règles d'accès et sur le code, pas sur le secret de la structure. La décision de garder le dépôt public appartient au propriétaire du projet.
+
+Ce qui ne doit jamais être commité, dans aucun fichier (code, tests, migrations, commentaires, documentation) :
+
+- Une vraie adresse e-mail, un identifiant de compte, un numéro de téléphone ou le nom d'une personne. Utiliser une adresse inventée comme `adresse@exemple.com`.
+- Un droit accordé à une personne (par exemple l'accès anticipé à un modèle pour une adresse). Ces lignes s'ajoutent à la main dans la table, jamais par une migration.
+- Un vrai secret ou jeton. Les clés de test ne doivent pas ressembler à de vraies clés.
+
+Le test `tests/test_audit_confidentialite.py` échoue si l'adresse ou l'identifiant de compte du propriétaire revient, ou si une migration insère une adresse e-mail. Date : 7 décembre 2026 (audit de confidentialité, points 14 à 16). L'historique du dépôt contient encore les valeurs retirées à cette date : le réécrire est une décision du propriétaire du projet.
+
+## Où vont les données personnelles (fournisseurs d'IA)
+
+Un message envoyé à Classinus part chez le fournisseur d'IA du modèle choisi (fournisseurs listés dans `core/fournisseurs_llm.py`, joints en direct ou par Vultr ou Baseten). C'est la raison d'être du produit, et la personne écrit ou approuve ce qui est envoyé.
+
+Ce qu'un fournisseur reçoit :
+
+- La conversation : les messages de la personne, les fichiers et les résultats d'outils qu'elle contient.
+- Les consignes construites pour cette personne (`core/construction_system_prompt.py`) : son bloc de configuration (comportements et skills), le sommaire de ses fichiers de mémoire (`core/memoire_eleve.py`), ses dernières réponses aux QCM, les notions et signalements pertinents pour le message.
+
+Ce qu'un fournisseur ne reçoit jamais :
+
+- L'identifiant du compte ni l'adresse e-mail. Aucun adaptateur (`core/adaptateur_*.py`) ne les transmet, et le test `TestFournisseursSansIdentifiant` l'interdit. À noter : le masquage des arguments sensibles des outils (`core/masquage_arguments.py`) ne protège que ce qui est montré à la personne dans le chat. Les arguments d'origine restent inchangés pour le modèle, donc un secret écrit par la personne ou présent dans un résultat d'outil peut arriver chez le fournisseur.
+
+Pourquoi le texte lui-même n'est pas pseudonymisé : la conversation et la mémoire sont ce que la personne veut que le modèle utilise. Remplacer les noms dedans casserait la fonction sans protéger la personne du fournisseur, qui lit de toute façon la conversation.
+
+Points ouverts qui dépendent du propriétaire du projet, pas du code : les réglages chez les fournisseurs (pas d'entraînement sur les données, durée de conservation, accords de traitement des données).
+
+## Âge minimum
+
+Le dépôt ne vérifie pas l'âge à l'inscription : c'est un choix du propriétaire du 09/08 (la personne est traitée comme tout le monde tant qu'elle n'entre pas de code d'établissement, voir `core/restriction_mineur.py`). Depuis le 7 décembre 2026, un âge minimum de 15 ans est écrit dans la politique de confidentialité et dans les conditions d'utilisation (table `contenu_legal`, section « Âge minimum » de chaque texte, en français et en anglais). Pour le changer, modifier le chiffre dans ces deux sections dans Supabase. Valeur de départ choisie sur ordre du propriétaire : raisonnable et facile à modifier, en attendant sa décision.
+
+## Suppression du compte
+
+`api/profiles.py` (`supprimer_mon_compte`) supprime d'abord les agents du compte, puis `core/purge_compte.py` envoie toutes les étapes en une fois à la fonction SQL `purger_compte_atomique` (migration `2026_12_07_suppression_compte_atomique.sql`). Cette fonction supprime toutes les lignes du compte et le compte Auth dans UNE transaction : si une étape échoue, rien n'est supprimé et la personne peut réessayer (erreur `PROFIL_FERMETURE_PARTIELLE`). Les objets hors base (fichiers R2, boîtes d'exécution, vidéos, images) sont traités avant ou après la transaction, et leurs erreurs sont journalisées sans bloquer. Conséquence : une table portant une colonne de compte doit être listée dans la purge, dans le bon ordre, ou partir en cascade depuis `auth.users`, sinon la clé étrangère fait échouer toute la suppression. Le test `TestPurgeCouvreLesTablesDeCompte` compare les migrations à la purge. Le vrai schéma de la base doit aussi être vérifié, car une table peut exister sans migration (7 décembre 2026 : deux tables trouvées ainsi, désormais purgées).
+
+Gardé volontairement : `journal_actions` (sécurité). Son `user_id` passe à NULL, et la ligne `compte.suppression_demandee` garde l'adresse e-mail. La politique de confidentialité le dit.
+
+Plaintes de droit d'auteur (`signalements_bibliotheque`) : la plainte est conservée, car elle documente la décision prise. Quand l'adresse e-mail de la personne qui l'a déposée est celle du compte supprimé, la fonction SQL remplace `plaignant_email`, `plaignant_nom` et `plaignant_organisation` (colonnes obligatoires, donc remplacées et non vidées). La politique de droit d'auteur le dit.

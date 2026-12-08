@@ -1,6 +1,6 @@
 """
 Fabrique le client HTTP à passer à chaque create_client() Supabase du
-backend (~30 fichiers, chacun crée sa propre connexion indépendante).
+backend (chaque fichier qui lit Supabase crée sa propre connexion indépendante, une quarantaine aujourd'hui).
 
 Contexte (10/09, bug ConnectionTerminated signalé par Bourama -- ex:
 routage_outils.py traitant une lecture Supabase cassée comme "aucun outil
