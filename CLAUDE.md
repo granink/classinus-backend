@@ -73,6 +73,7 @@ the project owner's order from 7 November 2026. It is a rule, not a question: ne
 the project owner's order from 13 November 2026. It is a rule that is never skipped, not a question: never ask whether to wire it.
 
 - Every model in the picker follows the same rule as Claude, GPT, Gemini, Grok, DeepSeek and Meta, whichever provider serves it (direct API, Vultr, Baseten or any future route) and whoever adds it.
+- For every model, list ALL the effort levels its provider documents: never choose between them, never leave one out (project owner's order, 8 December 2026). The cautious provider list is only a safety net for unknown identifiers, never the answer for a model in the catalogue.
 - When a model is added, in the same delivery: read the provider's documentation for the levels it accepts and its default, add them to `core/efforts_modeles.py` (the specific prefix rule, or the provider list), and make sure the adapter sends the chosen effort to the API. An adapter must never remove the effort silently.
 - A model that thinks by default must never run at its maximum level by accident: when nothing valid is requested, the lightest level the model accepts is sent (see `effort_defaut`).
 - Only a model whose provider documents no effort setting at all may have an empty list, and the documentation consulted and its date go in a comment next to that empty list.

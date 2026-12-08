@@ -8,7 +8,7 @@ Chaque fournisseur a son propre vocabulaire pour dire « réfléchis plus ou moi
     Grok     : reasoning.effort  none, low, medium, high (4.3) ; low, medium, high, xhigh (4.7)
     GPT      : reasoning.effort  none, low, medium, high, xhigh, max (selon le modèle)
     Claude   : output_config.effort  low, medium, high, xhigh, max
-    Gemini   : thinking_level  low, medium, high
+    Gemini   : thinking_level  minimal, low, medium, high, xhigh (selon le modele)
     Meta     : reasoning.effort  minimal, low, medium, high, xhigh, max (vérifié dans la doc officielle Meta le 29/10/2026 : "none" refusé, "max" confirmé pour Muse Spark 1.3 et Muse Wonder)
 
 Ce module est la source unique de cette liste : le backend s'en sert pour revalider l'effort
@@ -16,10 +16,12 @@ reçu du frontend (jamais de confiance dans le client), et le frontend la reçoi
 modèle (champs efforts et effort_defaut) pour n'afficher que les niveaux possibles. Un modèle
 sans aucun effort possible est simplement présenté sans réglage d'effort.
 
-Les valeurs viennent de la documentation de chaque fournisseur (vérifiée le 20/10/2026). Un
-modèle inconnu reçoit la liste prudente de son fournisseur (low, medium, high), valable
-partout, pour ne jamais envoyer une valeur refusée par l'API quand un identifiant change
-dans Supabase.
+Les valeurs viennent de la documentation de chaque fournisseur (vérifiée le 20/10/2026, puis
+le 08/12/2026 pour la règle « tout ce que le modèle propose, on le met, on ne choisit pas, on
+n'enlève pas », demandée par Bourama). Un modèle inconnu reçoit la liste prudente de son
+fournisseur (low, medium, high), valable partout, pour ne jamais envoyer une valeur refusée par
+l'API quand un identifiant change dans Supabase : chaque modèle ajouté au catalogue doit donc
+recevoir ici SA liste complète, celle que son fournisseur documente.
 """
 
 try:
@@ -51,7 +53,27 @@ EFFORTS_PAR_FOURNISSEUR = {
 }
 
 # Règles précises, par début d'identifiant de modèle. La première qui correspond gagne.
+# Règle de Bourama (08/12/2026) : pour chaque modèle, on met TOUS les niveaux que le fournisseur
+# documente, sans en choisir ni en retirer.
 EFFORTS_PAR_PREFIXE_MODELE = (
+    # Claude 5 (doc Claude Platform « Effort », verifiee le 08/12/2026) : Fable, Mythos, Opus, Sonnet
+    # et Haiku proposent tous low, medium, high, xhigh, max.
+    ("claude-fable-5", ("low", "medium", "high", "xhigh", "max")),
+    ("claude-mythos-5", ("low", "medium", "high", "xhigh", "max")),
+    ("claude-opus-5", ("low", "medium", "high", "xhigh", "max")),
+    ("claude-sonnet-5", ("low", "medium", "high", "xhigh", "max")),
+    ("claude-haiku-5", ("low", "medium", "high", "xhigh", "max")),
+    # GPT-6.1 Terra (doc OpenAI verifiee le 08/12/2026) : none a max, comme Luna.
+    ("gpt-6.1-terra", ("none", "low", "medium", "high", "xhigh", "max")),
+    # Gemini 4 (doc Google verifiee le 08/12/2026) : Hydrogen et Neon vont jusqu'a xhigh, Argon et
+    # Carbon restent a low, medium, high (liste du fournisseur). Gemini 3.5 Flash-Lite (masque) propose
+    # aussi minimal.
+    ("gemini-4-hydrogen", ("low", "medium", "high", "xhigh")),
+    ("gemini-4-neon", ("low", "medium", "high", "xhigh")),
+    ("gemini-3.5-flash-lite", ("minimal", "low", "medium", "high")),
+    # Qwen 3.8 (doc Alibaba verifiee le 08/12/2026) : les trois niveaux d'entrainement du modele sont
+    # low, medium, xhigh (high et max retombent sur xhigh, minimal sur low).
+    ("qwen3.8", ("low", "medium", "xhigh")),
     ("claude-sonnet-5-5", ("low", "medium", "high", "xhigh", "max")),
     ("claude-opus-5-5", ("low", "medium", "high", "xhigh", "max")),
     # GPT-6.2 Astra et Sol (sortis le 17/11/2026, doc OpenAI verifiee le 21/11/2026) : low a max,
@@ -71,9 +93,9 @@ EFFORTS_PAR_PREFIXE_MODELE = (
     # low, medium, high, xhigh, defaut xhigh (donc le plus lent si rien n'est envoye), none et
     # minimal retombent sur low.
     ("muse-spark-open", ("low", "medium", "high", "xhigh")),
-    # Muse Glimmer 30B : servi par Vultr, la doc Vultr du modele liste minimal a ultra sans defaut
-    # (verifie le 13/11/2026) : liste prudente low, medium, high.
-    ("muse-glimmer", ("low", "medium", "high")),
+    # Muse Glimmer 30B : la doc de Meta (page « Build with Muse Glimmer », verifiee le 08/12/2026)
+    # donne low, medium, high, xhigh (defaut high) ; Vultr le sert et accepte ces niveaux.
+    ("muse-glimmer", ("low", "medium", "high", "xhigh")),
 )
 
 # Fournisseurs dont les modèles passent par un adaptateur d'outils (voir

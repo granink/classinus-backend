@@ -74,6 +74,33 @@ class Efforts(unittest.TestCase):
         self.assertEqual(efforts_pour_modele("gemini-4-argon", "gemini"), ["low", "medium", "high"])
         self.assertEqual(efforts_pour_modele("deepseek-v4-flash", "deepseek"), ["none", "low", "high", "max"])
 
+    def test_chaque_modele_du_catalogue_a_tous_les_niveaux_de_son_fournisseur(self):
+        # Regle de Bourama (08/12/2026) : pour chaque modele, on met TOUT ce que le fournisseur
+        # documente, on ne choisit pas et on n'enleve pas. Listes verifiees dans la doc de chaque
+        # fournisseur le 08/12/2026.
+        cinq = ["low", "medium", "high", "xhigh", "max"]
+        attendu = {
+            "claude-fable-5-2": cinq, "claude-opus-5-5": cinq, "claude-sonnet-5-5": cinq, "claude-haiku-5-5": cinq,
+            "gpt-6.2-astra": cinq, "gpt-6.2-sol": cinq,
+            "gpt-6.1-terra": ["none"] + cinq, "gpt-6-luna": ["none"] + cinq,
+            "gemini-4-hydrogen": ["low", "medium", "high", "xhigh"],
+            "gemini-4-neon": ["low", "medium", "high", "xhigh"],
+            "gemini-4-argon": ["low", "medium", "high"],
+            "gemini-4-carbon": ["low", "medium", "high"],
+            "gemini-3.5-flash-lite": ["minimal", "low", "medium", "high"],
+            "qwen3.8-27b": ["low", "medium", "xhigh"],
+            "qwen3.8-flash-next": ["low", "medium", "xhigh"],
+            "muse-glimmer-30b": ["low", "medium", "high", "xhigh"],
+        }
+        for modele, niveaux in attendu.items():
+            self.assertEqual(efforts_pour_modele(modele), niveaux, modele)
+            self.assertEqual(effort_valide_pour_modele(modele, niveaux[-1]), niveaux[-1], modele)
+
+    def test_gemini_envoie_xhigh_et_minimal(self):
+        from core.adaptateur_gemini import NIVEAUX_REFLEXION
+        for niveau in ("minimal", "low", "medium", "high", "xhigh"):
+            self.assertIn(niveau, NIVEAUX_REFLEXION)
+
     def test_modele_inconnu_recoit_la_liste_prudente_de_son_fournisseur(self):
         self.assertEqual(efforts_pour_modele("claude-futur-9", "claude"), ["low", "medium", "high"])
 
