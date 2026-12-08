@@ -90,7 +90,7 @@ def _owned(skill_id: str, owner_id: str) -> dict:
     return row.data
 
 
-def _prepare(payload: SkillPayload) -> list[dict]:
+def _prepare(payload: SkillPayload, gardes: frozenset = frozenset()) -> list[dict]:
     nom, description = payload.nom.strip(), payload.description.strip()
     if not nom:
         raise erreur_api(422, "NOM_SKILL_REQUIS")
@@ -106,6 +106,8 @@ def _prepare(payload: SkillPayload) -> list[dict]:
         if path in seen:
             raise erreur_api(422, "CHEMIN_FICHIER_DUPLIQUE")
         seen.add(path)
+        if path in gardes:
+            continue  # fichier non texte déjà stocké : son contenu ne passe pas par le texte
         texte = appliquer_entete(f.contenu, nom, description) if path == "SKILL.md" else f.contenu
         data = texte.encode("utf-8")
         total += len(data)
@@ -127,15 +129,26 @@ def _supprimer_cles(cles: list[str], contexte: str) -> None:
         logging.error(f"ERREUR R2 ({contexte}, {len(cles)} objet(s) orphelin(s) possible(s) : {cles[:5]}) : {e}")
 
 
+def _verifier_plafonds(tailles: list[int]) -> None:
+    if len(tailles) > NB_FICHIERS_MAX or any(t > TAILLE_FICHIER_MAX for t in tailles) or sum(tailles) > TAILLE_TOTALE_MAX:
+        raise _erreur_taille()
+
+
 def _upload(owner: str, skill_id: str, files: list[dict]) -> list[dict]:
     """Envoie chaque fichier sous une clé de version unique. Tout ou rien."""
     rows, version = [], uuid.uuid4().hex[:12]
     store = stockage_r2.from_(BUCKET)
+
+    def envoyer(f: dict) -> None:
+        key = f"{owner}/{skill_id}/{version}/{f['chemin']}"
+        store.upload(key, f["contenu"], {"content-type": f["type_mime"]})
+        rows.append({"skill_id": skill_id, "chemin": f["chemin"], "cle_stockage": key, "type_mime": f["type_mime"], "taille_octets": len(f["contenu"]), "updated_at": datetime.now(timezone.utc).isoformat()})
+
     try:
-        for f in files:
-            key = f"{owner}/{skill_id}/{version}/{f['chemin']}"
-            store.upload(key, f["contenu"], {"content-type": f["type_mime"]})
-            rows.append({"skill_id": skill_id, "chemin": f["chemin"], "cle_stockage": key, "type_mime": f["type_mime"], "taille_octets": len(f["contenu"]), "updated_at": datetime.now(timezone.utc).isoformat()})
+        # En parallèle : un skill peut contenir des centaines de fichiers. La sortie du bloc attend
+        # tous les envois, l'annulation voit donc bien tout ce qui a été écrit.
+        with ThreadPoolExecutor(max_workers=TELECHARGEMENTS_PARALLELES) as pool:
+            list(pool.map(envoyer, files))
     except Exception:
         _supprimer_cles([r["cle_stockage"] for r in rows], "annulation envoi skill")
         raise
@@ -144,6 +157,9 @@ def _upload(owner: str, skill_id: str, files: list[dict]) -> list[dict]:
 
 def _lire(row: dict) -> dict:
     item = {"chemin": row["chemin"], "type_mime": row.get("type_mime"), "taille_octets": row.get("taille_octets", 0), "mis_a_jour_le": row.get("updated_at")}
+    if row.get("type_mime") == config_skills.TYPE_NON_TEXTE:
+        item["contenu"], item["binaire"] = None, True
+        return item
     try:
         brut = stockage_r2.from_(BUCKET).download(row["cle_stockage"])
     except Exception as e:
@@ -214,8 +230,12 @@ def _nom_depuis_zip(nom_zip: str | None) -> str:
     return (nom[:-4] if nom.lower().endswith(".zip") else nom).strip()
 
 
-def _creer_skill(payload: SkillPayload, utilisateur, origine_github: str | None = None):
+def _creer_skill(payload: SkillPayload, utilisateur, origine_github: str | None = None, binaires: list[tuple[str, bytes]] | None = None):
     files = _prepare(payload)
+    files += [{"chemin": _path(c), "contenu": o, "type_mime": config_skills.TYPE_NON_TEXTE} for c, o in binaires or []]
+    if len({f["chemin"] for f in files}) != len(files):
+        raise erreur_api(422, "CHEMIN_FICHIER_DUPLIQUE")
+    _verifier_plafonds([len(f["contenu"]) for f in files])
     try:
         nb = supabase.table("skills").select("id", count="exact").eq("owner_id", utilisateur.id).limit(1).execute().count or 0
     except Exception as e:
@@ -254,19 +274,25 @@ def obtenir(skill_id: str, utilisateur=Depends(utilisateur_courant)):
 @router.put("/{skill_id}")
 def modifier(skill_id: str, payload: SkillPayload, utilisateur=Depends(utilisateur_courant)):
     old = _owned(skill_id, utilisateur.id)
-    files = _prepare(payload)
     try:
-        old_rows = supabase.table("skill_files").select("chemin,cle_stockage").eq("skill_id", skill_id).execute().data or []
+        old_rows = supabase.table("skill_files").select("chemin,cle_stockage,type_mime,taille_octets").eq("skill_id", skill_id).execute().data or []
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (anciens fichiers skill {skill_id}) : {e}")
         raise erreur_api(500, "IMPOSSIBLE_DE_MODIFIER_SKILL")
+    # Les fichiers non texte ne se modifient pas par l'éditeur : ceux que la demande cite sont gardés
+    # tels quels (même clé de stockage), ceux qu'elle ne cite plus sont supprimés.
+    cites = {_path(f.chemin) for f in payload.fichiers}
+    gardes = [r for r in old_rows if r.get("type_mime") == config_skills.TYPE_NON_TEXTE and r["chemin"] in cites]
+    files = _prepare(payload, frozenset(r["chemin"] for r in gardes))
+    _verifier_plafonds([len(f["contenu"]) for f in files] + [r.get("taille_octets") or 0 for r in gardes])
+    cles_gardees = {r["cle_stockage"] for r in gardes}
     # 1. Nouveaux contenus sous de nouvelles clés : l'ancienne version n'est pas touchée.
     try:
         new_rows = _upload(utilisateur.id, skill_id, files)
     except Exception as e:
         logging.error(f"ERREUR R2 (envoi modification skill {skill_id}) : {e}")
         raise erreur_api(500, "IMPOSSIBLE_DE_MODIFIER_SKILL")
-    nouveaux_chemins = {r["chemin"] for r in new_rows}
+    nouveaux_chemins = {r["chemin"] for r in new_rows} | {r["chemin"] for r in gardes}
     # 2. Bascule des lignes vers les nouvelles clés, en une seule requête.
     try:
         supabase.table("skill_files").upsert(new_rows, on_conflict="skill_id,chemin").execute()
@@ -292,8 +318,9 @@ def modifier(skill_id: str, payload: SkillPayload, utilisateur=Depends(utilisate
         raise erreur_api(500, "IMPOSSIBLE_DE_MODIFIER_SKILL")
     oublier(utilisateur.id)
     # 3. Seulement maintenant, les anciennes clés sont supprimées.
-    _supprimer_cles([r["cle_stockage"] for r in old_rows], "anciens fichiers skill")
-    return {**old, **changes, "fichiers": _resume(files)}
+    _supprimer_cles([r["cle_stockage"] for r in old_rows if r["cle_stockage"] not in cles_gardees], "anciens fichiers skill")
+    resume = _resume(files) + [{"chemin": r["chemin"], "type_mime": r["type_mime"], "taille_octets": r.get("taille_octets") or 0} for r in gardes]
+    return {**old, **changes, "fichiers": resume}
 
 
 @router.delete("/{skill_id}")

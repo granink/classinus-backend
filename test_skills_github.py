@@ -226,12 +226,13 @@ class TestApercuEtAjout(BaseTest):
             G.apercu("alice/pdf-skills", "pdf")
         self.assertEqual(_code(c.exception), "SKILL_GITHUB_INTROUVABLE")
 
-    def test_ajout_copie_les_fichiers_texte_et_dit_ce_qu_il_laisse(self):
+    def test_ajout_copie_tout_le_dossier(self):
         from api import skills as api_skills
 
         recu = {}
 
-        def faux_creer(payload, utilisateur, origine_github=None):
+        def faux_creer(payload, utilisateur, origine_github=None, binaires=None):
+            recu["binaires"] = [c for c, _ in binaires]
             recu["payload"], recu["user"], recu["origine"] = payload, utilisateur.id, origine_github
             return {"id": "nouveau-id", "nom": payload.nom, "description": payload.description}
 
@@ -242,7 +243,8 @@ class TestApercuEtAjout(BaseTest):
         chemins = sorted(f.chemin for f in recu["payload"].fichiers)
         self.assertEqual(chemins, ["SKILL.md", "notes.md", "scripts/extraire.py"])
         self.assertNotIn("autre/SKILL.md", chemins, "un autre skill du même dépôt n'est jamais mélangé")
-        self.assertEqual(resultat["fichiers_ignores"], ["logo.png"])
+        self.assertEqual(recu["binaires"], ["logo.png"])
+        self.assertEqual(resultat["fichiers_ignores"], [])
         self.assertEqual(resultat["id"], "nouveau-id")
         self.assertEqual(recu["origine"], "alice/pdf-skills:pdf")
         self.assertFalse(resultat["deja_ajoute"])

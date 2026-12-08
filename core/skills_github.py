@@ -1,7 +1,7 @@
 """Skills trouvés sur GitHub : recherche, aperçu, ajout (06/12/2026, demande de Bourama).
 
 Ce module ne fait que LIRE des dépôts publics. Rien n'y est exécuté : un skill est un dossier de fichiers
-texte, et seuls des fichiers texte sont copiés. L'ajout n'a lieu que sur le clic de la personne (route
+fichiers, tous copiés tels quels (texte ou non), ou aucun. L'ajout n'a lieu que sur le clic de la personne (route
 POST /api/skills-github/ajouter), jamais de la seule initiative de l'IA : l'outil de l'IA ne sait que
 chercher et lire.
 
@@ -25,6 +25,8 @@ from core.skills_entete import lire_entete
 
 _API = "https://api.github.com"
 _BRUT = "https://raw.githubusercontent.com"
+_GROS_FICHIERS = "https://media.githubusercontent.com/media"
+_POINTEUR_LFS = b"version https://git-lfs.github.com/spec/"
 _DEPOT = re.compile(r"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$")
 _SEGMENT = re.compile(r"^[A-Za-z0-9_. @+~()-]{1,100}$")
 _EXTENSIONS_SCRIPT = (".py", ".sh", ".bash", ".zsh", ".js", ".mjs", ".ts", ".rb", ".pl", ".php", ".ps1", ".bat", ".cmd")
@@ -107,13 +109,19 @@ def _info_depot(depot: str) -> dict:
 def _arbre(depot: str, branche: str) -> list[dict]:
     def fabriquer():
         d = _appeler(f"{_API}/repos/{depot}/git/trees/{branche}", {"recursive": "1"}).json()
-        return [e for e in d.get("tree", []) if e.get("type") == "blob"]
-    return _en_cache(f"arbre:{depot}:{branche}", fabriquer)
+        return [e for e in d.get("tree", []) if e.get("type") == "blob"], bool(d.get("truncated"))
+    return _en_cache(f"arbre:{depot}:{branche}", fabriquer)[0]
 
 
-def _lire_brut(depot: str, branche: str, chemin: str, plafond: int) -> str | None:
-    """Texte d'un fichier, ou None s'il n'est pas du texte ou dépasse le plafond (jamais tronqué en silence)."""
-    adresse = f"{_BRUT}/{depot}/{quote(branche, safe='/')}/{quote(chemin, safe='/')}"
+def _arbre_incomplet(depot: str, branche: str) -> bool:
+    """Vrai si GitHub a coupé la liste des fichiers (dépôt immense)."""
+    _arbre(depot, branche)
+    return _cache[f"arbre:{depot}:{branche}"][1][1]
+
+
+def _lire_octets(depot: str, branche: str, chemin: str, plafond: int, base: str = _BRUT) -> bytes | None:
+    """Contenu exact d'un fichier, ou None s'il dépasse le plafond (jamais tronqué en silence)."""
+    adresse = f"{base}/{depot}/{quote(branche, safe='/')}/{quote(chemin, safe='/')}"
     try:
         with requests.get(adresse, headers={"User-Agent": "Classinus"}, timeout=config_skills.GITHUB_DELAI_SECONDES, stream=True) as reponse:
             if reponse.status_code == 404:
@@ -129,11 +137,21 @@ def _lire_brut(depot: str, branche: str, chemin: str, plafond: int) -> str | Non
     except requests.RequestException as e:
         logging.error(f"ERREUR GitHub (lecture brute) {depot}/{chemin} : {e}")
         raise erreur_api(502, "SKILLS_GITHUB_INDISPONIBLE")
+    return b"".join(morceaux)
+
+
+def _en_texte(octets: bytes) -> str | None:
     try:
-        texte = b"".join(morceaux).decode("utf-8-sig")
+        texte = octets.decode("utf-8-sig")
     except UnicodeDecodeError:
         return None
     return None if "\x00" in texte else texte
+
+
+def _lire_brut(depot: str, branche: str, chemin: str, plafond: int) -> str | None:
+    """Texte d'un fichier, ou None s'il n'est pas du texte ou dépasse le plafond."""
+    octets = _lire_octets(depot, branche, chemin, plafond)
+    return None if octets is None else _en_texte(octets)
 
 
 def _chemin_dans(dossier: str, chemin: str) -> str | None:
@@ -347,7 +365,7 @@ def _deja_chez(user_id: str, origine: str) -> dict | None:
 
 
 def ajouter(user_id: str, depot: str, dossier: str) -> dict:
-    """Copie le skill chez la personne, comme un skill qu'elle aurait écrit. Seuls les fichiers texte passent."""
+    """Copie le skill chez la personne, comme un skill qu'elle aurait écrit. Tout le dossier, ou rien."""
     from api import skills as _api  # import tardif : api.skills importe déjà une partie de core
 
     depot, dossier = verifier_reference(depot, dossier)
@@ -358,29 +376,46 @@ def ajouter(user_id: str, depot: str, dossier: str) -> dict:
         return {"id": existant["id"], "nom": existant["nom"], "description": existant.get("description") or "",
                 "fichiers_ignores": [], "deja_ajoute": True}
     info = _info_depot(depot)
-    fichiers = _fichiers_du_skill(_arbre(depot, info["branche"]), dossier)
+    arbre = _arbre(depot, info["branche"])
+    if _arbre_incomplet(depot, info["branche"]):
+        raise erreur_api(422, "SKILL_GITHUB_INCOMPLET")
+    fichiers = _fichiers_du_skill(arbre, dossier)
     if not any(f["chemin"] == _FICHIER_PRINCIPAL for f in fichiers):
         raise erreur_api(404, "SKILL_GITHUB_INTROUVABLE")
-    if len(fichiers) > config_skills.NB_FICHIERS_MAX or sum(f["taille_octets"] for f in fichiers) > config_skills.TAILLE_TOTALE_MAX:
-        raise erreur_api(413, "SKILL_TROP_VOLUMINEUX", total_mo=config_skills.TAILLE_TOTALE_MAX // (1024 * 1024),
-                         fichier_mo=config_skills.TAILLE_FICHIER_MAX // (1024 * 1024))
+    trop_gros = erreur_api(413, "SKILL_TROP_VOLUMINEUX", total_mo=config_skills.TAILLE_TOTALE_MAX // (1024 * 1024),
+                           fichier_mo=config_skills.TAILLE_FICHIER_MAX // (1024 * 1024))
+    tailles = [f["taille_octets"] for f in fichiers]
+    if (len(fichiers) > config_skills.NB_FICHIERS_MAX or sum(tailles) > config_skills.TAILLE_TOTALE_MAX
+            or max(tailles) > config_skills.TAILLE_FICHIER_MAX):
+        raise trop_gros
 
-    def lire(f: dict) -> tuple[str, str | None]:
-        if f["taille_octets"] > config_skills.TAILLE_FICHIER_MAX:
-            return f["chemin"], None
-        return f["chemin"], _lire_brut(depot, info["branche"], f["chemin_depot"], config_skills.TAILLE_FICHIER_MAX)
+    def lire(f: dict) -> tuple[str, bytes]:
+        octets = _lire_octets(depot, info["branche"], f["chemin_depot"], config_skills.TAILLE_FICHIER_MAX)
+        # Fichier suivi par Git LFS : le dépôt ne contient qu'un renvoi, le vrai fichier est ailleurs.
+        if octets is not None and octets.startswith(_POINTEUR_LFS):
+            octets = _lire_octets(depot, info["branche"], f["chemin_depot"], config_skills.TAILLE_FICHIER_MAX, _GROS_FICHIERS)
+        if octets is None:
+            raise trop_gros
+        return f["chemin"], octets
 
     with ThreadPoolExecutor(max_workers=config_skills.TELECHARGEMENTS_PARALLELES) as pool:
         lus = list(pool.map(lire, fichiers))
-    membres = [(c, t) for c, t in lus if t is not None]
-    ignores = [c for c, t in lus if t is None]
-    principal = dict(membres).get(_FICHIER_PRINCIPAL)
+    textes, binaires = [], []
+    for chemin, octets in lus:
+        texte = _en_texte(octets)
+        # Un texte qui changerait à la relecture (marque d'ordre des octets) reste copié octet pour octet.
+        if texte is None or (chemin != _FICHIER_PRINCIPAL and texte.encode("utf-8") != octets):
+            binaires.append((chemin, octets))
+        else:
+            textes.append((chemin, texte))
+    principal = dict(textes).get(_FICHIER_PRINCIPAL)
     if principal is None:
         raise erreur_api(422, "SKILL_GITHUB_ILLISIBLE")
     resume = _resume_skill(depot, dossier, principal, info)
     payload = _api.SkillPayload(
         nom=resume["nom"][:120], description=resume["description"][:1000], actif=True,
-        fichiers=[_api.Fichier(chemin=c, contenu=t) for c, t in membres],
+        fichiers=[_api.Fichier(chemin=c, contenu=t) for c, t in textes],
     )
-    cree = _api._creer_skill(payload, SimpleNamespace(id=user_id), origine_github=origine)
-    return {"id": cree["id"], "nom": cree["nom"], "description": cree["description"], "fichiers_ignores": ignores, "deja_ajoute": False}
+    cree = _api._creer_skill(payload, SimpleNamespace(id=user_id), origine_github=origine, binaires=binaires)
+    # fichiers_ignores reste vide : les applications déjà installées lisent encore ce champ.
+    return {"id": cree["id"], "nom": cree["nom"], "description": cree["description"], "fichiers_ignores": [], "deja_ajoute": False}

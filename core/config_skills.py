@@ -13,9 +13,12 @@ def _entier_env(cle: str, defaut: int) -> int:
 
 
 BUCKET = os.environ.get("SKILLS_BUCKET") or "skills"
-TAILLE_FICHIER_MAX = _entier_env("SKILLS_TAILLE_FICHIER_MAX", 5 * 1024 * 1024)
-TAILLE_TOTALE_MAX = _entier_env("SKILLS_TAILLE_TOTALE_MAX", 20 * 1024 * 1024)
-NB_FICHIERS_MAX = _entier_env("SKILLS_NB_FICHIERS_MAX", 200)
+# Type enregistré pour un fichier qui n'est pas du texte (image, PDF, police). Les fichiers texte
+# n'ont jamais ce type : il suffit à les distinguer sans les télécharger.
+TYPE_NON_TEXTE = "application/octet-stream"
+TAILLE_FICHIER_MAX = _entier_env("SKILLS_TAILLE_FICHIER_MAX", 50 * 1024 * 1024)
+TAILLE_TOTALE_MAX = _entier_env("SKILLS_TAILLE_TOTALE_MAX", 200 * 1024 * 1024)
+NB_FICHIERS_MAX = _entier_env("SKILLS_NB_FICHIERS_MAX", 2000)
 NB_SKILLS_MAX = _entier_env("SKILLS_NB_PAR_COMPTE_MAX", 200)
 TELECHARGEMENTS_PARALLELES = _entier_env("SKILLS_TELECHARGEMENTS_PARALLELES", 8)
 

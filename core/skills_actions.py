@@ -44,8 +44,14 @@ def _chemin_valide(chemin: str) -> str:
     return _api._path(chemin)
 
 
+def _refuser_non_texte(skill_id: str, chemin: str) -> None:
+    lignes = _api.supabase.table("skill_files").select("type_mime").eq("skill_id", skill_id).eq("chemin", chemin).limit(1).execute().data
+    if lignes and lignes[0].get("type_mime") == config_skills.TYPE_NON_TEXTE:
+        raise _Refus(f"Le fichier {chemin} n'est pas du texte : il ne peut pas être modifié ici.")
+
+
 def _charger_complet(skill_id: str, user_id: str) -> tuple[dict, dict[str, str]]:
-    """Charge le skill et tous ses fichiers texte. Refuse s'il contient un fichier non texte.
+    """Charge le skill et ses fichiers. Un fichier non texte connu vaut "" : modifier() le garde tel quel.
 
     Une modification réécrit tout le skill : un fichier non texte serait effacé sans
     prévenir. On refuse donc plutôt que de risquer de le perdre.
@@ -53,12 +59,12 @@ def _charger_complet(skill_id: str, user_id: str) -> tuple[dict, dict[str, str]]
     ligne = _api._owned(skill_id, user_id)
     fichiers: dict[str, str] = {}
     for item in _api._files(skill_id, True):
-        if item.get("binaire"):
+        if item.get("binaire") and item.get("type_mime") != config_skills.TYPE_NON_TEXTE:
             raise _Refus(
                 f"Le fichier {item['chemin']} n'est pas du texte : le modifier ici "
                 "l'effacerait. Aucune modification n'a été faite."
             )
-        fichiers[item["chemin"]] = item["contenu"]
+        fichiers[item["chemin"]] = item["contenu"] or ""
     return ligne, fichiers
 
 
@@ -211,6 +217,7 @@ def _note_entete(chemin: str, contenu: str, ligne: dict) -> str:
 def _ecrire_fichier(user_id: str, skill_id: str, chemin: str, contenu: str) -> str:
     cible = _chemin_valide(chemin)
     ligne, fichiers = _charger_complet(skill_id, user_id)
+    _refuser_non_texte(skill_id, cible)
     existait = cible in fichiers
     fichiers[cible] = contenu or ""
     _enregistrer(skill_id, user_id, ligne, fichiers, ligne["nom"], ligne.get("description") or "", ligne.get("actif", True))
@@ -224,6 +231,7 @@ def _remplacer_texte(user_id: str, skill_id: str, chemin: str, ancien: str, nouv
     ligne, fichiers = _charger_complet(skill_id, user_id)
     if cible not in fichiers:
         raise _Refus(f"Le fichier {cible} n'existe pas dans ce skill. Fichiers disponibles : {', '.join(fichiers) or 'aucun'}.")
+    _refuser_non_texte(skill_id, cible)
     occurrences = fichiers[cible].count(ancien)
     if occurrences == 0:
         raise _Refus("Ce texte est introuvable dans le fichier. Relis le fichier avec consulter et recopie le passage exactement.")

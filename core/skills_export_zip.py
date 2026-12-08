@@ -28,6 +28,13 @@ def _dossier(nom: str, deja: set[str]) -> str:
     return choisi
 
 
+def _octets(skill_id: str, chemin: str) -> bytes:
+    """Contenu exact d'un fichier non texte. Une erreur arrête l'export : jamais de zip incomplet."""
+    ligne = (_api.supabase.table("skill_files").select("cle_stockage")
+             .eq("skill_id", skill_id).eq("chemin", chemin).limit(1).execute().data)[0]
+    return _api.stockage_r2.from_(_api.BUCKET).download(ligne["cle_stockage"])
+
+
 def exporter_skills_en_zip(user_id: str, skill_id: str = "") -> tuple[str, list[str]]:
     """Renvoie (url du zip, notes). `skill_id` vide : tous les skills de l'utilisateur."""
     if (skill_id or "").strip():
@@ -41,10 +48,10 @@ def exporter_skills_en_zip(user_id: str, skill_id: str = "") -> tuple[str, list[
         for ligne in lignes:
             dossier = _dossier(ligne["nom"], dossiers)
             for item in _api._files(ligne["id"], True):
+                contenu = item["contenu"]
                 if item.get("binaire"):
-                    notes.append(f"{ligne['nom']} : {item['chemin']} (pas du texte, non inclus)")
-                    continue
-                archive.writestr(f"{dossier}/{item['chemin']}", item["contenu"])
+                    contenu = _octets(ligne["id"], item["chemin"])
+                archive.writestr(f"{dossier}/{item['chemin']}", contenu)
     chemin = f"bundles/{uuid.uuid4()}-skills.zip"
     stockage_r2.from_(BUCKET).upload(chemin, tampon.getvalue(), {"content-type": "application/zip"})
     return stockage_r2.from_(BUCKET).get_public_url(chemin), notes
