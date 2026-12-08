@@ -14,7 +14,7 @@ L’endpoint de santé public est `GET /health`. `GET /health/me` est protégé 
 |---|---|
 | Chat et conversations | `api/chat.py`, `api/historique.py`, routes du mode actif, persona et guide |
 | Comptes et profils | `api/auth.py`, `api/profiles.py`, `api/agents.py` |
-| Fichiers et documents | `api/uploads.py`, `api/fichiers_r2.py`, `api/fichiers_archive.py`, `api/fichiers_externes.py` |
+| Fichiers et documents | `api/uploads.py`, `api/lecteurs.py` (conversion des anciens fichiers Office pour les lecteurs, `core/conversion_office.py`), `api/fichiers_r2.py`, `api/fichiers_archive.py`, `api/fichiers_externes.py` |
 | Bibliothèques | `api/bibliotheque_utilisateur.py`, `api/bibliotheque_publique.py`, dossiers, commentaires, étoiles et compteurs |
 | Mémoire, comportements et skills | `api/memoire_eleve.py`, `api/comportements_etudiants.py`, `api/skills.py` |
 | Génération et médias | `api/generation.py`, `api/higgsfield.py`, `api/rendu_animation.py`, aperçu de liens |

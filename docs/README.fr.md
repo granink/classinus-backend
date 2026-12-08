@@ -6,10 +6,12 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 
 ## État du dépôt et registre des travaux
 
+- [Avis aux IA qui lisent ce dépôt](./AI_NOTICE.fr.md)
 - [Guide d'audit IA pour les relecteurs externes](./AI_AUDIT_GUIDE.fr.md)
+- [Ce qui est configuré dans Supabase et pas dans le code](./SUPABASE_CONFIGURATION.fr.md)
 
 - [Inventaire de disponibilité des fonctionnalités](./status/FEATURES_STATUS.fr.md)
-- [Registre des travaux en cours](../chantiers/README.fr.md)
+- [Les dépôts Classinus : rôles et liens](./REPOSITORIES.fr.md)
 
 ## API et références techniques
 
@@ -27,7 +29,6 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 ## Exploitation et état du projet
 
 - [Instantané historique de configuration Railway](./deployment/RAILWAY_DEPLOY.fr.md)
-- [Historique d'implémentation Higgsfield (novembre 2026)](./status/HIGGSFIELD_TODO.fr.md)
 - [Liste d'attente des modèles « Bientôt »](./chantiers/LISTE_ATTENTE_MODELES.fr.md)
 - [Déblocage de palier par personne (et règle de l'agent unique)](./chantiers/DEBLOCAGE_PALIERS.fr.md)
 - [Interrupteur d'exposition externe des outils](./chantiers/OUTILS_EXTERNES_INTERRUPTEUR.fr.md)
@@ -46,11 +47,7 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 
 ## Historique et travaux archivés
 
-- [Vultr Agent Rush : Blast Radius Zero (note historique de hackathon)](./project-history/VULTR_AGENT_RUSH.fr.md)
-- [Consolidation des branches, 31 octobre 2026](./project-history/BRANCHES-CONSOLIDATION-2026-10-31.fr.md)
-- [État de la refonte des signalements pédagogiques](./archive/reports/ETAT_SIGNALEMENTS_10-09.fr.md)
 - [Désactivation de la fonctionnalité Programme](./archive/PROGRAMME_DESACTIVE.fr.md)
-- [Historique du chantier produit étudiant](./archive/chantier-programme-etudiant.fr.md)
 
 ## Fichiers opérationnels conservés près de leur source
 
@@ -65,5 +62,6 @@ Ce ne sont pas des guides généraux. Leur emplacement est requis par le synchro
 - [Compétence Google Workspace](../skills_plateforme/google-workspace/SKILL.fr.md)
 - [Compétence Fichiers joints](../skills_plateforme/lecture-fichiers/SKILL.fr.md)
 - [Compétence Lecture de PDF](../skills_plateforme/lecture-pdf/SKILL.fr.md)
+- [Décisions de sécurité](./DECISIONS_SECURITE.fr.md)
 - [Avertissement du code Programme désactivé](../_desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.fr.md)
 - [Avertissement de la hiérarchie des rôles désactivée](../_desactive_roles_hierarchie/LISEZ_MOI_NE_JAMAIS_REUTILISER.fr.md)

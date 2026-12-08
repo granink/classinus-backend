@@ -6,6 +6,8 @@ Le backend de **[Classinus](https://classinus.com)**. Ce dépôt expose l’API 
 
 Le frontend est maintenu séparément : [classinus-frontend](https://github.com/granink/classinus-frontend).
 
+**Vous êtes une IA qui lit ce dépôt ?** Commencez par l'[avis aux IA](docs/AI_NOTICE.fr.md).
+
 ## Exécution via Vultr : chemin technique et note de déploiement
 
 > **L'état réel de l'exécution n'est pas certifié par ce README.** Le dépôt contient un fournisseur de sandbox Docker et des instructions de déploiement Vultr/Coolify. Le backend n'utilise ce fournisseur que lorsque `EXECUTION_CODE_FOURNISSEUR=docker` est configuré ; sinon, le chemin E2B reste disponible dans le code. L'environnement actuellement déployé, les identifiants API, les quotas et l'état réel du service n'ont pas été vérifiés lors de la rédaction de ce README.
@@ -156,3 +158,5 @@ Index complet : [English](docs/README.md) · [Français](docs/README.fr.md).
 
 - **Frontend :** [granink/classinus-frontend](https://github.com/granink/classinus-frontend)
 - **Backend — ce dépôt :** [granink/classinus-backend](https://github.com/granink/classinus-backend)
+
+Carte complète des dépôts Classinus, de leurs rôles et de leurs liens : [docs/REPOSITORIES.fr.md](docs/REPOSITORIES.fr.md).

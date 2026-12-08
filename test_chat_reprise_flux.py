@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 os.environ.setdefault("SUPABASE_URL", "http://x.supabase.co")
-os.environ.setdefault("SUPABASE_SECRET", "eyJhbGciOiJIUzI1NiJ9.e30.x")
+os.environ.setdefault("SUPABASE_SECRET", "cle-factice.pour-tests.sans-valeur")
 
 try:
     from fastapi.testclient import TestClient

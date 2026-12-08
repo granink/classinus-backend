@@ -20,20 +20,24 @@ from core.canal_agent_applicatif import (
 )
 from core.canal_temps_reel import fermer_websocket_sans_erreur
 
+from core.verification_jeton import utilisateur_depuis_jeton
+
 router = APIRouter(prefix="/api/canal-agent-applicatif", tags=["canal-agent-applicatif"])
 
 
 def _verifier_token(token: str):
+    """
+    Meme principe que api/canal_temps_reel.py : le token Supabase arrive dans le premier
+    message JSON apres l'ouverture (champ "auth_token"), jamais dans l'URL. Renvoie None
+    si le token est absent, invalide ou expire.
+    """
     if not token:
         return None
     try:
-        reponse = supabase.auth.get_user(token)
+        return utilisateur_depuis_jeton(supabase, token)
     except Exception as e:
         logging.error(f"ERREUR verification token canal agent applicatif : {e}")
         return None
-    if not reponse or not reponse.user:
-        return None
-    return reponse.user
 
 
 @router.websocket("/ws")

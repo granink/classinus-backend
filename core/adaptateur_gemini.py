@@ -3,7 +3,7 @@ Adaptateur Gemini (Google) pour la boucle d'agent (20/10/2026).
 
 API native generateContent en streaming (SDK google-genai, déjà utilisé ailleurs dans le
 projet), pas la couche de compatibilité OpenAI : d'après la documentation, sur celle-ci le
-réglage d'effort a peu d'effet visible. Réflexion : thinking_level low, medium ou high (voir
+réglage d'effort a peu d'effet visible. Réflexion : thinking_level minimal, low, medium, high ou xhigh (voir
 core/efforts_modeles.py). Gemini 3 et 4 réfléchissent toujours, il n'y a pas de « aucun ».
 
 Les modèles Gemini 3 et 4 attachent des signatures de pensée à leurs parties et exigent de les
@@ -28,9 +28,11 @@ except ImportError:
     )
 
 NIVEAUX_REFLEXION = {
+    "minimal": types.ThinkingLevel.MINIMAL,
     "low": types.ThinkingLevel.LOW,
     "medium": types.ThinkingLevel.MEDIUM,
     "high": types.ThinkingLevel.HIGH,
+    "xhigh": types.ThinkingLevel.XHIGH,
 }
 
 FINS_GEMINI = {"STOP": "stop", "MAX_TOKENS": "length"}

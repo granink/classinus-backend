@@ -1,0 +1,4 @@
+# Code désactivé, gardé dans le dépôt pour l'historique (voir _desactive_*/LISEZ_MOI_NE_JAMAIS_REUTILISER.md).
+# Il n'est jamais importé par l'application : inutile de l'embarquer dans l'image de production.
+_desactive_programme/
+_desactive_roles_hierarchie/

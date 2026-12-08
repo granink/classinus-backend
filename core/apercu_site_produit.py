@@ -20,6 +20,7 @@ from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse
 
 import requests
+from core import requests_externe_sur
 from PIL import Image, ImageOps
 
 from core import config_produits_publics as cfg
@@ -141,7 +142,7 @@ def _telecharger(url: str, plafond: int, echeance: float, page: bool = False) ->
             logging.warning(f"PRODUIT APERCU BLOQUE (SSRF) : {courante} : {e}")
             return None
         try:
-            reponse = requests.get(
+            reponse = requests_externe_sur.get(
                 courante,
                 headers={"User-Agent": _AGENT, "Accept": "text/html,image/*;q=0.8,*/*;q=0.5"},
                 timeout=(5, max(1.0, min(8.0, restant))),

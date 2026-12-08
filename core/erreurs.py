@@ -64,6 +64,10 @@ MESSAGES_FR: dict[str, str] = {
     "FICHIER_TROP_LOURD_50_MO_MAX": "Fichier trop lourd (50 Mo max).",
     "FICHIER_VECTORISE_MAIS_ECHEC_DU_STOCKAGE": "Fichier vectorisé mais échec du stockage en bibliothèque.",
     "FICHIER_VIDE": "Fichier vide.",
+    "CONVERSION_OFFICE_FORMAT_INCONNU": "Ce fichier n'est pas un ancien fichier Word, Excel ou PowerPoint.",
+    "CONVERSION_OFFICE_TROP_LOURD": "Ce fichier est trop lourd pour être converti (25 Mo max).",
+    "CONVERSION_OFFICE_ECHEC": "Ce fichier n'a pas pu être converti pour l'aperçu.",
+    "CONVERSION_OFFICE_INDISPONIBLE": "La conversion des anciens fichiers Office n'est pas disponible pour le moment.",
     # Zip en conversation (26-27/09/2026, voir core/zip_chat.py) : 50 Mo
     # s'est avéré trop bas en usage réel (bug signalé par Bourama,
     # 27/09 -- un dossier exporté depuis Google Drive dépassait cette
@@ -584,6 +588,10 @@ MESSAGES_EN: dict[str, str] = {
     "ENTREE_PAS_EN_ECHEC": "This entry isn't in a failed state, nothing to retry.",
     "FICHIER_VECTORISE_MAIS_ECHEC_DU_STOCKAGE": "File indexed but could not be saved to the library.",
     "FICHIER_VIDE": "Empty file.",
+    "CONVERSION_OFFICE_FORMAT_INCONNU": "This file is not an old Word, Excel or PowerPoint file.",
+    "CONVERSION_OFFICE_TROP_LOURD": "This file is too large to be converted (25 MB maximum).",
+    "CONVERSION_OFFICE_ECHEC": "This file could not be converted for the preview.",
+    "CONVERSION_OFFICE_INDISPONIBLE": "Conversion of old Office files is not available right now.",
     "FORMAT_NON_SUPPORTE_JPEG_PNG_OU": "Unsupported format (jpeg, png or webp only).",
     "FORMAT_NON_SUPPORTE_MP4_WEBM_OU": "Unsupported format (mp4, webm or mov only).",
     "FORMAT_NON_SUPPORTE_PDF_WORD_DOCX": "Unsupported format (PDF, Word .docx or Excel .xlsx only).",

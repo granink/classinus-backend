@@ -23,6 +23,7 @@ from core.securite_url import UrlNonAutorisee
 PDF = b"%PDF-1.4 " + b"x" * 3000
 HTML = b"<!doctype html><html><script>alert(1)</script></html>"
 SVG = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+PATCH = b"diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-ancien\n+nouveau\n"
 
 
 def _amont(statut=200, contenu=PDF, entetes=None, url="https://exemple.org/cours.pdf"):
@@ -44,6 +45,25 @@ class TypeDepuisOctets(unittest.TestCase):
         self.assertEqual(rel.type_depuis_octets(b"\x89PNG\r\n\x1a\n" + b"0" * 20, "https://a.org/x"), "png")
         self.assertEqual(rel.type_depuis_octets(b"PK\x03\x04" + b"0" * 20, "https://a.org/c.docx"), "docx")
         self.assertEqual(rel.type_depuis_octets(b"bonjour,monde\n1,2\n", "https://a.org/d.csv"), "texte")
+
+    def test_dockerfile_et_makefile_sans_extension(self):
+        docker = b"FROM python:3.12\nRUN pip install fastapi\nCMD [\"python\", \"app.py\"]\n"
+        make = b"CC := gcc\nall:\n\t$(CC) -o app main.c\n"
+        self.assertEqual(rel.type_depuis_octets(docker, "https://a.org/code/Dockerfile"), "texte")
+        self.assertEqual(rel.type_depuis_octets(docker, "https://a.org/code/abc-Dockerfile.dev"), "texte")
+        self.assertEqual(rel.type_depuis_octets(docker, "https://a.org/code/Dockerfile.prod"), "texte")
+        self.assertEqual(rel.type_depuis_octets(make, "https://a.org/code/Makefile"), "texte")
+        self.assertEqual(rel.type_depuis_octets(make, "https://a.org/code/build.mk"), "texte")
+        self.assertEqual(rel.type_depuis_octets(docker, "https://a.org/app.dockerfile"), "texte")
+
+    def test_nom_sans_extension_ne_confond_pas_une_page_web(self):
+        self.assertEqual(rel.nom_texte_sans_extension("https://a.org/Dockerfile.dev"), "dockerfile")
+        self.assertEqual(rel.nom_texte_sans_extension("https://a.org/x/uuid-Makefile"), "makefile")
+        self.assertIsNone(rel.nom_texte_sans_extension("https://a.org/ma-dockerfile.html"))
+        self.assertIsNone(rel.nom_texte_sans_extension("https://a.org/dockerfile-guide"))
+        self.assertIsNone(rel.nom_texte_sans_extension("https://a.org/cours.pdf"))
+        # Le code qui s'execute reste refuse, meme nomme comme un Dockerfile
+        self.assertIsNone(rel.type_depuis_octets(HTML, "https://a.org/Dockerfile"))
 
     def test_html_svg_et_inconnu_refuses(self):
         self.assertIsNone(rel.type_depuis_octets(HTML, "https://a.org/page.html"))
@@ -75,20 +95,20 @@ class Jeton(unittest.TestCase):
 
 class Inspection(unittest.TestCase):
     def test_pdf_accepte(self):
-        with _sans_ssrf(), patch("requests.request", return_value=_amont()):
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=_amont()):
             infos = rel.inspecter("https://exemple.org/cours.pdf")
         self.assertEqual((infos["type"], infos["nom"]), ("pdf", "cours.pdf"))
 
     def test_html_refuse_meme_declare_pdf(self):
         amont = _amont(contenu=HTML, entetes={"Content-Type": "application/pdf", "Content-Length": str(len(HTML))})
-        with _sans_ssrf(), patch("requests.request", return_value=amont):
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=amont):
             with self.assertRaises(rel.ErreurRelais) as c:
                 rel.inspecter("https://exemple.org/faux.pdf")
         self.assertEqual(c.exception.code, "TYPE_FICHIER_NON_AUTORISE")
 
     def test_trop_gros_refuse(self):
         amont = _amont(entetes={"Content-Length": str(rel.plafond_octets() + 1)})
-        with _sans_ssrf(), patch("requests.request", return_value=amont):
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=amont):
             with self.assertRaises(rel.ErreurRelais) as c:
                 rel.inspecter("https://exemple.org/gros.pdf")
         self.assertEqual(c.exception.statut, 413)
@@ -97,7 +117,7 @@ class Inspection(unittest.TestCase):
         def refuse(url):
             raise UrlNonAutorisee("interne")
 
-        with patch("core.relais_fichier_externe.valider_url_externe", refuse), patch("requests.request") as req:
+        with patch("core.relais_fichier_externe.valider_url_externe", refuse), patch("core.requests_externe_sur.request") as req:
             with self.assertRaises(rel.ErreurRelais) as c:
                 rel.inspecter("http://169.254.169.254/x.pdf")
         self.assertEqual(c.exception.code, "LIEN_EXTERNE_NON_AUTORISE")
@@ -112,7 +132,7 @@ class Inspection(unittest.TestCase):
                 raise UrlNonAutorisee("interne")
 
         redirection = _amont(statut=302, entetes={"Location": "http://interne.local/secret.pdf"})
-        with patch("core.relais_fichier_externe.valider_url_externe", valide), patch("requests.request", return_value=redirection):
+        with patch("core.relais_fichier_externe.valider_url_externe", valide), patch("core.requests_externe_sur.request", return_value=redirection):
             with self.assertRaises(rel.ErreurRelais) as c:
                 rel.inspecter("https://exemple.org/lien")
         self.assertEqual(c.exception.code, "LIEN_EXTERNE_NON_AUTORISE")
@@ -120,7 +140,7 @@ class Inspection(unittest.TestCase):
 
     def test_trop_de_redirections(self):
         boucle = _amont(statut=302, entetes={"Location": "https://exemple.org/encore"})
-        with _sans_ssrf(), patch("requests.request", return_value=boucle):
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=boucle):
             with self.assertRaises(rel.ErreurRelais):
                 rel.inspecter("https://exemple.org/boucle")
 
@@ -139,7 +159,7 @@ class Relais(unittest.TestCase):
     def test_en_tetes_imposes_par_nous(self):
         jeton = rel.creer_jeton("https://exemple.org/cours.pdf", "pdf")
         amont = _amont(entetes={"Content-Type": "text/html", "Content-Length": str(len(PDF))})
-        with _sans_ssrf(), patch("requests.request", return_value=amont):
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=amont):
             r = self._app().get(f"/fichiers/externe/{jeton}/cours.pdf")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.content, PDF)
@@ -150,12 +170,12 @@ class Relais(unittest.TestCase):
 
     def test_telechargement_en_piece_jointe(self):
         jeton = rel.creer_jeton("https://exemple.org/cours.pdf", "pdf")
-        with _sans_ssrf(), patch("requests.request", return_value=_amont()):
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=_amont()):
             r = self._app().get(f"/fichiers/externe/{jeton}/cours.pdf?telecharger=1")
         self.assertTrue(r.headers["content-disposition"].startswith("attachment"))
 
     def test_creation_du_lien(self):
-        with _sans_ssrf(), patch("requests.request", return_value=_amont()), patch("api.fichiers_externes._base_publique", return_value="https://api.test"):
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=_amont()), patch("api.fichiers_externes._base_publique", return_value="https://api.test"):
             r = self._app().post("/api/fichiers-externes/lien", json={"url": "https://exemple.org/cours.pdf"})
         self.assertEqual(r.status_code, 200)
         corps = r.json()
@@ -163,9 +183,18 @@ class Relais(unittest.TestCase):
         self.assertTrue(corps["url"].startswith("https://api.test/fichiers/externe/"))
         self.assertTrue(corps["url"].endswith("/cours.pdf"))
 
+    def test_creation_du_lien_dockerfile_garde_son_nom(self):
+        amont = _amont(contenu=b"FROM python:3.12\nCMD [\"python\"]\n", entetes={})
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=amont), patch("api.fichiers_externes._base_publique", return_value="https://api.test"):
+            r = self._app().post("/api/fichiers-externes/lien", json={"url": "https://exemple.org/code/Dockerfile.dev"})
+        self.assertEqual(r.status_code, 200)
+        corps = r.json()
+        self.assertEqual((corps["type"], corps["nom"]), ("texte", "Dockerfile.dev"))
+        self.assertTrue(corps["url"].endswith("/Dockerfile.dev"))
+
     def test_creation_du_lien_refuse_html(self):
         amont = _amont(contenu=HTML, entetes={})
-        with _sans_ssrf(), patch("requests.request", return_value=amont), patch("api.fichiers_externes._base_publique", return_value="https://api.test"):
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=amont), patch("api.fichiers_externes._base_publique", return_value="https://api.test"):
             r = self._app().post("/api/fichiers-externes/lien", json={"url": "https://exemple.org/page"})
         self.assertEqual(r.status_code, 415)
 
@@ -176,7 +205,7 @@ class Relais(unittest.TestCase):
     def test_contenu_change_apres_delivrance_coupe(self):
         jeton = rel.creer_jeton("https://exemple.org/cours.pdf", "pdf")
         amont = _amont(contenu=HTML)
-        with _sans_ssrf(), patch("requests.request", return_value=amont):
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=amont):
             r = self._app().get(f"/fichiers/externe/{jeton}/cours.pdf")
         self.assertEqual(r.content, b"")
 
@@ -184,7 +213,7 @@ class Relais(unittest.TestCase):
         jeton = rel.creer_jeton("https://exemple.org/cours.pdf", "pdf")
         amont = _amont()
         amont.iter_content.side_effect = lambda n: iter([PDF[:2], PDF[2:6], PDF[6:]])
-        with _sans_ssrf(), patch("requests.request", return_value=amont):
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=amont):
             r = self._app().get(f"/fichiers/externe/{jeton}/cours.pdf")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.content, PDF)
@@ -193,7 +222,7 @@ class Relais(unittest.TestCase):
         jeton = rel.creer_jeton("https://exemple.org/cours.pdf", "pdf")
         morceau = PDF[100:200]
         amont = _amont(statut=206, contenu=morceau, entetes={"Content-Range": f"bytes 100-199/{len(PDF)}", "Content-Length": "100"})
-        with _sans_ssrf(), patch("requests.request", return_value=amont) as req:
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=amont) as req:
             r = self._app().get(f"/fichiers/externe/{jeton}/cours.pdf", headers={"Range": "bytes=100-199"})
             self.assertEqual(req.call_args.kwargs["headers"]["Range"], "bytes=100-199")
             self.assertEqual(r.status_code, 206)
@@ -202,7 +231,7 @@ class Relais(unittest.TestCase):
 
     def test_aucun_cookie_ni_autorisation_transmis(self):
         jeton = rel.creer_jeton("https://exemple.org/cours.pdf", "pdf")
-        with _sans_ssrf(), patch("requests.request", return_value=_amont()) as req:
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=_amont()) as req:
             self._app().get(
                 f"/fichiers/externe/{jeton}/cours.pdf",
                 headers={"Authorization": "Bearer secret", "Cookie": "session=abc"},
@@ -212,7 +241,7 @@ class Relais(unittest.TestCase):
 
     def test_plafond_en_cours_de_flux(self):
         jeton = rel.creer_jeton("https://exemple.org/cours.pdf", "pdf")
-        with _sans_ssrf(), patch("requests.request", return_value=_amont(entetes={})), patch.object(rel, "plafond_octets", return_value=1000):
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=_amont(entetes={})), patch.object(rel, "plafond_octets", return_value=1000):
             r = self._app().get(f"/fichiers/externe/{jeton}/cours.pdf")
         self.assertLessEqual(len(r.content), 1000)
 
@@ -266,6 +295,24 @@ FORMATS_RECONNUS = [
     (b"Rar!\x1a\x07\x00" + b"\x00" * 40, SANS_EXTENSION, "rar"),
     (b"\x1f\x8b\x08\x00" + b"\x00" * 40, SANS_EXTENSION, "gz"),
     (b"1\n00:00:01,000 --> 00:00:02,000\nBonjour\n", "https://a.org/sous_titres.srt", "texte"),
+    # Patchs Git, configuration et donnees : du texte, jamais du code qui s'execute
+    (PATCH, "https://a.org/correctif.patch", "texte"),
+    (PATCH, "https://a.org/correctif.diff", "texte"),
+    (b"nom: classinus\nversion: 1\n", "https://a.org/config.yaml", "texte"),
+    (b"nom: classinus\n", "https://a.org/config.yml", "texte"),
+    (b'[projet]\nnom = "classinus"\n', "https://a.org/pyproject.toml", "texte"),
+    (b"[serveur]\nport=8000\n", "https://a.org/reglages.ini", "texte"),
+    (b"port=8000\n", "https://a.org/reglages.cfg", "texte"),
+    (b"port=8000\n", "https://a.org/reglages.conf", "texte"),
+    (b"port=8000\n", "https://a.org/application.properties", "texte"),
+    (b'{"a": 1}\n{"a": 2}\n', "https://a.org/lignes.jsonl", "texte"),
+    (b'{"a": 1}\n{"a": 2}\n', "https://a.org/lignes.ndjson", "texte"),
+    (b'{"type": "FeatureCollection", "features": []}', "https://a.org/carte.geojson", "texte"),
+    (b'{"cells": [], "nbformat": 4}', "https://a.org/cahier.ipynb", "texte"),
+    (b"Titre\n=====\n\nTexte.\n", "https://a.org/doc.rst", "texte"),
+    (b"= Titre\n\nTexte.\n", "https://a.org/doc.adoc", "texte"),
+    (b"# Cargo.lock\nversion = 3\n", "https://a.org/Cargo.lock", "texte"),
+    (b"node_modules/\n.env\n", "https://a.org/.gitignore", "texte"),
 ]
 
 
@@ -297,6 +344,13 @@ class TousLesFormats(unittest.TestCase):
             (b"#!/bin/sh\nrm -rf /\n", "https://a.org/script.sh"),
             (b"alert(1);\n", "https://a.org/script.js"),
             (b"<?php echo 1;", "https://a.org/page.php"),
+            (HTML, "https://a.org/faux.patch"),
+            (HTML, "https://a.org/faux.yaml"),
+            (SVG, "https://a.org/faux.diff"),
+            (b"\x00\x01\x02\x03" * 20, "https://a.org/binaire.patch"),
+            (b"import os\nos.system('ls')\n", "https://a.org/script.py"),
+            (b"console.log(1)\n", "https://a.org/script.mjs"),
+            (b"@echo off\ndel /f /q *\n", "https://a.org/script.bat"),
             (b"BMW est une marque de voiture, pas une image.", SANS_EXTENSION),
             (_riff(b"XXXX"), SANS_EXTENSION),
         ]
@@ -327,21 +381,21 @@ class PlafondEtVideo(unittest.TestCase):
 
     def test_plafond_propre_a_un_appel(self):
         amont = _amont(contenu=MP4, entetes={"Content-Length": "5000"}, url="https://exemple.org/clip.mp4")
-        with _sans_ssrf(), patch("requests.request", return_value=amont):
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=amont):
             with self.assertRaises(rel.ErreurRelais) as c:
                 rel.inspecter("https://exemple.org/clip.mp4", plafond=1000)
         self.assertEqual(c.exception.statut, 413)
 
     def test_video_de_150_mo_acceptee_par_le_relais(self):
         amont = _amont(contenu=MP4, entetes={"Content-Length": str(150 * 1024 * 1024)}, url="https://exemple.org/clip.mp4")
-        with patch.dict(os.environ), _sans_ssrf(), patch("requests.request", return_value=amont):
+        with patch.dict(os.environ), _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=amont):
             os.environ.pop("RELAIS_EXTERNE_TAILLE_MAX", None)
             infos = rel.inspecter("https://exemple.org/clip.mp4")
         self.assertEqual(infos["type"], "mp4")
 
     def test_creation_du_lien_video_sans_extension(self):
         amont = _amont(contenu=MP4, entetes={"Content-Length": str(len(MP4))}, url="https://exemple.org/video")
-        with _sans_ssrf(), patch("requests.request", return_value=amont), patch("api.fichiers_externes._base_publique", return_value="https://api.test"):
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=amont), patch("api.fichiers_externes._base_publique", return_value="https://api.test"):
             r = self._app().post("/api/fichiers-externes/lien", json={"url": "https://exemple.org/video"})
         self.assertEqual(r.status_code, 200)
         corps = r.json()
@@ -357,7 +411,7 @@ class PlafondEtVideo(unittest.TestCase):
             entetes={"Content-Type": "text/html", "Content-Range": f"bytes 100-199/{len(MP4)}", "Content-Length": "100"},
             url="https://exemple.org/clip.mp4",
         )
-        with _sans_ssrf(), patch("requests.request", return_value=amont):
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=amont):
             r = self._app().get(f"/fichiers/externe/{jeton}/clip.mp4", headers={"Range": "bytes=100-199"})
         self.assertEqual(r.status_code, 206)
         self.assertEqual(r.headers["content-type"], "video/mp4")
@@ -369,7 +423,7 @@ class PlafondEtVideo(unittest.TestCase):
     def test_debut_de_video_servi_en_entier(self):
         jeton = rel.creer_jeton("https://exemple.org/clip.mp4", "mp4")
         amont = _amont(contenu=MP4, url="https://exemple.org/clip.mp4")
-        with _sans_ssrf(), patch("requests.request", return_value=amont):
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=amont):
             r = self._app().get(f"/fichiers/externe/{jeton}/clip.mp4")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.content, MP4)
@@ -377,7 +431,7 @@ class PlafondEtVideo(unittest.TestCase):
     def test_page_html_a_la_place_de_la_video_coupee(self):
         jeton = rel.creer_jeton("https://exemple.org/clip.mp4", "mp4")
         amont = _amont(contenu=HTML, url="https://exemple.org/clip.mp4")
-        with _sans_ssrf(), patch("requests.request", return_value=amont):
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=amont):
             r = self._app().get(f"/fichiers/externe/{jeton}/clip.mp4")
         self.assertEqual(r.content, b"")
 
@@ -385,7 +439,7 @@ class PlafondEtVideo(unittest.TestCase):
         contenu = b"PK\x03\x04" + b"0" * 4000
         jeton = rel.creer_jeton("https://exemple.org/livre.epub", "epub")
         amont = _amont(contenu=contenu, url="https://exemple.org/livre.epub")
-        with _sans_ssrf(), patch("requests.request", return_value=amont):
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=amont):
             r = self._app().get(f"/fichiers/externe/{jeton}/livre.epub")
         self.assertEqual(r.headers["content-type"], "application/epub+zip")
         self.assertEqual(r.content, contenu)
@@ -398,7 +452,7 @@ class PlafondEtVideo(unittest.TestCase):
                 contenu = b"PK\x03\x04" + b"0" * taille
                 jeton = rel.creer_jeton("https://exemple.org/telecharger", "docx")
                 amont = _amont(contenu=contenu, url="https://exemple.org/telecharger")
-                with _sans_ssrf(), patch("requests.request", return_value=amont):
+                with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=amont):
                     r = self._app().get(f"/fichiers/externe/{jeton}/document.docx")
                 self.assertEqual(r.status_code, 200)
                 self.assertEqual(len(r.content), len(contenu))
@@ -407,9 +461,48 @@ class PlafondEtVideo(unittest.TestCase):
     def test_docx_sans_extension_refuse_si_ce_nest_pas_un_zip(self):
         jeton = rel.creer_jeton("https://exemple.org/telecharger", "docx")
         amont = _amont(contenu=HTML, url="https://exemple.org/telecharger")
-        with _sans_ssrf(), patch("requests.request", return_value=amont):
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=amont):
             r = self._app().get(f"/fichiers/externe/{jeton}/document.docx")
         self.assertEqual(r.content, b"")
+
+
+class NomDesFichiersTexte(unittest.TestCase):
+    """Un texte relaye garde son extension d'origine, il ne devient pas fix.patch.txt."""
+
+    def _app(self):
+        from api import fichiers_externes as api_fe
+
+        app = FastAPI()
+        app.include_router(api_fe.router)
+        app.dependency_overrides[api_fe.utilisateur_courant] = lambda: {"id": "test"}
+        return TestClient(app)
+
+    def _lien(self, adresse, contenu):
+        amont = _amont(contenu=contenu, url=adresse, entetes={})
+        with _sans_ssrf(), patch("core.requests_externe_sur.request", return_value=amont), patch(
+            "api.fichiers_externes._base_publique", return_value="https://api.test"
+        ):
+            return self._app().post("/api/fichiers-externes/lien", json={"url": adresse})
+
+    def test_patch_garde_son_extension(self):
+        for nom in ("correctif.patch", "correctif.diff", "config.yaml", "pyproject.toml", "carte.geojson"):
+            with self.subTest(nom=nom):
+                r = self._lien(f"https://exemple.org/{nom}", PATCH)
+                self.assertEqual(r.status_code, 200)
+                corps = r.json()
+                self.assertEqual((corps["type"], corps["nom"]), ("texte", nom))
+                self.assertTrue(corps["url"].endswith("/" + nom))
+
+    def test_texte_sans_extension_connue_reste_en_txt(self):
+        r = self._lien("https://exemple.org/telecharger", PATCH)
+        # Aucune extension dans l'adresse : le contenu n'est pas reconnu comme texte brut.
+        self.assertEqual(r.status_code, 415)
+        r = self._lien("https://exemple.org/notes.txt", b"bonjour\n")
+        self.assertEqual(r.json()["nom"], "notes.txt")
+
+    def test_patch_refuse_si_ce_nest_pas_du_texte(self):
+        r = self._lien("https://exemple.org/faux.patch", HTML)
+        self.assertEqual(r.status_code, 415)
 
 
 if __name__ == "__main__":

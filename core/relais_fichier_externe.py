@@ -50,6 +50,7 @@ import time
 from urllib.parse import urljoin, urlparse
 
 import requests
+from core import requests_externe_sur
 
 from core.securite_url import UrlNonAutorisee, valider_url_externe
 
@@ -121,7 +122,43 @@ TYPES_AUDIO = frozenset({"mp3", "wav", "flac", "ogg", "m4a", "aac", "aiff", "mid
 TYPES_VIDEO = frozenset({"mp4", "mov", "webm", "mkv", "avi", "ogv", "3gp", "mpeg", "flv", "asf"})
 TYPES_MEDIA = TYPES_IMAGE | TYPES_AUDIO | TYPES_VIDEO
 
-_EXTENSIONS_TEXTE = {"txt", "csv", "tsv", "md", "json", "tex", "srt", "vtt", "log"}
+# Texte brut accepte par le relais. Jamais de code qui s'execute (py, js, sh, php, html...) :
+# seulement des documents, des sous-titres, des fichiers de configuration, des donnees et des
+# patchs Git, qui sont lus comme du texte et servis en text/plain.
+EXTENSIONS_TEXTE = frozenset({
+    # Documents et sous-titres
+    "txt", "md", "tex", "rst", "adoc", "srt", "vtt", "log",
+    # Donnees
+    "csv", "tsv", "json", "jsonl", "ndjson", "geojson", "ipynb",
+    # Configuration
+    "yaml", "yml", "toml", "ini", "cfg", "conf", "properties", "lock", "gitignore",
+    # Patchs Git
+    "patch", "diff",
+    # Construction : un Makefile (.mk) et un Dockerfile (.dockerfile) sont du texte brut
+    "mk", "dockerfile", "makefile",
+})
+
+# Fichiers connus sans extension. Le suffixe d'environnement est permis (Dockerfile.dev,
+# Dockerfile.prod, Makefile.am), pas un suffixe qui annonce un autre format (page web, image...).
+_MOTIF_SANS_EXTENSION = re.compile(r"(?:^|-)(dockerfile|makefile)(?:\.([a-z0-9_]+))?$")
+_SUFFIXES_AUTRES_FORMATS = frozenset({
+    "html", "htm", "md", "txt", "pdf", "png", "jpg", "jpeg", "gif", "webp", "svg", "zip",
+    "doc", "docx", "json", "xml", "csv", "yml", "yaml",
+})
+
+
+def nom_texte_sans_extension(nom_ou_url):
+    """Renvoie "dockerfile" ou "makefile" si le nom du fichier (ou de l'adresse) est l'un d'eux, sinon None."""
+    from urllib.parse import unquote, urlparse
+
+    dernier = unquote(urlparse(nom_ou_url or "").path.rsplit("/", 1)[-1]).strip().lower()
+    trouve = _MOTIF_SANS_EXTENSION.search(dernier)
+    if not trouve:
+        return None
+    if trouve.group(2) and trouve.group(2) in _SUFFIXES_AUTRES_FORMATS:
+        return None
+    return trouve.group(1)
+
 _EXTENSIONS_OFFICE_OLE = {"doc": "ole", "xls": "ole", "ppt": "ole"}
 # Formats construits sur un zip : la signature est la meme, l'extension les departage.
 _EXTENSIONS_ZIP = {"docx", "xlsx", "pptx", "zip", "epub", "odt", "ods", "odp"}
@@ -217,6 +254,8 @@ def type_depuis_octets(debut, nom_ou_url=""):
     partagent une meme signature (Office et zip, ancien Office, texte).
     """
     extension = (urlparse(nom_ou_url).path.rsplit(".", 1)[-1] if "." in urlparse(nom_ou_url).path else "").lower()
+    # Dockerfile et Makefile n'ont pas d'extension (ou un suffixe d'environnement : Dockerfile.dev)
+    extension = nom_texte_sans_extension(nom_ou_url) or extension
 
     # Documents et images les plus courants
     if debut.startswith(b"%PDF-"):
@@ -293,7 +332,7 @@ def type_depuis_octets(debut, nom_ou_url=""):
         return "gz"
 
     # Texte brut : seulement si l'extension l'annonce ET que le contenu ressemble a du texte
-    if extension in _EXTENSIONS_TEXTE:
+    if extension in EXTENSIONS_TEXTE:
         return "texte" if _ressemble_a_du_texte_brut(debut) else None
     return None
 
@@ -369,7 +408,7 @@ def _requete_amont(url, methode, plage):
         if plage:
             entetes["Range"] = plage
         try:
-            reponse = requests.request(
+            reponse = requests_externe_sur.request(
                 "HEAD" if methode == "HEAD" else "GET",
                 courante,
                 headers=entetes,

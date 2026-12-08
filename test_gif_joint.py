@@ -131,7 +131,7 @@ class TestGifJoint(unittest.TestCase):
         )
         with (
             patch("lecture_urls_externes.valider_url_externe"),
-            patch("lecture_urls_externes.requests.get", return_value=reponse),
+            patch("lecture_urls_externes.requests_externe_sur.get", return_value=reponse),
         ):
             return _telecharger_image("https://fichiers.test/chat/x")
 

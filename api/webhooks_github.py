@@ -12,13 +12,12 @@ github-release, Content type = application/json, secret = la même
 valeur que GITHUB_WEBHOOK_SECRET_RELEASE ci-dessous, événement = juste
 "Releases".
 
-TODO Bourama (variable pas encore définie, comme les autres secrets de
-ce fichier) :
-- Générer une chaîne aléatoire longue (ex: `openssl rand -hex 32`),
-  la mettre à la fois dans les variables d'environnement du backend
-  (GITHUB_WEBHOOK_SECRET_RELEASE) ET dans le champ "secret" du webhook
-  GitHub. Tant qu'elle est absente, ce webhook refuse tout (401),
-  jamais d'exécution non vérifiée.
+Configuration requise : une chaîne aléatoire longue (ex: `openssl rand -hex 32`),
+placée à la fois dans les variables d'environnement du backend
+(GITHUB_WEBHOOK_SECRET_RELEASE) ET dans le champ "secret" du webhook
+GitHub. Ce dépôt ne dit pas si la variable est définie en production.
+Tant qu'elle est absente, ce webhook refuse tout (401), jamais
+d'exécution non vérifiée.
 """
 
 import hashlib

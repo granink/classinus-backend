@@ -4,7 +4,7 @@
 
 L'ancienne structure classe/matière/chapitre (documents, exercices,
 examens, plugins, audits, classement bibliothèque) est **désactivée et
-isolée** depuis le 29/08/2026 (demande Bourama). Cette déclaration
+isolée** depuis le 29/08/2026. Cette déclaration
 concerne l'ancienne implémentation dans `_desactive_programme/`, pas le
 système distinct de notions liées à un code décrit dans la note de périmètre
 de ce dossier.

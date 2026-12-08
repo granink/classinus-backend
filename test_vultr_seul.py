@@ -137,17 +137,20 @@ class Disponibilite(Base):
         attendus = {
             "glm-5.3": ["low", "high", "max"],
             "glm-5.3-flash": ["low", "high", "max"],
-            "qwen3.8-27b": ["low", "medium", "high"],
-            "qwen3.8-flash-next": ["low", "medium", "high"],
+            # 08/12/2026 : tous les niveaux que le createur documente (Qwen 3.8 : low, medium, xhigh ;
+            # Muse Glimmer : low a xhigh). Nemotron Nano Omni : liste inchangee, voir CLAUDE.md.
+            "qwen3.8-27b": ["low", "medium", "xhigh"],
+            "qwen3.8-flash-next": ["low", "medium", "xhigh"],
             "nemotron-nano-omni-30b-a3b-reasoning": ["low", "medium", "high"],
-            "muse-glimmer-30b": ["low", "medium", "high"],
+            "muse-glimmer-30b": ["low", "medium", "high", "xhigh"],
         }
         for modele, niveaux in attendus.items():
             self.assertEqual(efforts_modeles.efforts_pour_modele(modele), niveaux, modele)
             # Sans choix valide, c'est le niveau le plus leger : jamais le maximum par accident.
             self.assertEqual(efforts_modeles.effort_valide_pour_modele(modele, None), "low", modele)
             self.assertEqual(efforts_modeles.effort_valide_pour_modele(modele, "none"), "low", modele)
-            self.assertEqual(efforts_modeles.effort_valide_pour_modele(modele, "high"), "high", modele)
+            # Le niveau le plus profond du modele est bien conserve tel quel.
+            self.assertEqual(efforts_modeles.effort_valide_pour_modele(modele, niveaux[-1]), niveaux[-1], modele)
 
     def test_aucun_identifiant_contributor_chez_meta(self):
         for info in fournisseurs_llm.HIERARCHIE_MODELES["meta"].values():

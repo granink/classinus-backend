@@ -7,6 +7,7 @@ import base64
 import io
 import re
 import requests
+from core import requests_externe_sur
 from constantes_agent import get_secret
 from securite_url import valider_url_externe, UrlNonAutorisee
 
@@ -51,7 +52,7 @@ def _telecharger_image(image_url):
     ne les accepterait pas.
     """
     valider_url_externe(image_url)  # anti-SSRF : voir core/securite_url.py
-    reponse = requests.get(image_url, timeout=15)
+    reponse = requests_externe_sur.get(image_url, timeout=15)
     reponse.raise_for_status()
     contenu = reponse.content
     type_mime = reponse.headers.get("content-type", "image/jpeg")

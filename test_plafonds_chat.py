@@ -9,7 +9,7 @@ import os
 import unittest
 
 os.environ.setdefault("SUPABASE_URL", "http://x.supabase.co")
-os.environ.setdefault("SUPABASE_SECRET", "eyJhbGciOiJIUzI1NiJ9.e30.x")
+os.environ.setdefault("SUPABASE_SECRET", "cle-factice.pour-tests.sans-valeur")
 
 try:
     import api.chat  # noqa: F401

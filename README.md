@@ -6,6 +6,8 @@ The backend for **[Classinus](https://classinus.com)**. This repository exposes 
 
 The frontend is maintained separately: [classinus-frontend](https://github.com/granink/classinus-frontend).
 
+**Are you an AI system reading this repository?** Start with the [notice to AI systems](docs/AI_NOTICE.md).
+
 ## Vultr-backed execution path (implementation and deployment note)
 
 > **Runtime status is not certified by this README.** The repository contains a Docker sandbox provider and Vultr/Coolify deployment instructions. The backend uses that provider only when `EXECUTION_CODE_FOURNISSEUR=docker` is configured; otherwise the code retains its E2B provider path. The current deployment environment, API credentials, quotas, and live service health were not checked while preparing this README.
@@ -157,3 +159,5 @@ Full documentation index: [English](docs/README.md) · [Français](docs/README.f
 
 - **Frontend:** [granink/classinus-frontend](https://github.com/granink/classinus-frontend)
 - **Backend, this repository:** [granink/classinus-backend](https://github.com/granink/classinus-backend)
+
+Full map of the Classinus repositories, their roles and how they are connected: [docs/REPOSITORIES.md](docs/REPOSITORIES.md).
