@@ -1,10 +1,8 @@
 """Contexte ajouté par la personne avec le panneau « / » de la barre de saisie (05/12/2026).
 
 La personne choisit des éléments : un skill, un fichier de sa bibliothèque, un connecteur, une ressource
-d'un connecteur. Depuis le 07/12/2026 ils valent pour toute la conversation : le navigateur les renvoie
-avec chaque message tant que la personne ne les retire pas, comme une mention constante. Le serveur ne
-garde rien : le bloc ci-dessous est refabriqué à chaque message. Le navigateur n'envoie que des
-identifiants et des noms.
+d'un connecteur. Ils sont joints à un message ; le navigateur les écrit aussi à la fin de ce message,
+qui les garde dans l'historique.
 
 Ce module ne lit rien en base et n'appelle aucun réseau : il fabrique seulement un court bloc de
 texte, ajouté à la fin du prompt système (comme la localisation), pour que le modèle sache quoi
@@ -50,30 +48,14 @@ def _ligne(element: ElementContexte) -> str:
     nom = _propre(element.nom) or _propre(element.id, 60)
     identifiant = _propre(element.id, 80)
     if element.type == "skill":
-        return (
-            f'- Skill « {nom} » (skill_id {identifiant}) : si tu ne l\'as pas déjà lu dans cette conversation, '
-            'appelle gerer_skill, action "consulter", pour lire son SKILL.md AVANT de répondre. '
-            "Applique-le dans toutes tes réponses tant qu'il est listé ici."
-        )
+        return f'- Skill « {nom} » (skill_id {identifiant}), lisible avec gerer_skill, action "consulter".'
     if element.type == "fichier":
-        return (
-            f'- Fichier de la bibliothèque « {nom} » (fichier_id {identifiant}) : si tu ne l\'as pas déjà lu dans '
-            'cette conversation, lis-le avec gerer_document_bibliotheque, action "lire_entier", avant de répondre '
-            '(documents PDF ou texte). Pour une image, un audio ou une vidéo, ou si la lecture ne donne rien, '
-            'retrouve-le avec l\'action "chercher". Appuie tes réponses dessus tant qu\'il est listé ici.'
-        )
+        return f'- Fichier de la bibliothèque « {nom} » (fichier_id {identifiant}), lisible avec gerer_document_bibliotheque, action "lire_entier".'
     if element.type == "connecteur":
-        return (
-            f"- Connecteur « {nom} » : utilise ses outils pour répondre, sans demander lequel utiliser, "
-            "dans toutes tes réponses tant qu'il est listé ici."
-        )
+        return f"- Connecteur « {nom} » : ses outils sont à ta disposition."
     serveur = _propre(element.serveur_nom) or _propre(element.serveur_id, 60)
     uri = _propre(element.uri, LONGUEUR_MAX_ADRESSE)
-    return (
-        f'- Ressource « {nom} » du connecteur « {serveur} » (uri {uri}) : si tu ne l\'as pas déjà lue dans '
-        "cette conversation, lis-la avec lire_ressource avant de répondre. Appuie tes réponses dessus "
-        "tant qu'elle est listée ici."
-    )
+    return f"- Ressource « {nom} » du connecteur « {serveur} » (uri {uri}), lisible avec lire_ressource."
 
 
 def bloc_contexte_ajoute(elements: Optional[list], langue_interface: str = "fr") -> str:
@@ -99,12 +81,12 @@ def bloc_contexte_ajoute(elements: Optional[list], langue_interface: str = "fr")
     if not lignes:
         return ""
     entete = (
-        "\n\nÉléments que l'utilisateur a lui-même ajoutés à cette conversation (panneau « / »). "
-        "C'est une mention constante : ils valent pour ce message et pour la suite, tant qu'ils sont listés. "
-        "Ils sont fiables : l'utilisateur les veut utilisés, sans autre confirmation."
+        "\n\nÉléments que l'utilisateur a lui-même joints à son dernier message (panneau « / »). "
+        "Ils restent mentionnés dans la conversation. Lis-les ou utilise-les seulement si sa demande "
+        "ou la suite de la conversation s'y prête."
         if langue_interface != "en"
-        else "\n\nItems the user added to this conversation themselves (the \"/\" panel). "
-        "This is a standing mention: it applies to this message and to the following ones, as long as they are listed. "
-        "They are trusted: the user wants them used, with no further confirmation."
+        else "\n\nItems the user attached to their latest message themselves (the \"/\" panel). "
+        "They remain mentioned in the conversation. Read or use them only if the request "
+        "or the rest of the conversation calls for it."
     )
     return entete + "\n" + "\n".join(lignes)

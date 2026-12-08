@@ -77,31 +77,15 @@ class BlocContexteAjoute(unittest.TestCase):
 
     def test_entete_en_anglais(self):
         texte = bloc_contexte_ajoute([{"type": "skill", "id": "a", "nom": "S"}], "en")
-        self.assertIn("standing mention", texte)
+        self.assertIn("remain mentioned", texte)
         self.assertNotIn("THIS message", texte)
 
-    def test_mention_constante_pour_toute_la_conversation(self):
-        # 07/12/2026 : un élément ajouté vaut pour la conversation, pas pour un seul message.
-        texte = bloc_contexte_ajoute(
-            [
-                {"type": "skill", "id": "s", "nom": "S"},
-                {"type": "fichier", "id": "f", "nom": "F"},
-                {"type": "connecteur", "id": "c", "nom": "C"},
-                {"type": "ressource", "id": "r", "nom": "R", "serveur_nom": "Srv", "uri": "x://r"},
-            ]
-        )
-        self.assertIn("mention constante", texte)
-        self.assertNotIn("CE message", texte)
-        lignes = [ligne for ligne in texte.splitlines() if ligne.startswith("- ")]
-        self.assertEqual(len(lignes), 4)
-        for ligne in lignes:
-            self.assertIn("tant qu", ligne)
-        # La lecture n'est pas refaite à chaque message : seulement si elle n'a pas déjà eu lieu.
-        self.assertIn("déjà lu", lignes[0])
-        self.assertIn("déjà lu", lignes[1])
-        self.assertIn("déjà lue", lignes[3])
+    def test_usage_selon_la_demande(self):
+        # 08/12/2026 : les éléments restent mentionnés, leur usage dépend de la demande.
+        texte = bloc_contexte_ajoute([{"type": "skill", "id": "s", "nom": "S"}])
+        self.assertIn("s'y prête", texte)
+        self.assertNotIn("avant de répondre", texte)
 
-    @unittest.skipUnless(importlib.util.find_spec("fastapi"), "fastapi absent : ce test tourne là où les dépendances du serveur sont installées")
     def test_le_payload_du_chat_accepte_le_champ_et_refuse_un_type_inconnu(self):
         from api.chat import EnvoyerMessagePayload
 
