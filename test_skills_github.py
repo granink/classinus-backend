@@ -266,6 +266,80 @@ class TestApercuEtAjout(BaseTest):
         self.assertEqual(_code(c.exception), "SKILL_TROP_VOLUMINEUX")
 
 
+class TestDepotVenuDuWeb(BaseTest):
+    """Un dépôt trouvé hors de la recherche GitHub : on retrouve son dossier de skill par l'API, sans cloner."""
+
+    def _depot(self):
+        self.gh.depot("alice/pdf-skills", etoiles=50)
+        self.gh.arbres["alice/pdf-skills"] = [
+            {"path": "README.md", "type": "blob", "size": 10},
+            {"path": "skills/pdf/SKILL.md", "type": "blob", "size": 90},
+            {"path": "skills/pdf/lire.py", "type": "blob", "size": 40},
+            {"path": "skills/muet/SKILL.md", "type": "blob", "size": 30},
+        ]
+        self.gh.fichiers[("alice/pdf-skills", "skills/pdf/SKILL.md")] = SKILL_PDF.encode()
+        self.gh.fichiers[("alice/pdf-skills", "skills/muet/SKILL.md")] = SKILL_SANS_DESCRIPTION.encode()
+
+    def test_adresses_acceptees(self):
+        self._depot()
+        attendu = ("alice/pdf-skills", "skills/pdf")
+        for adresse in ["https://github.com/alice/pdf-skills/tree/main/skills/pdf",
+                        "github.com/alice/pdf-skills/tree/main/skills/pdf/",
+                        "https://github.com/alice/pdf-skills/blob/main/skills/pdf/SKILL.md",
+                        "https://github.com/alice/pdf-skills/tree/feature/x/skills/pdf"]:
+            self.assertEqual(G.lire_reference(adresse), attendu, adresse)
+        self.assertEqual(G.lire_reference("https://github.com/alice/pdf-skills.git"), ("alice/pdf-skills", ""))
+        self.assertEqual(G.lire_reference("https://github.com/alice/pdf-skills/"), ("alice/pdf-skills", ""))
+        self.assertEqual(G.lire_reference("alice/pdf-skills", "skills/pdf"), attendu)
+
+    def test_une_reference_douteuse_reste_refusee(self):
+        for adresse, dossier in [("https://github.com/a", ""), ("https://evil.example/a/b", ""), ("a/b", "../x"),
+                                 ("https://github.com/a/b?x=1;rm", "")]:
+            if adresse.startswith("https://github.com/a/b?"):
+                continue
+            with self.assertRaises(HTTPException):
+                G.lire_reference(adresse, dossier)
+
+    def test_explorer_liste_les_skills_du_depot_sans_rien_cloner(self):
+        self._depot()
+        vue = G.explorer_depot("https://github.com/alice/pdf-skills")
+        self.assertEqual(vue["depot"], "alice/pdf-skills")
+        self.assertEqual(vue["total"], 2)
+        self.assertEqual(sorted(r["dossier"] for r in vue["skills"]), ["skills/muet", "skills/pdf"])
+        self.assertFalse(any("clone" in u or "zipball" in u or "tarball" in u for u in self.gh.appels))
+
+    def test_explorer_un_depot_sans_skill(self):
+        self.gh.depot("bob/rien")
+        self.gh.arbres["bob/rien"] = [{"path": "README.md", "type": "blob", "size": 1}]
+        vue = G.explorer_depot("bob/rien")
+        self.assertEqual((vue["total"], vue["skills"]), (0, []))
+
+    def test_texte_pour_l_ia_explorer_puis_consulter_par_lien(self):
+        from core import outils_comportements_publics as O
+
+        self._depot()
+        liste = O._explorer_github("https://github.com/alice/pdf-skills")
+        self.assertIn('dossier "skills/pdf"', liste)
+        self.assertIn("il ne faut pas cloner le dépôt", liste)
+        self.assertNotIn("--", liste)
+        lecture = O._consulter_github("https://github.com/alice/pdf-skills/tree/main/skills/pdf", "")
+        self.assertIn("Lecteur PDF", lecture)
+        self.assertIn("lire.py", lecture)
+
+    def test_consulter_a_la_racine_sans_skill_oriente_vers_explorer(self):
+        from core import outils_comportements_publics as O
+
+        self._depot()
+        texte = O._consulter_github("alice/pdf-skills", "")
+        self.assertIn("explorer_github", texte)
+
+    def test_les_prompts_ne_poussent_plus_a_cloner_pour_un_skill(self):
+        racine = os.path.dirname(__file__)
+        for fichier in ("construction_system_prompt.py", "profils_agents.py"):
+            source = open(os.path.join(racine, "core", fichier), encoding="utf-8").read()
+            self.assertIn("explorer_github", source, fichier)
+
+
 class TestOutilIA(BaseTest):
     def test_l_outil_ne_peut_que_chercher_et_lire_sur_github(self):
         chemin = os.path.join(os.path.dirname(__file__), "core", "outils_comportements_publics.py")

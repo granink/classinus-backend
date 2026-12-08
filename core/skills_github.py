@@ -30,6 +30,11 @@ _SEGMENT = re.compile(r"^[A-Za-z0-9_. @+~()-]{1,100}$")
 _EXTENSIONS_SCRIPT = (".py", ".sh", ".bash", ".zsh", ".js", ".mjs", ".ts", ".rb", ".pl", ".php", ".ps1", ".bat", ".cmd")
 _FICHIER_PRINCIPAL = "SKILL.md"
 _SKILLS_PAR_DEPOT = 3
+_EXPLORER_MAX = 30
+_URL_GITHUB = re.compile(
+    r"^(?:https?://)?(?:www\.)?github\.com/([^/\s]+)/([^/\s#?]+)(?:/(?:tree|blob)/([^\s#?]*))?/?(?:[?#].*)?$",
+    re.IGNORECASE,
+)
 _MOTS_MAX = 5
 
 _cache: dict[str, tuple[float, object]] = {}
@@ -270,6 +275,62 @@ def apercu(depot: str, dossier: str) -> dict:
         "fichiers": [{"chemin": f["chemin"], "taille_octets": f["taille_octets"]} for f in fichiers],
         "scripts": scripts[:20],
     }
+
+
+def lire_reference(adresse: str, dossier: str = "") -> tuple[str, str]:
+    """Comme verifier_reference, mais accepte aussi une adresse github.com copiée depuis le web.
+
+    Formes acceptées : proprietaire/nom, https://github.com/proprietaire/nom, et les adresses
+    .../tree/branche/dossier ou .../blob/branche/dossier/SKILL.md. Le dossier du skill est retrouvé
+    dans l'arbre du dépôt par l'API, sans rien cloner. La branche d'une adresse n'est pas relue :
+    c'est celle par défaut du dépôt qui sert, comme pour tout le reste du module.
+    """
+    texte = (adresse or "").strip()
+    trouve = _URL_GITHUB.match(texte)
+    if not trouve:
+        return verifier_reference(texte, dossier)
+    nom = trouve.group(2)
+    if nom.lower().endswith(".git"):
+        nom = nom[:-4]
+    depot, _ = verifier_reference(f"{trouve.group(1)}/{nom}", "")
+    demande = (dossier or "").strip()
+    segments = [x for x in (trouve.group(3) or "").split("/") if x]
+    if demande or not segments:
+        return verifier_reference(depot, demande)
+    if segments[-1] == _FICHIER_PRINCIPAL:
+        segments = segments[:-1]
+    existants = {e["path"] for e in _arbre(depot, _info_depot(depot)["branche"])}
+    # Le premier segment est la branche, qui peut elle-même contenir des /, d'où l'essai de chaque début.
+    for debut in range(1, len(segments) + 1):
+        candidat = "/".join(segments[debut:])
+        principal = f"{candidat}/{_FICHIER_PRINCIPAL}" if candidat else _FICHIER_PRINCIPAL
+        if principal in existants:
+            return verifier_reference(depot, candidat)
+    return verifier_reference(depot, "")
+
+
+def explorer_depot(adresse: str) -> dict:
+    """Les skills (dossiers qui contiennent un SKILL.md) d'un dépôt donné, lus par l'API, sans clonage."""
+    depot, _ = lire_reference(adresse, "")
+    info = _info_depot(depot)
+    chemins = sorted(
+        (e["path"] for e in _arbre(depot, info["branche"]) if e["path"].split("/")[-1] == _FICHIER_PRINCIPAL),
+        key=lambda c: (c.count("/"), c),
+    )
+    dossiers = [c[: -len(_FICHIER_PRINCIPAL)].strip("/") for c in chemins]
+
+    def completer(dossier: str) -> dict | None:
+        chemin = f"{dossier}/{_FICHIER_PRINCIPAL}" if dossier else _FICHIER_PRINCIPAL
+        try:
+            texte = _lire_brut(depot, info["branche"], chemin, config_skills.TAILLE_FICHIER_MAX)
+        except Exception as e:
+            logging.error(f"ERREUR GitHub (exploration) {depot}/{chemin} : {e}")
+            return None
+        return _resume_skill(depot, dossier, texte, info) if texte else None
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        skills = [r for r in pool.map(completer, dossiers[:_EXPLORER_MAX]) if r]
+    return {"depot": depot, "archive": info["archive"], "total": len(dossiers), "skills": skills}
 
 
 def _deja_chez(user_id: str, origine: str) -> dict | None:

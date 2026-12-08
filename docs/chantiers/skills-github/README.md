@@ -7,7 +7,7 @@ Worksite of 6 December 2026, requested by Bourama: Classinus can look for skills
 ## The rules
 
 - **Classinus never searches alone.** It searches only when the person asks, or after the person accepts its proposal ("Do you want me to look for a skill for this?"). The rule is written in the description of the tool `gerer_comportement_public` and in the `skills` display block.
-- **Classinus never adds a skill.** The AI tool can only search and read (`chercher_github`, `consulter_github`). Adding is a separate route that only the Add button calls, after the preview. A test checks that the tool never calls the add function.
+- **Classinus never adds a skill.** The AI tool can only search and read (`chercher_github`, `explorer_github`, `consulter_github`). Adding is a separate route that only the Add button calls, after the preview. A test checks that the tool never calls the add function.
 - **Nothing is executed.** A skill is a folder of text files. Only text files are copied. Files that are not text or are too large are left out, and the answer lists them.
 - **Scripts are announced.** The preview lists the files that look like scripts (`.py`, `.sh`, `.js`, a `scripts/` folder), so the person decides knowing it.
 
@@ -31,7 +31,7 @@ GitHub refuses code search without a token. With the read only token `GITHUB_TOK
 
 - `core/skills_github.py`: all the logic.
 - `api/skills_github.py`: routes, registered in `api/main.py`.
-- `core/outils_comportements_publics.py`: actions `chercher_github` and `consulter_github` of the AI tool.
+- `core/outils_comportements_publics.py`: actions `chercher_github`, `explorer_github` and `consulter_github` of the AI tool. `explorer_github` and `consulter_github` accept a repository found elsewhere (web search, link given by the person, including `github.com/.../tree/branch/folder` addresses): the skill folder is found through the GitHub API (`lire_reference` and `explorer_depot` in `core/skills_github.py`), never by cloning the repository. The code-workspace prompts (`core/construction_system_prompt.py`, `core/profils_agents.py`) say so explicitly.
 - `core/profils_agents.py`: the `skills` block in `INSTRUCTIONS_FORMATS_AFFICHAGE` (field names shared with `lib/affichagesRiches.ts` in the frontend).
 - `core/erreurs.py`: `SKILLS_GITHUB_INDISPONIBLE`, `SKILLS_GITHUB_LIMITE`, `SKILL_GITHUB_INTROUVABLE`, `SKILL_GITHUB_REFERENCE_INVALIDE`, `SKILL_GITHUB_ILLISIBLE` (French and English).
 - Tests: `test_skills_github.py`, `test_affichages_riches_prompt.py`.
