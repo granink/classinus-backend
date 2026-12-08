@@ -12,7 +12,7 @@ from unittest.mock import patch
 import construction_system_prompt as csp
 from profils_agents import INSTRUCTIONS_FORMATS_AFFICHAGE
 
-BLOCS = ("meteo", "recette", "itineraire", "produits", "etapes")
+BLOCS = ("meteo", "recette", "itineraire", "produits", "etapes", "skills")
 
 # Champs obligatoires lus par le frontend pour chaque bloc : s'ils changent là-bas, ce test le dit ici.
 CHAMPS_ATTENDUS = {
@@ -21,6 +21,7 @@ CHAMPS_ATTENDUS = {
     "itineraire": ('"jours"', '"etapes"', '"nom"', '"heure"', '"libelle"'),
     "produits": ('"produits"', '"nom"', '"prix"', '"attributs"', '"label"', '"valeur"', '"avantages"', '"inconvenients"'),
     "etapes": ('"etapes"', '"titre"', '"description"'),
+    "skills": ('"skills"', '"source"', '"nom"', '"description"', '"id"', '"depot"', '"dossier"', '"etoiles"'),
 }
 
 
@@ -86,3 +87,10 @@ def test_le_client_thonny_ne_recoit_pas_les_nouveaux_blocs():
     for nom in BLOCS:
         assert "```%s```" % nom not in prompt
     assert json.dumps("meteo") not in prompt
+
+
+def test_le_bloc_skills_n_est_jamais_ecrit_de_sa_propre_initiative():
+    ligne = _ligne_du_bloc("skills")
+    assert "JAMAIS ce bloc de ta propre initiative" in ligne
+    assert "ajoute lui-même" in ligne
+    assert "jamais inventés" in ligne
