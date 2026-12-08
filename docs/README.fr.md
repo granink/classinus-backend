@@ -43,6 +43,7 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 - [Produits publics](./chantiers/produits-publics/README.fr.md)
 - [Fournisseur facultatif de sandbox Docker (Vultr/Coolify)](../boites_service/README.fr.md)
 - [Skills publics (publier, chercher, ajouter, mettre à jour)](./chantiers/skills-publics/README.fr.md)
+- [Skills trouvés sur GitHub (recherche, aperçu, ajout)](./chantiers/skills-github/README.fr.md)
 
 ## Historique et travaux archivés
 
