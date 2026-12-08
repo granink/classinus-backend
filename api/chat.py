@@ -43,6 +43,7 @@ from core.plafonds_reglables import (
 )
 from core.restriction_mineur import acces_chat_bloque_pour_mineur
 from main import chat as chat_generateur  # core/main.py:chat()
+from core.contexte_ajoute import ElementContexte, NOMBRE_MAX_ELEMENTS
 from erreur_tour import classer_erreur
 from core.libelles_outils_anglais import traduire_libelle_outil
 from fournisseurs_llm import modele_id_est_autorise
@@ -275,6 +276,10 @@ class EnvoyerMessagePayload(BaseModel):
     # max. Ne concerne que DeepSeek ; toute autre valeur est ignoree (voir
     # fournisseurs_llm.py:normaliser_effort_reflexion).
     effort_reflexion: Optional[str] = None
+    # Panneau "/" de la barre de saisie (05/12/2026) : skills, fichiers de la bibliothèque, connecteurs
+    # et ressources choisis pour CE message. Que des identifiants et des noms, rien n'est lu ici :
+    # voir core/contexte_ajoute.py. Absent ou vide = comportement inchangé.
+    contexte_ajoute: Optional[List[ElementContexte]] = Field(default=None, max_length=NOMBRE_MAX_ELEMENTS)
     # Bouton "Sans enseignant" (06/08/2026, demande Bourama) -- uniquement
     # pertinent pour les agents à contenu dynamique par matière (Nitrux,
     # voir core/contenu_dynamique_matiere.py) : force le prompt
@@ -481,6 +486,7 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
                 libelles_client=payload.libelles_client,
                 origine=payload.origine,
                 contexte_video=payload.contexte_video.model_dump() if payload.contexte_video else None,
+                contexte_ajoute=[e.model_dump() for e in payload.contexte_ajoute] if payload.contexte_ajoute else None,
                 langue_interface=langue_interface,
                 erreurs_typees=bool(payload.erreurs_typees),
             )
