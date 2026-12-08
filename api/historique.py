@@ -157,6 +157,8 @@ class MessageHistorique(BaseModel):
     # lignes de la conversation demandee, pas seulement le chemin actif.
     id: Optional[int] = None
     parent_id: Optional[int] = None
+    # Modèle qui a écrit la réponse (08/12/2026) : affiché avec son logo sous la réponse.
+    modele: Optional[str] = None
     # Date du dernier choix de cette version par l'utilisateur (fleches de
     # version), voir la migration 2026_10_26. Le chat affiche, a chaque
     # embranchement, la version dont coalesce(selectionne_le, created_at)
@@ -180,7 +182,7 @@ def obtenir_historique_agent(agent_id: str, utilisateur=Depends(utilisateur_cour
     try:
         lignes = _recuperer_toutes_les_lignes(
             lambda: supabase.table("historique_conversations")
-            .select("id, parent_id, role, content, created_at, meta, selectionne_le")
+            .select("id, parent_id, role, content, created_at, meta, selectionne_le, modele")
             .eq("user_id", utilisateur.id)
             .eq("agent_id", agent_id)
             .order("created_at").order("id")
@@ -310,7 +312,7 @@ def obtenir_fil_conversation(agent_id: str, conversation_id: str, utilisateur=De
     def _construire_requete():
         requete = (
             supabase.table("historique_conversations")
-            .select("id, parent_id, role, content, created_at, meta, selectionne_le")
+            .select("id, parent_id, role, content, created_at, meta, selectionne_le, modele")
             .eq("user_id", utilisateur.id)
             .eq("agent_id", agent_id)
         )
