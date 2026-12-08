@@ -324,6 +324,24 @@ def _lister_ressources_reseau(url: str, headers: dict | None, delai: float = DEL
         raise ValueError("Impossible de lire les ressources de ce serveur MCP.")
 
 
+async def _lire_ressource_async(url: str, headers: dict | None, uri: str) -> str:
+    async with creer_client_http_mcp(headers=headers) as client:
+        async with streamable_http_client(url, http_client=client) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                resultat = await session.read_resource(uri)
+                return _couper(_texte_depuis_blocs(getattr(resultat, "contents", None)) or "", TAILLE_MAX_TEXTE_RESSOURCE)
+
+
+def _lire_ressource_reseau(url: str, headers: dict | None, uri: str, delai: float = DELAI_LISTE_RESSOURCES) -> str:
+    adresse = valider_url_mcp(url)
+    try:
+        return asyncio.run(asyncio.wait_for(_lire_ressource_async(adresse, headers, uri), timeout=delai))
+    except Exception as exc:
+        logging.info("Lecture d'une ressource MCP impossible (hôte %s, type %s).", urlparse(adresse).hostname, type(exc).__name__)
+        raise ValueError("Impossible de lire cette ressource.")
+
+
 async def appeler_outil_personnalise_async(
     url: str, nom_outil: str, arguments: dict, headers: dict | None = None, proprietaire: tuple | None = None,
 ):
@@ -1700,6 +1718,19 @@ def lister_ressources_serveur(serveur_id: str, utilisateur=Depends(utilisateur_c
     try:
         ressources, tronque = _lister_ressources_reseau(serveur["url"], headers)
         return {"ressources": ressources, "tronque": bool(tronque)}
+    except ValueError as exc:
+        _erreur("MCP_RESSOURCES_ECHOUE", str(exc), 502)
+
+
+@router.get("/{serveur_id}/ressource")
+def lire_ressource_serveur(serveur_id: str, uri: str, utilisateur=Depends(utilisateur_courant)):
+    """Texte d'une ressource, pour l'ouvrir dans le lecteur quand on clique dessus dans la barre de saisie."""
+    serveur = _serveur_pour_utilisateur(serveur_id, utilisateur.id)
+    headers = _headers_serveur(serveur, utilisateur.id)
+    if headers is None:
+        _erreur("MCP_NON_CONNECTE", "Connecte ce serveur MCP avant de lire ses ressources.")
+    try:
+        return {"texte": _lire_ressource_reseau(serveur["url"], headers, uri)}
     except ValueError as exc:
         _erreur("MCP_RESSOURCES_ECHOUE", str(exc), 502)
 

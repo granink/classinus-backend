@@ -51,5 +51,6 @@ Depuis le 6 décembre 2026, le message du chat (`POST /api/chat`) accepte une li
 - `core/contexte_ajoute.py` transforme la liste en un court bloc de consignes ajouté au prompt système, comme la localisation. Il ne lit rien en base et n'appelle aucun réseau : le chat n'attend jamais après lui. Les outils habituels (`gerer_skill`, `gerer_document_bibliotheque`, la lecture des ressources d'un connecteur) vérifient que chaque élément appartient bien à la personne, donc un identifiant inventé ne donne accès à rien.
 - Le bloc demande au modèle de lire un skill, un fichier ou une ressource seulement s'il ne l'a pas déjà lu dans la conversation, et de continuer à s'en servir tant qu'il est listé.
 - Plafonds : 20 éléments par message, 120 caractères par nom, 2048 par adresse de ressource.
+- `GET /api/mcp-personnalises/{serveur_id}/ressource?uri=…` rend le texte d'une ressource, pour l'ouvrir dans le lecteur à côté du chat.
 - `GET /api/mcp-personnalises/{serveur_id}/ressources` liste les ressources d'un connecteur pour ce panneau. Elle n'est appelée que lorsque la personne ouvre ce connecteur dans le panneau.
 - L'article du guide de la conversation (table `documents`, `1.6-classinus-utiliser-la-conversation.md`) reçoit sa section 9 par `migrations/2026_12_06_guide_panneaux_contexte_chat.sql`, à appliquer à la fusion de la branche.

@@ -52,5 +52,6 @@ Since 6 December 2026 the chat message (`POST /api/chat`) accepts an optional `c
 
 - `core/contexte_ajoute.py` turns the list into a short block of instructions appended to the system prompt, like the location. It reads nothing in the database and calls no network: the chat never waits for it. The usual tools (`gerer_skill`, `gerer_document_bibliotheque`, the connector resource reader) check that each item belongs to the person, so an invented identifier gives access to nothing.
 - The block tells the model to read a skill, file or resource only if it has not already read it in the conversation, and to keep using it while it is listed. Limits: 20 items per message, 120 characters per name, 2048 per resource address.
+- `GET /api/mcp-personnalises/{serveur_id}/ressource?uri=…` returns the text of one resource, to open it in the side reader.
 - `GET /api/mcp-personnalises/{serveur_id}/ressources` lists the resources of one connector for that panel. It is called only when the person opens that connector in the panel.
 - The guide article of the conversation (table `documents`, `1.6-classinus-utiliser-la-conversation.md`) gets its section 9 from `migrations/2026_12_06_guide_panneaux_contexte_chat.sql`, applied when the branch is merged.
