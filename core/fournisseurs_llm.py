@@ -568,6 +568,14 @@ def _groupe_en_entier(valeur):
         return None
 
 
+def _specialites_en_liste(valeur):
+    """Specialites d'un modele (colonne specialites de modeles_llm, 07/12/2026) en liste d'identifiants texte ;
+    liste vide si la colonne est absente (migration pas encore appliquee), vide ou illisible."""
+    if not isinstance(valeur, (list, tuple)):
+        return []
+    return [identifiant.strip() for identifiant in valeur if isinstance(identifiant, str) and identifiant.strip()]
+
+
 def _lire_config_modeles_supabase():
     """
     Lit les trois tables de configuration. Renvoie None si Supabase n'est pas
@@ -630,6 +638,11 @@ def _lire_config_modeles_supabase():
         groupe = _groupe_en_entier(ligne.get("groupe"))
         if groupe:
             entree_modele["groupe"] = groupe
+        # Specialites du modele (07/12/2026, demande de Bourama) : plusieurs possibles, vides tant que le
+        # classement n'est pas fait. Elles alimentent les onglets du panneau des modeles (filtres_modeles).
+        specialites = _specialites_en_liste(ligne.get("specialites"))
+        if specialites:
+            entree_modele["specialites"] = specialites
         modeles.setdefault(ligne["distributeur"], {})[ligne["palier"]] = entree_modele
         niveau = ligne["niveau"]
         niveaux[ligne["palier"]] = min(niveau, niveaux.get(ligne["palier"], niveau))
@@ -734,6 +747,54 @@ def libelles_badge(groupe):
     if not groupe:
         return {}
     return dict(_config_modeles()["textes"].get(f"badge_groupe_{groupe}") or {})
+
+
+def _premier_texte_par_langue(libelles):
+    """Texte d'un ensemble de libelles par langue : le francais, sinon l'anglais, sinon le premier ; vide sans texte."""
+    if not libelles:
+        return ""
+    return libelles.get("fr") or libelles.get("en") or next(iter(libelles.values()), "") or ""
+
+
+def filtres_modeles():
+    """
+    Catalogue des filtres du panneau des modeles (07/12/2026, demande de Bourama), lu dans textes_modeles_llm
+    (donc modifiable dans Supabase, sans toucher au code, avec le cache d'une minute de _config_modeles) :
+    - specialites : onglets de la premiere ligne, dans l'ordre de la cle specialites_ordre (identifiants
+      separes par une barre verticale), chacun avec son nom par langue (cle specialite_<id>). Un identifiant
+      sans nom n'est pas montre.
+    - puissances : onglets de la deuxieme ligne, un par groupe present chez les modeles et qui a un nom
+      (cle puissance_groupe_<n>), du plus puissant (groupe 1) au plus leger. Le meme nom s'affiche a droite de
+      chaque modele de ce groupe.
+    - textes : les mots des onglets (Tous, Disponible, message sans resultat, noms accessibles), par langue.
+    Sans aucun texte dans Supabase, les deux listes sont vides et le frontend n'affiche aucun filtre.
+    Lecture du cache seulement : ne fait jamais attendre un message du chat.
+    """
+    config = _config_modeles()
+    textes = config["textes"]
+    ordre = [i.strip() for i in _premier_texte_par_langue(textes.get("specialites_ordre")).split("|") if i.strip()]
+    specialites = []
+    for identifiant in ordre:
+        libelles = textes.get(f"specialite_{identifiant}")
+        if libelles:
+            specialites.append({"id": identifiant, "libelles": dict(libelles)})
+    groupes = sorted({
+        info["groupe"]
+        for paliers in config["modeles"].values()
+        for info in paliers.values()
+        if info.get("groupe")
+    })
+    puissances = []
+    for groupe in groupes:
+        libelles = textes.get(f"puissance_groupe_{groupe}")
+        if libelles:
+            puissances.append({"groupe": groupe, "libelles": dict(libelles)})
+    mots = {}
+    for cle in ("tous", "disponible", "aucun_resultat", "aria_specialites", "aria_puissances"):
+        libelles = textes.get(f"filtre_{cle}")
+        if libelles:
+            mots[cle] = dict(libelles)
+    return {"specialites": specialites, "puissances": puissances, "textes": mots}
 
 
 def efforts_pour_modele(modele_id, distributeur):
@@ -874,6 +935,7 @@ def modeles_disponibles_pour_agent(distributeur_debloque, palier_debloque, email
                 "palier": palier,
                 "groupe": info.get("groupe"),
                 "libelles_badge": libelles_badge(info.get("groupe")),
+                "specialites": list(info.get("specialites") or []),
                 "efforts": efforts,
                 "libelles_efforts": libelles_efforts(efforts),
                 # Titre de la ligne d'efforts du panneau (texte effort_titre), par langue.
@@ -935,6 +997,7 @@ def modeles_reserve_abonnement_pour_agent(distributeur_debloque, palier_debloque
                 "palier": palier,
                 "groupe": info.get("groupe"),
                 "libelles_badge": libelles_badge(info.get("groupe")),
+                "specialites": list(info.get("specialites") or []),
                 "libelles_reserve_abonnement": dict(libelles),
                 # Ancien nom du champ, gardé pour les applications installees avant le 07/12/2026 (Android, iPhone,
                 # Windows) qui ne se mettent a jour qu'avec leur propre version. A retirer quand elles ont disparu.
@@ -972,6 +1035,7 @@ def _modeles_verrouilles_par_palier(distributeur_debloque, email, ids_deja_liste
             "palier": m["palier"],
             "groupe": m["groupe"],
             "libelles_badge": m["libelles_badge"],
+            "specialites": list(m.get("specialites") or []),
             "libelles_reserve_abonnement": dict(libelles),
             # Ancien nom du champ, voir plus haut.
             "libelles_bientot": dict(libelles),
