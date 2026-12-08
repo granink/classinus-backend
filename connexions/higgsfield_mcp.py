@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 import httpx
 from supabase import create_client, ClientOptions
 from core.client_http_supabase import nouveau_client_http_supabase
+from core.chiffrement_jetons import chiffrer_jeton, dechiffrer_jeton, dechiffrer_ligne
 
 MCP_URL = "https://mcp.higgsfield.ai/mcp"
 RESOURCE_METADATA_URL = "https://mcp.higgsfield.ai/.well-known/oauth-protected-resource"
@@ -127,7 +128,7 @@ def demarrer_connexion(user_id, agent_id=None):
             "agent_id": agent_id,
             "code_verifier": verifier,
             "client_id": client_id,
-            "client_secret": client.get("client_secret"),
+            "client_secret": chiffrer_jeton(client.get("client_secret")),
             "redirect_uri": redirect_uri,
             "issuer": metadata["_issuer"],
             "token_endpoint": metadata["token_endpoint"],
@@ -171,7 +172,7 @@ def finaliser_connexion(code, state):
     )
     if not result.data:
         return False, "Session Higgsfield expirée ou déjà utilisée."
-    pending = result.data[0]
+    pending = dechiffrer_ligne(result.data[0], ("client_secret",))
     # Consommer le state avant l'échange évite sa réutilisation.
     _supabase.table("higgsfield_oauth_temp").delete().eq("state", state).execute()
     try:
@@ -194,11 +195,11 @@ def finaliser_connexion(code, state):
         _supabase.table("higgsfield_oauth_connections").upsert({
             "user_id": pending["user_id"],
             "client_id": pending["client_id"],
-            "client_secret": pending.get("client_secret"),
+            "client_secret": chiffrer_jeton(pending.get("client_secret")),
             "issuer": pending["issuer"],
             "token_endpoint": pending["token_endpoint"],
-            "access_token": tokens["access_token"],
-            "refresh_token": tokens.get("refresh_token"),
+            "access_token": chiffrer_jeton(tokens["access_token"]),
+            "refresh_token": chiffrer_jeton(tokens.get("refresh_token")),
             "expires_at": expiry.isoformat(),
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }, on_conflict="user_id").execute()
@@ -220,7 +221,7 @@ def obtenir_token_valide(user_id):
     if not result.data:
         _cache[user_id] = {"token": None, "until": now + CACHE_TTL}
         return None
-    row = result.data[0]
+    row = dechiffrer_ligne(result.data[0], ("access_token", "refresh_token", "client_secret"))
     try:
         expires = datetime.fromisoformat(row["expires_at"])
         token = row["access_token"]
@@ -243,8 +244,8 @@ def obtenir_token_valide(user_id):
             token = tokens["access_token"]
             expiry = datetime.now(timezone.utc) + timedelta(seconds=int(tokens.get("expires_in", 3600)))
             _supabase.table("higgsfield_oauth_connections").update({
-                "access_token": token,
-                "refresh_token": tokens.get("refresh_token", refresh_token),
+                "access_token": chiffrer_jeton(token),
+                "refresh_token": chiffrer_jeton(tokens.get("refresh_token", refresh_token)),
                 "expires_at": expiry.isoformat(),
                 "updated_at": datetime.now(timezone.utc).isoformat(),
             }).eq("user_id", user_id).execute()

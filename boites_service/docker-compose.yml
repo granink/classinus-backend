@@ -1,7 +1,35 @@
 # À déployer sur le serveur Vultr (Coolify : nouvelle ressource, Docker Compose, ce fichier).
 # Les chemins de construction partent de la racine du dépôt classinus-backend
 # (Coolify : Base Directory = /, Docker Compose Location = /boites_service/docker-compose.yml).
+#
+# Sécurité du socket Docker (audit du 07/12/2026) : le service des boîtes ne monte plus /var/run/docker.sock.
+# Seul le petit proxy « socket-proxy » le voit (en lecture seule), et il ne laisse passer que les appels dont le
+# service a besoin (conteneurs, exécution, volumes, images). Swarm, secrets, construction d'images, plugins,
+# informations système et configurations sont refusés. Le service parle à Docker par DOCKER_HOST.
+# Limite connue : le proxy filtre les types d'appels, pas leur contenu. Pour fermer complètement la porte,
+# faire tourner Docker en mode rootless ou avec un runtime isolé (sysbox ou gVisor), voir docs/DONNEES_ET_SECURITE.md.
 services:
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:0.3.0
+    container_name: boites-socket-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      EXEC: 1
+      VOLUMES: 1
+      IMAGES: 1
+      POST: 1
+      DELETE: 1
+      # Tout le reste reste refusé (valeurs par défaut du proxy) : NETWORKS, SERVICES, SWARM, SECRETS, BUILD,
+      # COMMIT, CONFIGS, PLUGINS, SYSTEM, INFO, AUTH, NODES, TASKS, DISTRIBUTION, SESSION.
+      LOG_LEVEL: warning
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - socket_interne
+    security_opt:
+      - no-new-privileges:true
+
   boites-service:
     build:
       context: .
@@ -19,13 +47,21 @@ services:
       BOITES_SHM: ${BOITES_SHM:-512m}
       BOITES_TMP: ${BOITES_TMP:-512m}
       BOITES_ARRETEE_DUREE_MAX: ${BOITES_ARRETEE_DUREE_MAX:-604800}
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
+      DOCKER_HOST: tcp://socket-proxy:2375
+    depends_on:
+      - socket-proxy
+    # Écoute seulement sur la machine elle même par défaut : le trafic venant d'Internet passe par le proxy inverse
+    # de Coolify (HTTPS). Pour exposer le port directement, définir BOITES_ECOUTE=0.0.0.0, et seulement derrière un pare feu.
     ports:
-      - "${BOITES_PORT_HOTE:-8787}:8080"
+      - "${BOITES_ECOUTE:-127.0.0.1}:${BOITES_PORT_HOTE:-8787}:8080"
     networks:
       - default
       - boites_internes
+      - socket_interne
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   boite-image:
     build:
@@ -36,6 +72,9 @@ services:
     restart: "no"
 
 networks:
+  socket_interne:
+    name: boites_socket_interne
+    internal: true
   boites_internes:
     name: boites_internes
     internal: true

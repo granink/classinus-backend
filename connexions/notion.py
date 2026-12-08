@@ -53,6 +53,7 @@ from urllib.parse import urlencode
 import httpx
 from supabase import create_client, ClientOptions
 from core.client_http_supabase import nouveau_client_http_supabase
+from core.chiffrement_jetons import chiffrer_jeton, dechiffrer_jeton
 
 MCP_NOTION_URL = "https://mcp.notion.com/mcp"
 DECOUVERTE_URL = "https://mcp.notion.com/.well-known/oauth-authorization-server"
@@ -127,7 +128,7 @@ def _client_dcr_actif(metadata):
     )
     if ligne.data:
         c = ligne.data[0]
-        return c["id"], c["client_id"], c.get("client_secret")
+        return c["id"], c["client_id"], dechiffrer_jeton(c.get("client_secret"))
 
     if not metadata.get("registration_endpoint"):
         raise RuntimeError("Notion ne propose pas de registration_endpoint : DCR impossible.")
@@ -150,7 +151,7 @@ def _client_dcr_actif(metadata):
         supabase.table("notion_oauth_clients")
         .insert({
             "client_id": creds["client_id"],
-            "client_secret": creds.get("client_secret"),
+            "client_secret": chiffrer_jeton(creds.get("client_secret")),
             "redirect_uri": URL_RETOUR,
         })
         .execute()
@@ -258,7 +259,7 @@ def finaliser_connexion_notion(code, state):
     if not client_ligne.data:
         return False, "Client Notion introuvable (erreur interne)."
     client_id = client_ligne.data[0]["client_id"]
-    client_secret = client_ligne.data[0].get("client_secret")
+    client_secret = dechiffrer_jeton(client_ligne.data[0].get("client_secret"))
 
     try:
         metadata = _decouvrir_metadata()
@@ -285,8 +286,8 @@ def finaliser_connexion_notion(code, state):
         supabase.table("connexions_notion").upsert({
             "user_id": user_id,
             "client_ref": client_ref,
-            "access_token": tokens["access_token"],
-            "refresh_token": tokens["refresh_token"],
+            "access_token": chiffrer_jeton(tokens["access_token"]),
+            "refresh_token": chiffrer_jeton(tokens["refresh_token"]),
             "expires_at": expires_at.isoformat(),
             "workspace_nom": tokens.get("workspace_name"),
             "workspace_id": tokens.get("workspace_id"),
@@ -320,13 +321,13 @@ def _rafraichir(connexion):
     if not client_ligne.data:
         return None
     client_id = client_ligne.data[0]["client_id"]
-    client_secret = client_ligne.data[0].get("client_secret")
+    client_secret = dechiffrer_jeton(client_ligne.data[0].get("client_secret"))
 
     try:
         metadata = _decouvrir_metadata()
         corps = {
             "grant_type": "refresh_token",
-            "refresh_token": connexion["refresh_token"],
+            "refresh_token": dechiffrer_jeton(connexion["refresh_token"]),
             "client_id": client_id,
         }
         if client_secret:
@@ -345,8 +346,8 @@ def _rafraichir(connexion):
     expires_at = datetime.now(timezone.utc) + timedelta(seconds=tokens.get("expires_in", 3600))
 
     supabase.table("connexions_notion").update({
-        "access_token": tokens["access_token"],
-        "refresh_token": tokens.get("refresh_token", connexion["refresh_token"]),
+        "access_token": chiffrer_jeton(tokens["access_token"]),
+        "refresh_token": chiffrer_jeton(tokens.get("refresh_token", dechiffrer_jeton(connexion["refresh_token"]))),
         "expires_at": expires_at.isoformat(),
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }).eq("user_id", connexion["user_id"]).execute()
@@ -398,7 +399,7 @@ def obtenir_token_valide(user_id):
     connexion = ligne.data[0]
     expire_le = datetime.fromisoformat(connexion["expires_at"])
     if datetime.now(timezone.utc) + MARGE_RAFRAICHISSEMENT < expire_le:
-        token = connexion["access_token"]
+        token = dechiffrer_jeton(connexion["access_token"])
     else:
         token = _rafraichir(connexion)
 

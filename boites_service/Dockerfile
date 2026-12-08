@@ -1,4 +1,4 @@
-# Service de boîtes : API et proxy de sortie. Seul conteneur à voir le socket Docker.
+# Service de boîtes : API et proxy de sortie. Ne voit jamais le socket Docker : il passe par le proxy filtrant du fichier docker-compose.yml (DOCKER_HOST).
 FROM python:3.12-slim
 # Le programme docker officiel (seulement la commande, pas le démon) : plus fiable que le paquet du système.
 COPY --from=docker:cli /usr/local/bin/docker /usr/local/bin/docker
