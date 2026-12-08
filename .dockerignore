@@ -2,3 +2,9 @@
 # Il n'est jamais importé par l'application : inutile de l'embarquer dans l'image de production.
 _desactive_programme/
 _desactive_roles_hierarchie/
+
+# Tests : lancés par la CI (.github/workflows), jamais utiles à l'exécution de l'API.
+# Les exclure de l'image allège le build Docker (Coolify, Render staging).
+# Railpack (production Railway) ne lit pas ce fichier.
+test_*.py
+tests/

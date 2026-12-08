@@ -34,8 +34,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libcups2 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements.txt constraints.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -c constraints.txt
 
 # Projet Remotion de base, déjà installé, avec son navigateur de rendu.
 # Mêmes paquets que ceux écrits par remotion_create_project de mcp-video.
