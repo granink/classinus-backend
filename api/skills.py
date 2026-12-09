@@ -206,7 +206,7 @@ def creer(payload: SkillPayload, utilisateur=Depends(utilisateur_courant)):
 
 @router.post("/import-zip")
 def importer_zip(fichier: UploadFile = File(...), utilisateur=Depends(utilisateur_courant)):
-    """Crée un nouveau skill à partir d'un zip (SKILL.md et ses fichiers texte).
+    """Crée un nouveau skill à partir d'un zip (SKILL.md et tous ses fichiers, texte ou non).
 
     Le nom et la description viennent de l'en-tête du SKILL.md ; à défaut de nom,
     le nom du zip (sans .zip) est utilisé.
@@ -221,8 +221,8 @@ def importer_zip(fichier: UploadFile = File(...), utilisateur=Depends(utilisateu
         raise erreur_api(422, "NOM_SKILL_REQUIS")
     if len(nom) > 120 or len(description) > 1000 or not _texte_une_ligne(nom) or not _texte_une_ligne(description):
         raise erreur_api(422, "ZIP_SKILL_ENTETE_INVALIDE")
-    payload = SkillPayload(nom=nom, description=description, actif=True, fichiers=[Fichier(chemin=c, contenu=t) for c, t in membres])
-    return _creer_skill(payload, utilisateur)
+    payload = SkillPayload(nom=nom, description=description, actif=True, fichiers=[Fichier(chemin=c, contenu=t) for c, t in membres if isinstance(t, str)])
+    return _creer_skill(payload, utilisateur, binaires=[(c, o) for c, o in membres if isinstance(o, bytes)])
 
 
 def _nom_depuis_zip(nom_zip: str | None) -> str:

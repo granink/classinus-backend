@@ -38,6 +38,13 @@ class FichiersNonTexte(unittest.TestCase):
         self.assertIn("n'est pas du texte", A.executer(U, "ecrire_fichier", skill_id=self.sid, chemin="img/logo.png", contenu="z"))
         self.assertEqual(self._octets(), OCTETS)
 
+    def test_import_zip_garde_tout(self):
+        from test_skills_api import faire_zip
+        fichier = faire_zip([("SKILL.md", "---\nname: Z\n---\ncorps"), ("img/p.png", OCTETS)])
+        cree = S.importer_zip(fichier, SimpleNamespace(id=U))
+        ligne = next(r for r in base.tables["skill_files"] if r["skill_id"] == cree["id"] and r["chemin"] == "img/p.png")
+        self.assertEqual(r2.objets[ligne["cle_stockage"]], OCTETS)
+
     def test_inclus_dans_le_zip(self):
         recu = {}
         faux = mock.Mock()

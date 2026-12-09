@@ -6,7 +6,7 @@ comme pour l'éditeur : taille par fichier, taille totale, nombre de fichiers.
 
 Protections : les tailles déclarées sont vérifiées avant toute lecture, puis les
 tailles réelles pendant la lecture (une taille déclarée peut mentir). Un zip
-imbriqué n'est jamais déplié : il est refusé comme fichier non texte.
+imbriqué n'est jamais déplié : il est gardé tel quel comme les autres fichiers non texte.
 """
 import zipfile
 import io
@@ -49,8 +49,11 @@ def _racine_du_skill(chemins: list[str]) -> tuple[str, str]:
     return retenus[0][: -len(CHEMIN_PRINCIPAL)], retenus[0]
 
 
-def lire_zip_skill(contenu_zip: bytes) -> list[tuple[str, str]]:
-    """Renvoie la liste (chemin, texte) des fichiers du zip, SKILL.md à la racine.
+def lire_zip_skill(contenu_zip: bytes) -> list[tuple[str, str | bytes]]:
+    """Renvoie la liste (chemin, contenu) des fichiers du zip, SKILL.md à la racine.
+
+    Le contenu est un texte, ou des octets pour un fichier qui n'est pas du texte (image, PDF,
+    police) : tout le dossier du skill est gardé. Seul le SKILL.md doit être du texte.
 
     Les chemins sont seulement normalisés (séparateurs, dossier principal retiré) :
     leur validation complète (chemins interdits, doublons) reste faite par l'API
@@ -63,7 +66,7 @@ def lire_zip_skill(contenu_zip: bytes) -> list[tuple[str, str]]:
     except zipfile.BadZipFile:
         raise erreur_api(422, "ZIP_SKILL_ILLISIBLE")
 
-    membres: list[tuple[str, str]] = []
+    membres: list[tuple[str, str | bytes]] = []
     declare_total = reel_total = 0
     for info in archive.infolist():
         if info.is_dir():
@@ -91,10 +94,12 @@ def lire_zip_skill(contenu_zip: bytes) -> list[tuple[str, str]]:
         try:
             texte = brut.decode("utf-8-sig")
         except UnicodeDecodeError:
-            raise erreur_api(422, "ZIP_SKILL_FICHIER_NON_TEXTE", fichier=chemin)
-        if "\x00" in texte:
-            raise erreur_api(422, "ZIP_SKILL_FICHIER_NON_TEXTE", fichier=chemin)
-        membres.append((chemin, texte))
+            texte = None
+        # Un texte que la relecture changerait (marque d'ordre des octets) reste copié octet pour octet.
+        if texte is None or "\x00" in texte or (chemin.rsplit("/", 1)[-1].lower() != CHEMIN_PRINCIPAL.lower() and texte.encode("utf-8") != brut):
+            membres.append((chemin, brut))
+        else:
+            membres.append((chemin, texte))
 
     if not membres:
         raise erreur_api(422, "ZIP_SKILL_VIDE")
@@ -103,8 +108,10 @@ def lire_zip_skill(contenu_zip: bytes) -> list[tuple[str, str]]:
     # à côté (README, licence, autre dossier) est laissé de côté. Le SKILL.md est
     # renommé "SKILL.md" quelle que soit sa casse d'origine.
     resultat = []
-    for chemin, texte in membres:
+    for chemin, contenu in membres:
         if not chemin.startswith(prefixe):
             continue
-        resultat.append((CHEMIN_PRINCIPAL if chemin == principal else chemin[len(prefixe):], texte))
+        if chemin == principal and not isinstance(contenu, str):
+            raise erreur_api(422, "ZIP_SKILL_FICHIER_NON_TEXTE", fichier=chemin)
+        resultat.append((CHEMIN_PRINCIPAL if chemin == principal else chemin[len(prefixe):], contenu))
     return resultat

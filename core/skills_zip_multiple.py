@@ -6,8 +6,8 @@ dossiers de skill, voire des zips de skill à l'intérieur).
 
 Ne duplique aucune règle de validation : chaque skill trouvé est
 reconstruit en mini zip, puis relu par core/skills_zip.lire_zip_skill,
-qui applique tous les plafonds (taille, nombre de fichiers, texte
-seulement). Ce module ne fait que repérer et découper.
+qui applique tous les plafonds (taille, nombre de fichiers) et garde
+tous les fichiers, texte ou non. Ce module ne fait que repérer et découper.
 
 Règles de repérage :
 - un skill = un dossier qui contient un SKILL.md (n'importe quelle casse) ;

@@ -114,6 +114,7 @@ from fastapi import HTTPException
 from api import skills as S
 from core.erreurs import MESSAGES_EN, MESSAGES_FR
 from core.skills_entete import appliquer_entete
+from core.skills_zip import lire_zip_skill
 
 U = SimpleNamespace(id="user-1")
 
@@ -379,11 +380,14 @@ class TestImportZip(unittest.TestCase):
         import io
         self.assertEqual(self.code(SimpleNamespace(file=io.BytesIO(b"pas un zip"), filename="x.zip")), "ZIP_SKILL_ILLISIBLE")
 
-    def test_refus_fichier_non_texte_et_zip_imbrique(self):
-        import io
+    def test_fichiers_non_texte_et_zip_imbrique_gardes(self):
         interne = faire_zip([("a", "a")]).file.getvalue()
         for contenu in (b"\xff\xfe\x00\x01", b"ok\x00ok", interne):
-            self.assertEqual(self.code(faire_zip([("SKILL.md", "a"), ("image.png", contenu)])), "ZIP_SKILL_FICHIER_NON_TEXTE")
+            membres = lire_zip_skill(faire_zip([("SKILL.md", "a"), ("image.png", contenu)]).file.getvalue())
+            self.assertEqual(dict(membres), {"SKILL.md": "a", "image.png": contenu})
+
+    def test_refus_skill_md_non_texte(self):
+        self.assertEqual(self.code(faire_zip([("SKILL.md", b"\xff\xfe\x00\x01")])), "ZIP_SKILL_FICHIER_NON_TEXTE")
 
     def test_refus_zip_chiffre(self):
         self.assertEqual(self.code(faire_zip([("SKILL.md", "a"), ("secret.md", "b")], chiffre="secret.md")), "ZIP_SKILL_CHIFFRE")

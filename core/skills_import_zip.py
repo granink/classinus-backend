@@ -32,9 +32,9 @@ def _importer_un(user_id: str, trouve: dict) -> str:
     description = (entete.get("description") or "").strip()
     payload = _api.SkillPayload(
         nom=nom, description=description, actif=True,
-        fichiers=[_api.Fichier(chemin=c, contenu=t) for c, t in membres],
+        fichiers=[_api.Fichier(chemin=c, contenu=t) for c, t in membres if isinstance(t, str)],
     )
-    cree = _api._creer_skill(payload, SimpleNamespace(id=user_id))
+    cree = _api._creer_skill(payload, SimpleNamespace(id=user_id), binaires=[(c, o) for c, o in membres if isinstance(o, bytes)])
     return f"{cree['nom']} (id {cree['id']}, {len(membres)} fichier(s))"
 
 
