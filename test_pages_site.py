@@ -23,6 +23,9 @@ class TestPages(unittest.TestCase):
             with self.assertRaises(HTTPException):
                 pages_site.creer_bloc(donnees)
 
+    def test_la_page_apropos_est_une_page_connue(self):
+        self.assertIn("apropos", pages_site.PAGES)
+
     def test_un_libelle_ne_se_supprime_pas(self):
         with patch("core.pages_site._lire", return_value={"id": "a", "type": "libelle"}):
             with self.assertRaises(HTTPException) as c:
