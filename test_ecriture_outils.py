@@ -50,6 +50,23 @@ class SuiviEcriture(unittest.TestCase):
         self.assertEqual(derniers[0]["ajout"], '{"a": 1}')
         self.assertTrue(derniers[-1]["fin"])
 
+    def test_nom_recu_en_plusieurs_morceaux_n_est_pas_annonce_coupe(self):
+        etat = _etat(nom="demander", arguments="")
+        self.assertEqual(self.suivi.fragment(0, etat), [])
+        etat["name"] += "_outils"
+        etat["arguments"] = '{"categories": "x"}'
+        self.assertEqual(self.suivi.fragment(0, etat), [])
+        self.assertEqual(self.suivi.terminer(), [])
+
+    def test_nom_complet_annonce_une_seule_fois_avec_le_bon_nom(self):
+        etat = _etat(nom="ecrire_", arguments="")
+        self.assertEqual(self.suivi.fragment(0, etat), [])
+        etat["name"] += "fichier"
+        etat["arguments"] = '{"chemin": "a'
+        evenements = self.suivi.fragment(0, etat)
+        self.assertEqual(evenements[0]["nom_outil"], "ecrire_fichier")
+        self.assertTrue(evenements[0]["debut"])
+
 
 if __name__ == "__main__":
     unittest.main()

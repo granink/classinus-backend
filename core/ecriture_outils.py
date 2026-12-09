@@ -47,11 +47,23 @@ class SuiviEcritureOutils:
 
     def fragment(self, index, etat):
         """`etat` : {"id", "name", "arguments"} de l'appel en cours d'ecriture (deja mis a jour)."""
-        if not etat.get("id") or not etat.get("name") or etat["name"] in self._noms_ignores:
-            return []
         suivi = self._suivis.get(index)
+        if etat.get("name") in self._noms_ignores:
+            # Le nom complet est un outil interne : si une annonce est deja partie sous un nom
+            # incomplet (nom recu en plusieurs morceaux), on la ferme proprement.
+            if suivi is not None:
+                del self._suivis[index]
+                return [{"type": "outil_ecriture", "id_appel": suivi["id"], "fin": True}]
+            return []
+        if not etat.get("id") or not etat.get("name"):
+            return []
         evenements = []
         if suivi is None:
+            # Certains fournisseurs envoient le nom en plusieurs morceaux. Les arguments ne
+            # commencent qu'une fois le nom complet : on n'annonce la ligne qu'a ce moment, pour
+            # ne jamais montrer un nom coupe ni calculer le libelle lisible dessus.
+            if not etat.get("arguments"):
+                return []
             suivi = {"masque": MasqueFlux(), "dernier": 0.0, "id": etat["id"]}
             self._suivis[index] = suivi
             evenements.append({
