@@ -219,6 +219,12 @@ MESSAGES_FR: dict[str, str] = {
     "LIMITE_DEBIT_GENERIQUE": "Tu as atteint la limite de {maximum} demandes toutes les {secondes} secondes pour cette fonctionnalité. Attends avant de réessayer.",
     "LIMITE_DEBIT_SANS_PLAFOND": "Tu as atteint la limite de demandes autorisées. Attends avant de réessayer.",
     "MCP_SONDAGE_LIMITE": "Tu as atteint la limite de {maximum} vérifications de serveurs sur {secondes} secondes. Réessaie après le renouvellement de cette fenêtre.",
+    # 10/12/2026, ressources de nos applications (connexions/ressources_applications.py).
+    "APPLICATION_INCONNUE": "Cette application n'existe pas ou n'a pas de ressources à montrer.",
+    "APPLICATION_NON_CONNECTEE": "Connecte cette application avant de lire ses ressources.",
+    "APPLICATION_RESSOURCES_ECHEC": "Impossible de lire les ressources de cette application pour le moment. Réessaie dans un instant.",
+    "APPLICATION_RESSOURCE_ECHEC": "Impossible de lire cette ressource pour le moment.",
+    "APPLICATION_RESSOURCE_ADRESSE_MANQUANTE": "Indique l'adresse de la ressource à lire.",
     "ERREUR_INCONNUE": "Une erreur est survenue, réessaie dans un instant.",
     # 28/11/2026, parties masquées (voir core/fonctions_desactivees.py).
     "FONCTION_INDISPONIBLE": "Cette fonction n'est pas disponible pour le moment.",
@@ -694,6 +700,12 @@ MESSAGES_EN: dict[str, str] = {
     "LIMITE_DEBIT_GENERIQUE": "You have reached the limit of {maximum} requests every {secondes} seconds for this feature. Wait before trying again.",
     "LIMITE_DEBIT_SANS_PLAFOND": "You have reached the request limit. Wait before trying again.",
     "MCP_SONDAGE_LIMITE": "You have reached the limit of {maximum} server checks within {secondes} seconds. Try again once this window renews.",
+    # 10/12/2026, resources of our applications (connexions/ressources_applications.py).
+    "APPLICATION_INCONNUE": "This application does not exist or has no resources to show.",
+    "APPLICATION_NON_CONNECTEE": "Connect this application before reading its resources.",
+    "APPLICATION_RESSOURCES_ECHEC": "Unable to read this application's resources right now. Try again in a moment.",
+    "APPLICATION_RESSOURCE_ECHEC": "Unable to read this resource right now.",
+    "APPLICATION_RESSOURCE_ADRESSE_MANQUANTE": "Give the address of the resource to read.",
     "RIEN_A_MODIFIER": "Nothing to change.",
     "RIEN_N_A_ETE_COMPRIS_REESSAIE": "Nothing was understood, try again closer to the microphone.",
     "SERVICE_INCONNU": "Unknown service « {service} ».",

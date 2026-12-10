@@ -378,7 +378,11 @@ async def _lister_outils_async(url, headers=None):
     async with create_mcp_http_client(headers=headers) as http_client:
         async with streamable_http_client(url, http_client=http_client) as (read, write):
             async with ClientSession(read, write) as session:
-                await session.initialize()
+                resultat_init = await session.initialize()
+                # 10/12/2026 : on retient si l'application déclare des ressources, pour ne proposer
+                # les outils de lecture des ressources qu'à celles qui en ont (voir plus bas).
+                from connexions.ressources_applications import noter_capacite_ressources
+                noter_capacite_ressources(url, resultat_init)
                 reponse = await session.list_tools()
                 return reponse.tools
 
@@ -668,6 +672,45 @@ def _decouvrir_serveurs_en_parallele(serveurs, get_secret, user_id, agent_id, co
     return [(serveur, decouverte, erreur) for serveur, (decouverte, erreur) in zip(serveurs, resultats)]
 
 
+def _outils_ressources_application(nom_serveur, url, headers, prefixe, table_routage):
+    """Outils lister_ressources et lire_ressource d'une de nos applications (10/12/2026).
+
+    Renvoie une liste de (outil au format du LLM, nom exposé, route). Vide si l'application n'est pas
+    de celles dont on lit les ressources ou si son serveur n'en déclare aucune. Ne lève jamais :
+    une erreur ici ne doit jamais retirer les autres outils de l'application.
+    """
+    try:
+        from connexions.ressources_applications import application_a_des_ressources, serveur_application
+
+        if serveur_application(nom_serveur) is None or not application_a_des_ressources(url):
+            return []
+        from connexions.mcp_personnalises import _OUTILS_INTERNES
+
+        # Les applications sans préfixe (GitHub, Notion, Drive) prennent leur nom comme préfixe.
+        prefixe_ressources = prefixe or f"{nom_serveur}_"
+        resultat = []
+        for interne in _OUTILS_INTERNES:
+            if interne["capacite"] != "resources":
+                continue
+            nom_expose = f"{prefixe_ressources}{interne['nom_affiche']}"
+            if nom_expose in table_routage:
+                continue
+            outil = {
+                "type": "function",
+                "function": {
+                    "name": nom_expose,
+                    "description": interne["description"],
+                    "parameters": schema_avec_libelle(_schema_avec_delai(interne["schema"])),
+                },
+            }
+            route = {"url": url, "headers": headers, "nom_reel": interne["marqueur"], "ressource_application": True}
+            resultat.append((outil, nom_expose, route))
+        return resultat
+    except Exception as e:
+        logging.warning("Outils de ressources de l'application %s ignorés (%s).", nom_serveur, type(e).__name__)
+        return []
+
+
 def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, conversation_id=None, origine=None, contexte_video=False, client=None):
     """
     Se connecte a chaque serveur MCP du registre actif cote plateforme et
@@ -827,6 +870,13 @@ def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, 
                     route["via_app_telephone"] = True
                     route["user_id"] = user_id
                 table_routage[f"{prefixe}{outil.name}"] = route
+            # 10/12/2026 : ressources de l'application (lister_ressources, lire_ressource), seulement
+            # si son serveur en déclare. Même exécution que pour les serveurs personnalisés.
+            for outil_ressources, nom_ressources, route_ressources in _outils_ressources_application(
+                nom, url, headers, prefixe, table_routage
+            ):
+                outils_pour_llm.append(outil_ressources)
+                table_routage[nom_ressources] = route_ressources
         except Exception as e:
             logging.error(f"ERREUR MCP listing ({nom}): {e}")
             # 21/10/2026 (demande de Bourama) : le message ci-dessus reste vague quand
@@ -1099,7 +1149,13 @@ def appeler_outil(nom_outil, arguments, table_routage, arret=None):
     # fenetre -- jamais avant les outils telephone, executes sur le PC.
     _reveiller_si_recent_non_tente(route.get("reveil_url"))
     try:
-        if route.get("custom_mcp"):
+        if route.get("ressource_application"):
+            # 10/12/2026 : lister ou lire les ressources d'une de nos applications.
+            from connexions.ressources_applications import appeler_outil_ressource_application_async
+            appel = appeler_outil_ressource_application_async(
+                route["url"], route["nom_reel"], arguments, route.get("headers")
+            )
+        elif route.get("custom_mcp"):
             # Serveur ajouté par l'utilisateur : adresse et jeton relus à l'instant de l'appel,
             # connexion sans redirection et sur une adresse publique vérifiée.
             from connexions.mcp_personnalises import preparer_appel_personnalise, appeler_outil_personnalise_async
