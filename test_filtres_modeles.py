@@ -32,7 +32,7 @@ def _textes_de_filtres(config):
         "puissance_groupe_1": {"fr": "Élite", "en": "Elite"},
         "puissance_groupe_2": {"fr": "Puissant", "en": "Powerful"},
         "filtre_tous": {"fr": "Tous", "en": "All"},
-        "filtre_disponible": {"fr": "Disponible", "en": "Available"},
+        "filtre_aria_fournisseurs": {"fr": "Filtrer par fournisseur", "en": "Filter by provider"},
     })
 
 
@@ -71,7 +71,8 @@ class FiltresModeles(unittest.TestCase):
         with _avec_config_supabase(_textes_de_filtres):
             filtres = filtres_modeles()
         self.assertEqual(filtres["textes"]["tous"], {"fr": "Tous", "en": "All"})
-        self.assertEqual(filtres["textes"]["disponible"]["en"], "Available")
+        self.assertEqual(filtres["textes"]["aria_fournisseurs"]["en"], "Filter by provider")
+        self.assertNotIn("disponible", filtres["textes"])
         self.assertNotIn("aucun_resultat", filtres["textes"])
 
     def test_les_modeles_portent_leurs_specialites(self):
