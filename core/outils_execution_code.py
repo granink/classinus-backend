@@ -1068,6 +1068,17 @@ def _configuration_de(reservation: dict) -> dict:
     return configuration if isinstance(configuration, dict) else {}
 
 
+# Rendu au modèle quand la boîte gardée en pause n'existe plus chez le fournisseur. La durée de
+# conservation dépend de la configuration du serveur : aucun nombre de jours n'est écrit ici.
+_MESSAGE_WORKSPACE_SUPPRIME = (
+    "EXECUTION_CODE_WORKSPACE_SUPPRIME: le workspace de cette conversation a été fermé et supprimé après une "
+    "longue période sans utilisation. Ses fichiers ne sont plus disponibles et l'action demandée n'a pas été "
+    "exécutée. Explique-le à l'utilisateur avec tes propres mots, dans sa langue, sans détail technique, puis "
+    "propose la suite utile d'après la conversation (par exemple recréer les fichiers). Un nouveau workspace "
+    "vide s'ouvrira à la prochaine action."
+)
+
+
 def _travailler_dans_workspace(user_id: str, conversation_id: str, reservation: dict, nom_action: str, travail) -> str:
     """Ouvre ou reprend le workspace de la conversation, y fait travailler `travail(sandbox, configuration)`, puis
     enregistre la consommation. Sert à l'exécution de code ET au navigateur : une seule boîte par conversation,
@@ -1078,6 +1089,7 @@ def _travailler_dans_workspace(user_id: str, conversation_id: str, reservation: 
     debut = time.monotonic()
     sandbox = None
     garder = bool(sandbox_id)
+    workspace_supprime = False
     resultat = "EXECUTION_CODE_ERROR: le workspace n'a pas pu terminer l'action."
     try:
         classe = _classe_sandbox()
@@ -1098,6 +1110,7 @@ def _travailler_dans_workspace(user_id: str, conversation_id: str, reservation: 
                     # le coût de démarrage et un slot au prochain appel.
                     sandbox_id = None
                     garder = False
+                    workspace_supprime = True
                 raise
             sandbox.update_network(options_reseau)
 
@@ -1136,7 +1149,9 @@ def _travailler_dans_workspace(user_id: str, conversation_id: str, reservation: 
             nom_action, getattr(e, "status_code", None), type(e).__name__
         )
         code_http = getattr(e, "status_code", None)
-        if code_http in (429, 503) or "concurrent sandbox limit" in str(e).lower():
+        if workspace_supprime:
+            resultat = _MESSAGE_WORKSPACE_SUPPRIME
+        elif code_http in (429, 503) or "concurrent sandbox limit" in str(e).lower():
             resultat = (
                 "EXECUTION_CODE_PROVIDER_LIMIT: le fournisseur de boîtes refuse temporairement la création ou la reprise "
                 "d'un sandbox (capacité, quota ou limitation fournisseur). Réessaie plus tard."
