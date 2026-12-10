@@ -790,7 +790,7 @@ def filtres_modeles():
         if libelles:
             puissances.append({"groupe": groupe, "libelles": dict(libelles)})
     mots = {}
-    for cle in ("tous", "disponible", "aucun_resultat", "aria_specialites", "aria_puissances"):
+    for cle in ("tous", "aucun_resultat", "aria_specialites", "aria_puissances", "aria_fournisseurs", "bouton"):
         libelles = textes.get(f"filtre_{cle}")
         if libelles:
             mots[cle] = dict(libelles)
