@@ -1078,6 +1078,7 @@ def _travailler_dans_workspace(user_id: str, conversation_id: str, reservation: 
     debut = time.monotonic()
     sandbox = None
     garder = bool(sandbox_id)
+    nouvelle_boite = False
     resultat = "EXECUTION_CODE_ERROR: le workspace n'a pas pu terminer l'action."
     try:
         classe = _classe_sandbox()
@@ -1114,6 +1115,7 @@ def _travailler_dans_workspace(user_id: str, conversation_id: str, reservation: 
             )
             sandbox_id = sandbox.sandbox_id
             garder = True
+            nouvelle_boite = True
             attache = _rpc_objet("execution_code_attacher_sandbox", {
                 "p_user_id": user_id, "p_conversation_id": conversation_id,
                 "p_event_id": event_id, "p_sandbox_id": sandbox_id,
@@ -1128,8 +1130,17 @@ def _travailler_dans_workspace(user_id: str, conversation_id: str, reservation: 
                 garder = False
                 raise RuntimeError("Impossible d'enregistrer le workspace dans Classinus.")
 
+        # Sauvegarde automatique (09/12/2026) : un workspace neuf ou vidé retrouve ses fichiers avant l'action.
+        from core import sauvegarde_workspace
+        avis_restauration = sauvegarde_workspace.restaurer_si_necessaire(
+            sandbox, configuration, user_id, conversation_id, nouvelle=nouvelle_boite
+        )
         resultat = travail(sandbox, configuration)
+        if avis_restauration:
+            resultat = f"{avis_restauration}\n\n{resultat}"
         garder = True
+        if nom_action in _ACTIONS_AVEC_SAUVEGARDE:
+            sauvegarde_workspace.demander_en_arriere_plan(sandbox, configuration, user_id, conversation_id)
     except Exception as e:
         logging.warning(
             "ERREUR action sandbox E2B (%s, HTTP %s): %s",
@@ -1188,6 +1199,13 @@ def _lecteurs_workspace(sandbox, configuration: dict):
 # Actions qui peuvent changer les fichiers du workspace : après elles, les sites publiés depuis cette conversation sont
 # republiés au même lien (06/12/2026, demande de Bourama : les sites ne se mettaient pas à jour tout seuls).
 _ACTIONS_QUI_MODIFIENT = frozenset({"write_file", "edit_file", "run_code", "run_command"})
+
+# Actions après lesquelles une copie de sécurité du workspace est lancée en arrière-plan (09/12/2026, demande de
+# Bourama). S'y ajoutent l'import d'un fichier joint et le suivi des tâches longues, qui changent aussi les fichiers.
+# Si rien n'a changé depuis la dernière copie, rien n'est renvoyé (voir core/sauvegarde_workspace.py).
+_ACTIONS_AVEC_SAUVEGARDE = _ACTIONS_QUI_MODIFIENT | frozenset(
+    {"importer_fichier", "run_background", "command_status", "command_stop"}
+)
 
 
 def _republier_sites_publies(sandbox, configuration: dict, user_id: str, conversation_id: str) -> str:
@@ -1440,6 +1458,9 @@ def gerer_execution_code(
             })
         except Exception as e:
             logging.error("ERREUR validation fermeture sandbox: %s", type(e).__name__)
+        # La copie de sécurité part avec le workspace : fermer veut dire tout supprimer.
+        from core import sauvegarde_workspace
+        sauvegarde_workspace.supprimer_en_arriere_plan(user_id, conversation_id)
         return "Workspace fermé. Les fichiers de ce workspace ont été supprimés."
 
     if action in ("pousser_github", "publier_page"):
@@ -1479,6 +1500,11 @@ def mettre_en_pause_sandboxes_inactifs() -> int:
         return 0
     classe = _classe_sandbox()
     termines = 0
+    from core import sauvegarde_workspace
+    try:
+        sauvegarde_workspace.purger_expirees()
+    except Exception as e:
+        logging.warning("ERREUR purge des copies expirées: %s", type(e).__name__)
     for ligne in lignes:
         session_id, sandbox_id = ligne.get("session_id"), ligne.get("sandbox_id")
         status = ligne.get("status")
@@ -1497,9 +1523,12 @@ def mettre_en_pause_sandboxes_inactifs() -> int:
             try:
                 classe.kill(sandbox_id)
                 tue = True
+                sauvegarde_workspace.supprimer_pour_session(session_id)
             except Exception as e:
                 logging.warning("ERREUR nouvelle tentative de fermeture E2B: %s", type(e).__name__)
         else:
+            # Dernière copie de sécurité avant la pause. Ne bloque jamais la pause.
+            sauvegarde_workspace.sauvegarder_avant_pause(classe, session_id, sandbox_id)
             try:
                 classe.pause(sandbox_id, keep_memory=False)
                 pause_ok = True

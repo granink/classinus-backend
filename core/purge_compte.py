@@ -71,6 +71,7 @@ _TABLES_SIMPLES = (
     ("execution_code_usage_events", "user_id"),
     ("execution_code_sessions", "user_id"),
     ("execution_code_domaines_conversation", "user_id"),
+    ("execution_code_sauvegardes", "user_id"),
     ("relances_proactives", "user_id"),
     # Réglages et réponses liés aux conversations de l'élève.
     ("historique_reponses_qcm", "user_id"),
@@ -244,6 +245,15 @@ def _purger_sandboxes_execution_code(supabase, user_id: str) -> None:
             logging.warning("ERREUR arrêt sandbox pendant purge: %s", type(e).__name__)
 
 
+def _purger_sauvegardes_workspace(user_id: str) -> None:
+    """Copies de sécurité des workspaces de code du compte (09/12/2026). Ne lève jamais."""
+    try:
+        from core import sauvegarde_workspace
+        sauvegarde_workspace.supprimer_pour_utilisateur(user_id)
+    except Exception as e:
+        logging.error("ERREUR purge compte (copies de workspace): %s", type(e).__name__)
+
+
 def _purger_videos(user_id: str) -> None:
     """Vidéos du montage (originaux et fichiers produits, dans R2 et en cache local)."""
     try:
@@ -320,4 +330,5 @@ def supprimer_compte_atomique(supabase, user_id: str, email: str | None) -> dict
     if resultat.get("ignorees"):
         logging.warning(f"purge compte : tables absentes de la base, ignorées : {resultat['ignorees']}")
     _nettoyer_stockage_apres_suppression(supabase, user_id, resultat.get("lues") or {})
+    _purger_sauvegardes_workspace(user_id)
     return resultat

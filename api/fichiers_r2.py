@@ -20,7 +20,7 @@ from botocore.exceptions import ClientError
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import StreamingResponse
 
-from core import config_skills, stockage_r2
+from core import config_skills, sauvegarde_workspace, stockage_r2
 from core.erreurs import erreur_api
 
 router = APIRouter(prefix="/fichiers/r2", tags=["fichiers"])
@@ -88,7 +88,8 @@ def _reponse_plage_invalide(bucket_logique: str, chemin: str) -> Response:
 def servir_fichier_r2(bucket_logique: str, chemin: str, request: Request):
     # Les fichiers de skills sont privés : ils ne sortent que par /api/skills,
     # avec authentification. Même réponse que pour un fichier absent.
-    if bucket_logique == config_skills.BUCKET:
+    # Même règle pour les copies de sécurité des workspaces de code : jamais servies publiquement.
+    if bucket_logique in (config_skills.BUCKET, sauvegarde_workspace.BUCKET):
         raise erreur_api(404, "FICHIER_INTROUVABLE")
     if request.method == "HEAD":
         meta = _meta(bucket_logique, chemin)

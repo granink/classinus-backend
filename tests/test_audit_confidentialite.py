@@ -183,6 +183,7 @@ class TestSuppressionAtomique(unittest.TestCase):
                 return Appel(nom, args)
 
         with mock.patch.object(purge_compte, "_purger_sandboxes_execution_code"), \
+                mock.patch.object(purge_compte, "_purger_sauvegardes_workspace") as copies, \
                 mock.patch.object(purge_compte, "_purger_videos"), \
                 mock.patch.object(purge_compte, "_purger_images_produits"), \
                 mock.patch.object(purge_compte.tours_detaches, "oublier_utilisateur"), \
@@ -196,6 +197,8 @@ class TestSuppressionAtomique(unittest.TestCase):
         self.assertEqual(resultat["lignes_supprimees"], 3)
         stockage.assert_called_once()
         r2.return_value.remove.assert_called_once_with(["s/1"])
+        # Les copies de sécurité des workspaces de code partent aussi, après la transaction (09/12/2026).
+        copies.assert_called_once_with("u1")
 
     def test_echec_en_base_ne_touche_pas_au_stockage(self):
         from unittest import mock

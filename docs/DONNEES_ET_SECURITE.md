@@ -63,6 +63,8 @@ Known limit: the proxy filters the type of call, not its content. A compromised 
 
 File flows use different modules depending on their source and destination, including uploads, libraries, R2 files, and external file relays. Verify read/write permissions and file ownership whenever adding a route or tool.
 
+Code workspace backups: a copy of the working folder is kept outside the workspace (module `core/sauvegarde_workspace.py`, R2 prefix `sauvegardes-workspace`, table `execution_code_sauvegardes`) so a student keeps their work if the workspace closes or is recreated. It is at most 200 MB (`backup_max_bytes`), kept 30 days after the last activity (`backup_retention_days`), never served by the public `/fichiers/r2` route, and removed when the workspace is closed, when it expires, and when the account is deleted.
+
 ## Public repository: what is public, what must never be committed
 
 This repository is public. The schema (`migrations/`), table and function names, and the technical documentation are public on purpose: they let a contributor or an auditor understand the system, and the security of the data rests on the access rules and the code, not on hiding the structure. The decision to keep the repository public belongs to the project owner.
