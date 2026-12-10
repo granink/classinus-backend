@@ -31,7 +31,6 @@ import re
 
 TAILLE_IMAGE_MAX_PAR_DEFAUT = 400_000
 PAGES_MAX_PAR_DEFAUT = 30
-URL_SITE_PAR_DEFAUT = "https://classinus.com"
 
 _LIEN_CSS = re.compile(r"<link\b[^>]*>", re.IGNORECASE)
 _SCRIPT = re.compile(r"<script\b([^>]*)\bsrc\s*=\s*(\"[^\"]*\"|'[^']*')([^>]*)>\s*</script>", re.IGNORECASE)
@@ -48,11 +47,6 @@ class ErreurPublication(Exception):
 def est_local(adresse: str) -> bool:
     a = (adresse or "").strip()
     return bool(a) and not re.match(r"^([a-z][a-z0-9+.-]*:|//|#|/)", a, re.IGNORECASE)
-
-
-def adresse_publique(partage_id: str) -> str:
-    base = (os.environ.get("URL_SITE_PUBLIC") or URL_SITE_PAR_DEFAUT).rstrip("/")
-    return f"{base}/partage/{partage_id}"
 
 
 def _resoudre(dossier_page: str, adresse: str) -> str:
@@ -194,7 +188,7 @@ def publier(client, user_id: str, chemin_page: str, lire_texte, lire_octets, tit
             taille_image_max: int = TAILLE_IMAGE_MAX_PAR_DEFAUT, conversation_id: str = "") -> str:
     """Crée ou met à jour le lien de la page. Renvoie le texte pour le modèle. Lève ErreurPublication ou
     ErreurPartageVisuel (traduite par l'appelant)."""
-    from core.partages_visuels import creer_partage, enregistrer_source_partage, mettre_a_jour_partage
+    from core.partages_visuels import adresse_publique, creer_partage, enregistrer_source_partage, mettre_a_jour_partage
 
     if not chemin_page.lower().endswith((".html", ".htm")):
         raise ErreurPublication("Le fichier à publier doit être une page .html du workspace.")
@@ -209,7 +203,7 @@ def publier(client, user_id: str, chemin_page: str, lire_texte, lire_octets, tit
         verbe = "déjà publié, même adresse" if resultat.get("deja_partage") else "publié"
     enregistrer_source_partage(client, user_id, identifiant, conversation_id, chemin_page)
     lignes = [
-        f"Page {verbe} : {adresse_publique(identifiant)}",
+        f"Page {verbe} : {adresse_publique(resultat.get('slug') or identifiant)}",
         f"partage_id : {identifiant}",
         f"Ressources locales fondues dans la page : {len(inclus)}.",
         f"Pages du site incluses : {nb_pages}. Les liens entre ces pages et vers les sections (#...) fonctionnent dans le lien.",
@@ -229,7 +223,7 @@ def republier_conversation(client, user_id: str, conversation_id: str, lire_text
     """Republie au même lien chaque site publié depuis cette conversation, après un changement du workspace.
     Renvoie les adresses réellement mises à jour (celles dont le contenu a changé). Ne lève jamais : un échec ici ne
     doit jamais faire échouer l'action de fichier qui vient de réussir, il est seulement journalisé."""
-    from core.partages_visuels import mettre_a_jour_partage, partages_publies_conversation
+    from core.partages_visuels import adresse_publique, mettre_a_jour_partage, partages_publies_conversation
 
     mises_a_jour = []
     for partage in partages_publies_conversation(client, user_id, conversation_id):
@@ -240,7 +234,7 @@ def republier_conversation(client, user_id: str, conversation_id: str, lire_text
             code, _, _, _, _ = assembler_site(chemin, lire_texte, lire_octets, taille_image_max)
             resultat = mettre_a_jour_partage(client, user_id, partage["id"], code)
             if not resultat.get("inchange"):
-                mises_a_jour.append(adresse_publique(partage["id"]))
+                mises_a_jour.append(adresse_publique(partage.get("slug") or partage["id"]))
         except ErreurPublication:
             # La page a été supprimée ou renommée : le lien garde sa dernière version.
             continue

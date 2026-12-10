@@ -25,6 +25,7 @@ import logging
 import os
 import re
 import secrets
+import unicodedata
 from datetime import datetime, timezone
 
 TYPES_PARTAGEABLES = ("widget", "animation", "svg")
@@ -72,6 +73,69 @@ def _identifiant(valeur) -> str:
     return texte
 
 
+# 10/12/2026, demande de Bourama : le lien porte un nom, modifiable par son propriétaire.
+SLUG_MIN, SLUG_MAX = 3, 60
+_MOTIF_SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+
+
+def slug_du_titre(valeur) -> str:
+    base = unicodedata.normalize("NFKD", str(valeur or "")).encode("ascii", "ignore").decode("ascii").lower()
+    return re.sub(r"[^a-z0-9]+", "-", base).strip("-")[:SLUG_MAX].strip("-")
+
+
+def _resoudre_cle(client, cle) -> str:
+    """Identifiant du partage désigné par un nom de lien ou par l'identifiant d'origine."""
+    texte = str(cle or "")
+    if SLUG_MIN <= len(texte) <= SLUG_MAX and _MOTIF_SLUG.match(texte):
+        try:
+            lignes = client.table("partages_visuels").select("id").eq("slug", texte).limit(1).execute().data
+        except Exception as e:
+            logging.error("ERREUR SUPABASE (nom de lien %s) : %s", texte, e)
+            raise ErreurPartageVisuel("PARTAGE_VISUEL_INDISPONIBLE")
+        if lignes:
+            return lignes[0]["id"]
+    return _identifiant(texte)
+
+
+def _donner_slug(client, partage_id: str, titre) -> str | None:
+    """Premier nom libre tiré du titre. Sans effet en cas d'échec : le lien par identifiant marche toujours."""
+    base = slug_du_titre(titre)
+    if len(base) < SLUG_MIN:
+        base = "page"
+    for essai in range(5):
+        slug = base if essai == 0 and base != "page" else f"{base[:SLUG_MAX - 7]}-{secrets.token_hex(3)}"
+        try:
+            client.table("partages_visuels").update({"slug": slug}).eq("id", partage_id).execute()
+            return slug
+        except Exception as e:
+            logging.warning("PARTAGE : nom de lien %s refusé : %s", slug, e)
+    return None
+
+
+def personnaliser_lien(client, user_id: str, partage_id, slug) -> dict:
+    """Change le nom du lien. L'ancien nom cesse de marcher, le lien par identifiant reste."""
+    identifiant = _identifiant(partage_id)
+    propre = slug_du_titre(slug)
+    if len(propre) < SLUG_MIN:
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_NOM_INVALIDE")
+    try:
+        lignes = (client.table("partages_visuels").update({"slug": propre})
+                  .eq("id", identifiant).eq("user_id", user_id).is_("retire_a", "null").execute().data)
+    except Exception as e:
+        if "duplicate" in str(e).lower() or "23505" in str(e):
+            raise ErreurPartageVisuel("PARTAGE_VISUEL_NOM_PRIS")
+        logging.error("ERREUR SUPABASE (nom du lien %s) : %s", identifiant, e)
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_INDISPONIBLE")
+    if not lignes:
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_INTROUVABLE")
+    return {"id": identifiant, "slug": propre}
+
+
+def adresse_publique(cle: str) -> str:
+    base = (os.environ.get("URL_SITE_PUBLIC") or "https://classinus.com").rstrip("/")
+    return f"{base}/partage/{cle}"
+
+
 def _nettoyer_titre(valeur) -> str | None:
     propre = " ".join(str(valeur or "").split())
     return propre[:LONGUEUR_MAX_TITRE] or None
@@ -85,7 +149,7 @@ def _partage_actif_existant(client, user_id: str, type_: str, empreinte: str):
     try:
         lignes = (
             client.table("partages_visuels")
-            .select("id,cree_a")
+            .select("id,cree_a,slug")
             .eq("user_id", user_id)
             .eq("type", type_)
             .eq("empreinte", empreinte)
@@ -112,7 +176,7 @@ def creer_partage(client, user_id: str, type_, code, titre=None) -> dict:
     empreinte = _empreinte(type_, code)
     existant = _partage_actif_existant(client, user_id, type_, empreinte)
     if existant:
-        return {"id": existant["id"], "type": type_, "cree_a": existant.get("cree_a"), "deja_partage": True}
+        return {"id": existant["id"], "slug": existant.get("slug"), "type": type_, "cree_a": existant.get("cree_a"), "deja_partage": True}
 
     maximum = max_partages_par_compte()
     try:
@@ -145,11 +209,15 @@ def creer_partage(client, user_id: str, type_, code, titre=None) -> dict:
         # Deux clics presque simultanés : l'index unique a refusé le second, le premier lien est le bon.
         existant = _partage_actif_existant(client, user_id, type_, empreinte)
         if existant:
-            return {"id": existant["id"], "type": type_, "cree_a": existant.get("cree_a"), "deja_partage": True}
+            return {"id": existant["id"], "slug": existant.get("slug"), "type": type_, "cree_a": existant.get("cree_a"), "deja_partage": True}
         logging.error("ERREUR SUPABASE (création partage visuel pour %s) : %s", user_id, e)
         raise ErreurPartageVisuel("PARTAGE_VISUEL_INDISPONIBLE")
+    slug = _donner_slug(client, ligne["id"], ligne["titre"])
+    from core.brouillons_produits import creer_depuis_partage
+    creer_depuis_partage(client, user_id, ligne["id"], ligne["titre"], adresse_publique(slug or ligne["id"]))
     return {
         "id": ligne["id"],
+        "slug": slug,
         "type": type_,
         "cree_a": (cree[0].get("cree_a") if cree else None),
         "deja_partage": False,
@@ -158,7 +226,7 @@ def creer_partage(client, user_id: str, type_, code, titre=None) -> dict:
 
 def obtenir_partage_public(client, partage_id) -> dict:
     """Ce que voit la personne qui ouvre le lien : le type, le titre et le code, rien du propriétaire."""
-    identifiant = _identifiant(partage_id)
+    identifiant = _resoudre_cle(client, partage_id)
     try:
         lignes = (
             client.table("partages_visuels")
@@ -187,7 +255,7 @@ def obtenir_partage_public(client, partage_id) -> dict:
 
 def retirer_partage(client, user_id: str, partage_id) -> None:
     """Arrête le partage. Seul le propriétaire le peut : pour tout autre compte, le lien « n'existe pas »."""
-    identifiant = _identifiant(partage_id)
+    identifiant = _resoudre_cle(client, partage_id)
     try:
         lignes = (
             client.table("partages_visuels")
@@ -208,6 +276,8 @@ def retirer_partage(client, user_id: str, partage_id) -> None:
             .eq("user_id", user_id)
             .execute()
         )
+        from core.brouillons_produits import effacer_brouillon
+        effacer_brouillon(client, user_id, identifiant)
     except ErreurPartageVisuel:
         raise
     except Exception as e:
@@ -219,7 +289,7 @@ def mettre_a_jour_partage(client, user_id: str, partage_id, code, titre=None) ->
     """Remplace le code d'un lien déjà créé, sans changer l'adresse (04/12/2026, demande de Bourama : republier une
     page au même endroit, comme le fait Claude). Seul le propriétaire le peut, et seulement sur un lien actif : pour
     tout autre cas, le lien « n'existe pas ». Le type du lien ne change pas."""
-    identifiant = _identifiant(partage_id)
+    identifiant = _resoudre_cle(client, partage_id)
     if not isinstance(code, str) or not code.strip():
         raise ErreurPartageVisuel("PARTAGE_VISUEL_VIDE")
     if len(code) > taille_max_code():
@@ -227,7 +297,7 @@ def mettre_a_jour_partage(client, user_id: str, partage_id, code, titre=None) ->
     try:
         lignes = (
             client.table("partages_visuels")
-            .select("id,type,titre,empreinte")
+            .select("id,slug,type,titre,empreinte")
             .eq("id", identifiant)
             .eq("user_id", user_id)
             .is_("retire_a", "null")
@@ -244,7 +314,7 @@ def mettre_a_jour_partage(client, user_id: str, partage_id, code, titre=None) ->
     champs = {"code": code, "empreinte": _empreinte(type_, code)}
     if lignes[0].get("empreinte") == champs["empreinte"]:
         # Même contenu : rien à écrire, et le lien garde sa date de dernière mise à jour.
-        return {"id": identifiant, "type": type_, "inchange": True}
+        return {"id": identifiant, "slug": lignes[0].get("slug"), "type": type_, "inchange": True}
     champs["mis_a_jour_a"] = datetime.now(timezone.utc).isoformat()
     nouveau_titre = _nettoyer_titre(titre)
     if nouveau_titre:
@@ -265,7 +335,7 @@ def mettre_a_jour_partage(client, user_id: str, partage_id, code, titre=None) ->
             raise ErreurPartageVisuel("PARTAGE_VISUEL_DOUBLON")
         logging.error("ERREUR SUPABASE (mise à jour partage visuel %s pour %s) : %s", identifiant, user_id, e)
         raise ErreurPartageVisuel("PARTAGE_VISUEL_INDISPONIBLE")
-    return {"id": identifiant, "type": type_, "inchange": False}
+    return {"id": identifiant, "slug": lignes[0].get("slug"), "type": type_, "inchange": False}
 
 
 def _version_publique(empreinte) -> str:
@@ -276,7 +346,7 @@ def _version_publique(empreinte) -> str:
 def obtenir_version_publique(client, partage_id) -> dict:
     """Seulement la version du lien, très légère : les pages ouvertes la relisent à intervalle régulier pour se
     recharger toutes seules quand le site est mis à jour (06/12/2026)."""
-    identifiant = _identifiant(partage_id)
+    identifiant = _resoudre_cle(client, partage_id)
     try:
         lignes = (
             client.table("partages_visuels")
@@ -320,7 +390,7 @@ def partages_publies_conversation(client, user_id: str, conversation_id: str) ->
     try:
         return (
             client.table("partages_visuels")
-            .select("id,source_chemin")
+            .select("id,slug,source_chemin")
             .eq("user_id", user_id)
             .eq("source_conversation_id", str(conversation_id)[:200])
             .is_("retire_a", "null")

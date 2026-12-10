@@ -194,7 +194,8 @@ class Requete:
 
 class ClientFactice:
     def __init__(self): self.lignes = []
-    def table(self, nom): return Requete(self, nom)
+    # Les brouillons de produits vont dans une autre table : ils ne comptent pas parmi les liens.
+    def table(self, nom): return Requete(ClientFactice() if nom == "produits_publics" else self, nom)
 
 
 class TestSiteMultiPages(unittest.TestCase):
@@ -259,7 +260,7 @@ class TestSiteMultiPages(unittest.TestCase):
         self.fichiers["site/contact.html"] = "<body>contact v2</body>"
         adresses = pub.republier_conversation(client, "u1", "c1", self.lt, self.lo)
         self.assertEqual(len(adresses), 1)
-        self.assertIn(ligne["id"], adresses[0])
+        self.assertIn(ligne["slug"], adresses[0])
         self.assertIn("contact v2", client.lignes[0]["code"])
         self.assertEqual(len(client.lignes), 1)
         # Une autre conversation ne touche pas ce site.
@@ -281,7 +282,7 @@ class TestPublier(unittest.TestCase):
         lt = lambda c: "<html>v1</html>" if c == "p.html" else None
         r1 = pub.publier(client, "u1", "p.html", lt, lambda c: None, "Titre")
         identifiant = client.lignes[0]["id"]
-        self.assertIn(f"/partage/{identifiant}", r1)
+        self.assertIn(f"/partage/{client.lignes[0]['slug']}", r1)
         lt2 = lambda c: "<html>v2</html>" if c == "p.html" else None
         r2 = pub.publier(client, "u1", "p.html", lt2, lambda c: None, "", identifiant)
         self.assertIn("mis à jour", r2)
