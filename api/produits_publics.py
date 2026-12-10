@@ -43,6 +43,8 @@ class ProduitPublic(BaseModel):
     pays: list[str] = []
     createur_nom: str | None = None
     publie_le: str | None = None
+    statut: str = "publie"
+    partage_id: str | None = None
     modifie_le: str | None = None
     ouvertures: int = 0
     visites_site: int = 0
@@ -65,6 +67,7 @@ class DonneesProduit(BaseModel):
     images: list[ImageProduit] = Field(default_factory=list)
     etiquettes: list[str] = Field(default_factory=list)
     pays: list[str] = Field(default_factory=list)
+    brouillon: bool = False
 
 
 class ValeurFiltre(BaseModel):

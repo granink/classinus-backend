@@ -171,7 +171,7 @@ def _images(valeurs, auteur_id: str) -> list[dict]:
     return images
 
 
-def valider(donnees: dict, auteur_id: str) -> dict:
+def valider(donnees: dict, auteur_id: str, brouillon: bool = False) -> dict:
     """Vérifie et nettoie les champs envoyés. Renvoie la ligne prête pour la base."""
     type_produit = (donnees.get("type_produit") or "").strip().lower()
     if type_produit not in cfg.TYPES_PRODUIT:
@@ -181,7 +181,7 @@ def valider(donnees: dict, auteur_id: str) -> dict:
         raise erreur_api(400, "PRODUIT_IMAGE_INVALIDE")
     return {
         "nom": _texte(donnees.get("nom"), cfg.NOM_MIN, cfg.NOM_MAX, "PRODUIT_NOM_INVALIDE"),
-        "accroche": _texte(donnees.get("accroche"), cfg.ACCROCHE_MIN, cfg.ACCROCHE_MAX, "PRODUIT_ACCROCHE_INVALIDE"),
+        "accroche": _texte(donnees.get("accroche"), cfg.ACCROCHE_MIN, cfg.ACCROCHE_MAX, "PRODUIT_ACCROCHE_INVALIDE", obligatoire=not brouillon),
         "description": _texte(donnees.get("description"), 0, cfg.DESCRIPTION_MAX, "PRODUIT_DESCRIPTION_INVALIDE", obligatoire=False),
         "type_produit": type_produit,
         "url": normaliser_url(donnees.get("url")),
@@ -256,7 +256,9 @@ def presenter(ligne: dict, noms: dict[str, str], mon_id: str | None, mes_etoiles
         "etiquettes": ligne.get("etiquettes") or [],
         "pays": ligne.get("pays") or [],
         "createur_nom": noms.get(ligne["auteur_id"]) or None,
-        "publie_le": ligne.get("publie_le"),
+        "publie_le": ligne.get("publie_le") if ligne.get("statut") != "brouillon" else None,
+        "statut": ligne.get("statut") or "publie",
+        "partage_id": ligne.get("partage_id"),
         "modifie_le": ligne.get("updated_at"),
         "ouvertures": ligne.get("ouvertures_count") or 0,
         "visites_site": ligne.get("visites_site_count") or 0,
@@ -393,7 +395,7 @@ def lister_mes_produits(auteur_id: str) -> list[dict]:
     try:
         res = (
             supabase.table("produits_publics").select("*")
-            .eq("auteur_id", auteur_id).eq("statut", "publie").order("publie_le", desc=True).execute()
+            .eq("auteur_id", auteur_id).in_("statut", ["publie", "brouillon"]).order("created_at", desc=True).execute()
         )
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (mes produits publics) : {e}")
@@ -419,10 +421,11 @@ def _verifier_adresse_non_retiree(auteur_id: str, url: str) -> None:
 
 
 def publier(donnees: dict, auteur_id: str) -> dict:
-    ligne = valider(donnees, auteur_id)
+    brouillon = bool(donnees.get("brouillon"))
+    ligne = valider(donnees, auteur_id, brouillon)
     ligne["pays"] = _pays_canoniques(ligne["pays"])
     try:
-        if _nombre_de_mes_produits(auteur_id) >= cfg.PRODUITS_PAR_COMPTE_MAX:
+        if not brouillon and _nombre_de_mes_produits(auteur_id) >= cfg.PRODUITS_PAR_COMPTE_MAX:
             raise erreur_api(409, "PRODUIT_LIMITE_ATTEINTE", maximum=cfg.PRODUITS_PAR_COMPTE_MAX)
         _verifier_adresse_non_retiree(auteur_id, ligne["url"])
         doublon = (
@@ -436,7 +439,7 @@ def publier(donnees: dict, auteur_id: str) -> dict:
         for essai in range(3):
             try:
                 res = supabase.table("produits_publics").insert({
-                    **ligne, "slug": _slug_libre(ligne["nom"]), "auteur_id": auteur_id, "statut": "publie",
+                    **ligne, "slug": _slug_libre(ligne["nom"]), "auteur_id": auteur_id, "statut": "brouillon" if brouillon else "publie",
                     "publie_le": maintenant, "updated_at": maintenant,
                 }).execute()
                 break
@@ -474,7 +477,12 @@ def compter_clic(produit_id: str, type_clic: str) -> dict:
 
 
 def _ma_ligne(produit_id: str, auteur_id: str) -> dict:
+    """Mon produit, publié ou gardé sans être publié."""
     ligne = _ligne_publiee(produit_id)
+    if not ligne and _est_uuid(produit_id):
+        res = (supabase.table("produits_publics").select("*").eq("id", produit_id)
+               .eq("statut", "brouillon").maybe_single().execute())
+        ligne = res.data if res else None
     if not ligne or ligne["auteur_id"] != auteur_id:
         raise erreur_api(404, "PRODUIT_INTROUVABLE")
     return ligne
@@ -508,9 +516,18 @@ def supprimer_fichiers(chemins) -> None:
 
 def modifier(produit_id: str, donnees: dict, auteur_id: str) -> dict:
     ancienne = _ma_ligne(produit_id, auteur_id)
-    ligne = valider(donnees, auteur_id)
+    etait_brouillon = ancienne.get("statut") == "brouillon"
+    # Un produit déjà publié le reste ; un brouillon le reste tant que la publication n'est pas demandée.
+    brouillon = etait_brouillon and bool(donnees.get("brouillon"))
+    ligne = valider(donnees, auteur_id, brouillon)
     ligne["pays"] = _pays_canoniques(ligne["pays"])
     try:
+        if etait_brouillon and not brouillon:
+            if _nombre_de_mes_produits(auteur_id) >= cfg.PRODUITS_PAR_COMPTE_MAX:
+                raise erreur_api(409, "PRODUIT_LIMITE_ATTEINTE", maximum=cfg.PRODUITS_PAR_COMPTE_MAX)
+            _verifier_adresse_non_retiree(auteur_id, ligne["url"])
+            ligne.update({"statut": "publie", "publie_le": _maintenant(),
+                          "slug": ancienne.get("slug") or _slug_libre(ligne["nom"])})
         if ligne["url"] != ancienne["url"]:
             doublon = (
                 supabase.table("produits_publics").select("id")

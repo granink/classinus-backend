@@ -16,6 +16,8 @@ from core.partages_visuels import (
     creer_partage,
     obtenir_partage_public,
     obtenir_version_publique,
+    adresse_publique,
+    personnaliser_lien,
     retirer_partage,
 )
 
@@ -29,6 +31,8 @@ _STATUT_HTTP = {
     "PARTAGE_VISUEL_DOUBLON": 409,
     "PARTAGE_VISUEL_INTROUVABLE": 404,
     "PARTAGE_VISUEL_INDISPONIBLE": 503,
+    "PARTAGE_VISUEL_NOM_INVALIDE": 400,
+    "PARTAGE_VISUEL_NOM_PRIS": 409,
 }
 
 # Garde-fou de lecture de la requête : la vraie limite, réglable, est dans core/partages_visuels.py
@@ -92,3 +96,20 @@ def arreter(request: Request, partage_id: str, utilisateur=Depends(utilisateur_c
     except ErreurPartageVisuel as e:
         raise _erreur(e)
     return Response(status_code=204)
+
+
+class DemandeNom(BaseModel):
+    slug: str = Field(..., min_length=1, max_length=200)
+
+
+@router.put("/{partage_id}/nom")
+@limiteur.limit("20/minute")
+def renommer(request: Request, partage_id: str, demande: DemandeNom, utilisateur=Depends(utilisateur_courant)):
+    try:
+        resultat = personnaliser_lien(_supabase_memoire, utilisateur.id, partage_id, demande.slug)
+    except ErreurPartageVisuel as e:
+        raise _erreur(e)
+    url = adresse_publique(resultat["slug"])
+    (_supabase_memoire.table("produits_publics").update({"url": url})
+     .eq("auteur_id", utilisateur.id).eq("partage_id", resultat["id"]).execute())
+    return {**resultat, "url": url}

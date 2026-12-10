@@ -550,6 +550,8 @@ MESSAGES_FR: dict[str, str] = {
     "PARTAGE_VISUEL_TROP_GRAND": "Ce contenu est trop volumineux pour être partagé par lien.",
     "PARTAGE_VISUEL_TROP_DE_PARTAGES": "Tu as atteint le nombre maximum de liens actifs. Arrête un partage pour en créer un nouveau.",
     "PARTAGE_VISUEL_INDISPONIBLE": "Le partage par lien ne répond pas pour le moment, réessaie dans un instant.",
+    "PARTAGE_VISUEL_NOM_INVALIDE": "Le nom du lien doit contenir au moins 3 lettres ou chiffres.",
+    "PARTAGE_VISUEL_NOM_PRIS": "Ce nom de lien est déjà pris.",
     "PARTAGE_VISUEL_DOUBLON": "Un autre de tes liens actifs montre déjà exactement ce contenu. Utilise celui-là, ou arrête-le avant de mettre à jour celui-ci.",
 }
 
@@ -1095,6 +1097,8 @@ MESSAGES_EN: dict[str, str] = {
     "PARTAGE_VISUEL_TROP_GRAND": "This content is too large to share by link.",
     "PARTAGE_VISUEL_TROP_DE_PARTAGES": "You've reached the maximum number of active links. Stop sharing one to create a new one.",
     "PARTAGE_VISUEL_INDISPONIBLE": "Sharing by link is not responding right now, try again in a moment.",
+    "PARTAGE_VISUEL_NOM_INVALIDE": "The link name needs at least 3 letters or digits.",
+    "PARTAGE_VISUEL_NOM_PRIS": "This link name is already taken.",
     "PARTAGE_VISUEL_DOUBLON": "Another of your active links already shows exactly this content. Use that one, or stop it before updating this one.",
 }
 
