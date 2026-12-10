@@ -63,6 +63,8 @@ Limite connue : le proxy filtre le type d'appel, pas son contenu. Un service de 
 
 Les flux de fichiers utilisent plusieurs modules selon leur origine et leur destination, notamment les uploads, les bibliothèques, les fichiers R2 et les relais de fichiers externes. Vérifier les permissions de lecture/écriture et le propriétaire du fichier à chaque ajout de route ou d’outil.
 
+Copies de sécurité des workspaces de code : une copie du dossier de travail est gardée hors du workspace (module `core/sauvegarde_workspace.py`, préfixe R2 `sauvegardes-workspace`, table `execution_code_sauvegardes`) pour que l'élève retrouve son travail si le workspace se ferme ou est recréé. Elle fait au plus 200 Mo (`backup_max_bytes`), est conservée 30 jours après la dernière activité (`backup_retention_days`), n'est jamais servie par la route publique `/fichiers/r2`, et disparaît à la fermeture du workspace, à l'expiration et à la suppression du compte.
+
 ## Dépôt public : ce qui est public, ce qui ne doit jamais être commité
 
 Ce dépôt est public. Le schéma (`migrations/`), les noms de tables et de fonctions et la documentation technique sont publics volontairement : ils permettent à un contributeur ou à un auditeur de comprendre le système, et la sécurité des données repose sur les règles d'accès et sur le code, pas sur le secret de la structure. La décision de garder le dépôt public appartient au propriétaire du projet.
