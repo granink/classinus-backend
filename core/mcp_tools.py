@@ -673,16 +673,24 @@ def _decouvrir_serveurs_en_parallele(serveurs, get_secret, user_id, agent_id, co
 
 
 def _outils_ressources_application(nom_serveur, url, headers, prefixe, table_routage):
-    """Outils lister_ressources et lire_ressource d'une de nos applications (10/12/2026).
+    """Outils de lecture des ressources et des prompts d'une de nos applications (10/12/2026, prompts 11/12/2026).
 
-    Renvoie une liste de (outil au format du LLM, nom exposé, route). Vide si l'application n'est pas
-    de celles dont on lit les ressources ou si son serveur n'en déclare aucune. Ne lève jamais :
-    une erreur ici ne doit jamais retirer les autres outils de l'application.
+    lister_ressources et lire_ressource si son serveur déclare des ressources ; lister_prompts et
+    obtenir_prompt s'il déclare des prompts. Renvoie une liste de (outil au format du LLM, nom exposé,
+    route). Vide si l'application n'est pas de celles dont on lit ces éléments ou si son serveur n'en
+    déclare aucun. Ne lève jamais : une erreur ici ne doit jamais retirer les autres outils de l'application.
     """
     try:
-        from connexions.ressources_applications import application_a_des_ressources, serveur_application
+        from connexions.ressources_applications import (
+            application_a_des_prompts,
+            application_a_des_ressources,
+            serveur_application,
+        )
 
-        if serveur_application(nom_serveur) is None or not application_a_des_ressources(url):
+        if serveur_application(nom_serveur) is None:
+            return []
+        declare = {"resources": application_a_des_ressources(url), "prompts": application_a_des_prompts(url)}
+        if not any(declare.values()):
             return []
         from connexions.mcp_personnalises import _OUTILS_INTERNES
 
@@ -690,7 +698,7 @@ def _outils_ressources_application(nom_serveur, url, headers, prefixe, table_rou
         prefixe_ressources = prefixe or f"{nom_serveur}_"
         resultat = []
         for interne in _OUTILS_INTERNES:
-            if interne["capacite"] != "resources":
+            if not declare.get(interne["capacite"]):
                 continue
             nom_expose = f"{prefixe_ressources}{interne['nom_affiche']}"
             if nom_expose in table_routage:
@@ -870,8 +878,9 @@ def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, 
                     route["via_app_telephone"] = True
                     route["user_id"] = user_id
                 table_routage[f"{prefixe}{outil.name}"] = route
-            # 10/12/2026 : ressources de l'application (lister_ressources, lire_ressource), seulement
-            # si son serveur en déclare. Même exécution que pour les serveurs personnalisés.
+            # 10/12/2026 : ressources de l'application (lister_ressources, lire_ressource) et, depuis le
+            # 11/12/2026, prompts (lister_prompts, obtenir_prompt), seulement si son serveur en déclare.
+            # Même exécution que pour les serveurs personnalisés.
             for outil_ressources, nom_ressources, route_ressources in _outils_ressources_application(
                 nom, url, headers, prefixe, table_routage
             ):

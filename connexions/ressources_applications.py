@@ -4,13 +4,15 @@ Le panneau « / » et le menu + montrent les ressources des connecteurs personna
 (connexions/mcp_personnalises.py). Ce module fait la même chose pour nos propres applications :
 GitHub, Notion, Vercel, Railway, Supabase, Google, Render, Cloudflare, Netlify, Higgsfield, Microsoft.
 
-Deux choses :
-- deux routes pour l'interface : lister les ressources d'une application, lire le texte de l'une d'elles ;
+Trois choses :
+- trois routes pour l'interface : lister les ressources d'une application, lire le texte de l'une d'elles,
+  lister ses modèles de consigne (prompts, 11/12/2026) ;
 - deux outils pour le modèle (lister_ressources, lire_ressource), ajoutés à une application seulement
-  quand son serveur déclare des ressources (voir core/mcp_tools.py).
+  quand son serveur déclare des ressources (voir core/mcp_tools.py) ;
+- deux outils de plus (lister_prompts, obtenir_prompt), ajoutés seulement quand il déclare des prompts.
 
 Rien ici ne parle à un serveur avant qu'on le demande : la liste est lue quand la personne ouvre
-l'onglet Ressources, jamais avant l'envoi d'un message. Le jeton de la personne est relu à chaque
+l'onglet Ressources ou Prompts, jamais avant l'envoi d'un message. Le jeton de la personne est relu à chaque
 appel avec les mêmes fabriques d'en-têtes que le chat (core/registre_outils.py) : une application à
 laquelle elle n'est pas connectée ne donne jamais rien, et un nom inventé n'ouvre aucun accès.
 """
@@ -58,10 +60,10 @@ _CACHE_LISTES: dict[tuple, tuple[float, dict]] = {}
 _CACHE_ECHECS: dict[tuple, float] = {}
 _VERROU = threading.Lock()
 
-# Ce que chaque serveur déclare savoir faire en plus des outils, noté à la découverte des outils
-# (core/mcp_tools.py), par adresse du serveur. Sert à n'ajouter les outils de lecture des
-# ressources que pour les applications qui en proposent.
-_CAPACITES_PAR_URL: dict[str, bool] = {}
+# Ce que chaque serveur déclare savoir faire en plus des outils (ressources, prompts), noté à la
+# découverte des outils (core/mcp_tools.py), par adresse du serveur. Sert à n'ajouter les outils de
+# lecture des ressources et des prompts que pour les applications qui en proposent.
+_CAPACITES_PAR_URL: dict[str, dict[str, bool]] = {}
 
 router = APIRouter(prefix="/api/applications", tags=["applications"])
 
@@ -77,20 +79,28 @@ def serveur_application(nom: str) -> Optional[dict]:
 
 
 def noter_capacite_ressources(url: str, resultat_initialisation) -> None:
-    """Retient si le serveur de cette adresse déclare des ressources. Ne lève jamais."""
+    """Retient si le serveur de cette adresse déclare des ressources et des prompts. Ne lève jamais."""
     try:
         capacites = getattr(resultat_initialisation, "capabilities", None)
         if capacites is None:
             return
         with _VERROU:
-            _CAPACITES_PAR_URL[str(url)] = getattr(capacites, "resources", None) is not None
+            _CAPACITES_PAR_URL[str(url)] = {
+                "resources": getattr(capacites, "resources", None) is not None,
+                "prompts": getattr(capacites, "prompts", None) is not None,
+            }
     except Exception as exc:
         logging.info("Capacités d'une application illisibles (%s).", type(exc).__name__)
 
 
 def application_a_des_ressources(url: str) -> bool:
     """Vrai si le serveur de cette adresse a déclaré des ressources à sa dernière découverte."""
-    return bool(_CAPACITES_PAR_URL.get(str(url)))
+    return bool((_CAPACITES_PAR_URL.get(str(url)) or {}).get("resources"))
+
+
+def application_a_des_prompts(url: str) -> bool:
+    """Vrai si le serveur de cette adresse a déclaré des prompts à sa dernière découverte."""
+    return bool((_CAPACITES_PAR_URL.get(str(url)) or {}).get("prompts"))
 
 
 def _adresse_et_en_tetes(serveur: dict, user_id: str):
@@ -131,6 +141,22 @@ async def _lister_async(url: str, en_tetes: Optional[dict]):
                         "mime": str(getattr(r, "mimeType", None) or getattr(r, "mime_type", None) or ""),
                     })
                 return lignes, tronque
+
+
+async def _lister_prompts_async(url: str, en_tetes: Optional[dict]):
+    """Prompts d'un serveur : (lignes, coupée). Aucun prompt n'est demandé au serveur."""
+    from connexions.mcp_personnalises import _toutes_les_pages, prompts_pour_interface
+
+    async with create_mcp_http_client(headers=en_tetes) as client:
+        async with streamable_http_client(url, http_client=client) as (read, write):
+            async with ClientSession(read, write) as session:
+                resultat_init = await session.initialize()
+                noter_capacite_ressources(url, resultat_init)
+                capacites = getattr(resultat_init, "capabilities", None)
+                if getattr(capacites, "prompts", None) is None:
+                    return [], False
+                prompts, tronque = await _toutes_les_pages(session.list_prompts, "prompts")
+                return prompts_pour_interface(prompts), tronque
 
 
 async def _lire_async(url: str, en_tetes: Optional[dict], uri: str) -> str:
@@ -188,29 +214,42 @@ def _preparer(nom: str, user_id: str):
     return serveur, url, en_tetes
 
 
-def lister_ressources_application_pour(nom: str, user_id: str) -> dict:
-    """Liste {"ressources": [...], "tronque": bool} d'une application de la personne."""
+def _lister_avec_cache(nom: str, user_id: str, genre: str, lister, champ: str, code_echec: str) -> dict:
+    """Liste {champ: [...], "tronque": bool} d'une application de la personne, gardée un moment.
+
+    `genre` distingue les ressources des prompts dans le cache : une application a une liste de chaque.
+    """
     _, url, en_tetes = _preparer(nom, user_id)
-    cle = _cle_cache(user_id, nom, url, en_tetes)
+    cle = _cle_cache(user_id, nom, url, en_tetes) + (genre,)
     gardee = _lire_cache(cle)
     if gardee is not None:
         return gardee
     with _VERROU:
         echec_jusqua = _CACHE_ECHECS.get(cle, 0)
     if echec_jusqua > time.time():
-        raise erreur_api(502, "APPLICATION_RESSOURCES_ECHEC")
+        raise erreur_api(502, code_echec)
     try:
-        lignes, tronque = asyncio.run(asyncio.wait_for(_lister_async(url, en_tetes), timeout=DELAI_RESSOURCES_APPLICATION))
+        lignes, tronque = asyncio.run(asyncio.wait_for(lister(url, en_tetes), timeout=DELAI_RESSOURCES_APPLICATION))
     except BaseException as exc:  # noqa: BLE001 - les erreurs de groupe de tâches MCP ne sont pas des Exception
         if isinstance(exc, (KeyboardInterrupt, SystemExit)):
             raise
-        logging.info("Ressources de l'application %s impossibles à lire (%s).", nom, type(exc).__name__)
+        logging.info("Liste %s de l'application %s impossible à lire (%s).", genre, nom, type(exc).__name__)
         with _VERROU:
             _CACHE_ECHECS[cle] = time.time() + DUREE_CACHE_ECHEC_APPLICATION
-        raise erreur_api(502, "APPLICATION_RESSOURCES_ECHEC")
-    valeur = {"ressources": lignes, "tronque": bool(tronque)}
+        raise erreur_api(502, code_echec)
+    valeur = {champ: lignes, "tronque": bool(tronque)}
     _ranger_cache(cle, valeur)
     return valeur
+
+
+def lister_ressources_application_pour(nom: str, user_id: str) -> dict:
+    """Liste {"ressources": [...], "tronque": bool} d'une application de la personne."""
+    return _lister_avec_cache(nom, user_id, "ressources", _lister_async, "ressources", "APPLICATION_RESSOURCES_ECHEC")
+
+
+def lister_prompts_application_pour(nom: str, user_id: str) -> dict:
+    """Liste {"prompts": [...], "tronque": bool} des modèles de consigne d'une application de la personne."""
+    return _lister_avec_cache(nom, user_id, "prompts", _lister_prompts_async, "prompts", "APPLICATION_PROMPTS_ECHEC")
 
 
 def lire_ressource_application_pour(nom: str, user_id: str, uri: str) -> str:
@@ -234,6 +273,16 @@ def lister_ressources_application(nom: str, utilisateur=Depends(utilisateur_cour
     Appelée seulement quand la personne ouvre l'onglet Ressources, jamais avant l'envoi d'un message.
     """
     return lister_ressources_application_pour(nom, utilisateur.id)
+
+
+@router.get("/{nom}/prompts")
+def lister_prompts_application(nom: str, utilisateur=Depends(utilisateur_courant)):
+    """Modèles de consigne (prompts MCP) d'une de nos applications, pour l'onglet Prompts (11/12/2026).
+
+    Appelée seulement quand la personne ouvre l'onglet Prompts, jamais avant l'envoi d'un message.
+    Une application qui ne déclare aucun prompt répond par une liste vide.
+    """
+    return lister_prompts_application_pour(nom, utilisateur.id)
 
 
 @router.get("/{nom}/ressource")

@@ -324,6 +324,59 @@ def _lister_ressources_reseau(url: str, headers: dict | None, delai: float = DEL
         raise ValueError("Impossible de lire les ressources de ce serveur MCP.")
 
 
+def prompts_pour_interface(prompts) -> list[dict]:
+    """Modèles de consigne d'un serveur, sous la forme montrée dans le panneau « / » (11/12/2026).
+
+    Le nom est gardé entier : c'est lui qui sert ensuite à demander le modèle au serveur. Un nom vide
+    ou trop long pour un élément de contexte est écarté. Les arguments ne servent qu'à l'affichage.
+    """
+    lignes = []
+    for pr in prompts or []:
+        nom = str(getattr(pr, "name", "") or "")
+        if not nom or len(nom) > 200:
+            continue
+        arguments = []
+        for a in getattr(pr, "arguments", None) or []:
+            nom_argument = str(getattr(a, "name", "") or "")
+            if not nom_argument:
+                continue
+            arguments.append({
+                "nom": _couper(nom_argument, 80),
+                "obligatoire": bool(getattr(a, "required", False)),
+                "description": _couper(str(getattr(a, "description", "") or ""), 200),
+            })
+        lignes.append({
+            "nom": nom,
+            "titre": _couper(str(getattr(pr, "title", "") or ""), 120),
+            "description": _couper(str(getattr(pr, "description", "") or ""), 200),
+            "arguments": arguments,
+        })
+    return lignes
+
+
+async def _lister_prompts_async(url: str, headers: dict | None):
+    """Prompts d'un serveur pour le panneau "/" : (liste, coupée). Aucun prompt n'est demandé au serveur."""
+    async with creer_client_http_mcp(headers=headers) as client:
+        async with streamable_http_client(url, http_client=client) as (read, write):
+            async with ClientSession(read, write) as session:
+                resultat_init = await session.initialize()
+                _noter_capacites(url, resultat_init)
+                capacites = getattr(resultat_init, "capabilities", None)
+                if getattr(capacites, "prompts", None) is None:
+                    return [], False
+                prompts, tronque = await _toutes_les_pages(session.list_prompts, "prompts")
+                return prompts_pour_interface(prompts), tronque
+
+
+def _lister_prompts_reseau(url: str, headers: dict | None, delai: float = DELAI_LISTE_RESSOURCES):
+    adresse = valider_url_mcp(url)
+    try:
+        return asyncio.run(asyncio.wait_for(_lister_prompts_async(adresse, headers), timeout=delai))
+    except Exception as exc:
+        logging.info("Liste des prompts MCP impossible (hôte %s, type %s).", urlparse(adresse).hostname, type(exc).__name__)
+        raise ValueError("Impossible de lire les modèles de consigne de ce serveur MCP.")
+
+
 async def _lire_ressource_async(url: str, headers: dict | None, uri: str) -> str:
     async with creer_client_http_mcp(headers=headers) as client:
         async with streamable_http_client(url, http_client=client) as (read, write):
@@ -1720,6 +1773,23 @@ def lister_ressources_serveur(serveur_id: str, utilisateur=Depends(utilisateur_c
         return {"ressources": ressources, "tronque": bool(tronque)}
     except ValueError as exc:
         _erreur("MCP_RESSOURCES_ECHOUE", str(exc), 502)
+
+
+@router.get("/{serveur_id}/prompts")
+def lister_prompts_serveur(serveur_id: str, utilisateur=Depends(utilisateur_courant)):
+    """Modèles de consigne (prompts MCP) que le serveur déclare, pour l'onglet Prompts du panneau "/" (11/12/2026).
+
+    Même règle que pour les ressources : appelée seulement quand la personne ouvre l'onglet, jamais avant
+    l'envoi d'un message. Un serveur sans prompts répond par une liste vide."""
+    serveur = _serveur_pour_utilisateur(serveur_id, utilisateur.id)
+    headers = _headers_serveur(serveur, utilisateur.id)
+    if headers is None:
+        _erreur("MCP_NON_CONNECTE", "Connecte ce serveur MCP avant de lire ses modèles de consigne.")
+    try:
+        prompts, tronque = _lister_prompts_reseau(serveur["url"], headers)
+        return {"prompts": prompts, "tronque": bool(tronque)}
+    except ValueError as exc:
+        _erreur("MCP_PROMPTS_ECHOUE", str(exc), 502)
 
 
 @router.get("/{serveur_id}/ressource")

@@ -293,6 +293,110 @@ class TestLectureDesPrompts(_IsolationModules):
         )
 
 
+class TestPromptsPourLInterface(_IsolationModules):
+    def test_nom_description_et_arguments(self):
+        prompt = types.Prompt(
+            name="resume",
+            title="Résumé client",
+            description="Résume un client",
+            arguments=[types.PromptArgument(name="client", description="Nom", required=True), types.PromptArgument(name="ton")],
+        )
+        lignes = mcp.prompts_pour_interface([prompt])
+        self.assertEqual(lignes, [{
+            "nom": "resume",
+            "titre": "Résumé client",
+            "description": "Résume un client",
+            "arguments": [
+                {"nom": "client", "obligatoire": True, "description": "Nom"},
+                {"nom": "ton", "obligatoire": False, "description": ""},
+            ],
+        }])
+
+    def test_un_nom_vide_ou_trop_long_est_ecarte_et_un_nom_valide_n_est_jamais_coupe(self):
+        long = "n" * 200
+        lignes = mcp.prompts_pour_interface([types.Prompt(name=""), types.Prompt(name="n" * 201), types.Prompt(name=long)])
+        self.assertEqual([x["nom"] for x in lignes], [long])
+
+    def test_description_trop_longue_est_coupee(self):
+        lignes = mcp.prompts_pour_interface([types.Prompt(name="p", description="d" * 500)])
+        self.assertEqual(len(lignes[0]["description"]), 201)
+
+    def test_aucune_liste(self):
+        self.assertEqual(mcp.prompts_pour_interface(None), [])
+        self.assertEqual(mcp.prompts_pour_interface([]), [])
+
+
+class TestListageDesPrompts(_IsolationModules):
+    def _lister(self, session, capacites):
+        @asynccontextmanager
+        async def faux_client(headers=None):
+            yield object()
+
+        @asynccontextmanager
+        async def faux_transport(url, http_client=None):
+            yield (None, None)
+
+        class FauxeClientSession:
+            def __init__(self, lecture, ecriture):
+                pass
+
+            async def __aenter__(self):
+                async def initialiser():
+                    return capacites
+
+                session.initialize = initialiser
+                return session
+
+            async def __aexit__(self, *args):
+                return False
+
+        with patch.object(mcp, "creer_client_http_mcp", faux_client), patch.object(
+            mcp, "streamable_http_client", faux_transport
+        ), patch.object(mcp, "ClientSession", FauxeClientSession):
+            return asyncio.run(mcp._lister_prompts_async(SERVEUR["url"], {}))
+
+    def test_serveur_avec_prompts(self):
+        session = FauxeSession(list_prompts=types.ListPromptsResult(prompts=[types.Prompt(name="resume")]))
+        lignes, tronque = self._lister(session, _capacites(prompts=True))
+        self.assertEqual([x["nom"] for x in lignes], ["resume"])
+        self.assertFalse(tronque)
+
+    def test_serveur_sans_prompts_ne_les_demande_pas(self):
+        session = FauxeSession()
+        self.assertEqual(self._lister(session, _capacites(ressources=True)), ([], False))
+        self.assertEqual(session.appels, [])
+
+    def test_la_route_rend_les_prompts(self):
+        class Utilisateur:
+            id = "u1"
+
+        with patch.object(mcp, "_serveur_pour_utilisateur", return_value=SERVEUR), patch.object(
+            mcp, "_headers_serveur", return_value={}
+        ), patch.object(mcp, "_lister_prompts_reseau", return_value=([{"nom": "resume"}], True)):
+            self.assertEqual(mcp.lister_prompts_serveur(SERVEUR["id"], Utilisateur()), {"prompts": [{"nom": "resume"}], "tronque": True})
+
+    def test_la_route_refuse_un_serveur_non_connecte(self):
+        class Utilisateur:
+            id = "u1"
+
+        with patch.object(mcp, "_serveur_pour_utilisateur", return_value=SERVEUR), patch.object(mcp, "_headers_serveur", return_value=None):
+            with self.assertRaises(mcp.HTTPException) as cm:
+                mcp.lister_prompts_serveur(SERVEUR["id"], Utilisateur())
+        self.assertEqual(cm.exception.detail["code"], "MCP_NON_CONNECTE")
+
+    def test_la_route_rend_une_panne_en_502(self):
+        class Utilisateur:
+            id = "u1"
+
+        with patch.object(mcp, "_serveur_pour_utilisateur", return_value=SERVEUR), patch.object(
+            mcp, "_headers_serveur", return_value={}
+        ), patch.object(mcp, "_lister_prompts_reseau", side_effect=ValueError("panne")):
+            with self.assertRaises(mcp.HTTPException) as cm:
+                mcp.lister_prompts_serveur(SERVEUR["id"], Utilisateur())
+        self.assertEqual(cm.exception.status_code, 502)
+        self.assertEqual(cm.exception.detail["code"], "MCP_PROMPTS_ECHOUE")
+
+
 class TestAiguillageDeLAppel(_IsolationModules):
     def _avec_fausse_session(self, session):
         @asynccontextmanager
