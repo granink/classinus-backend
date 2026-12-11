@@ -355,8 +355,17 @@ def gerer_document_bibliotheque(
       pertinent n'a été trouvé). Paramètre optionnel : `decalage`
       (défaut 0).
     - "ajouter_lien" : ajoute un lien. Paramètres : `url`, `titre`.
-    - "ajouter_texte" : ajoute une note de texte libre. Paramètres :
-      `contenu`, `titre`.
+    - "ajouter_texte" : ajoute une note de texte libre, enregistrée en
+      fichier .txt. Paramètres : `contenu`, `titre`. Une note .txt est du
+      texte brut : n'y mets JAMAIS de syntaxe markdown (pas de #, de **,
+      de listes à puces, de tableaux, de blocs de code), sauf si
+      l'utilisateur te demande explicitement du markdown dans un .txt et
+      sait ce qu'il fait. Quand l'utilisateur demande d'ajouter du markdown
+      ou un fichier md, c'est un fichier markdown, pas une note .txt :
+      appelle cette même action avec `nom_fichier` qui se termine par .md
+      (par exemple "cours.md") ou `type_mime` "text/markdown", et le
+      fichier est enregistré en .md. Sans l'un des deux, le contenu est
+      enregistré en .txt.
     - "ajouter_fichier" : ajoute un fichier de N'IMPORTE QUEL type (PDF,
       image, audio, vidéo, Word, Excel, PowerPoint, markdown, HTML, CSV,
       JSON, code, archive ZIP, modèle 3D, etc.), aucun type n'est refusé :
@@ -647,13 +656,24 @@ def gerer_document_bibliotheque(
         if not contenu_val:
             return "Erreur : contenu vide."
         titre_val = (titre or "").strip()
-        nom_fichier_note = f"{titre_val or 'Note'}.txt"
+        # Markdown seulement si c'est demandé (nom en .md ou type markdown), sinon
+        # note en texte brut comme avant.
+        nom_demande = (nom_fichier or "").strip()
+        type_demande = (type_mime or "").strip().lower()
+        nom_en_md = nom_demande.lower().endswith((".md", ".markdown"))
+        est_markdown = nom_en_md or type_demande in ("text/markdown", "text/x-markdown")
+        if est_markdown:
+            nom_fichier_note = nom_demande if nom_en_md else f"{titre_val or 'Note'}.md"
+            type_mime_note = "text/markdown"
+        else:
+            nom_fichier_note = f"{titre_val or 'Note'}.txt"
+            type_mime_note = "text/plain"
         description_note = titre_val or (contenu_val[:80] + ("…" if len(contenu_val) > 80 else ""))
         try:
             ligne = _enregistrer_fichier(
                 contenu=contenu_val.encode("utf-8"),
                 nom_fichier=nom_fichier_note,
-                type_mime="text/plain",
+                type_mime=type_mime_note,
                 niveau="utilisateur",
                 uploade_par=user_id,
                 user_id=user_id,
@@ -666,6 +686,8 @@ def gerer_document_bibliotheque(
             _indexer_texte_bibliotheque(contenu_val, fichier_id=ligne["id"], user_id=user_id)
         except Exception as e:
             logging.error(f"ERREUR vectorisation gerer_document_bibliotheque (ajouter_texte) : {e}")
+        if est_markdown:
+            return f"Fichier markdown « {nom_fichier_note} » ajouté (id {ligne['id']})."
         return f"Note ajoutée (id {ligne['id']})."
 
     if action == "ajouter_fichier":
