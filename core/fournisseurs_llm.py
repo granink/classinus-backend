@@ -1318,15 +1318,21 @@ def _stream_vultr(modele_id, system_prompt, messages, distributeur=None, effort=
 
 
 def _stream_openrouter(modele_id, system_prompt, messages, effort=None):
-    # Routeur de modeles gratuits d'OpenRouter (11/12/2026) : chemin texte seul, API compatible OpenAI.
-    # Aucun effort n'est envoye (le routeur n'en expose pas, voir core/adaptateur_openrouter.py). La
-    # reflexion du modele choisi, si OpenRouter l'envoie, est remontee comme evenement et jamais
-    # ajoutee a la reponse.
+    # Modeles gratuits d'OpenRouter (11/12/2026) : chemin texte seul, API compatible OpenAI.
+    # L'effort choisi part a l'adaptateur, qui choisit le modele en consequence
+    # (core/adaptateur_openrouter.py). La reflexion, si OpenRouter l'envoie, est remontee comme
+    # evenement et jamais ajoutee a la reponse.
     client = creer_client_openrouter_avec_adaptateur()
     if client is None:
         raise RuntimeError(f"{modele_id} : cle OpenRouter absente")
     messages_openai = ([{"role": "system", "content": system_prompt}] if system_prompt else []) + messages
-    flux = client.chat.completions.create(model=modele_id, messages=messages_openai, stream=True)
+    effort_envoye = effort_a_envoyer(modele_id, effort, "openrouter")
+    flux = client.chat.completions.create(
+        model=modele_id,
+        messages=messages_openai,
+        stream=True,
+        **({"reasoning_effort": effort_envoye} if effort_envoye else {}),
+    )
     for morceau in flux:
         if not morceau.choices:
             continue

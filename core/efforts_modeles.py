@@ -50,11 +50,10 @@ EFFORTS_PAR_FOURNISSEUR = {
     "zai": ("low", "high", "max"),
     "alibaba": ("low", "medium", "high"),
     "nvidia": ("low", "medium", "high"),
-    # OpenRouter, routeur de modeles gratuits openrouter/free (11/12/2026) : la doc OpenRouter (page
-    # Reasoning tokens, consultee le 11/12/2026) dit que les routeurs dynamiques (openrouter/auto,
-    # openrouter/free) n'exposent aucun reglage d'effort, le modele etant choisi au hasard a chaque
-    # requete. Liste vide : pas de reglage d'effort, et rien n'est envoye.
-    "openrouter": (),
+    # OpenRouter openrouter/free (12/12/2026, demande de Bourama) : tous les niveaux sont proposes. Le
+    # modele gratuit est choisi selon l'effort, et s'il ne l'a pas on prend le niveau en dessous
+    # (core/modeles_gratuits_openrouter.py).
+    "openrouter": ("none", "minimal", "low", "medium", "high", "xhigh", "max"),
 }
 
 # Règles précises, par début d'identifiant de modèle. La première qui correspond gagne.

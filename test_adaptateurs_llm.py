@@ -120,13 +120,6 @@ class Efforts(unittest.TestCase):
             for palier, info in paliers.items():
                 if palier == "specialise":
                     continue
-                # OpenRouter (11/12/2026) : le routeur openrouter/free choisit un modele gratuit au hasard a
-                # chaque requete ; la doc OpenRouter (page Reasoning tokens, consultee le 11/12/2026) dit
-                # que les routeurs dynamiques n'exposent aucun effort. Exemption documentee, a lever si
-                # OpenRouter en publie un.
-                if distributeur == "openrouter":
-                    self.assertEqual(efforts_pour_modele(info["id"], distributeur), [])
-                    continue
                 efforts = efforts_pour_modele(info["id"], distributeur)
                 self.assertTrue(efforts, f"{info['id']} ({distributeur}, {palier}) n'a aucun effort branche")
                 self.assertTrue(effort_defaut(efforts), f"{info['id']} n'a pas d'effort par defaut")

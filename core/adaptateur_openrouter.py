@@ -8,13 +8,9 @@ compatible OpenAI (Chat Completions), seule l'adresse change. Meme appel que le 
 (client.chat.completions.create), comme les autres adaptateurs : la boucle d'agent (outils, memoire,
 confirmations, bouton Arreter) n'y voit aucune difference.
 
-Aucun effort de reflexion n'est envoye : la documentation OpenRouter (page Reasoning tokens,
-consultee le 11/12/2026) dit que les modeles routeurs dynamiques (openrouter/auto, openrouter/free)
-n'exposent pas de reglage d'effort, le modele choisi au hasard n'etant pas connu d'avance. La liste
-des efforts du modele est donc vide (core/efforts_modeles.py).
-
-Pas de route de repli : un refus d'OpenRouter (limite des modeles gratuits atteinte, par exemple)
-remonte tel quel, comme pour les autres fournisseurs sans repli.
+Effort de reflexion (12/12/2026) : le routeur n'en expose aucun, on choisit donc nous-memes un modele
+gratuit adapte a l'effort demande (core/modeles_gratuits_openrouter.py). Si ce modele refuse l'appel
+(limite gratuite atteinte, par exemple), on passe au suivant, puis en dernier au routeur openrouter/free.
 """
 
 import logging
@@ -27,6 +23,22 @@ try:
     from usage_llm import ouvrir_flux_avec_usage
 except ImportError:
     from core.usage_llm import ouvrir_flux_avec_usage
+try:
+    import modeles_gratuits_openrouter
+except ImportError:
+    from core import modeles_gratuits_openrouter
+
+# Modeles essayes avant de revenir au routeur openrouter/free.
+ESSAIS_MAXIMUM = 3
+
+
+def _contient_une_image(messages):
+    return any(
+        isinstance(partie, dict) and partie.get("type") == "image_url"
+        for message in messages or []
+        if isinstance(message.get("content"), list)
+        for partie in message["content"]
+    )
 
 
 class ClientOpenRouter(ClientCompatible):
@@ -45,8 +57,25 @@ class ClientOpenRouter(ClientCompatible):
         # (10 s), et un modele gratuit choisi au hasard peut etre lent a repondre. Meme correction que
         # pour Baseten et Vultr.
         arguments_openrouter = {**arguments, "timeout": DELAI_APPEL_FOURNISSEUR_SECONDES}
-        # Un effort de reflexion eventuel n'est jamais transmis : le routeur n'en accepte pas.
-        arguments_openrouter.pop("reasoning_effort", None)
-        reponse = ouvrir_flux_avec_usage(self._client_openrouter.chat.completions.create, arguments_openrouter)
-        logging.warning(f"[ROUTE OPENROUTER] OpenRouter a repondu ({arguments.get('model')})")
+        effort = arguments_openrouter.pop("reasoning_effort", None)
+        essais = []
+        if effort:
+            essais = modeles_gratuits_openrouter.candidats(
+                str(self._client_openrouter.base_url),
+                effort,
+                outils=bool(arguments.get("tools")),
+                images=_contient_une_image(arguments.get("messages")),
+            )[:ESSAIS_MAXIMUM]
+        for modele, envoye in essais:
+            try:
+                return self._appeler({**arguments_openrouter, "model": modele}, envoye)
+            except Exception as erreur:
+                logging.warning(f"[ROUTE OPENROUTER] {modele} indisponible : {erreur}")
+        return self._appeler(arguments_openrouter, effort)
+
+    def _appeler(self, arguments, effort):
+        if effort:
+            arguments = {**arguments, "extra_body": {"reasoning": {"effort": effort}}}
+        reponse = ouvrir_flux_avec_usage(self._client_openrouter.chat.completions.create, arguments)
+        logging.warning(f"[ROUTE OPENROUTER] {arguments.get('model')} a repondu (effort : {effort})")
         return reponse
