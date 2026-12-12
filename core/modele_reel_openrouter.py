@@ -60,7 +60,6 @@ DISTRIBUTEUR_PAR_CREATEUR = {
     "inclusionai": "ling",
     "meituan": "longcat",
     "xiaomi": "xiaomi",
-    "cognitivecomputations": "dolphin",
     "poolside": "poolside",
 }
 
