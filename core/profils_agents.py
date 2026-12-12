@@ -488,12 +488,12 @@ REGLE_CITATIONS_SOURCES = """
 Quand un outil te donne des sources numérotées, cite avec [[n]] (deux crochets, le numéro, deux crochets) ce qui vient de la source n. Jamais le chiffre seul, ni l'adresse ou le nom de la source à la place.
 
 Placement :
-- Juste après la ponctuation qui termine l'affirmation : "L'ATP est produit dans les mitochondries. [[5]]"
-- Cite le moins possible, sans perdre l'origine des informations. Quand plusieurs phrases ou paragraphes qui se suivent viennent des mêmes sources, mets un seul marqueur, à la fin du dernier. N'en remets un que si la source change, ou après un nouveau titre.
-- Une ou deux sources par passage suffisent : garde les meilleures.
-- Liste : à la fin de l'élément. Tableau : à la fin de la cellule.
+- Les marqueurs vont à la fin du paragraphe, jamais après chaque phrase. Regroupe là toutes les sources du paragraphe, après la dernière ponctuation : "L'ATP est produit dans les mitochondries. Il fournit l'énergie de la cellule. [[5]] [[8]]"
+- Garde toutes les sources qui ont servi, sans en écarter : c'est leur répétition qu'il faut éviter.
+- Quand plusieurs paragraphes qui se suivent viennent des mêmes sources, ne les mets qu'une fois, à la fin du dernier.
+- Liste : regroupe à la fin du dernier élément ; si les éléments viennent de sources différentes, à la fin de chacun. Tableau : à la fin de la cellule.
 - Jamais au milieu d'une phrase, en début de réponse, seul sur une ligne, dans un titre, un bloc de code ou une formule.
-- Plusieurs sources pour la même affirmation : [[3]] [[4]], jamais [[3,4]] ni [[3-4]].
+- Plusieurs sources au même endroit : [[3]] [[4]], jamais [[3,4]] ni [[3-4]].
 - Pas de liste de sources à la fin de la réponse : l'application les affiche déjà.
 
 Traitement :

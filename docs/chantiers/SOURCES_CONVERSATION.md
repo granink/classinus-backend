@@ -11,7 +11,7 @@ Numbering restarted at 1 in every message and sources were only known to the mes
 - The counter continues after the highest number already given in the conversation (`CompteurSources` in `core/sources_conversation.py`).
 - A source already seen (same address and same locator) keeps its number instead of getting a new one. Two pages of the same book are two sources.
 - The model receives a `<sources_precedentes>` block at the end of the system message: "number: title" for the 40 most recent sources, so it can cite them again with `[[n]]` without searching again.
-- The `<citations_sources>` instruction (`core/profils_agents.py`) also says where to place the marker: after the final punctuation, only once for consecutive sentences or paragraphs drawn from the same sources, never in a heading or code block.
+- The `<citations_sources>` instruction (`core/profils_agents.py`) also says where to place the marker: all sources grouped at the end of the paragraph (or of consecutive paragraphs drawn from the same sources), never in a heading or code block.
 
 ## Reading the sources and the "chat waits for nothing" rule
 - Reading happens in the database, through the SQL function `sources_de_conversation(p_user_id, p_conversation_id)` (migration `migrations/2026_12_05_sources_de_conversation.sql`). It does not bring back full tool results and filters on the user.
