@@ -711,7 +711,7 @@ def _outils_ressources_application(nom_serveur, url, headers, prefixe, table_rou
                     "parameters": schema_avec_libelle(_schema_avec_delai(interne["schema"])),
                 },
             }
-            route = {"url": url, "headers": headers, "nom_reel": interne["marqueur"], "ressource_application": True}
+            route = {"url": url, "headers": headers, "nom_reel": interne["marqueur"], "ressource_application": True, "serveur_id": nom_serveur}
             resultat.append((outil, nom_expose, route))
         return resultat
     except Exception as e:
@@ -928,6 +928,29 @@ def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, 
     return fonctions_desactivees.filtrer_catalogue(outils_pour_llm, table_routage, user_id)
 
 
+# Marqueurs internes des outils de lecture, par genre d'élément joint au message (voir core/contexte_ajoute.py).
+_MARQUEURS_OUTILS_CONTEXTE = {
+    "prompts": {"__classinus_lister_prompts", "__classinus_obtenir_prompt"},
+    "ressources": {"__classinus_lister_ressources", "__classinus_lire_ressource"},
+}
+
+
+def _developper_jetons_outils_serveur(outils_forces, table_routage):
+    """Remplace chaque jeton « connecteur du contexte » par les noms réels des outils de ce connecteur."""
+    from core.contexte_ajoute import PREFIXE_JETON_OUTILS_SERVEUR
+
+    noms = {n for n in outils_forces if not str(n).startswith(PREFIXE_JETON_OUTILS_SERVEUR)}
+    for jeton in outils_forces:
+        if not str(jeton).startswith(PREFIXE_JETON_OUTILS_SERVEUR):
+            continue
+        genre, _, serveur_id = str(jeton)[len(PREFIXE_JETON_OUTILS_SERVEUR):].partition(":")
+        marqueurs = _MARQUEURS_OUTILS_CONTEXTE.get(genre, set())
+        for nom, route in (table_routage or {}).items():
+            if isinstance(route, dict) and route.get("serveur_id") == serveur_id and route.get("nom_reel") in marqueurs:
+                noms.add(nom)
+    return noms
+
+
 def filtrer_catalogue_par_outil_force(outils_pour_llm, table_routage, outil_force=None):
     """
     Applique le filtre "bouton Outils" (voir plus bas) à un catalogue déjà
@@ -958,7 +981,7 @@ def filtrer_catalogue_par_outil_force(outils_pour_llm, table_routage, outil_forc
     redemande un fichier envoyé, tavily_search automatique sur une
     question d'actualité) tant que rien n'est sélectionné.
     """
-    outils_forces = set(outil_force or [])
+    outils_forces = _developper_jetons_outils_serveur(list(outil_force or []), table_routage)
     if outils_forces:
         outils_pour_llm = [o for o in outils_pour_llm if o["function"]["name"] in outils_forces]
         table_routage = {k: v for k, v in table_routage.items() if k in outils_forces}

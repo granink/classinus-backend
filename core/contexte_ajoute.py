@@ -100,3 +100,29 @@ def bloc_contexte_ajoute(elements: Optional[list], langue_interface: str = "fr")
         "or the rest of the conversation calls for it."
     )
     return entete + "\n" + "\n".join(lignes)
+
+
+# Outils du connecteur à donner au modèle (12/12/2026, demande de Bourama : le modèle ne recevait pas le prompt ajouté).
+# Un prompt ou une ressource ajoutés ne sont qu'un renvoi vers les outils de leur connecteur (obtenir_prompt,
+# lire_ressource) : sans eux dans la liste du tour, le modèle ne pouvait pas aller les chercher. On les force donc,
+# comme gerer_skill pour un skill. Le nom exposé d'un outil dépend du connecteur (préfixe), connu seulement avec le
+# catalogue : on met ici un jeton, que core/mcp_tools.py remplace par les vrais noms (filtrer_catalogue_par_outil_force).
+PREFIXE_JETON_OUTILS_SERVEUR = "__contexte_serveur__:"
+
+
+def jetons_outils_contexte_ajoute(elements: Optional[list]) -> list[str]:
+    """Jetons « genre:serveur_id » des connecteurs dont un prompt ou une ressource est joint. Ne lève jamais."""
+    jetons: list[str] = []
+    for brut in (elements or [])[:NOMBRE_MAX_ELEMENTS]:
+        try:
+            element = brut if isinstance(brut, ElementContexte) else ElementContexte(**brut)
+            serveur = (element.serveur_id or "").strip()
+            if not serveur or element.type not in ("prompt", "ressource"):
+                continue
+            genre = "prompts" if element.type == "prompt" else "ressources"
+            jeton = f"{PREFIXE_JETON_OUTILS_SERVEUR}{genre}:{serveur}"
+            if jeton not in jetons:
+                jetons.append(jeton)
+        except Exception:
+            continue
+    return jetons

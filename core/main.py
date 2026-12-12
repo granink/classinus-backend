@@ -8,7 +8,7 @@ from google.genai import types
 from core import sources_conversation
 from core.skills_catalogue import lister_catalogue_complet
 from core.chrono_etapes import ChronoEtapes
-from core.contexte_ajoute import bloc_contexte_ajoute
+from core.contexte_ajoute import bloc_contexte_ajoute, jetons_outils_contexte_ajoute
 from core.fonctions_desactivees import est_desactivee
 from core.lecture_media_conversation import media_joint_present
 from core.lecture_document_conversation import document_joint_present
@@ -979,6 +979,10 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     if skills_catalogue["skills"] or skills_catalogue.get("officiels"):
         # Le prompt annonce des skills (les siens ou les officiels de Classinus) : l'outil pour les lire doit être réellement branché.
         outils_forces_contexte.append("gerer_skill")
+    # Prompt ou ressource ajoutés avec le panneau « / » : les outils de leur connecteur sont donnés au modèle,
+    # sinon il ne peut pas aller chercher le texte (12/12/2026). Jetons remplacés par les vrais noms dans
+    # filtrer_catalogue_par_outil_force (core/mcp_tools.py).
+    outils_forces_contexte.extend(jetons_outils_contexte_ajoute(contexte_ajoute))
     if media_joint_present(message_utilisateur, historique):
         # 26/10/2026, demande Bourama : une vidéo ou un audio joint n'est plus lu à
         # l'envoi, c'est le modèle qui décide. Le message ne contient que ses
@@ -1318,7 +1322,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 # ci-dessous avec le bon filtre.
                 catalogue_complet = table_routage_complet = None
             else:
-                yield {"type": "outils_suggeres", "outils": outils_suggeres}
+                yield {"type": "outils_suggeres", "outils": [n for n in outils_suggeres if not str(n).startswith("__contexte_serveur__:")]}
                 return
     else:
         outils_mcp = table_routage = system_final = None  # recalculés ci-dessous dans tous les autres cas
