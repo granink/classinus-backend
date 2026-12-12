@@ -11,6 +11,7 @@ from core import adaptateur_openrouter
 from core import clients_outils_llm
 from core import efforts_modeles
 from core import fournisseurs_llm
+from core import modeles_gratuits_openrouter
 
 NS = types.SimpleNamespace
 
@@ -60,24 +61,52 @@ class Catalogue(Base):
 
 
 class Efforts(Base):
-    def test_aucun_effort_pour_le_routeur(self):
-        self.assertEqual(efforts_modeles.efforts_pour_modele("openrouter/free"), [])
-        self.assertIsNone(efforts_modeles.effort_valide_pour_modele("openrouter/free", "high"))
+    def test_tous_les_efforts_proposes(self):
+        self.assertEqual(efforts_modeles.efforts_pour_modele("openrouter/free"), list(efforts_modeles.ORDRE_EFFORTS))
+        self.assertEqual(efforts_modeles.effort_valide_pour_modele("openrouter/free", None), "low")
+
+    def test_niveau_en_dessous(self):
+        modele = {"id": "a:free", "reasoning": {"supported_efforts": ["xhigh", "medium", "low"], "mandatory": True}}
+        choisir = modeles_gratuits_openrouter.effort_pour
+        self.assertEqual(choisir(modele, "high")[1], "medium")
+        self.assertEqual(choisir(modele, "medium")[1], "medium")
+        self.assertEqual(choisir(modele, "none")[1], "low")
+
+    def test_modele_avec_le_bon_effort_en_premier(self):
+        catalogue = [
+            {"id": "bas:free", "reasoning": {"supported_efforts": ["low"], "mandatory": True}},
+            {"id": "juste:free", "reasoning": {"supported_efforts": ["high"], "mandatory": True}},
+            {"id": "content-safety:free"},
+        ]
+        with patch.object(modeles_gratuits_openrouter, "catalogue_gratuit", return_value=catalogue):
+            liste = modeles_gratuits_openrouter.candidats("x", "high")
+        self.assertEqual(liste, [("juste:free", "high"), ("bas:free", "low")])
 
     def test_distributeur_avec_adaptateur(self):
         self.assertTrue(efforts_modeles.est_modele_avec_adaptateur("openrouter/free"))
 
 
 class Client(Base):
-    def test_effort_jamais_transmis_et_delai_long(self):
+    def test_modele_suivant_puis_routeur(self):
         faux = FauxClientOpenRouter()
+        faux.base_url = "https://exemple.test/v1"
+
+        def creer(**arguments):
+            faux.appels.append(arguments)
+            if arguments["model"] != "openrouter/free":
+                raise RuntimeError("limite atteinte")
+            return {"ok": True}
+
+        faux.chat = NS(completions=NS(create=creer))
         client = adaptateur_openrouter.ClientOpenRouter(faux)
-        with patch.object(adaptateur_openrouter, "ouvrir_flux_avec_usage", side_effect=lambda creer, args: creer(**args)):
+        with patch.object(adaptateur_openrouter, "ouvrir_flux_avec_usage", side_effect=lambda creer, args: creer(**args)), \
+                patch.object(adaptateur_openrouter.modeles_gratuits_openrouter, "candidats", return_value=[("a:free", "low")]):
             client.chat.completions.create(model="openrouter/free", messages=[], reasoning_effort="high", timeout=10)
-        envoye = faux.appels[0]
-        self.assertNotIn("reasoning_effort", envoye)
-        self.assertEqual(envoye["model"], "openrouter/free")
-        self.assertEqual(envoye["timeout"], adaptateur_openrouter.DELAI_APPEL_FOURNISSEUR_SECONDES)
+        self.assertEqual([a["model"] for a in faux.appels], ["a:free", "openrouter/free"])
+        self.assertEqual(faux.appels[0]["extra_body"], {"reasoning": {"effort": "low"}})
+        self.assertEqual(faux.appels[1]["extra_body"], {"reasoning": {"effort": "high"}})
+        self.assertNotIn("reasoning_effort", faux.appels[1])
+        self.assertEqual(faux.appels[1]["timeout"], adaptateur_openrouter.DELAI_APPEL_FOURNISSEUR_SECONDES)
 
     def test_client_avec_outils_avec_la_cle(self):
         with patch.object(fournisseurs_llm, "get_secret", side_effect=lambda nom: CLES.get(nom)):
