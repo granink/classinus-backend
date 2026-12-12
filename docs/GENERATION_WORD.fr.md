@@ -36,6 +36,15 @@ Un appel de l'outil est limité par la longueur de réponse du modèle. Un docum
 
 Les couleurs, les polices et la langue sont mémorisées dans les propriétés du fichier (commentaires), pour que la suite garde le même style. Les fichiers des parties intermédiaires restent dans le stockage (`documents/<identifiant>.docx`) sans être rangés dans la bibliothèque.
 
+## Textes écrits par le serveur dans le document
+
+Les mots que le serveur ajoute lui-même (le titre du sommaire, le texte d'une image indisponible) ne sont pas dans le code. Ils sont lus dans la table Supabase `textes_documents` (colonnes `cle`, `langue`, `texte`, clé primaire `cle` + `langue`), une ligne par texte et par langue. Aujourd'hui : `sommaire` (`Sommaire` / `Table of contents`) et `image_indisponible` (avec `{alt}` remplacé par la légende de l'image). Pour changer un mot ou ajouter une langue, on modifie la table : aucun déploiement n'est nécessaire.
+
+- La lecture passe par `core/textes_documents.py` : une seule requête pour toute la table, gardée en mémoire du serveur et rafraîchie en arrière plan (`TEXTES_DOCUMENTS_CACHE_SECONDS`, 300 par défaut). Un document n'attend jamais un rafraîchissement.
+- Toute nouvelle clé porte sa version anglaise et sa version française, dans la même modification.
+- Si la base est injoignable, les valeurs de repli de `PARAMETRES["libelles"]` servent et l'erreur va dans les journaux : un texte ne bloque jamais un document.
+- Migration : `migrations/2026_12_12_textes_documents.sql`.
+
 ## Sécurité
 
 - Les images sont téléchargées par le serveur : chaque adresse passe par `core/securite_url.py` (adresses internes refusées) puis par `core/requests_externe_sur.py` (adresse réellement jointe contrôlée, redirections comprises). Limites dans `PARAMETRES` : 8 Mo et 40 millions de pixels par image, 10 secondes par image, 20 images et 60 secondes au total par appel.

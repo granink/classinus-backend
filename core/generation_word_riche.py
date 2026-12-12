@@ -25,6 +25,7 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Mm, Pt, RGBColor
 
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange
+from core.textes_documents import langues_disponibles, texte_document
 
 PARAMETRES = {
     "largeur_page_mm": 210,
@@ -49,6 +50,8 @@ PARAMETRES = {
     "taille_titre_document_pt": 28,
     "tailles_titres_pt": [18, 14, 12, 11],
     "langue_defaut": "fr",
+    # Repli de sécurité seulement : les textes visibles (Sommaire, image indisponible) viennent de la table
+    # Supabase textes_documents (core/textes_documents.py). Ces valeurs ne servent que si la base est injoignable.
     "libelles": {
         "fr": {
             "sommaire": "Sommaire",
@@ -341,14 +344,19 @@ def _theme_courant() -> dict:
 
 
 def _langue_valide(langue) -> str:
+    """Langue demandée si on a ses textes (table Supabase ou repli du code), sinon la langue par défaut."""
     cle = str(langue or "").strip().lower()[:2]
-    return cle if cle in PARAMETRES["libelles"] else PARAMETRES["langue_defaut"]
+    if cle in PARAMETRES["libelles"] or cle in langues_disponibles():
+        return cle
+    return PARAMETRES["langue_defaut"]
 
 
 def _libelle(cle: str) -> str:
+    """Texte visible écrit dans le document : lu dans Supabase (table textes_documents), repli du code sinon."""
     rendu = _RENDU.get()
     langue = rendu["langue"] if rendu else PARAMETRES["langue_defaut"]
-    return PARAMETRES["libelles"][langue][cle]
+    repli = PARAMETRES["libelles"].get(langue, PARAMETRES["libelles"][PARAMETRES["langue_defaut"]]).get(cle, "")
+    return texte_document(cle, langue, repli)
 
 
 def _definir_police(style, nom: str) -> None:

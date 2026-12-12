@@ -28,6 +28,19 @@ from PIL import Image
 from core import generation_word_riche as g
 
 
+def setUpModule():
+    """Aucun test ne lit Supabase : la table de textes est posée vide, donc les replis du code servent."""
+    from core import textes_documents
+
+    textes_documents._cache.mettre("tout", {})
+
+
+def tearDownModule():
+    from core import textes_documents
+
+    textes_documents._cache.vider()
+
+
 def _png(largeur=200, hauteur=100) -> bytes:
     tampon = io.BytesIO()
     Image.new("RGB", (largeur, hauteur), "#E3B341").save(tampon, "PNG")
@@ -226,6 +239,56 @@ class TestPageDeGardeEtSommaire(unittest.TestCase):
     def test_sans_titre_pas_de_sommaire_mais_pas_d_erreur(self):
         octets = g.construire_document_word("T", "juste du texte", sommaire=True)
         self.assertNotIn("Sommaire", _textes(octets))
+
+
+class TestTextesVenantDeSupabase(unittest.TestCase):
+    """Les mots écrits par le serveur viennent de la table textes_documents, le code ne sert que de repli."""
+
+    MD = "# Un\n\ntexte\n\n## Deux\n"
+
+    def setUp(self):
+        from core import textes_documents as td
+
+        self.td = td
+        self.addCleanup(td._cache.vider)
+
+    def test_le_titre_du_sommaire_vient_de_la_table(self):
+        self.td._cache.mettre("tout", {("sommaire", "fr"): "Plan du document", ("sommaire", "en"): "Outline"})
+        octets = g.construire_document_word("T", self.MD, sommaire=True)
+        textes = _textes(octets)
+        self.assertIn("Plan du document", textes)
+        self.assertNotIn("Sommaire", textes)
+        octets_en = g.construire_document_word("T", self.MD, sommaire=True, langue="en")
+        self.assertIn("Outline", _textes(octets_en))
+
+    def test_une_langue_ajoutee_dans_la_table_est_acceptee(self):
+        self.td._cache.mettre("tout", {("sommaire", "es"): "Índice", ("sommaire", "fr"): "Sommaire"})
+        octets = g.construire_document_word("T", self.MD, sommaire=True, langue="es")
+        self.assertIn("Índice", _textes(octets))
+
+    def test_texte_absent_dans_la_langue_prend_le_francais_de_la_table(self):
+        self.td._cache.mettre("tout", {("sommaire", "fr"): "Sommaire modifié"})
+        self.assertEqual(self.td.texte_document("sommaire", "en", "repli"), "Sommaire modifié")
+
+    def test_table_vide_ou_injoignable_utilise_le_repli_du_code(self):
+        self.td._cache.mettre("tout", {})
+        octets = g.construire_document_word("T", self.MD, sommaire=True, langue="en")
+        self.assertIn("Table of contents", _textes(octets))
+        self.assertEqual(self.td.texte_document("inconnu", "fr", "repli"), "repli")
+
+    def test_image_indisponible_vient_de_la_table(self):
+        self.td._cache.mettre("tout", {("image_indisponible", "fr"): "(image absente : {alt})"})
+        with patch.object(g, "_telecharger_image", side_effect=ValueError("introuvable")):
+            octets = g.construire_document_word("T", "![schéma](https://exemple.org/a.png)")
+        self.assertIn("(image absente : schéma)", " ".join(_textes(octets)))
+
+    def test_le_cache_ne_relit_pas_la_base_a_chaque_document(self):
+        lecture = MagicMock(return_value={("sommaire", "fr"): "S1"})
+        cache = self.td.CacheArrierePlan("textes_documents_test", lambda cle: lecture(), 300)
+        with patch.object(self.td, "_cache", cache):
+            for _ in range(3):
+                self.td.texte_document("sommaire", "fr", "repli")
+        self.assertEqual(lecture.call_count, 1)
 
 
 class TestSuiteDuDocument(unittest.TestCase):

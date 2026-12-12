@@ -36,6 +36,15 @@ A single tool call is limited by the model's reply length, so a long document is
 
 Theme, colour and language are stored in the file properties (comments) so the continuation keeps the same style. Intermediate files stay in storage (`documents/<identifier>.docx`) without being added to the library.
 
+## Texts written by the server in the document
+
+The words the server adds on its own (the heading of the table of contents, the placeholder for an unavailable image) are not in the code. They are read from the Supabase table `textes_documents` (columns `cle`, `langue`, `texte`, primary key `cle` + `langue`), one row per text and per language. Today: `sommaire` (`Sommaire` / `Table of contents`) and `image_indisponible` (with `{alt}` replaced by the image caption). To change a word or add a language, edit the table: no deployment is needed.
+
+- Reading goes through `core/textes_documents.py`: one query for the whole table, kept in the server memory and refreshed in the background (`TEXTES_DOCUMENTS_CACHE_SECONDS`, 300 by default). A document never waits for a refresh.
+- Every new key carries its English version and its French version, in the same change.
+- If the database is unreachable, the fallback values in `PARAMETRES["libelles"]` are used and the error goes to the logs, so a document is never blocked by a text.
+- Migration: `migrations/2026_12_12_textes_documents.sql`.
+
 ## Security
 
 - Images are downloaded by the server: every address goes through `core/securite_url.py` (internal addresses refused) and then `core/requests_externe_sur.py` (the address actually reached is checked, redirects included). Limits are in `PARAMETRES`: 8 MB and 40 million pixels per image, 10 seconds per image, 20 images and 60 seconds in total per call.

@@ -9,19 +9,24 @@ description: "Méthode officielle Classinus pour créer ou modifier un document 
 
 À utiliser quand l'utilisateur veut un fichier Word, à créer ou à modifier. Pour un texte à lire dans la réponse, ne fabrique pas de fichier.
 
-## 1. Préparer le bac à sable
+## 1. Créer un nouveau document : utilise generer_document_word
 
-Travaille avec l'outil gerer_execution_code.
+C'est la façon normale de créer un document Word. Aucun bac à sable et aucune installation ne sont nécessaires. Choisis des couleurs et des polices qui conviennent au contenu, aucun thème n'est imposé. L'outil gère les titres, les listes, les tableaux, les formules LaTeX en vraies équations Word, les images par adresse publique, la page de garde, le sommaire cliquable, les pages A4 numérotées et les longs documents construits en plusieurs appels. Pour un document de plus de 1500 mots environ, appelle-le d'abord avec le titre, les options et les premières sections (`suite_a_venir=true`), puis rappelle-le avec `suite_du_document` égal à l'URL renvoyée, autant de fois que nécessaire, et mets `suite_a_venir=false` seulement au dernier appel.
+
+N'utilise le bac à sable (section 2) que pour ce que l'outil ne sait pas faire (un modèle ou un fichier Word fourni par l'utilisateur, des en-têtes et pieds de page particuliers, une mise en page libre).
+
+## 2. Règles d'écriture, et le bac à sable si besoin
+
+Écris dans la langue de l'utilisateur, avec de vrais titres (jamais un paragraphe en gras qui imite un titre), de vraies listes et de vrais tableaux, et une idée par section.
+
+Dans le bac à sable (gerer_execution_code) :
 
 1. Vérifie la bibliothèque : `python -c "import docx; print(docx.__version__ if hasattr(docx, '__version__') else 'ok')"`.
 2. Si elle manque, installe-la : `pip install python-docx`. Si l'installation échoue faute de réseau, appelle l'action network, puis demander_acces_reseau pour pypi.org si besoin. Si pip refuse à cause d'un environnement géré, crée un environnement virtuel : `python -m venv /home/user/venv` puis `/home/user/venv/bin/pip install python-docx`.
-3. Si rien ne marche, dis-le à l'utilisateur et propose l'outil generer_document_word (titres, listes, tableaux, formules LaTeX, images, page de garde, sommaire, couleurs choisies selon le contenu, documents longs en plusieurs appels).
 
 Limites à respecter : une commande dure 3 minutes au plus, run_command accepte 10000 caractères, un fichier ou un script ne dépasse pas 1 Mo. Pour un long document, n'écris jamais le contenu en JSON : un seul guillemet non échappé casse tout le fichier et coûte de nombreuses étapes à retrouver. Écris plutôt le contenu en Python simple (un fichier `contenu.py` de listes et de chaînes, un fichier par chapitre ou par section d'environ 8 000 caractères au plus, créé avec `write_file`) et garde court le script qui construit le document. Si un fichier de données ne se charge pas, lis le message d'erreur une seule fois, corrige cet endroit précis avec `edit_file`, et si cela échoue encore, réécris toute la partie fautive avec `write_file` au lieu de chercher plus loin. Ne passe jamais plus de deux étapes à diagnostiquer un fichier de données cassé.
 
 Installe tout en une seule commande au début (par exemple `pip install python-docx reportlab`), pas une bibliothèque par étape. Si l'utilisateur veut aussi un PDF, fabrique les deux fichiers depuis le même contenu dans le même script : LibreOffice est souvent absent, donc ne cherche pas de convertisseur Word vers PDF et utilise reportlab directement.
-
-## 2. Construire le document
 
 - Page A4 avec marges de 2,5 cm : `section.page_width = Mm(210)`, `section.page_height = Mm(297)`, marges en Cm(2.5). La valeur par défaut de python-docx est Letter.
 - Police du texte courant réglée une fois sur le style Normal (par exemple Calibri 11), jamais run par run.
@@ -44,10 +49,10 @@ Choisis la méthode la plus simple qui convient :
 2. Ouvre-le avec `Document(chemin)` et modifie seulement ce qui est demandé : les styles, en-têtes et pieds de page existants restent.
 3. Enregistre sous un nouveau nom. L'original reste intact.
 
-## 4. Vérifier avant de livrer
+## 4. Vérifier avant de livrer (bac à sable seulement)
 
 Tu ne peux pas voir le rendu dans ce bac à sable : vérifie par le contenu. Rouvre le fichier produit et affiche la liste des titres avec leur niveau, le nombre de tableaux et d'images, et signale tout paragraphe vide ou titre sans texte. Relis le texte pour les fautes. Dis honnêtement à l'utilisateur que tu n'as pas pu contrôler la mise en page à l'œil si c'est le cas.
 
 ## 5. Livrer
 
-Utilise l'action download_files avec path vers ce seul fichier : il reçoit son propre lien. Si le fichier dépasse la limite de taille de téléchargement, dis-le au lieu de livrer un fichier coupé. Termine par une phrase : ce que contient le document et ce que tu as choisi (format, polices).
+Avec l'outil, donne le lien renvoyé. Depuis le bac à sable, utilise l'action download_files avec path vers ce seul fichier : il reçoit son propre lien. Si le fichier dépasse la limite de taille de téléchargement, dis-le au lieu de livrer un fichier coupé. Termine par une phrase : ce que contient le document et ce que tu as choisi (format, polices).
