@@ -180,16 +180,22 @@ def generer_xlsx(titre: str, en_tetes: list, lignes: list) -> dict:
     return _uploader_avec_apercu(tampon.getvalue(), "xlsx", MIME_XLSX, f"{titre}.xlsx")
 
 
-def generer_pptx(titre: str, diapositives: list, sous_titre: str = "", couleur_principale: str = "") -> dict:
+def generer_pptx(
+    titre: str, diapositives: list, sous_titre: str = "", couleurs: dict = None,
+    decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
+) -> dict:
     """
-    Génère une présentation PowerPoint 16:9 : page de couverture, pages de section, puces,
-    notes de l'orateur, tableaux et graphiques modifiables. Les clés reconnues pour chaque
-    diapositive sont décrites dans core/generation_pptx_riche.py.
+    Génère une présentation PowerPoint 16:9, ou ajoute des diapositives à la présentation
+    située à `url_presentation`. Les réglages et les clés reconnues pour chaque diapositive sont
+    décrits dans core/generation_pptx_riche.py.
     Renvoie {"url", "url_apercu", "avertissements"} ; avertissements liste ce qui n'a pas pu être ajouté.
     """
-    from core.generation_pptx_riche import construire_presentation
+    from core.generation_pptx_riche import construire_presentation, lire_presentation
 
-    contenu, avertissements = construire_presentation(titre, diapositives, sous_titre, couleur_principale)
+    base = lire_presentation(url_presentation) if url_presentation else None
+    contenu, avertissements = construire_presentation(
+        titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, base,
+    )
     resultat = _uploader_avec_apercu(contenu, "pptx", MIME_PPTX, f"{titre}.pptx")
     resultat["avertissements"] = avertissements
     return resultat

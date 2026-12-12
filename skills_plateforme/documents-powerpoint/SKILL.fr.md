@@ -9,43 +9,35 @@ description: "Méthode officielle Classinus pour créer ou modifier une présent
 
 À utiliser quand l'utilisateur veut un fichier PowerPoint, à créer ou à modifier. Pour un plan de présentation à lire dans la réponse, ne fabrique pas de fichier.
 
-## 1. Préparer le bac à sable
+## 1. Créer une présentation : utilise generer_document_powerpoint
 
-Travaille avec l'outil gerer_execution_code.
+C'est la façon normale de créer un diaporama. Ni bac à sable ni installation. Choisis des couleurs qui vont avec le contenu, aucune palette n'est imposée. L'outil gère le sommaire, les formules, les images par adresse publique, les tableaux, les graphiques natifs et les notes de l'orateur, et répartit sur plusieurs diapositives ce qui ne tient pas. Pour une longue présentation, appelle le une fois avec les 10 à 15 premières diapositives, puis de nouveau avec `url_presentation` égal à l'URL renvoyée, autant de fois que nécessaire.
 
-1. Vérifie la bibliothèque : `python -c "import pptx; print(pptx.__version__)"`.
-2. Si elle manque : `pip install python-pptx`. Si l'installation échoue faute de réseau, appelle l'action network, puis demander_acces_reseau pour pypi.org si besoin. Si pip refuse à cause d'un environnement géré, crée un environnement virtuel : `python -m venv /home/user/venv` puis `/home/user/venv/bin/pip install python-pptx`.
-3. Si rien ne marche, dis-le et propose l'outil simple generer_document_powerpoint (puces, notes de l'orateur, tableaux et graphiques, sans images).
+N'utilise le bac à sable (section 2) que pour ce que l'outil ne sait pas faire (placement libre de formes, schéma construit avec des formes, modèle fourni par l'utilisateur).
 
-Limites : une commande dure 3 minutes au plus, run_command accepte 10000 caractères, un fichier ou un script ne dépasse pas 1 Mo. Les images embarquées comptent dans cette taille : réduis-les (Pillow, largeur 1600 px au plus, JPEG) avant de les insérer.
+## 2. Règles de rédaction, et le bac à sable si nécessaire
 
-## 2. Construire la présentation
+- Une idée par diapositive. Le titre dit la conclusion (8 mots au plus), pas le sujet. Environ 30 mots de corps au plus : trois à cinq puces courtes, ou un visuel.
+- Une diapositive par idée et une conclusion avec la suite à donner. Pas de diapositive "Merci" vide.
+- Des images seulement si l'utilisateur les fournit ou si elles servent le propos. Des notes de l'orateur quand c'est utile.
 
-- Format 16:9 : `prs.slide_width = Inches(13.333)` et `prs.slide_height = Inches(7.5)`. Le modèle par défaut de python-pptx est en 4:3.
-- Utilise la mise en page vide (`prs.slide_layouts[6]`) et place toi-même les zones de texte et les formes : les mises en page du modèle par défaut sont dessinées pour le 4:3 et se décalent en 16:9.
-- Une idée par diapositive. Le titre dit la conclusion (8 mots au plus), pas le sujet. Environ 30 mots de corps au plus. Trois à cinq puces courtes, ou un visuel.
-- Tailles : titre 32 à 40 pt, corps 18 à 24 pt, jamais sous 14 pt. Si le texte ne tient pas, coupe la diapositive en deux, ne réduis pas la police.
-- Une palette : une couleur dominante, une couleur d'accent, du texte à fort contraste sur le fond. Une seule famille de police. Mêmes marges (0,6 pouce) et mêmes positions de titre sur toutes les diapositives.
-- Diapositive d'ouverture (titre, sous-titre), une diapositive par idée, une conclusion avec la suite à donner. Pas de diapositive "Merci" vide.
-- Graphiques natifs : `CategoryChartData` et `slide.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, ...)`, avec titre et légende lisibles. Un graphique natif reste modifiable par l'utilisateur, contrairement à une image.
-- Images : seulement celles que l'utilisateur fournit ou qui servent le propos, jamais décoratives. Conserve les proportions.
-- Notes de l'orateur quand c'est utile : `slide.notes_slide.notes_text_frame.text = "..."`.
+Dans le bac à sable (`gerer_execution_code`) : vérifie `python -c "import pptx"` et, s'il manque, `pip install python-pptx` (demande l'accès réseau à `pypi.org` si besoin). Format 16:9 (`Inches(13.333)` sur `Inches(7.5)`), mise en page vide, une palette et une police, titres de 32 à 40 pt et corps de 18 à 24 pt, jamais sous 14 pt, graphiques natifs (`CategoryChartData`). Une commande dure 3 minutes au plus, run_command accepte 10000 caractères et un fichier ne dépasse pas 1 Mo, images comprises.
 
 ## 3. Modifier une présentation existante
 
 Choisis la méthode la plus simple qui convient :
 
 - Pour un changement simple (remplacer un texte, ajouter ou supprimer une diapositive, changer les notes de l'orateur), appelle `modifier_document_conversation` avec le lien réel `url_fichier`. Aucun bac à sable n'est nécessaire et l'original reste intact. Lis d'abord le fichier avec `lire_document_conversation` pour connaître son contenu exact.
-- Pour tout ce qui demande un contrôle fin (mises en page, images, graphiques, position des formes), suis les étapes du bac à sable ci-dessous.
+- Pour tout ce qui demande un contrôle fin (mises en page, images, graphiques, position des formes), suis les étapes ci-dessous dans le bac à sable.
 
 1. Copie le fichier joint dans le bac à sable avec importer_fichier (url_fichier : le lien réel indiqué après le fichier, jamais inventé).
 2. Ouvre-le avec `Presentation(chemin)`, garde ses mises en page et son thème, et modifie seulement ce qui est demandé.
 3. Enregistre sous un nouveau nom. L'original reste intact.
 
-## 4. Vérifier avant de livrer
+## 4. Vérifier avant de livrer (bac à sable seulement)
 
 Tu ne peux pas voir le rendu dans ce bac à sable : vérifie par les mesures. Rouvre le fichier et, pour chaque diapositive, contrôle que chaque forme reste dans les limites de la diapositive (`left + width <= slide_width`, `top + height <= slide_height`), compte les mots, et signale celles qui dépassent 40 mots ou dont une forme déborde. Relis le texte pour les fautes. Dis honnêtement à l'utilisateur que tu n'as pas pu contrôler le rendu à l'œil si c'est le cas.
 
 ## 5. Livrer
 
-Utilise l'action download_files avec path vers ce seul fichier. Si le fichier dépasse la limite de taille de téléchargement, dis-le. Termine par une phrase : le nombre de diapositives, le fil de la présentation et les choix de design.
+Avec l'outil, donne le lien renvoyé. Depuis le bac à sable, utilise l'action download_files avec path vers ce seul fichier. Si le fichier dépasse la limite de taille de téléchargement, dis-le. Termine par une phrase : le nombre de diapositives, le fil de la présentation et les choix de design.

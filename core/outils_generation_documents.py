@@ -111,26 +111,41 @@ def generer_document_excel(titre: str, en_tetes: list, lignes: list, ctx: Contex
 
 @mcp_generation.tool()
 def generer_document_powerpoint(
-    titre: str, diapositives: list, ctx: Context, sous_titre: str = "", couleur_principale: str = "",
+    titre: str, diapositives: list, couleurs: dict, ctx: Context, sous_titre: str = "",
+    decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
 ) -> str:
     """
-    Génère une présentation PowerPoint (.pptx) 16:9 avec une page de
-    couverture automatique (`titre`, `sous_titre` facultatif) et une
-    diapositive par élément de `diapositives`. Chaque élément est un dict
-    avec : "titre" ; "contenu" (texte, les lignes commençant par - ou un
-    numéro deviennent des puces) ou "puces" (liste de textes) ; "notes"
-    (notes de l'orateur) ; "tableau" {"en_tetes": [...], "lignes": [[...]]} ;
-    "graphique" {"type": "colonnes|barres|ligne|camembert", "categories":
-    [...], "series": [{"nom": ..., "valeurs": [...]}]}. Un élément avec
-    seulement un "titre" devient une page de section. Un texte trop long
-    est réparti sur plusieurs diapositives. `couleur_principale` : couleur
-    hexadécimale facultative, ex. "1F4E79". Pas d'images. Renvoie l'URL
-    publique du fichier, et si possible un aperçu PDF prêt à afficher
-    directement dans la conversation. Si une ligne "Attention" suit l'URL, une
-    partie demandée n'a pas pu être ajoutée : corrige-la et régénère.
+    Génère une présentation PowerPoint (.pptx) 16:9 avec une page de couverture automatique
+    (`titre`, `sous_titre` facultatif) et une diapositive par élément de `diapositives`.
+    Chaque élément est un dict avec : "titre" ; "contenu" (markdown : puces, sous-puces, **gras**,
+    *italique*, `code`, blocs de code, liens, tableaux) ou "puces" (liste de textes) ; "notes"
+    (notes de l'orateur) ; "tableau" {"en_tetes": [...], "lignes": [[...]]} ; "graphique"
+    {"type": "colonnes|barres|ligne|camembert", "categories": [...], "series": [{"nom": ...,
+    "valeurs": [...]}]} ; "image" {"url": adresse publique d'un fichier image, "legende": ...}
+    ou "images" (liste). Les formules s'écrivent en LaTeX : $...$ dans une phrase, $$...$$ seule
+    sur sa ligne. Un élément avec seulement un "titre" devient une page de section.
+
+    `couleurs` : à choisir TOI-MÊME pour chaque présentation, en accord avec son sujet et son
+    public (et avec les couleurs demandées s'il y en a) : {"fond", "texte", "principale",
+    "accent", "couverture"} en hexadécimal. Varie d'une présentation à l'autre, n'utilise pas de
+    palette par habitude. `decor` des pages de titre : "bande", "cercles" ou "filet".
+    `police_titre` : "Calibri", "Georgia", "Trebuchet MS", "Times New Roman" ou "Arial".
+    `titre_sommaire` : pour ajouter un sommaire, donne son titre dans la langue de la
+    présentation.
+
+    Longue présentation : ne te limite pas. Appelle une première fois avec les premières
+    diapositives (10 à 15), puis rappelle avec `url_presentation` égal à l'URL renvoyée et les
+    diapositives suivantes (avec `couleurs` vide : {}), autant de fois que nécessaire ; seul le dernier fichier est à donner.
+
+    Ce qui ne tient pas sur une diapositive continue automatiquement sur la suivante. Renvoie
+    l'URL publique du fichier, et si possible un aperçu PDF prêt à afficher directement dans la
+    conversation. Si une ligne "Attention" suit l'URL, une partie demandée n'a pas pu être
+    ajoutée telle quelle : corrige-la ou signale-le.
     """
     try:
-        resultat = _generer_pptx(titre, diapositives, sous_titre, couleur_principale)
+        resultat = _generer_pptx(
+            titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, url_presentation,
+        )
         _sauvegarder_generation_bibliotheque(
             ctx, resultat["url"], f"{titre}.pptx",
             "application/vnd.openxmlformats-officedocument.presentationml.presentation",
