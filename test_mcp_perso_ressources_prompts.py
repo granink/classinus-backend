@@ -397,6 +397,105 @@ class TestListageDesPrompts(_IsolationModules):
         self.assertEqual(cm.exception.detail["code"], "MCP_PROMPTS_ECHOUE")
 
 
+class TestLectureDUnPromptPourLeLecteur(_IsolationModules):
+    """Clic sur un prompt joint : son texte s'ouvre dans le lecteur (12/12/2026)."""
+
+    def _lire(self, session, nom="resume"):
+        return asyncio.run(mcp.lire_prompt_dans_session(session, nom))
+
+    def _session(self, prompt, resultat=None):
+        reponses = {"list_prompts": types.ListPromptsResult(prompts=[prompt])}
+        if resultat is not None:
+            reponses["get_prompt"] = resultat
+        return FauxeSession(**reponses)
+
+    def test_un_seul_message_donne_son_texte_tel_quel(self):
+        session = self._session(
+            types.Prompt(name="resume", description="Résume"),
+            types.GetPromptResult(messages=[types.PromptMessage(role="user", content=types.TextContent(type="text", text="# Titre\n\nRésume le client."))]),
+        )
+        resultat = self._lire(session)
+        self.assertEqual(resultat["texte"], "# Titre\n\nRésume le client.")
+        self.assertEqual(resultat["description"], "Résume")
+        self.assertEqual(session.appels[-1][1], ("resume", None))
+
+    def test_plusieurs_messages_ont_un_titre_par_role(self):
+        session = self._session(
+            types.Prompt(name="resume"),
+            types.GetPromptResult(messages=[
+                types.PromptMessage(role="user", content=types.TextContent(type="text", text="Bonjour")),
+                types.PromptMessage(role="assistant", content=types.TextContent(type="text", text="D'accord")),
+            ]),
+        )
+        self.assertEqual(self._lire(session)["texte"], "### user\n\nBonjour\n\n### assistant\n\nD'accord")
+
+    def test_arguments_obligatoires_ne_demandent_rien_au_serveur(self):
+        session = self._session(
+            types.Prompt(name="resume", arguments=[types.PromptArgument(name="client", description="Nom", required=True)]),
+        )
+        resultat = self._lire(session)
+        self.assertIsNone(resultat["texte"])
+        self.assertEqual(resultat["arguments"], [{"nom": "client", "obligatoire": True, "description": "Nom"}])
+        self.assertEqual([a[0] for a in session.appels], ["list_prompts"])
+
+    def test_arguments_facultatifs_donnent_quand_meme_le_texte(self):
+        session = self._session(
+            types.Prompt(name="resume", arguments=[types.PromptArgument(name="ton")]),
+            types.GetPromptResult(messages=[types.PromptMessage(role="user", content=types.TextContent(type="text", text="Résume"))]),
+        )
+        self.assertEqual(self._lire(session)["texte"], "Résume")
+
+    def test_prompt_vide_donne_pas_de_texte(self):
+        session = self._session(types.Prompt(name="resume"), types.GetPromptResult(messages=[]))
+        self.assertIsNone(self._lire(session)["texte"])
+
+    def test_prompt_inconnu_leve_une_erreur(self):
+        session = self._session(types.Prompt(name="autre"))
+        with self.assertRaises(ValueError):
+            self._lire(session)
+
+    def test_texte_trop_long_est_coupe(self):
+        long = "a" * (mcp.TAILLE_MAX_TEXTE_RESSOURCE + 50)
+        session = self._session(
+            types.Prompt(name="resume"),
+            types.GetPromptResult(messages=[types.PromptMessage(role="user", content=types.TextContent(type="text", text=long))]),
+        )
+        texte = self._lire(session)["texte"]
+        self.assertEqual(len(texte), mcp.TAILLE_MAX_TEXTE_RESSOURCE + 1)
+        self.assertTrue(texte.endswith("…"))
+
+    def test_la_route_rend_le_prompt(self):
+        class Utilisateur:
+            id = "u1"
+
+        fiche = {"texte": "Résume", "description": "", "arguments": []}
+        with patch.object(mcp, "_serveur_pour_utilisateur", return_value=SERVEUR), patch.object(
+            mcp, "_headers_serveur", return_value={}
+        ), patch.object(mcp, "_lire_prompt_reseau", return_value=fiche):
+            self.assertEqual(mcp.lire_prompt_serveur(SERVEUR["id"], "resume", Utilisateur()), fiche)
+
+    def test_la_route_refuse_un_serveur_non_connecte(self):
+        class Utilisateur:
+            id = "u1"
+
+        with patch.object(mcp, "_serveur_pour_utilisateur", return_value=SERVEUR), patch.object(mcp, "_headers_serveur", return_value=None):
+            with self.assertRaises(mcp.HTTPException) as cm:
+                mcp.lire_prompt_serveur(SERVEUR["id"], "resume", Utilisateur())
+        self.assertEqual(cm.exception.detail["code"], "MCP_NON_CONNECTE")
+
+    def test_la_route_rend_une_panne_en_502(self):
+        class Utilisateur:
+            id = "u1"
+
+        with patch.object(mcp, "_serveur_pour_utilisateur", return_value=SERVEUR), patch.object(
+            mcp, "_headers_serveur", return_value={}
+        ), patch.object(mcp, "_lire_prompt_reseau", side_effect=ValueError("panne")):
+            with self.assertRaises(mcp.HTTPException) as cm:
+                mcp.lire_prompt_serveur(SERVEUR["id"], "resume", Utilisateur())
+        self.assertEqual(cm.exception.status_code, 502)
+        self.assertEqual(cm.exception.detail["code"], "MCP_PROMPTS_ECHOUE")
+
+
 class TestAiguillageDeLAppel(_IsolationModules):
     def _avec_fausse_session(self, session):
         @asynccontextmanager

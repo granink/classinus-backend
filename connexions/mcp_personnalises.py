@@ -395,6 +395,55 @@ def _lire_ressource_reseau(url: str, headers: dict | None, uri: str, delai: floa
         raise ValueError("Impossible de lire cette ressource.")
 
 
+async def lire_prompt_dans_session(session, nom: str) -> dict:
+    """Modèle de consigne à ouvrir dans le lecteur quand on clique dessus (12/12/2026).
+
+    Rend {"texte", "description", "arguments"}. Le texte est celui que le serveur donne sans aucune valeur :
+    un modèle qui a des arguments obligatoires ne peut pas être demandé ainsi (son texte dépend des valeurs),
+    alors "texte" vaut None et l'interface montre la description et la liste des arguments. Un modèle que
+    le serveur ne déclare pas lève une erreur."""
+    prompts, _ = await _toutes_les_pages(session.list_prompts, "prompts")
+    prompt = next((p for p in prompts if str(getattr(p, "name", "") or "") == nom), None)
+    if prompt is None:
+        raise ValueError("Modèle de consigne introuvable.")
+    fiche = (prompts_pour_interface([prompt]) or [None])[0]
+    if fiche is None:
+        raise ValueError("Modèle de consigne introuvable.")
+    resultat = {"texte": None, "description": fiche["description"], "arguments": fiche["arguments"]}
+    if any(a["obligatoire"] for a in fiche["arguments"]):
+        return resultat
+    reponse = await session.get_prompt(nom, None)
+    parties = []
+    for message in getattr(reponse, "messages", None) or []:
+        texte = _texte_depuis_blocs([message.content])
+        if texte and not texte.startswith('{"images"'):
+            parties.append((str(getattr(message, "role", "") or ""), texte))
+    # Un seul message : son texte tel quel, c'est ce que la personne a envie de lire. Plusieurs : un titre par rôle.
+    if len(parties) == 1:
+        texte_final = parties[0][1]
+    else:
+        texte_final = "\n\n".join(f"### {role}\n\n{texte}" for role, texte in parties)
+    resultat["texte"] = _couper(texte_final, TAILLE_MAX_TEXTE_RESSOURCE) if texte_final else None
+    return resultat
+
+
+async def _lire_prompt_async(url: str, headers: dict | None, nom: str) -> dict:
+    async with creer_client_http_mcp(headers=headers) as client:
+        async with streamable_http_client(url, http_client=client) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                return await lire_prompt_dans_session(session, nom)
+
+
+def _lire_prompt_reseau(url: str, headers: dict | None, nom: str, delai: float = DELAI_LISTE_RESSOURCES) -> dict:
+    adresse = valider_url_mcp(url)
+    try:
+        return asyncio.run(asyncio.wait_for(_lire_prompt_async(adresse, headers, nom), timeout=delai))
+    except Exception as exc:
+        logging.info("Lecture d'un prompt MCP impossible (hôte %s, type %s).", urlparse(adresse).hostname, type(exc).__name__)
+        raise ValueError("Impossible de lire ce modèle de consigne.")
+
+
 async def appeler_outil_personnalise_async(
     url: str, nom_outil: str, arguments: dict, headers: dict | None = None, proprietaire: tuple | None = None,
 ):
@@ -1788,6 +1837,22 @@ def lister_prompts_serveur(serveur_id: str, utilisateur=Depends(utilisateur_cour
     try:
         prompts, tronque = _lister_prompts_reseau(serveur["url"], headers)
         return {"prompts": prompts, "tronque": bool(tronque)}
+    except ValueError as exc:
+        _erreur("MCP_PROMPTS_ECHOUE", str(exc), 502)
+
+
+@router.get("/{serveur_id}/prompt")
+def lire_prompt_serveur(serveur_id: str, nom: str, utilisateur=Depends(utilisateur_courant)):
+    """Texte d'un modèle de consigne, pour l'ouvrir dans le lecteur quand on clique dessus (12/12/2026).
+
+    Le serveur est interrogé seulement au clic. Un modèle à arguments obligatoires répond sans texte,
+    avec sa description et ses arguments."""
+    serveur = _serveur_pour_utilisateur(serveur_id, utilisateur.id)
+    headers = _headers_serveur(serveur, utilisateur.id)
+    if headers is None:
+        _erreur("MCP_NON_CONNECTE", "Connecte ce serveur MCP avant de lire ses modèles de consigne.")
+    try:
+        return _lire_prompt_reseau(serveur["url"], headers, nom)
     except ValueError as exc:
         _erreur("MCP_PROMPTS_ECHOUE", str(exc), 502)
 

@@ -295,6 +295,34 @@ class TestRoutes(_Isolation):
         self.assertEqual(cm.exception.detail["code"], "APPLICATION_RESSOURCE_ECHEC")
 
 
+class TestLectureDUnPromptApplication(TestRoutes):
+    def test_lecture_d_un_prompt(self):
+        fiche = {"texte": "Résume", "description": "", "arguments": []}
+        faux = AsyncMock(return_value=fiche)
+        with self._serveur_connecte(), patch.object(ra, "_lire_prompt_async", faux):
+            self.assertEqual(ra.lire_prompt_application_pour("vercel_mcp", "u1", " resume "), fiche)
+        faux.assert_awaited_once_with(URL, {"Authorization": "Bearer a"}, "resume")
+
+    def test_nom_manquant_donne_400(self):
+        with self._serveur_connecte():
+            with self.assertRaises(HTTPException) as cm:
+                ra.lire_prompt_application_pour("vercel_mcp", "u1", "  ")
+        self.assertEqual(cm.exception.status_code, 400)
+
+    def test_application_inconnue_donne_404(self):
+        with self.assertRaises(HTTPException) as cm:
+            ra.lire_prompt_application_pour("inconnue", "u1", "resume")
+        self.assertEqual(cm.exception.status_code, 404)
+
+    def test_echec_donne_502(self):
+        faux = AsyncMock(side_effect=RuntimeError("panne"))
+        with self._serveur_connecte(), patch.object(ra, "_lire_prompt_async", faux):
+            with self.assertRaises(HTTPException) as cm:
+                ra.lire_prompt_application_pour("vercel_mcp", "u1", "resume")
+        self.assertEqual(cm.exception.status_code, 502)
+        self.assertEqual(cm.exception.detail["code"], "APPLICATION_PROMPT_ECHEC")
+
+
 class TestExecutionParLeModele(_Isolation):
     def test_la_route_d_une_application_passe_par_l_appel_dedie(self):
         route = {"url": URL, "headers": {"Authorization": "Bearer a"}, "nom_reel": "__classinus_lire_ressource", "ressource_application": True}

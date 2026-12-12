@@ -227,6 +227,8 @@ MESSAGES_FR: dict[str, str] = {
     "APPLICATION_RESSOURCE_ECHEC": "Impossible de lire cette ressource pour le moment.",
     "APPLICATION_RESSOURCE_ADRESSE_MANQUANTE": "Indique l'adresse de la ressource à lire.",
     "APPLICATION_PROMPTS_ECHEC": "Impossible de lire les modèles de consigne de cette application pour le moment. Réessaie dans un instant.",
+    "APPLICATION_PROMPT_ECHEC": "Impossible de lire ce modèle de consigne pour le moment.",
+    "APPLICATION_PROMPT_NOM_MANQUANT": "Indique le nom du modèle de consigne à lire.",
     "ERREUR_INCONNUE": "Une erreur est survenue, réessaie dans un instant.",
     # 28/11/2026, parties masquées (voir core/fonctions_desactivees.py).
     "FONCTION_INDISPONIBLE": "Cette fonction n'est pas disponible pour le moment.",
@@ -712,6 +714,8 @@ MESSAGES_EN: dict[str, str] = {
     "APPLICATION_RESSOURCE_ECHEC": "Unable to read this resource right now.",
     "APPLICATION_RESSOURCE_ADRESSE_MANQUANTE": "Give the address of the resource to read.",
     "APPLICATION_PROMPTS_ECHEC": "Unable to read this application's prompt templates right now. Try again in a moment.",
+    "APPLICATION_PROMPT_ECHEC": "Unable to read this prompt template right now.",
+    "APPLICATION_PROMPT_NOM_MANQUANT": "Give the name of the prompt template to read.",
     "RIEN_A_MODIFIER": "Nothing to change.",
     "RIEN_N_A_ETE_COMPRIS_REESSAIE": "Nothing was understood, try again closer to the microphone.",
     "SERVICE_INCONNU": "Unknown service « {service} ».",

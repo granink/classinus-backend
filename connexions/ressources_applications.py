@@ -170,6 +170,16 @@ async def _lire_async(url: str, en_tetes: Optional[dict], uri: str) -> str:
                 return _couper(_texte_depuis_blocs(getattr(resultat, "contents", None)) or "", TAILLE_MAX_TEXTE_RESSOURCE)
 
 
+async def _lire_prompt_async(url: str, en_tetes: Optional[dict], nom_prompt: str) -> dict:
+    from connexions.mcp_personnalises import lire_prompt_dans_session
+
+    async with create_mcp_http_client(headers=en_tetes) as client:
+        async with streamable_http_client(url, http_client=client) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                return await lire_prompt_dans_session(session, nom_prompt)
+
+
 def _cle_cache(user_id: str, nom: str, url: str, en_tetes: Optional[dict]) -> tuple:
     # L'empreinte du jeton change quand la personne reconnecte un autre compte de l'application :
     # une liste lue avec l'ancien compte n'est alors plus jamais servie. Le jeton lui-même n'est pas gardé.
@@ -266,6 +276,20 @@ def lire_ressource_application_pour(nom: str, user_id: str, uri: str) -> str:
         raise erreur_api(502, "APPLICATION_RESSOURCE_ECHEC")
 
 
+def lire_prompt_application_pour(nom: str, user_id: str, nom_prompt: str) -> dict:
+    """{"texte", "description", "arguments"} d'un modèle de consigne d'une application de la personne."""
+    _, url, en_tetes = _preparer(nom, user_id)
+    if not nom_prompt or not nom_prompt.strip():
+        raise erreur_api(400, "APPLICATION_PROMPT_NOM_MANQUANT")
+    try:
+        return asyncio.run(asyncio.wait_for(_lire_prompt_async(url, en_tetes, nom_prompt.strip()), timeout=DELAI_RESSOURCES_APPLICATION))
+    except BaseException as exc:  # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        logging.info("Prompt de l'application %s illisible (%s).", nom, type(exc).__name__)
+        raise erreur_api(502, "APPLICATION_PROMPT_ECHEC")
+
+
 @router.get("/{nom}/ressources")
 def lister_ressources_application(nom: str, utilisateur=Depends(utilisateur_courant)):
     """Ressources d'une de nos applications, pour le panneau « / » et le menu + (10/12/2026).
@@ -283,6 +307,12 @@ def lister_prompts_application(nom: str, utilisateur=Depends(utilisateur_courant
     Une application qui ne déclare aucun prompt répond par une liste vide.
     """
     return lister_prompts_application_pour(nom, utilisateur.id)
+
+
+@router.get("/{nom}/prompt")
+def lire_prompt_application(nom: str, prompt: str, utilisateur=Depends(utilisateur_courant)):
+    """Texte d'un modèle de consigne d'une de nos applications, pour l'ouvrir dans le lecteur (12/12/2026)."""
+    return lire_prompt_application_pour(nom, utilisateur.id, prompt)
 
 
 @router.get("/{nom}/ressource")
