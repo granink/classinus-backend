@@ -17,7 +17,9 @@ Use the `gerer_execution_code` tool.
 2. If it is missing, install it: `pip install python-docx`. If installation fails because there is no network, call the network action, then use `demander_acces_reseau` for `pypi.org` if needed. If pip refuses because the environment is managed, create a virtual environment: `python -m venv /home/user/venv`, then `/home/user/venv/bin/pip install python-docx`.
 3. If nothing works, explain that and offer the simple `generer_document_word` tool (headings, lists, tables, bold and italic, no images).
 
-Limits: each command may run for at most 3 minutes; `run_command` accepts up to 10,000 characters; a file or script must not exceed 1 MB. For a long document, write the content to a data file (for example, `contenu.json` using `write_file`) and keep the script that reads it short.
+Limits: each command may run for at most 3 minutes; `run_command` accepts up to 10,000 characters; a file or script must not exceed 1 MB. For a long document, never write the content as JSON: one unescaped quote breaks the whole file and costs many steps to find. Write the content as plain Python instead (a `contenu.py` file of lists and strings, one file per chapter or section of about 8,000 characters at most, created with `write_file`) and keep the script that builds the document short. If a data file fails to load, read the error message once, fix that exact spot with `edit_file`, and if it still fails, rewrite the whole faulty section with `write_file` instead of searching further. Never spend more than two steps diagnosing a broken data file.
+
+Install everything in one single command at the start (for example `pip install python-docx reportlab`), not one library per step. If the user also wants a PDF, build both files from the same content in the same script: LibreOffice is usually missing, so do not search for a Word to PDF converter and use reportlab directly.
 
 ## 2. Build the document
 
