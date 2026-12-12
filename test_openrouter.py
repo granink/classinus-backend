@@ -112,7 +112,9 @@ class Client(Base):
         with patch.object(fournisseurs_llm, "get_secret", side_effect=lambda nom: CLES.get(nom)):
             self.assertTrue(clients_outils_llm.modele_a_des_outils("openrouter/free"))
             client = clients_outils_llm.client_avec_outils("openrouter/free")
-        self.assertIsInstance(client, adaptateur_openrouter.ClientOpenRouter)
+        # Par le nom de la classe : core/ est importe sous deux noms ("core.x" et "x") selon les tests lances
+        # dans le meme processus, donc deux classes possibles.
+        self.assertEqual(type(client).__name__, "ClientOpenRouter")
 
     def test_pas_de_client_sans_la_cle(self):
         with patch.object(fournisseurs_llm, "get_secret", return_value=None):
