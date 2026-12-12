@@ -1900,9 +1900,13 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             for m in messages_base if m["role"] != "system"
         ]
         reponse_accumulee = []
+        # Vrai modele gratuit du routeur openrouter/free (12/12/2026), garde avec la reponse.
+        meta_assistant_premium = {}
         try:
             for morceau in generer_reponse_premium(modele_force, systeme_avec_identite(system_modele, modele_force), messages_premium, effort=effort_reflexion):
                 if isinstance(morceau, dict):
+                    if morceau.get("type") == "modele_reel":
+                        meta_assistant_premium["modele_reel"] = morceau["modele"]
                     # Reflexion du modele (DeepSeek) : affichee a l'ecran
                     # mais jamais sauvegardee comme partie de la reponse.
                     yield morceau
@@ -1912,6 +1916,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             logging.info(f"Réponse via MODELE PREMIUM : {modele_force}")
             ids_historique = _sauvegarder_echange(
                 user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre), "".join(reponse_accumulee), conversation_id, modele=modele_force, meta_utilisateur=meta_utilisateur,
+                meta_assistant=meta_assistant_premium or None,
                 parent_id=parent_id, sauvegarder_message_utilisateur=not regenerer, question_id=question_id
             )
             if ids_historique:

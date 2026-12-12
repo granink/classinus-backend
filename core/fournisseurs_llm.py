@@ -1333,7 +1333,14 @@ def _stream_openrouter(modele_id, system_prompt, messages, effort=None):
         stream=True,
         **({"reasoning_effort": effort_envoye} if effort_envoye else {}),
     )
+    modele_reel_signale = False
     for morceau in flux:
+        # Le routeur nomme le modele gratuit qu'il a choisi (12/12/2026) : signale une seule fois, pour
+        # que l'ecran l'affiche sous la reponse a la place du nom du routeur (voir core/modele_reel_openrouter.py).
+        reel = getattr(morceau, "model", None)
+        if not modele_reel_signale and isinstance(reel, str) and reel and reel != modele_id:
+            modele_reel_signale = True
+            yield {"type": "modele_reel", "modele": reel}
         if not morceau.choices:
             continue
         delta = morceau.choices[0].delta

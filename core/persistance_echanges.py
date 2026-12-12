@@ -6,6 +6,7 @@ import threading
 from constantes_agent import supabase
 from taches_fond import lancer_avec_resultat
 from profils_agents import _mettre_a_jour_profil_utilisateur_si_besoin
+from modele_reel_openrouter import completer_modele_reel
 
 def _parent_effectif(user_id, agent_id, conversation_id, parent_id):
     """
@@ -227,6 +228,8 @@ def _sauvegarder_suite_reponse(user_id, agent_id, question_id, texte, conversati
     """
     if not user_id or not question_id or not (texte or "").strip():
         return None
+    # Vrai modele gratuit du routeur openrouter/free (12/12/2026) : decrit avant l'ecriture, sans reseau.
+    completer_modele_reel(meta_assistant)
     try:
         res = (
             supabase.table("historique_conversations")
@@ -251,6 +254,9 @@ def _sauvegarder_suite_reponse(user_id, agent_id, question_id, texte, conversati
                 meta_fusionnee[cle] = ancienne + valeur
             elif cle not in meta_fusionnee:
                 meta_fusionnee[cle] = valeur
+        # Le modele de la suite est celui qui a ecrit la fin de la reponse : il remplace l'ancien.
+        if isinstance((meta_assistant or {}).get("modele_reel"), dict):
+            meta_fusionnee["modele_reel"] = meta_assistant["modele_reel"]
         debut = (existante.get("content") or "").rstrip()
         contenu = f"{debut}\n\n{texte.lstrip()}" if debut else texte
         (
@@ -259,12 +265,15 @@ def _sauvegarder_suite_reponse(user_id, agent_id, question_id, texte, conversati
             .eq("id", existante["id"])
             .execute()
         )
-        return {
+        ids_suite = {
             "message_id_user": question_id,
             "message_id_assistant": existante["id"],
             "created_at_assistant": existante.get("created_at"),
             "modele": modele,
         }
+        if isinstance(meta_fusionnee.get("modele_reel"), dict):
+            ids_suite["modele_reel"] = meta_fusionnee["modele_reel"]
+        return ids_suite
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (suite de reponse) : {e}")
         return None
@@ -336,6 +345,9 @@ def _sauvegarder_echange(user_id, agent_id, message_utilisateur, reponse_finale,
 
     if not user_id or not (reponse_finale or "").strip():
         return ids_historique
+
+    # Vrai modele gratuit du routeur openrouter/free (12/12/2026) : decrit avant l'ecriture, sans reseau.
+    completer_modele_reel(meta_assistant)
 
     if sauvegarder_message_utilisateur:
         try:
@@ -441,6 +453,10 @@ def _sauvegarder_echange(user_id, agent_id, message_utilisateur, reponse_finale,
                 # main partout, voir ChatIA.tsx cote frontend pour l'usage.
                 "modele": modele,
             }
+            # Modele gratuit qui a reellement repondu (routeur openrouter/free) : l'ecran l'affiche
+            # sous la reponse a la place du nom du routeur. Absent pour tous les autres modeles.
+            if isinstance((meta_assistant or {}).get("modele_reel"), dict):
+                ids_historique["modele_reel"] = meta_assistant["modele_reel"]
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (sauvegarde historique_conversations) : {e}")
 
