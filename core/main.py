@@ -143,6 +143,19 @@ def _bloc_fichiers_generes(fichiers):
             blocs.append(f"\n\n[Document joint : {nom}]\n[Lien réel du fichier : {url}]")
     return "".join(blocs)
 
+def _bascule_de_modele_possible(erreur, reponse_accumulee, messages_agent=None, nb_messages_depart=0):
+    """
+    True quand le modele choisi n'a plus aucune cle utilisable (OpenRouter, 12/12/2026, voir
+    core/rotation_cles_openrouter.py) et n'a encore rien produit : ni texte, ni outil lance. api/chat.py
+    rejoue alors le tour sur un autre modele du selecteur. L'erreur se reconnait a sa marque, sans importer
+    sa classe (core/ est importe sous deux noms, ce qui donnerait deux classes).
+    """
+    if not getattr(erreur, "epuisement_des_cles", False) or reponse_accumulee:
+        return False
+    apres_le_depart = (messages_agent or [])[nb_messages_depart:]
+    return not any(isinstance(m, dict) and m.get("role") == "tool" for m in apres_le_depart)
+
+
 # (13/08) Commentaire ajoute pour forcer Railway a rebuild depuis ce commit --
 # le deploiement precedent avait reutilise une image en cache identique a
 # celle d'avant le fix du NameError resume_memoire dans
@@ -1885,6 +1898,10 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     forcer_cloture_sujets_en_arriere_plan(system_final, historique, conversation_id)
             except Exception as e:
                 logging.error(f"ERREUR MODELE PREMIUM AVEC OUTILS ({modele_force}) : {e}")
+                if _bascule_de_modele_possible(e, reponse_accumulee, messages_agent, len(messages_base)):
+                    # Signal interne pour api/chat.py, jamais envoye a l'ecran : le tour est rejoue sur un autre modele.
+                    yield {"type": "modele_epuise", "modele": modele_force}
+                    return
                 evenement = evenement_echec(
                     e, langue_interface, erreurs_typees, avec_texte=not reponse_accumulee,
                     messages_agent=messages_agent, nb_messages_depart=len(messages_base), outils_mcp=outils_mcp,
@@ -1921,6 +1938,10 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 forcer_cloture_sujets_en_arriere_plan(system_final, historique, conversation_id)
         except Exception as e:
             logging.error(f"ERREUR MODELE PREMIUM ({modele_force}) : {e}")
+            if _bascule_de_modele_possible(e, reponse_accumulee):
+                # Signal interne pour api/chat.py, jamais envoye a l'ecran : le tour est rejoue sur un autre modele.
+                yield {"type": "modele_epuise", "modele": modele_force}
+                return
             evenement = evenement_echec(e, langue_interface, erreurs_typees, avec_texte=not reponse_accumulee)
             if evenement:
                 yield evenement

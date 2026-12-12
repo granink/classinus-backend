@@ -225,15 +225,42 @@ def creer_client_openrouter(cle=None):
 
 
 def creer_client_openrouter_avec_adaptateur():
-    """Client avec l'appel du SDK OpenAI pour openrouter/free, ou None si la cle OpenRouter est absente."""
-    client = creer_client_openrouter()
-    if client is None:
+    """
+    Client avec l'appel du SDK OpenAI pour openrouter/free, en rotation sur toutes les cles posees
+    (12/12/2026, voir core/rotation_cles_openrouter.py). None si aucune cle OpenRouter n'est posee.
+    """
+    variable = _variable_cle_du_distributeur("openrouter")
+    if not variable or not _rotation_cles().cles_configurees(variable, get_secret):
         return None
     try:
         from adaptateur_openrouter import ClientOpenRouter
     except ImportError:
         from core.adaptateur_openrouter import ClientOpenRouter
-    return ClientOpenRouter(client)
+    return ClientOpenRouter(
+        fabrique_client=creer_client_openrouter,
+        variable_cle=variable,
+        lire_secret=get_secret,
+        adresse=adresse_openrouter(),
+    )
+
+
+# Fournisseurs qui acceptent plusieurs cles en rotation (12/12/2026) : le nom de la variable suivi
+# d'un numero (OPENROUTER_API_KEY_1, OPENROUTER_API_KEY_2...), autant qu'on veut.
+DISTRIBUTEURS_A_CLES_MULTIPLES = {"openrouter"}
+
+
+def _rotation_cles():
+    try:
+        import rotation_cles_openrouter
+    except ImportError:
+        from core import rotation_cles_openrouter
+    return rotation_cles_openrouter
+
+
+def _variable_cle_du_distributeur(distributeur):
+    """Nom de la variable de cle d'un fournisseur : Supabase d'abord, sinon le repli du code."""
+    fournisseur = _config_modeles()["fournisseurs"].get(distributeur) or {}
+    return fournisseur.get("variable_cle_api") or VARIABLES_CLE_PAR_DISTRIBUTEUR.get(distributeur)
 
 
 def cle_api_du_distributeur(distributeur):
@@ -241,10 +268,18 @@ def cle_api_du_distributeur(distributeur):
     Clé API d'un fournisseur : le nom de la variable se règle dans Supabase (colonne
     variable_cle_api de fournisseurs_llm), avec VARIABLES_CLE_PAR_DISTRIBUTEUR comme repli.
     None si la variable n'est pas définie sur le serveur.
+
+    Fournisseur à clés multiples (OpenRouter) : sans la variable sans numéro, la première des variables
+    numérotées sert de clé, pour que le fournisseur reste visible tant qu'une clé existe.
     """
-    fournisseur = _config_modeles()["fournisseurs"].get(distributeur) or {}
-    variable = fournisseur.get("variable_cle_api") or VARIABLES_CLE_PAR_DISTRIBUTEUR.get(distributeur)
-    return get_secret(variable) if variable else None
+    variable = _variable_cle_du_distributeur(distributeur)
+    if not variable:
+        return None
+    cle = get_secret(variable)
+    if not cle and distributeur in DISTRIBUTEURS_A_CLES_MULTIPLES:
+        cles = _rotation_cles().cles_configurees(variable, get_secret)
+        return cles[0] if cles else None
+    return cle
 
 
 # Nom de la variable d'environnement qui contient la cle Baseten (29/10/2026,
@@ -424,7 +459,12 @@ def _distributeur_disponible(distributeur, config=None):
     if not fournisseur["cle_api_requise"]:
         return True
     variable = fournisseur["variable_cle_api"]
-    return bool(variable and get_secret(variable))
+    if not variable:
+        return False
+    if get_secret(variable):
+        return True
+    # Fournisseur a cles multiples (OpenRouter, 12/12/2026) : une seule variable numerotee suffit.
+    return distributeur in DISTRIBUTEURS_A_CLES_MULTIPLES and bool(_rotation_cles().cles_configurees(variable, get_secret))
 
 
 # Valeur de repli (14/10/2026, demande de Bourama : DeepSeek est utilisable, les autres

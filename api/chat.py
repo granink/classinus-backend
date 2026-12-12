@@ -46,7 +46,7 @@ from main import chat as chat_generateur  # core/main.py:chat()
 from core.contexte_ajoute import ElementContexte, NOMBRE_MAX_ELEMENTS
 from erreur_tour import classer_erreur
 from core.libelles_outils_anglais import traduire_libelle_outil
-from fournisseurs_llm import modele_id_est_autorise
+from fournisseurs_llm import modele_id_est_autorise, modeles_disponibles_pour_agent
 from core.deblocage_paliers import palier_pour_modeles  # 25/11/2026, palier de la personne
 from core.reglages_agent import lire_reglage_agent  # 02/12/2026, reglages de l'agent gardes en memoire
 from core.outils_page_bambara import effort_reflexion_page
@@ -386,6 +386,49 @@ def _resoudre_modele_force(agent_id, modele_demande, email=None, user_id=None):
     return None
 
 
+def _modele_de_repli(agent_id, modeles_exclus, email=None, user_id=None):
+    """
+    Premier modele du selecteur que la personne peut utiliser, hors modeles_exclus (12/12/2026, demande
+    de Bourama) : celui vers lequel on bascule quand toutes les cles du modele choisi sont epuisees.
+    Meme liste que le selecteur (modeles_disponibles_pour_agent), donc jamais un modele que la personne
+    n'a pas le droit d'utiliser. None s'il n'y en a aucun.
+    """
+    if not agent_id:
+        return None
+    distributeur = lire_reglage_agent(agent_id, "distributeur_debloque", defaut=_REGLAGE_ABSENT)
+    if distributeur is _REGLAGE_ABSENT:
+        return None
+    for modele in modeles_disponibles_pour_agent(distributeur, palier_pour_modeles(user_id), email):
+        if modele["modele_id"] not in modeles_exclus:
+            return modele["modele_id"]
+    return None
+
+
+def _evenements_avec_bascule(generateur, creer_generateur, choisir_repli):
+    """
+    Evenements du tour, tels que chat() les produit. Quand chat() signale que toutes les cles du modele
+    choisi sont epuisees (evenement interne "modele_epuise", jamais envoye a l'ecran), le tour est rejoue
+    sur le modele que choisir_repli(modeles deja essayes) donne, sans jamais revenir sur un modele deja
+    essaye. creer_generateur(modele) relance chat() ; None quand le tour n'a pas de modele force (reprise).
+    Sans modele de repli, l'erreur remonte comme n'importe quelle panne du tour.
+    """
+    essayes = set()
+    while True:
+        a_rejouer = None
+        for evenement in generateur:
+            if isinstance(evenement, dict) and evenement.get("type") == "modele_epuise":
+                essayes.add(evenement.get("modele"))
+                a_rejouer = choisir_repli(essayes) if creer_generateur is not None else None
+                if a_rejouer is None:
+                    raise RuntimeError("toutes les cles du modele choisi sont epuisees et aucun autre modele n'est disponible")
+                continue
+            yield evenement
+        if a_rejouer is None:
+            return
+        logging.warning(f"[BASCULE MODELE] cles epuisees pour {sorted(essayes)}, le tour est rejoue sur {a_rejouer}")
+        generateur = creer_generateur(a_rejouer)
+
+
 def _reprise_pour_chat(reprise: RepriseConfirmation) -> dict:
     """Ce que chat() attend : confirmation d'outil (approuve) ou reprise d'un tour arrete."""
     if reprise.type == "continuer_agent":
@@ -429,6 +472,7 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
     if arret is not None:
         arret.avec_etat = bool(payload.erreurs_typees)
     try:
+        creer_generateur = None  # pas de modele force sur une reprise : rien a rejouer ailleurs
         if payload.reprise is not None:
             generateur = chat_generateur(
                 reprise=_reprise_pour_chat(payload.reprise),
@@ -450,7 +494,7 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
             modele_force_tour = _resoudre_modele_force(payload.agent_id, payload.modele, email_utilisateur, user_id)
             chrono_avant_chat.marquer("modele_force")
             chrono_avant_chat.ecrire()
-            generateur = chat_generateur(
+            arguments_chat = dict(
                 message_utilisateur=payload.message,
                 historique=[m.model_dump() for m in payload.historique],
                 user_id=user_id,
@@ -490,7 +534,22 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
                 langue_interface=langue_interface,
                 erreurs_typees=bool(payload.erreurs_typees),
             )
-        for evenement in generateur:
+
+            def creer_generateur(modele_tour):
+                # Meme appel que ci-dessus avec un autre modele, pour la bascule quand toutes les cles
+                # OpenRouter sont epuisees (12/12/2026).
+                return chat_generateur(**{
+                    **arguments_chat,
+                    "modele_force": modele_tour,
+                    "effort_reflexion": effort_reflexion_page(payload.client, modele_tour, payload.effort_reflexion),
+                })
+
+            generateur = creer_generateur(modele_force_tour)
+        for evenement in _evenements_avec_bascule(
+            generateur,
+            creer_generateur,
+            lambda essayes: _modele_de_repli(payload.agent_id, essayes, email_utilisateur, user_id),
+        ):
             evenement_affiche = evenement
             if langue_interface == "en" and isinstance(evenement, dict):
                 type_evenement = evenement.get("type")
