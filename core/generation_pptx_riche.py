@@ -19,8 +19,6 @@ la suivante, dont le titre porte la mention (2/3) ; ce qui ne peut pas être ajo
 
 Les réglages visuels sont dans PARAMETRES : aucune valeur n'est écrite dans le code plus bas.
 """
-import colorsys
-import hashlib
 import io
 import json
 import logging
@@ -37,6 +35,7 @@ from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
+from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange, teinte_tournee
 from core.formules_pptx import image_de_formule, lignes_de_formule, segments_en_ligne
 
 PARAMETRES = {
@@ -76,13 +75,11 @@ DECORS = ("bande", "cercles", "filet")
 POLICES_TITRE = ("Calibri", "Georgia", "Trebuchet MS", "Times New Roman", "Arial")
 POLICE_CORPS = "Calibri"
 # Si l'IA n'en donne aucune : une teinte tirée du titre, pour ne pas sortir toujours le même document.
-SECOURS = {"fond": "FFFFFF", "texte": "1A1A1A", "saturation": 0.62, "luminosite": 0.34}
-CONTRASTE_MIN = 4.5
+SECOURS = {"fond": "FFFFFF", "texte": "1A1A1A"}
 
 _NOM_NUMERO = "classinus_numero"
 _NOM_HORS_NUMERO = "classinus_hors_numero"
 
-_RE_COULEUR = re.compile(r"^#?([0-9A-Fa-f]{6})$")
 _RE_PUCE = re.compile(r"^(\s*)(?:[-*•+]|(\d+)[.)])\s+(.*\S)\s*$")
 _RE_IMAGE = re.compile(r"!\[([^\]]*)\]\(\s*(https?://[^)\s]+)[^)]*\)")
 _RE_TITRE = re.compile(r"^\s*#{1,6}\s+(.*\S)\s*$")
@@ -119,11 +116,6 @@ def _couleur(hexa: str) -> RGBColor:
     return RGBColor.from_string(hexa.upper())
 
 
-def _couleur_valide(valeur) -> str:
-    trouve = _RE_COULEUR.match(str(valeur or "").strip())
-    return trouve.group(1).upper() if trouve else ""
-
-
 def _sur(fond: str) -> str:
     """Couleur de texte lisible sur un fond donné."""
     r, v, b = (int(fond[i:i + 2], 16) for i in (0, 2, 4))
@@ -134,63 +126,27 @@ def _texte_propre(valeur) -> str:
     return "" if valeur is None else str(valeur).strip()
 
 
-def _luminance(couleur: str) -> float:
-    composantes = []
-    for i in (0, 2, 4):
-        c = int(couleur[i:i + 2], 16) / 255
-        composantes.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
-    return 0.2126 * composantes[0] + 0.7152 * composantes[1] + 0.0722 * composantes[2]
-
-
-def _contraste(a: str, b: str) -> float:
-    clair, sombre = sorted((_luminance(a), _luminance(b)), reverse=True)
-    return (clair + 0.05) / (sombre + 0.05)
-
-
-def _melange(a: str, b: str, part: float) -> str:
-    """`part` de la couleur b dans la couleur a."""
-    return "".join(f"{round(int(a[i:i + 2], 16) * (1 - part) + int(b[i:i + 2], 16) * part):02X}" for i in (0, 2, 4))
-
-
-def _lisible(couleur: str, fond: str) -> str:
-    """Rapproche la couleur du noir ou du blanc jusqu'à ce qu'elle se lise sur le fond."""
-    cible = max(("000000", "FFFFFF"), key=lambda c: _contraste(c, fond))
-    for pas in range(11):
-        essai = _melange(couleur, cible, pas / 10)
-        if _contraste(essai, fond) >= CONTRASTE_MIN:
-            return essai
-    return cible
-
-
-def _teinte_tournee(couleur: str, tour: float) -> str:
-    teinte, luminosite, saturation = colorsys.rgb_to_hls(*(int(couleur[i:i + 2], 16) / 255 for i in (0, 2, 4)))
-    valeurs = colorsys.hls_to_rgb((teinte + tour) % 1, luminosite, saturation)
-    return "".join(f"{round(v * 255):02X}" for v in valeurs)
-
-
 def _palette(couleurs, titre: str, decor: str, police_titre: str) -> dict:
     """Construit la palette à partir des couleurs choisies par l'IA, en garantissant la lisibilité."""
     couleurs = couleurs if isinstance(couleurs, dict) else {}
-    choix = {cle: _couleur_valide(couleurs.get(cle)) for cle in ("fond", "texte", "principale", "accent", "couverture")}
+    choix = {cle: couleur_valide(couleurs.get(cle)) for cle in ("fond", "texte", "principale", "accent", "couverture")}
     fond = choix["fond"] or SECOURS["fond"]
     principale = choix["principale"]
     if not principale:
-        teinte = int(hashlib.sha256(titre.encode()).hexdigest()[:4], 16) / 65535
-        valeurs = colorsys.hls_to_rgb(teinte, SECOURS["luminosite"], SECOURS["saturation"])
-        principale = "".join(f"{round(v * 255):02X}" for v in valeurs)
+        principale = couleur_de_secours(titre)
     accent = choix["accent"] or principale
     couverture = choix["couverture"] or principale
     decor = decor if decor in DECORS else DECORS[0]
     police = next((p for p in POLICES_TITRE if p.lower() == police_titre.lower()), POLICES_TITRE[0])
-    texte = _lisible(choix["texte"] or SECOURS["texte"], fond)
+    texte = lisible(choix["texte"] or SECOURS["texte"], fond)
     return {
-        "fond": fond, "texte": texte, "principale": _lisible(principale, fond), "accent": accent,
-        "discret": _lisible(_melange(texte, fond, 0.4), fond), "zebre": _melange(fond, accent, 0.09),
+        "fond": fond, "texte": texte, "principale": lisible(principale, fond), "accent": accent,
+        "discret": lisible(melange(texte, fond, 0.4), fond), "zebre": melange(fond, accent, 0.09),
         "couverture_fond": couverture, "couverture_texte": _sur(couverture),
         "police_titre": police, "police": POLICE_CORPS, "decor": decor,
-        "series": [principale, accent if accent != principale else _teinte_tournee(principale, 0.5),
-                   _teinte_tournee(principale, 0.17), _teinte_tournee(principale, -0.17),
-                   _melange(principale, texte, 0.5), _melange(principale, fond, 0.5)],
+        "series": [principale, accent if accent != principale else teinte_tournee(principale, 0.5),
+                   teinte_tournee(principale, 0.17), teinte_tournee(principale, -0.17),
+                   melange(principale, texte, 0.5), melange(principale, fond, 0.5)],
     }
 
 
@@ -569,7 +525,7 @@ class _Dessin:
     def decor(self, diapositive):
         t = self.theme
         if t["decor"] == "cercles":
-            clair = _melange(t["couverture_fond"], t["couverture_texte"], 0.16)
+            clair = melange(t["couverture_fond"], t["couverture_texte"], 0.16)
             self.forme(diapositive, MSO_SHAPE.OVAL, self.largeur - 3.6, -1.4, 5.0, 5.0, clair)
             self.forme(diapositive, MSO_SHAPE.OVAL, self.largeur - 2.0, self.hauteur - 2.2, 1.4, 1.4, clair)
         elif t["decor"] == "bande":

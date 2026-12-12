@@ -61,9 +61,11 @@ jsonschema-specifications==2025.9.1
 jsonschema==4.26.0
 kiwisolver==1.5.1
 limits==5.8.0
+latex2mathml==3.81.1
 lxml==6.2.1
 markdown-it-py==4.3.0
 markdown==3.11.4
+mathml2omml==0.0.2
 matplotlib==3.11.2
 mcp-types==2.0.0
 mcp-video==1.2.1

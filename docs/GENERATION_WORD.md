@@ -1,0 +1,47 @@
+# Word document generation
+
+**English version** · [Version française](GENERATION_WORD.fr.md)
+
+The `generer_document_word` tool builds a `.docx` file from a title and markdown text. The code lives in `core/generation_word_riche.py` (file construction), `core/generation_documents.py` (storage, PDF preview, reloading a previous document) and `core/outils_generation_documents.py` (MCP tool and the description given to the model).
+
+## What the markdown can contain
+
+| Element | Syntax |
+|---|---|
+| Headings | `#` to `####` |
+| Text | `**bold**`, `*italic*`, `<u>underlined</u>`, `~~strikethrough~~`, `` `code` ``, `[link](https://...)` |
+| Lists | bullets (`- `) and numbered (`1. `), sub-levels by indentation |
+| Tables, quotes, code, separators | `\| a \| b \|`, `> `, ```` ``` ```` blocks, `---` |
+| Formulas | `$x^2$` inside a sentence, `$$...$$` or `\[...\]` on their own lines, `\(...\)` |
+| Images | `![caption](https://public-link)` alone on its line |
+| Page break | a line `\newpage` (or `\pagebreak`, `<pagebreak>`, `[page break]`) |
+| Alignment | `:::center` (or `:::right`, `:::justify`), paragraphs, then `:::` |
+
+LaTeX formulas are converted into real Word equations (editable in Word) with the `latex2mathml` and `mathml2omml` libraries. If a formula cannot be converted, its LaTeX text stays as is in the document. An amount such as `5$ then 10$` is never mistaken for a formula.
+
+## Tool options
+
+- `couleurs`: `{"principale", "accent", "texte"}`. No theme is imposed: the AI chooses colours to suit the content. Text that would be unreadable on the white page is adjusted automatically. With no colour, a hue is derived from the title.
+- `police`, `police_titres`: one of the fonts in `PARAMETRES["polices"]`.
+- `page_de_garde` (cover page, with `sous_titre`, `auteur`, `date`), `sommaire` (table of contents), `langue` (`fr` or `en`: language of the labels added to the document).
+- The table of contents is a clickable list of headings (levels 1 to 3) without page numbers: Word cannot compute pagination here, and a wrong number is worse than none. It is a real Word field, which can be updated in Word to get page numbers.
+
+## Long documents
+
+A single tool call is limited by the model's reply length, so a long document is written over several calls:
+
+1. First call: title, options and first sections, with `suite_a_venir=true`. No PDF preview is converted and nothing is stored in the library.
+2. Following calls: `suite_du_document` receives the link returned by the previous call, and `contenu_markdown` holds only the new sections. The theme, language, cover page and table of contents from the start are kept, and the table of contents is rebuilt with all headings.
+3. Last call: `suite_a_venir=false`. It delivers the final document and its PDF preview, and saves it in the person's library.
+
+Theme, colour and language are stored in the file properties (comments) so the continuation keeps the same style. Intermediate files stay in storage (`documents/<identifier>.docx`) without being added to the library.
+
+## Security
+
+- Images are downloaded by the server: every address goes through `core/securite_url.py` (internal addresses refused) and then `core/requests_externe_sur.py` (the address actually reached is checked, redirects included). Limits are in `PARAMETRES`: 8 MB and 40 million pixels per image, 10 seconds per image, 20 images and 60 seconds in total per call.
+- `suite_du_document` only accepts the link of a `documents/<identifier>.docx` file in our own storage. Any other address is refused before any download.
+- A problematic image or setting never makes the document fail: a placeholder text is inserted and a warning is returned to the model.
+
+## Tests
+
+`python -m unittest test_generation_word_riche -v`

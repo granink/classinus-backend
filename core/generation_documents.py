@@ -16,6 +16,7 @@ utilisation (voir README_GENERATION.md) : un bucket public nommé
 import html
 import html
 import logging
+import re
 import uuid
 
 import markdown as md_lib
@@ -117,7 +118,7 @@ def _nom_feuille_excel(titre: str) -> str:
     return nettoye or "Feuille1"
 
 
-def _uploader_avec_apercu(contenu_bytes: bytes, extension: str, content_type: str, nom_fichier: str) -> dict:
+def _uploader_avec_apercu(contenu_bytes: bytes, extension: str, content_type: str, nom_fichier: str, avec_apercu: bool = True) -> dict:
     """
     Upload le fichier original dans Supabase Storage, puis tente une
     conversion PDF pour l'aperçu (best-effort, voir note ci-dessus).
@@ -132,7 +133,7 @@ def _uploader_avec_apercu(contenu_bytes: bytes, extension: str, content_type: st
     url = stockage_r2.from_(BUCKET).get_public_url(chemin)
 
     url_apercu = None
-    if conversion_disponible():
+    if avec_apercu and conversion_disponible():
         try:
             pdf_bytes = convertir_en_pdf(contenu_bytes, nom_fichier)
             chemin_apercu = f"documents/{uuid.uuid4()}_apercu.pdf"
@@ -144,16 +145,55 @@ def _uploader_avec_apercu(contenu_bytes: bytes, extension: str, content_type: st
     return {"url": url, "url_apercu": url_apercu}
 
 
-def generer_docx(titre: str, contenu_markdown: str) -> dict:
+def charger_document_word_precedent(url: str) -> bytes:
     """
-    Génère un document Word à partir de markdown : titres, gras, italique, liens, listes
-    (puces et numérotées, avec sous-niveaux), tableaux, citations, blocs de code, séparateurs,
-    page A4 avec numéros de page. La construction est dans core/generation_word_riche.py.
+    Relit un document Word généré plus tôt par generer_docx, pour y ajouter une suite. Seuls les liens de
+    NOS fichiers générés sont acceptés (documents/<identifiant>.docx dans notre stockage) : jamais une
+    adresse quelconque, donc aucun téléchargement vers un site extérieur.
+    Lève ValueError (message destiné au modèle) si le lien n'est pas valide ou si le fichier est introuvable.
+    """
+    prefixe = stockage_r2.from_(BUCKET).get_public_url("documents/")
+    url = (url or "").strip()
+    reste = url[len(prefixe):] if url.startswith(prefixe) else ""
+    chemin = "documents/" + reste.split("?")[0].split("#")[0]
+    if not re.fullmatch(r"documents/[0-9a-fA-F-]{36}\.docx", chemin):
+        raise ValueError(
+            "suite_du_document doit être le lien exact d'un document Word renvoyé par un appel précédent "
+            "de generer_document_word."
+        )
+    try:
+        return stockage_r2.from_(BUCKET).download(chemin)
+    except Exception:
+        raise ValueError("Le document précédent est introuvable : recommence le document depuis le début.")
+
+
+def generer_docx(
+    titre: str,
+    contenu_markdown: str,
+    options: dict = None,
+    document_existant: bytes = None,
+    avec_apercu: bool = True,
+) -> dict:
+    """
+    Génère un document Word à partir de markdown : titres, gras, italique, souligné, barré, liens, listes
+    (puces et numérotées, avec sous-niveaux), tableaux, citations, blocs de code, séparateurs, formules,
+    images, sauts de page, alignements, page A4 avec numéros de page, couleurs, page de garde et sommaire.
+    La construction est dans core/generation_word_riche.py.
+
+    `options` : couleurs, police, police_titres, page_de_garde, sous_titre, auteur, date, sommaire, langue.
+    `document_existant` : octets d'un Word déjà généré, auquel on ajoute le contenu (document long en
+    plusieurs appels). `avec_apercu=False` saute la conversion PDF (parties intermédiaires).
+    Le résultat porte une liste "avertissements" (images introuvables, couleur invalide...).
     """
     from core.generation_word_riche import construire_document_word
 
-    contenu = construire_document_word(titre, contenu_markdown)
-    return _uploader_avec_apercu(contenu, "docx", MIME_DOCX, f"{titre}.docx")
+    avertissements = []
+    contenu = construire_document_word(
+        titre, contenu_markdown, document_existant=document_existant, avertissements=avertissements, **(options or {})
+    )
+    resultat = _uploader_avec_apercu(contenu, "docx", MIME_DOCX, f"{titre}.docx", avec_apercu=avec_apercu)
+    resultat["avertissements"] = avertissements
+    return resultat
 
 
 def generer_xlsx(titre: str, en_tetes: list, lignes: list) -> dict:

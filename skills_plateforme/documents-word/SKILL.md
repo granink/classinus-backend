@@ -15,7 +15,7 @@ Use the `gerer_execution_code` tool.
 
 1. Check the library: `python -c "import docx; print(docx.__version__ if hasattr(docx, '__version__') else 'ok')"`.
 2. If it is missing, install it: `pip install python-docx`. If installation fails because there is no network, call the network action, then use `demander_acces_reseau` for `pypi.org` if needed. If pip refuses because the environment is managed, create a virtual environment: `python -m venv /home/user/venv`, then `/home/user/venv/bin/pip install python-docx`.
-3. If nothing works, explain that and offer the simple `generer_document_word` tool (headings, lists, tables, bold and italic, no images).
+3. If nothing works, explain that and offer the `generer_document_word` tool (headings, lists, tables, LaTeX formulas, images, cover page, table of contents, colours chosen to suit the content, long documents built over several calls).
 
 Limits: each command may run for at most 3 minutes; `run_command` accepts up to 10,000 characters; a file or script must not exceed 1 MB. For a long document, never write the content as JSON: one unescaped quote breaks the whole file and costs many steps to find. Write the content as plain Python instead (a `contenu.py` file of lists and strings, one file per chapter or section of about 8,000 characters at most, created with `write_file`) and keep the script that builds the document short. If a data file fails to load, read the error message once, fix that exact spot with `edit_file`, and if it still fails, rewrite the whole faulty section with `write_file` instead of searching further. Never spend more than two steps diagnosing a broken data file.
 

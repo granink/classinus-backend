@@ -4,17 +4,27 @@ Mise en forme prise en charge : titres (# à ####), gras, italique, code en lign
 listes à puces et numérotées (avec sous-niveaux, chaque liste numérotée repart de 1),
 tableaux, citations (>), blocs de code (```), séparateurs (---), page A4, numéros de page.
 
+Ajouts du 12/12/2026 : couleurs et polices choisies selon le contenu, page de garde, sommaire cliquable, formules
+LaTeX ($...$ et $$...$$) converties en vraies équations Word, images (![légende](https://...)), sauts de
+page, alignements (:::centre), souligné (<u>) et barré (~~), et suite d'un document déjà généré
+(paramètre document_existant), pour dépasser la longueur d'un seul appel du modèle.
+
 Tous les réglages visuels sont dans PARAMETRES : aucune valeur n'est écrite dans le code plus bas.
 """
 import io
+import logging
 import re
+import time
+from contextvars import ContextVar
 
 import docx as docx_lib
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
-from docx.oxml import OxmlElement
+from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import qn
-from docx.shared import Cm, Mm, Pt
+from docx.shared import Cm, Mm, Pt, RGBColor
+
+from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange
 
 PARAMETRES = {
     "largeur_page_mm": 210,
@@ -33,7 +43,51 @@ PARAMETRES = {
     "espace_apres_tableau_pt": 8,
     "niveau_titre_max": 4,
     "niveau_liste_max": 3,
+    # Aucun thème n'est imposé (12/12/2026) : l'IA choisit couleurs et polices selon le contenu.
+    "polices": ["Calibri", "Arial", "Georgia", "Times New Roman", "Trebuchet MS", "Cambria", "Garamond"],
+    "texte_defaut": "1A1A1A",
+    "taille_titre_document_pt": 28,
+    "tailles_titres_pt": [18, 14, 12, 11],
+    "langue_defaut": "fr",
+    "libelles": {
+        "fr": {
+            "sommaire": "Sommaire",
+            "image_indisponible": "[Image non disponible : {alt}]",
+        },
+        "en": {
+            "sommaire": "Table of contents",
+            "image_indisponible": "[Image unavailable: {alt}]",
+        },
+    },
+    # Page de garde et sommaire
+    "garde_espace_avant_cm": 6,
+    "garde_taille_sous_titre_pt": 16,
+    "garde_taille_auteur_pt": 12,
+    "garde_espace_entre_pt": 24,
+    "sommaire_niveau_max": 3,
+    "sommaire_retrait_cm": 0.6,
+    "sommaire_titre_pt": 18,
+    "sommaire_espace_pt": 3,
+    "signet_prefixe": "_Toc",
+    "signet_sommaire": "_classinus_sommaire",
+    # Images : seules les adresses publiques sont téléchargées (protection SSRF dans core/securite_url.py)
+    "image_hauteur_max_cm": 18,
+    "image_octets_max": 8_000_000,
+    "image_pixels_max": 1800,
+    "image_pixels_total_max": 40_000_000,
+    "image_delai_s": 10,
+    "images_max": 20,
+    "images_budget_s": 60,
+    "image_agent": "Classinus/1.0 (generation Word)",
+    "legende_taille_pt": 9,
+    # Formules : au delà de cette longueur, le texte LaTeX est gardé tel quel
+    "formule_longueur_max": 2000,
+    "formule_lignes_max": 40,
+    # Marque gardée dans les propriétés du fichier pour reprendre le même thème à la suite d'un document
+    "marque_options": "classinus-word:",
 }
+
+_RENDU: ContextVar = ContextVar("rendu_word", default=None)
 
 _STYLE_PUCE = {0: "List Bullet", 1: "List Bullet 2", 2: "List Bullet 3"}
 _STYLE_NUMERO = {0: "List Number", 1: "List Number 2", 2: "List Number 3"}
@@ -56,7 +110,26 @@ _RE_EN_LIGNE = re.compile(
     r"|(?<![\w_])_(?!\s)(?P<i2>[^_]+?)(?<!\s)_(?![\w_])"
     r"|`(?P<c>[^`]+)`"
     r"|\[(?P<lt>[^\]]+)\]\((?P<lu>https?://[^)\s]+)\)"
+    r"|<u>(?P<u>.+?)</u>"
+    r"|~~(?P<s>.+?)~~"
+    r"|\$\$(?P<d>.+?)\$\$"
+    r"|\\\((?P<m2>.+?)\\\)"
+    r"|(?<![\\\w$])\$(?!\s|\$)(?P<m>[^$\n]+?)(?<![\s\\])\$(?![\w$])"
 )
+_RE_SAUT_PAGE = re.compile(
+    r"^\s*(\\newpage|\\pagebreak|<pagebreak\s*/?>|<!--\s*(page-?break|saut[ -]de[ -]page)\s*-->"
+    r"|\[(saut de page|page break)\])\s*$",
+    re.IGNORECASE,
+)
+_RE_ALIGNEMENT = re.compile(r"^\s*:::\s*(centre|center|droite|right|gauche|left|justifi[ée]|justify)\s*$", re.IGNORECASE)
+_RE_FIN_ALIGNEMENT = re.compile(r"^\s*:::\s*$")
+_RE_IMAGE = re.compile(r'^\s*!\[(?P<alt>[^\]]*)\]\((?P<url>https?://[^)\s]+)(?:\s+"[^"]*")?\)\s*$')
+_ALIGNEMENTS = {
+    "centre": WD_ALIGN_PARAGRAPH.CENTER, "center": WD_ALIGN_PARAGRAPH.CENTER,
+    "droite": WD_ALIGN_PARAGRAPH.RIGHT, "right": WD_ALIGN_PARAGRAPH.RIGHT,
+    "gauche": WD_ALIGN_PARAGRAPH.LEFT, "left": WD_ALIGN_PARAGRAPH.LEFT,
+    "justifie": WD_ALIGN_PARAGRAPH.JUSTIFY, "justifié": WD_ALIGN_PARAGRAPH.JUSTIFY, "justify": WD_ALIGN_PARAGRAPH.JUSTIFY,
+}
 
 
 def _ajouter_lien(paragraphe, texte: str, url: str) -> None:
@@ -66,7 +139,7 @@ def _ajouter_lien(paragraphe, texte: str, url: str) -> None:
     morceau = OxmlElement("w:r")
     proprietes = OxmlElement("w:rPr")
     couleur = OxmlElement("w:color")
-    couleur.set(qn("w:val"), PARAMETRES["couleur_lien"])
+    couleur.set(qn("w:val"), _theme_courant()["couleur_lien"])
     souligne = OxmlElement("w:u")
     souligne.set(qn("w:val"), "single")
     proprietes.append(couleur)
@@ -102,8 +175,22 @@ def _ajouter_texte(paragraphe, texte: str, gras: bool = False) -> None:
             morceau = paragraphe.add_run(trouve.group("c"))
             morceau.font.name = PARAMETRES["police_code"]
             morceau.font.size = Pt(PARAMETRES["taille_code_pt"])
-        else:
+        elif trouve.group("lt") is not None:
             _ajouter_lien(paragraphe, trouve.group("lt"), trouve.group("lu"))
+        elif trouve.group("u") is not None:
+            morceau = paragraphe.add_run(trouve.group("u"))
+            morceau.underline = True
+            morceau.bold = gras or None
+        elif trouve.group("s") is not None:
+            morceau = paragraphe.add_run(trouve.group("s"))
+            morceau.font.strike = True
+            morceau.bold = gras or None
+        else:
+            formule = _formule_omml(trouve.group("d") or trouve.group("m2") or trouve.group("m"))
+            if formule is None:
+                paragraphe.add_run(trouve.group(0))
+            else:
+                paragraphe._p.append(formule)
         position = trouve.end()
     if position < len(texte):
         morceau = paragraphe.add_run(texte[position:])
@@ -196,7 +283,7 @@ def _ajouter_tableau(document, lignes: list) -> None:
             elif alignement == "centre":
                 paragraphe.alignment = WD_ALIGN_PARAGRAPH.CENTER
             if entete:
-                _griser_cellule(cellule, PARAMETRES["couleur_entete_tableau"])
+                _griser_cellule(cellule, _theme_courant()["couleur_entete_tableau"])
 
 
 def _ajouter_numeros_de_page(section) -> None:
@@ -212,7 +299,472 @@ def _ajouter_numeros_de_page(section) -> None:
     paragraphe._p.append(champ)
 
 
-def _preparer_document():
+# --- Thème, page de garde, sommaire, formules, images (12/12/2026) -------------------------------
+
+def _eclaircir(hexa: str, part: float) -> str:
+    """Mélange la couleur avec du blanc (part=0.85 : une teinte très claire de la même couleur)."""
+    return melange(hexa, "FFFFFF", part)
+
+
+def _police_valide(nom, defaut: str) -> str:
+    cle = str(nom or "").strip().lower()
+    return next((p for p in PARAMETRES["polices"] if p.lower() == cle), defaut)
+
+
+def _resoudre_theme(couleurs, police="", police_titres="", titre="") -> dict:
+    """Apparence du document à partir des couleurs choisies par l'IA, lisibles sur la page blanche."""
+    couleurs = couleurs if isinstance(couleurs, dict) else {}
+    principale = couleur_valide(couleurs.get("principale")) or couleur_de_secours(titre)
+    accent = couleur_valide(couleurs.get("accent")) or principale
+    texte = lisible(couleur_valide(couleurs.get("texte")) or PARAMETRES["texte_defaut"], "FFFFFF")
+    ecrite = lisible(principale, "FFFFFF")
+    secondaire = lisible(melange(ecrite, texte, 0.4), "FFFFFF")
+    police = _police_valide(police, PARAMETRES["police"])
+    return {
+        "police": police,
+        "police_titres": _police_valide(police_titres, police),
+        "couleur_texte": texte,
+        "couleur_titre_document": ecrite,
+        "couleurs_titres": [ecrite, ecrite, secondaire, secondaire],
+        "couleur_accent": accent,
+        "couleur_entete_tableau": _eclaircir(accent, 0.85),
+        "couleur_lien": ecrite,
+        "taille_titre_document_pt": PARAMETRES["taille_titre_document_pt"],
+        "tailles_titres_pt": PARAMETRES["tailles_titres_pt"],
+        "choix": {"texte": texte, "principale": principale, "accent": accent},
+    }
+
+
+def _theme_courant() -> dict:
+    rendu = _RENDU.get()
+    return rendu["theme"] if rendu else _resoudre_theme({})
+
+
+def _langue_valide(langue) -> str:
+    cle = str(langue or "").strip().lower()[:2]
+    return cle if cle in PARAMETRES["libelles"] else PARAMETRES["langue_defaut"]
+
+
+def _libelle(cle: str) -> str:
+    rendu = _RENDU.get()
+    langue = rendu["langue"] if rendu else PARAMETRES["langue_defaut"]
+    return PARAMETRES["libelles"][langue][cle]
+
+
+def _definir_police(style, nom: str) -> None:
+    """Fixe la police d'un style et retire le renvoi à la police du thème Office, qui l'emporterait."""
+    polices = style.element.get_or_add_rPr().get_or_add_rFonts()
+    for attribut in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+        polices.set(qn(attribut), nom)
+    for attribut in ("w:asciiTheme", "w:hAnsiTheme", "w:cstheme", "w:eastAsiaTheme"):
+        if polices.get(qn(attribut)) is not None:
+            del polices.attrib[qn(attribut)]
+
+
+def _appliquer_theme(document, theme: dict) -> None:
+    styles = document.styles
+    normal = styles["Normal"]
+    if theme.get("police"):
+        _definir_police(normal, theme["police"])
+    if theme.get("taille_police_pt"):
+        normal.font.size = Pt(theme["taille_police_pt"])
+    if theme.get("couleur_texte"):
+        normal.font.color.rgb = RGBColor.from_string(theme["couleur_texte"])
+    police_titres = theme.get("police_titres") or theme.get("police")
+
+    titre = styles["Title"]
+    if police_titres:
+        _definir_police(titre, police_titres)
+    if theme.get("couleur_titre_document"):
+        titre.font.color.rgb = RGBColor.from_string(theme["couleur_titre_document"])
+    if theme.get("taille_titre_document_pt"):
+        titre.font.size = Pt(theme["taille_titre_document_pt"])
+    if theme.get("couleur_accent"):
+        for bordure in titre.element.xpath("./w:pPr/w:pBdr/w:bottom"):
+            bordure.set(qn("w:color"), theme["couleur_accent"])
+            if bordure.get(qn("w:themeColor")) is not None:
+                del bordure.attrib[qn("w:themeColor")]
+        sous_titre = styles["Subtitle"]
+        sous_titre.font.color.rgb = RGBColor.from_string(lisible(theme["couleur_accent"], "FFFFFF"))
+        if police_titres:
+            _definir_police(sous_titre, police_titres)
+
+    couleurs = theme.get("couleurs_titres") or []
+    tailles = theme.get("tailles_titres_pt") or []
+    for numero in range(4):
+        style = styles[f"Heading {numero + 1}"]
+        if police_titres:
+            _definir_police(style, police_titres)
+        if numero < len(couleurs):
+            style.font.color.rgb = RGBColor.from_string(couleurs[numero])
+        if numero < len(tailles):
+            style.font.size = Pt(tailles[numero])
+
+
+def _memoriser_options(document, theme: dict, langue: str) -> None:
+    """Garde couleurs, polices et langue dans les propriétés du fichier, pour continuer le document plus tard."""
+    paires = {**theme["choix"], "police": theme["police"], "titres": theme["police_titres"], "langue": langue}
+    document.core_properties.comments = PARAMETRES["marque_options"] + ";".join(f"{c}={v}" for c, v in paires.items())
+
+
+def _lire_options(document) -> dict:
+    texte = document.core_properties.comments or ""
+    options = dict.fromkeys(("texte", "principale", "accent", "police", "titres", "langue"), "")
+    if texte.startswith(PARAMETRES["marque_options"]):
+        for paire in texte[len(PARAMETRES["marque_options"]):].split(";"):
+            cle, _, valeur = paire.partition("=")
+            if cle in options:
+                options[cle] = valeur
+    return options
+
+
+def _nettoyer_formule(formule) -> None:
+    """Corrige ce que la conversion MathML vers OMML produit de moins propre pour Word.
+
+    1. Les boîtes <m:box> sans réglage, ajoutées partout par la conversion, sont retirées : leur contenu
+       prend leur place (elles alourdissent l'équation et empêchent Word de la mettre en forme normalement).
+    2. Une racine sans indice (<m:rad> sans <m:deg>) reçoit l'indice vide que Word exige, sinon le fichier
+       peut être signalé comme endommagé.
+    """
+    for boite in reversed(list(formule.iter(qn("m:box")))):
+        if boite.find(qn("m:boxPr")) is not None:
+            continue
+        parent = boite.getparent()
+        position = parent.index(boite)
+        contenu = boite.find(qn("m:e"))
+        for decalage, enfant in enumerate(list(contenu) if contenu is not None else []):
+            parent.insert(position + decalage, enfant)
+        parent.remove(boite)
+    for racine in formule.iter(qn("m:rad")):
+        if racine.find(qn("m:deg")) is None:
+            reglages = OxmlElement("m:radPr")
+            masquer = OxmlElement("m:degHide")
+            masquer.set(qn("m:val"), "1")
+            reglages.append(masquer)
+            racine.insert(0, reglages)
+            racine.insert(1, OxmlElement("m:deg"))
+
+
+def _formule_omml(latex):
+    """Convertit du LaTeX en équation Word (élément <m:oMath>). Renvoie None si la conversion échoue."""
+    latex = (latex or "").strip()
+    if not latex or len(latex) > PARAMETRES["formule_longueur_max"]:
+        return None
+    try:
+        import latex2mathml.converter as vers_mathml
+        import mathml2omml
+
+        omml = mathml2omml.convert(vers_mathml.convert(latex))
+        # La librairie oublie de fermer <m:groupChrPr> pour \vec, \bar, \overrightarrow : on le ferme.
+        omml = re.sub(r"(<m:groupChrPr>(?:(?!</m:groupChrPr>).)*?)</m:groupChr>(?=<m:e>)", r"\1</m:groupChrPr>", omml)
+        racine = parse_xml(
+            '<w:racine xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+            'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">' + omml + "</w:racine>"
+        )
+        formule = racine[0]
+        _nettoyer_formule(formule)
+        return formule
+    except Exception as erreur:
+        logging.warning(f"WORD FORMULE IGNOREE ({latex[:80]}) : {erreur}")
+        return None
+
+
+def _lire_formule_affichee(lignes: list, i: int):
+    """Formule seule sur ses lignes ($$ ... $$ ou \\[ ... \\]). Renvoie (latex, ligne suivante) ou None."""
+    debut = lignes[i].strip()
+    if debut.startswith("$$"):
+        ouvrant, fermant = "$$", "$$"
+    elif debut.startswith("\\["):
+        ouvrant, fermant = "\\[", "\\]"
+    else:
+        return None
+    reste = debut[len(ouvrant):]
+    morceaux = []
+    j = i
+    while True:
+        if fermant in reste:
+            avant, _, apres = reste.partition(fermant)
+            if apres.strip():
+                return None
+            morceaux.append(avant)
+            return " ".join(m.strip() for m in morceaux if m.strip()), j + 1
+        morceaux.append(reste)
+        j += 1
+        if j >= len(lignes) or j - i > PARAMETRES["formule_lignes_max"]:
+            return None
+        reste = lignes[j]
+
+
+def _ajouter_formule_affichee(document, latex: str) -> None:
+    paragraphe = document.add_paragraph()
+    formule = _formule_omml(latex)
+    if formule is None:
+        paragraphe.add_run(f"$${latex}$$")
+        return
+    bloc = OxmlElement("m:oMathPara")
+    bloc.append(formule)
+    paragraphe._p.append(bloc)
+
+
+def _avertir(message: str) -> None:
+    rendu = _RENDU.get()
+    if rendu is not None and message not in rendu["avertissements"]:
+        rendu["avertissements"].append(message)
+
+
+def _telecharger_image(url: str) -> bytes:
+    from core import requests_externe_sur
+    from core.securite_url import valider_url_externe
+
+    valider_url_externe(url)
+    reponse = requests_externe_sur.get(
+        url, timeout=PARAMETRES["image_delai_s"], stream=True, headers={"User-Agent": PARAMETRES["image_agent"]},
+    )
+    try:
+        reponse.raise_for_status()
+        contenu = bytearray()
+        for bloc in reponse.iter_content(65536):
+            contenu.extend(bloc)
+            if len(contenu) > PARAMETRES["image_octets_max"]:
+                raise ValueError("image trop lourde")
+        return bytes(contenu)
+    finally:
+        reponse.close()
+
+
+def _preparer_image(octets: bytes):
+    """Renvoie (octets PNG ou JPEG, largeur, hauteur). Les autres formats sont convertis en PNG."""
+    from PIL import Image
+
+    image = Image.open(io.BytesIO(octets))
+    largeur, hauteur = image.size
+    if largeur * hauteur > PARAMETRES["image_pixels_total_max"]:
+        raise ValueError("image trop grande")
+    maximum = PARAMETRES["image_pixels_max"]
+    if (image.format or "").upper() in ("PNG", "JPEG") and image.mode != "CMYK" and max(largeur, hauteur) <= maximum:
+        return octets, largeur, hauteur
+    if max(largeur, hauteur) > maximum:
+        image.thumbnail((maximum, maximum))
+    if image.mode not in ("RGB", "RGBA", "L", "LA", "P"):
+        image = image.convert("RGBA")
+    tampon = io.BytesIO()
+    image.save(tampon, format="PNG")
+    return tampon.getvalue(), image.size[0], image.size[1]
+
+
+def _ajouter_image(document, alt: str, url: str) -> None:
+    rendu = _RENDU.get() or {"images": 0, "debut": time.monotonic()}
+    try:
+        if rendu["images"] >= PARAMETRES["images_max"]:
+            raise RuntimeError("nombre maximal d'images atteint")
+        if time.monotonic() - rendu["debut"] > PARAMETRES["images_budget_s"]:
+            raise RuntimeError("temps maximal de chargement des images atteint")
+        octets, largeur, hauteur = _preparer_image(_telecharger_image(url))
+        largeur_utile_cm = PARAMETRES["largeur_page_mm"] / 10 - 2 * PARAMETRES["marge_cm"]
+        largeur_cm = min(largeur_utile_cm, PARAMETRES["image_hauteur_max_cm"] * largeur / hauteur)
+        document.add_picture(io.BytesIO(octets), width=Cm(largeur_cm))
+        document.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+        rendu["images"] += 1
+        if alt:
+            legende = document.add_paragraph()
+            legende.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            morceau = legende.add_run(alt)
+            morceau.italic = True
+            morceau.font.size = Pt(PARAMETRES["legende_taille_pt"])
+    except Exception as erreur:
+        logging.warning(f"WORD IMAGE IGNOREE ({url}) : {erreur}")
+        _avertir(f"L'image {url} n'a pas pu être ajoutée au document ({erreur}).")
+        paragraphe = document.add_paragraph()
+        morceau = paragraphe.add_run(_libelle("image_indisponible").format(alt=alt or url))
+        morceau.italic = True
+
+
+def _identifiant_signet_suivant(document) -> int:
+    existants = [int(v) for v in document.element.body.xpath(".//w:bookmarkStart/@w:id") if str(v).isdigit()]
+    return max(existants, default=0) + 1
+
+
+def _creer_signet(identifiant: int, nom: str = None):
+    debut = OxmlElement("w:bookmarkStart")
+    debut.set(qn("w:id"), str(identifiant))
+    debut.set(qn("w:name"), nom)
+    fin = OxmlElement("w:bookmarkEnd")
+    fin.set(qn("w:id"), str(identifiant))
+    return debut, fin
+
+
+def _ajouter_emplacement_sommaire(document) -> None:
+    """Paragraphe vide, marqué par un signet : le sommaire sera écrit à cet endroit à la fin de la construction."""
+    paragraphe = document.add_paragraph()
+    debut, fin = _creer_signet(_identifiant_signet_suivant(document), PARAMETRES["signet_sommaire"])
+    paragraphe._p.append(debut)
+    paragraphe._p.append(fin)
+
+
+def _region_sommaire(document):
+    """Éléments (paragraphes) occupés par le sommaire ou son emplacement, ou None s'il n'y en a pas."""
+    nom = PARAMETRES["signet_sommaire"]
+    corps = document.element.body
+    trouves = corps.xpath(f'./w:p[w:bookmarkStart[@w:name="{nom}"]]')
+    if not trouves:
+        return None
+    premier = trouves[0]
+    identifiant = premier.xpath(f'./w:bookmarkStart[@w:name="{nom}"]/@w:id')[0]
+    region = [premier]
+    courant = premier
+    while not courant.xpath(f'./w:bookmarkEnd[@w:id="{identifiant}"]'):
+        courant = courant.getnext()
+        if courant is None:
+            return [premier]
+        region.append(courant)
+    return region
+
+
+def _titres_du_document(document, niveau_max: int) -> list:
+    resultat = []
+    for paragraphe in document.paragraphs:
+        nom_style = paragraphe.style.name if paragraphe.style is not None else ""
+        trouve = re.fullmatch(r"Heading (\d)", nom_style)
+        if trouve and int(trouve.group(1)) <= niveau_max and paragraphe.text.strip():
+            resultat.append((int(trouve.group(1)), paragraphe.text.strip(), paragraphe))
+    return resultat
+
+
+def _signet_du_titre(document, paragraphe) -> str:
+    prefixe = PARAMETRES["signet_prefixe"]
+    existants = paragraphe._p.xpath(f'./w:bookmarkStart[starts-with(@w:name, "{prefixe}")]/@w:name')
+    if existants:
+        return str(existants[0])
+    identifiant = _identifiant_signet_suivant(document)
+    nom = f"{prefixe}{identifiant:08d}"
+    debut, fin = _creer_signet(identifiant, nom)
+    proprietes = paragraphe._p.pPr
+    if proprietes is not None:
+        proprietes.addnext(debut)
+    else:
+        paragraphe._p.insert(0, debut)
+    paragraphe._p.append(fin)
+    return nom
+
+
+def _ajouter_champ(paragraphe, type_champ: str) -> None:
+    morceau = OxmlElement("w:r")
+    champ = OxmlElement("w:fldChar")
+    champ.set(qn("w:fldCharType"), type_champ)
+    morceau.append(champ)
+    paragraphe._p.append(morceau)
+
+
+def _ajouter_instruction_champ(paragraphe, instruction: str) -> None:
+    morceau = OxmlElement("w:r")
+    texte = OxmlElement("w:instrText")
+    texte.set(qn("xml:space"), "preserve")
+    texte.text = instruction
+    morceau.append(texte)
+    paragraphe._p.append(morceau)
+
+
+def _finaliser_sommaire(document, theme: dict) -> None:
+    """Écrit (ou réécrit) le sommaire à l'emplacement réservé, d'après tous les titres du document.
+
+    Les entrées sont des liens vers les titres, sans numéros de page : Word ne peut pas calculer la
+    pagination ici, et un numéro faux serait pire qu'aucun. Le champ reste un vrai champ Word (clic droit,
+    « Mettre à jour le champ » dans Word si l'on veut les numéros).
+    """
+    region = _region_sommaire(document)
+    if region is None:
+        return
+    entrees = _titres_du_document(document, PARAMETRES["sommaire_niveau_max"])
+    if not entrees:
+        return
+    nom_signet = PARAMETRES["signet_sommaire"]
+    ancre = region[0]
+    identifiant = int(ancre.xpath(f'./w:bookmarkStart[@w:name="{nom_signet}"]/@w:id')[0])
+    signets = [_signet_du_titre(document, paragraphe) for _, _, paragraphe in entrees]
+
+    nouveaux = []
+    entete = document.add_paragraph()
+    entete.paragraph_format.space_after = Pt(PARAMETRES["espace_apres_pt"] * 2)
+    morceau = entete.add_run(_libelle("sommaire"))
+    morceau.bold = True
+    morceau.font.size = Pt(PARAMETRES["sommaire_titre_pt"])
+    couleurs = theme.get("couleurs_titres") or []
+    if couleurs:
+        morceau.font.color.rgb = RGBColor.from_string(couleurs[0])
+    if theme.get("police_titres"):
+        morceau.font.name = theme["police_titres"]
+    nouveaux.append(entete)
+
+    for rang, ((niveau, texte, _), signet) in enumerate(zip(entrees, signets)):
+        paragraphe = document.add_paragraph()
+        paragraphe.paragraph_format.left_indent = Cm(PARAMETRES["sommaire_retrait_cm"] * (niveau - 1))
+        paragraphe.paragraph_format.space_after = Pt(PARAMETRES["sommaire_espace_pt"])
+        if rang == 0:
+            _ajouter_champ(paragraphe, "begin")
+            _ajouter_instruction_champ(
+                paragraphe, f' TOC \\o "1-{PARAMETRES["sommaire_niveau_max"]}" \\h \\z \\n '
+            )
+            _ajouter_champ(paragraphe, "separate")
+        lien = OxmlElement("w:hyperlink")
+        lien.set(qn("w:anchor"), signet)
+        lien.set(qn("w:history"), "1")
+        execution = OxmlElement("w:r")
+        contenu = OxmlElement("w:t")
+        contenu.set(qn("xml:space"), "preserve")
+        contenu.text = texte
+        execution.append(contenu)
+        lien.append(execution)
+        paragraphe._p.append(lien)
+        if rang == len(entrees) - 1:
+            _ajouter_champ(paragraphe, "end")
+        nouveaux.append(paragraphe)
+
+    saut = document.add_paragraph()
+    saut.add_run().add_break(WD_BREAK.PAGE)
+    nouveaux.append(saut)
+
+    debut, fin = _creer_signet(identifiant, nom_signet)
+    proprietes = nouveaux[0]._p.pPr
+    if proprietes is not None:
+        proprietes.addnext(debut)
+    else:
+        nouveaux[0]._p.insert(0, debut)
+    nouveaux[-1]._p.append(fin)
+    for paragraphe in nouveaux:
+        element = paragraphe._p
+        element.getparent().remove(element)
+        ancre.addprevious(element)
+    for ancien in region:
+        ancien.getparent().remove(ancien)
+
+
+def _ajouter_page_de_garde(document, titre, sous_titre, auteur, date) -> None:
+    centre = WD_ALIGN_PARAGRAPH.CENTER
+    ajoute = False
+    if titre:
+        paragraphe = document.add_heading(str(titre), level=0)
+        paragraphe.alignment = centre
+        paragraphe.paragraph_format.space_before = Cm(PARAMETRES["garde_espace_avant_cm"])
+        ajoute = True
+    if sous_titre and str(sous_titre).strip():
+        paragraphe = document.add_paragraph(str(sous_titre).strip(), style="Subtitle")
+        paragraphe.alignment = centre
+        for morceau in paragraphe.runs:
+            morceau.font.size = Pt(PARAMETRES["garde_taille_sous_titre_pt"])
+        ajoute = True
+    for texte in (auteur, date):
+        if texte and str(texte).strip():
+            paragraphe = document.add_paragraph()
+            paragraphe.alignment = centre
+            paragraphe.paragraph_format.space_before = Pt(PARAMETRES["garde_espace_entre_pt"])
+            morceau = paragraphe.add_run(str(texte).strip())
+            morceau.font.size = Pt(PARAMETRES["garde_taille_auteur_pt"])
+            ajoute = True
+    if ajoute:
+        document.add_page_break()
+
+
+def _preparer_document(theme: dict = None):
     document = docx_lib.Document()
     section = document.sections[0]
     section.page_width = Mm(PARAMETRES["largeur_page_mm"])
@@ -223,20 +775,62 @@ def _preparer_document():
     normal.font.name = PARAMETRES["police"]
     normal.font.size = Pt(PARAMETRES["taille_police_pt"])
     normal.paragraph_format.space_after = Pt(PARAMETRES["espace_apres_pt"])
+    _appliquer_theme(document, theme or _theme_courant())
     _ajouter_numeros_de_page(section)
     return document
 
 
-def construire_document_word(titre: str, contenu_markdown: str) -> bytes:
-    """Construit le .docx et le renvoie sous forme d'octets."""
-    document = _preparer_document()
-    if titre:
-        document.add_heading(str(titre), level=0)
+def construire_document_word(
+    titre: str,
+    contenu_markdown: str,
+    couleurs: dict = None,
+    police: str = "",
+    police_titres: str = "",
+    page_de_garde: bool = False,
+    sous_titre: str = "",
+    auteur: str = "",
+    date: str = "",
+    sommaire: bool = False,
+    langue: str = "",
+    document_existant: bytes = None,
+    avertissements: list = None,
+) -> bytes:
+    """Construit le .docx et le renvoie sous forme d'octets.
+
+    Si `document_existant` (octets d'un .docx produit plus tôt par cette fonction) est donné, le contenu est
+    ajouté à sa suite : thème, langue, page de garde et sommaire d'origine sont gardés (le sommaire est
+    reconstruit avec les nouveaux titres) et les options de mise en forme passées ici sont ignorées.
+    `couleurs` : {"principale", "accent", "texte"} en hexadécimal, choisies par l'IA selon le contenu.
+    `avertissements`, si c'est une liste, reçoit les problèmes non bloquants (image introuvable, couleur invalide).
+    """
+    if document_existant is not None:
+        document = docx_lib.Document(io.BytesIO(document_existant))
+        options = _lire_options(document)
+        langue = _langue_valide(options["langue"])
+        theme_resolu = _resoudre_theme(options, options["police"], options["titres"], titre)
+    else:
+        langue = _langue_valide(langue)
+        theme_resolu = _resoudre_theme(couleurs, police, police_titres, titre)
+    rendu = {"theme": theme_resolu, "langue": langue, "images": 0, "debut": time.monotonic(), "avertissements": []}
+    _RENDU.set(rendu)
+    if document_existant is None:
+        for nom, valeur in (couleurs or {}).items() if isinstance(couleurs, dict) else ():
+            if valeur and not couleur_valide(valeur):
+                _avertir(f"couleur « {nom} » ignorée ({valeur}) : il faut six chiffres hexadécimaux, par exemple 0B5C7A.")
+        document = _preparer_document(theme_resolu)
+        _memoriser_options(document, theme_resolu, langue)
+        if page_de_garde:
+            _ajouter_page_de_garde(document, titre, sous_titre, auteur, date)
+        elif titre:
+            document.add_heading(str(titre), level=0)
+        if sommaire:
+            _ajouter_emplacement_sommaire(document)
 
     lignes = str(contenu_markdown or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")
     numeros_en_cours: dict = {}
     pile_indentation: list = []
     dernier_etait_tableau = False
+    alignement_courant = None
     i = 0
     while i < len(lignes):
         ligne = lignes[i]
@@ -251,6 +845,36 @@ def construire_document_word(titre: str, contenu_markdown: str) -> bytes:
             pile_indentation.clear()
 
         espacer = dernier_etait_tableau
+        if _RE_SAUT_PAGE.match(ligne):
+            document.add_page_break()
+            dernier_etait_tableau = False
+            i += 1
+            continue
+        balise_alignement = _RE_ALIGNEMENT.match(ligne)
+        if balise_alignement:
+            alignement_courant = _ALIGNEMENTS[balise_alignement.group(1).lower()]
+            i += 1
+            continue
+        if _RE_FIN_ALIGNEMENT.match(ligne):
+            alignement_courant = None
+            i += 1
+            continue
+        formule_affichee = _lire_formule_affichee(lignes, i)
+        if formule_affichee:
+            _ajouter_formule_affichee(document, formule_affichee[0])
+            if espacer:
+                document.paragraphs[-1].paragraph_format.space_before = Pt(PARAMETRES["espace_apres_tableau_pt"])
+            dernier_etait_tableau = False
+            i = formule_affichee[1]
+            continue
+        image_trouvee = _RE_IMAGE.match(ligne)
+        if image_trouvee:
+            _ajouter_image(document, image_trouvee.group("alt").strip(), image_trouvee.group("url"))
+            if espacer:
+                document.paragraphs[-1].paragraph_format.space_before = Pt(PARAMETRES["espace_apres_tableau_pt"])
+            dernier_etait_tableau = False
+            i += 1
+            continue
         if _RE_CODE.match(ligne):
             i += 1
             while i < len(lignes) and not _RE_CODE.match(lignes[i]):
@@ -305,12 +929,18 @@ def construire_document_word(titre: str, contenu_markdown: str) -> bytes:
         else:
             paragraphe = document.add_paragraph()
             _ajouter_texte(paragraphe, ligne.strip())
+        if alignement_courant is not None and document.paragraphs:
+            document.paragraphs[-1].alignment = alignement_courant
         if espacer and document.paragraphs:
             dernier = document.paragraphs[-1].paragraph_format
             if dernier.space_before is None:
                 dernier.space_before = Pt(PARAMETRES["espace_apres_tableau_pt"])
         i += 1
 
+    _finaliser_sommaire(document, theme_resolu)
+    if avertissements is not None:
+        avertissements.extend(rendu["avertissements"])
     flux = io.BytesIO()
     document.save(flux)
+    _RENDU.set(None)
     return flux.getvalue()

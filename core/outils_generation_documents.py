@@ -12,10 +12,12 @@ import logging
 from core.generation_documents import (
     generer_pdf_depuis_markdown,
     generer_docx as _generer_docx,
+    charger_document_word_precedent as _charger_document_word_precedent,
     generer_xlsx as _generer_xlsx,
     generer_pptx as _generer_pptx,
 )
 from core.generation_code import generer_zip_depuis_fichiers
+from core.generation_word_riche import PARAMETRES as _PARAMETRES_WORD
 from core.generation_latex import generer_fichier_latex as _generer_fichier_latex
 from core.generation_archives import generer_bundle as _generer_bundle
 from core.generation_donnees import exporter_donnees as _exporter_donnees
@@ -63,20 +65,86 @@ def _formater_resultat_document(resultat: dict) -> str:
     return texte
 
 
-@mcp_generation.tool()
-def generer_document_word(titre: str, contenu_markdown: str, ctx: Context) -> str:
-    """
-    Génère un document Word (.docx) à partir d'un titre et d'un contenu
-    markdown. Mise en forme supportée : titres #/##/###/####, **gras**,
-    *italique*, `code`, [liens](https://...), listes à puces (- ) et
-    numérotées (1. ) avec sous-niveaux par indentation, tableaux
-    (| a | b | avec ligne |---|---|), citations (> ), blocs de code (```),
-    séparateurs (---). Page A4 avec numéros de page. Pas d'images.
-    Renvoie l'URL publique du fichier, et si possible un aperçu PDF prêt
-    à afficher directement dans la conversation.
-    """
+_DOC_WORD = (
+    "Génère un document Word (.docx) à partir d'un titre et d'un contenu markdown. Renvoie l'URL du "
+    "fichier et, si possible, un aperçu PDF affiché dans la conversation.\n\n"
+    "Contenu : titres #/##/###/####, **gras**, *italique*, <u>souligné</u>, ~~barré~~, `code`, "
+    "[liens](https://...), listes à puces (- ) et numérotées (1. ) avec sous-niveaux par indentation, "
+    "tableaux (| a | b | avec ligne |---|---|), citations (> ), blocs de code (```), séparateurs (---).\n"
+    "Formules : $x^2$ dans une phrase, ou $$\\int_0^1 x\\,dx$$ seule sur sa ligne. Le LaTeX est converti en "
+    "vraies équations Word modifiables.\n"
+    "Images : ![légende](https://lien-direct-public-vers-l-image) seule sur sa ligne (png, jpg, gif, webp). "
+    "La légende s'affiche sous l'image. Une image introuvable est signalée dans la réponse.\n"
+    "Mise en page : une ligne \\newpage fait un saut de page. Pour aligner un bloc : une ligne :::centre "
+    "(ou :::droite, :::justifie), les paragraphes, puis une ligne :::.\n\n"
+    "couleurs : à choisir TOI-MÊME pour chaque document, en accord avec son sujet et son public (et avec "
+    "les couleurs demandées s'il y en a) : {\"principale\", \"accent\", \"texte\"} en hexadécimal, par "
+    "exemple {\"principale\": \"0B5C7A\", ...}. Varie d'un document à l'autre, pas de palette par habitude. "
+    "Pour une suite de document, passe {}.\n"
+    "Options : police et police_titres ({polices}), page_de_garde (true) avec sous_titre, auteur et date, "
+    "sommaire (true : liste cliquable des titres, sans numéros de page), langue (fr ou en : langue des "
+    "libellés ajoutés au document, comme le mot Sommaire).\n\n"
+    "Document long : un seul appel est limité par la longueur de ta réponse. Dès que le document dépasse "
+    "environ 1500 mots (3 pages), écris-le en plusieurs appels. Premier appel : titre, options et "
+    "premières sections, avec suite_a_venir=true. Appels suivants : le même titre, suite_du_document = "
+    "l'URL renvoyée par l'appel précédent, et seulement les nouvelles sections dans contenu_markdown "
+    "(la mise en forme du début est gardée et le sommaire est refait). Mets suite_a_venir=false uniquement "
+    "au dernier appel : c'est lui qui livre le document final et son aperçu."
+)
+
+
+def _description_word() -> str:
+    return _DOC_WORD.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"]))
+
+
+def generer_document_word(
+    titre: str,
+    contenu_markdown: str,
+    couleurs: dict,
+    ctx: Context,
+    police: str = "",
+    police_titres: str = "",
+    page_de_garde: bool = False,
+    sous_titre: str = "",
+    auteur: str = "",
+    date: str = "",
+    sommaire: bool = False,
+    langue: str = "fr",
+    suite_du_document: str = "",
+    suite_a_venir: bool = False,
+) -> str:
     try:
-        resultat = _generer_docx(titre, contenu_markdown)
+        document_existant = None
+        suite = (suite_du_document or "").strip()
+        if suite:
+            try:
+                document_existant = _charger_document_word_precedent(suite)
+            except ValueError as e:
+                return f"Erreur : {e}"
+        options = {
+            "couleurs": couleurs,
+            "police": police,
+            "police_titres": police_titres,
+            "page_de_garde": page_de_garde,
+            "sous_titre": sous_titre,
+            "auteur": auteur,
+            "date": date,
+            "sommaire": sommaire,
+            "langue": langue,
+        }
+        resultat = _generer_docx(
+            titre, contenu_markdown, options=options, document_existant=document_existant, avec_apercu=not suite_a_venir
+        )
+        if suite_a_venir:
+            texte = (
+                f"Partie enregistrée : {resultat['url']}\n"
+                f"Pour ajouter la suite, rappelle generer_document_word avec suite_du_document=\"{resultat['url']}\" "
+                "et seulement les nouvelles sections dans contenu_markdown (suite_a_venir=true s'il en reste "
+                "ensuite, false pour la dernière partie)."
+            )
+            for avertissement in resultat.get("avertissements") or []:
+                texte += f"\nAttention : {avertissement}"
+            return texte
         _sauvegarder_generation_bibliotheque(
             ctx, resultat["url"], f"{titre}.docx",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -85,6 +153,10 @@ def generer_document_word(titre: str, contenu_markdown: str, ctx: Context) -> st
     except Exception as e:
         logging.error(f"ERREUR outil generation : {e}")
         return "Erreur : la génération du document Word a échoué, réessaie."
+
+
+generer_document_word.__doc__ = _description_word()
+generer_document_word = mcp_generation.tool()(generer_document_word)
 
 
 @mcp_generation.tool()

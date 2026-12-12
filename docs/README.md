@@ -25,6 +25,7 @@ Central entry point for all Classinus backend documentation. English is the defa
 - [MCP and connectors](./MCP_ET_CONNECTEURS.md)
 - [Tool permissions](./PERMISSIONS_OUTILS.md)
 - [Image search](./RECHERCHE_IMAGE.md)
+- [Word document generation](./GENERATION_WORD.md)
 
 ## Operations and project status
 
