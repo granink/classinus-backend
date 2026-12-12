@@ -50,6 +50,11 @@ EFFORTS_PAR_FOURNISSEUR = {
     "zai": ("low", "high", "max"),
     "alibaba": ("low", "medium", "high"),
     "nvidia": ("low", "medium", "high"),
+    # OpenRouter, routeur de modeles gratuits openrouter/free (11/12/2026) : la doc OpenRouter (page
+    # Reasoning tokens, consultee le 11/12/2026) dit que les routeurs dynamiques (openrouter/auto,
+    # openrouter/free) n'exposent aucun reglage d'effort, le modele etant choisi au hasard a chaque
+    # requete. Liste vide : pas de reglage d'effort, et rien n'est envoye.
+    "openrouter": (),
 }
 
 # Règles précises, par début d'identifiant de modèle. La première qui correspond gagne.
@@ -100,7 +105,7 @@ EFFORTS_PAR_PREFIXE_MODELE = (
 
 # Fournisseurs dont les modèles passent par un adaptateur d'outils (voir
 # core/clients_outils_llm.py). DeepSeek garde son propre chemin.
-DISTRIBUTEURS_AVEC_ADAPTATEUR = ("claude", "gpt", "gemini", "grok", "meta", "zai", "alibaba", "nvidia")
+DISTRIBUTEURS_AVEC_ADAPTATEUR = ("claude", "gpt", "gemini", "grok", "meta", "zai", "alibaba", "nvidia", "openrouter")
 
 # Effort choisi quand rien de valide n'a été demandé : le plus rapide qui existe, comme le
 # défaut historique de DeepSeek (DEEPSEEK_REASONING_EFFORT = "low").

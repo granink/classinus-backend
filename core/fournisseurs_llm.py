@@ -43,7 +43,7 @@ def get_secret(key):
 
 
 # Ordre = hierarchie cumulative descendante (voir docstring plus haut).
-ORDRE_DISTRIBUTEURS = ["claude", "gpt", "gemini", "deepseek", "grok", "meta", "zai", "alibaba", "nvidia"]
+ORDRE_DISTRIBUTEURS = ["claude", "gpt", "gemini", "deepseek", "grok", "meta", "zai", "alibaba", "nvidia", "openrouter"]
 
 # Ordre = hierarchie cumulative ascendante.
 ORDRE_PALIERS = ["essentiel", "pro", "premium", "max", "ultra", "specialise"]
@@ -146,6 +146,11 @@ HIERARCHIE_MODELES = {
     "nvidia": {
         "essentiel": {"id": "nemotron-nano-omni-30b-a3b-reasoning", "label": "Nemotron Nano Omni 30B", "vultr": "nemotron-3-nano-omni-30b-a3b-reasoning", "vultr_seul": True},
     },
+    # OpenRouter (11/12/2026, demande de Bourama) : le routeur de modeles gratuits, dernier de la liste
+    # pour que tout agent debloque a un fournisseur le recoive (hierarchie cumulative descendante).
+    "openrouter": {
+        "essentiel": {"id": "openrouter/free", "label": "Free Models Router"},
+    },
 }
 
 # Gating pattern (voir principe etabli sur les autres fonctionnalites de
@@ -162,6 +167,8 @@ VARIABLES_CLE_PAR_DISTRIBUTEUR = {
     "zai": "VULTR_INFERENCE_API_KEY",
     "alibaba": "VULTR_INFERENCE_API_KEY",
     "nvidia": "VULTR_INFERENCE_API_KEY",
+    # OpenRouter (11/12/2026) : routeur de modeles gratuits, sa propre cle.
+    "openrouter": "OPENROUTER_API_KEY",
 }
 
 # Vultr Serverless Inference (04/11/2026, hackathon Vultr Agent Rush, demande Bourama) : API
@@ -191,6 +198,42 @@ def creer_client_vultr(cle=None):
         return None
     from openai import OpenAI
     return OpenAI(api_key=cle, base_url=adresse_vultr(), max_retries=1)
+
+
+# OpenRouter (11/12/2026, demande de Bourama) : API compatible OpenAI (Chat Completions), seule la base_url
+# change. Le seul modele du selecteur est le routeur openrouter/free (core/adaptateur_openrouter.py).
+# La cle se pose dans le serveur (OPENROUTER_API_KEY), jamais dans le code.
+ADRESSE_OPENROUTER_PAR_DEFAUT = "https://openrouter.ai/api/v1"
+VARIABLE_ADRESSE_OPENROUTER = "OPENROUTER_BASE_URL"
+
+
+def adresse_openrouter():
+    """Adresse de l'API OpenRouter (variable d'environnement, sinon valeur par defaut)."""
+    return get_secret(VARIABLE_ADRESSE_OPENROUTER) or ADRESSE_OPENROUTER_PAR_DEFAUT
+
+
+def creer_client_openrouter(cle=None):
+    """
+    Client OpenAI pointe sur OpenRouter. Meme appel que le SDK OpenAI (client.chat.completions.create).
+    None si la cle est absente (l'appelant retombe alors sur son chemin habituel).
+    """
+    cle = cle or cle_api_du_distributeur("openrouter")
+    if not cle:
+        return None
+    from openai import OpenAI
+    return OpenAI(api_key=cle, base_url=adresse_openrouter(), max_retries=1)
+
+
+def creer_client_openrouter_avec_adaptateur():
+    """Client avec l'appel du SDK OpenAI pour openrouter/free, ou None si la cle OpenRouter est absente."""
+    client = creer_client_openrouter()
+    if client is None:
+        return None
+    try:
+        from adaptateur_openrouter import ClientOpenRouter
+    except ImportError:
+        from core.adaptateur_openrouter import ClientOpenRouter
+    return ClientOpenRouter(client)
 
 
 def cle_api_du_distributeur(distributeur):
@@ -1274,6 +1317,27 @@ def _stream_vultr(modele_id, system_prompt, messages, distributeur=None, effort=
             yield delta.content
 
 
+def _stream_openrouter(modele_id, system_prompt, messages, effort=None):
+    # Routeur de modeles gratuits d'OpenRouter (11/12/2026) : chemin texte seul, API compatible OpenAI.
+    # Aucun effort n'est envoye (le routeur n'en expose pas, voir core/adaptateur_openrouter.py). La
+    # reflexion du modele choisi, si OpenRouter l'envoie, est remontee comme evenement et jamais
+    # ajoutee a la reponse.
+    client = creer_client_openrouter_avec_adaptateur()
+    if client is None:
+        raise RuntimeError(f"{modele_id} : cle OpenRouter absente")
+    messages_openai = ([{"role": "system", "content": system_prompt}] if system_prompt else []) + messages
+    flux = client.chat.completions.create(model=modele_id, messages=messages_openai, stream=True)
+    for morceau in flux:
+        if not morceau.choices:
+            continue
+        delta = morceau.choices[0].delta
+        reflexion = getattr(delta, "reasoning_content", None) or getattr(delta, "reasoning", None)
+        if reflexion:
+            yield {"type": "raisonnement", "texte": reflexion}
+        if delta.content:
+            yield delta.content
+
+
 def _stream_gemini(modele_id, system_prompt, messages, effort=None):
     # Reutilise le client google-genai deja initialise ailleurs dans le
     # projet (voir core/main.py) -- instancie ici localement pour garder
@@ -1317,6 +1381,8 @@ _STREAMERS_PAR_DISTRIBUTEUR = {
     "zai": _stream_vultr,
     "alibaba": _stream_vultr,
     "nvidia": _stream_vultr,
+    # OpenRouter (11/12/2026) : routeur de modeles gratuits.
+    "openrouter": _stream_openrouter,
 }
 
 

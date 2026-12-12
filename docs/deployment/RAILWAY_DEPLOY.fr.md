@@ -33,6 +33,13 @@ Le tableau ci-dessous reprend ce que l'ancien audit avait observé. Ce n'est pas
 
 - `CLASSTECH_URL_MCP` — adresse complète du serveur MCP de diagnostic (lue par `core/registre_outils.py`). Absente ou vide : valeur par défaut `https://class-tech.up.railway.app/mcp/diagnostic` (service `class-tech`, projet Granink). À renseigner seulement si le serveur change d'adresse. Côté class-tech, la variable `MCP_HOTE_PUBLIC` doit contenir l'hôte public du service, sinon le serveur refuse les appels (protection anti-rebond DNS).
 
+## Variables facultatives : OpenRouter (routeur de modèles gratuits)
+
+- `OPENROUTER_API_KEY` : clé OpenRouter, lue par `core/fournisseurs_llm.py` pour le modèle `openrouter/free` du sélecteur (un routeur qui choisit un modèle gratuit au hasard à chaque requête, appels d'outils compris). À poser uniquement sur le serveur, jamais dans le frontend. Sans elle, le fournisseur OpenRouter disparaît silencieusement du sélecteur, comme tout fournisseur sans sa clé. Cette variable figurait parmi les inutilisées (ancienne route des embeddings) ; elle est de nouveau lue depuis le 11/12/2026.
+- `OPENROUTER_BASE_URL` : remplacement facultatif de l'adresse d'OpenRouter (par défaut `https://openrouter.ai/api/v1`).
+
+Avant de l'utiliser, exécuter `migrations/2026_12_11_fournisseur_openrouter.sql` dans le bon projet Supabase. Les modèles gratuits sont limités en débit par OpenRouter, et OpenRouter précise que les requêtes et réponses des modèles gratuits peuvent être journalisées par le fournisseur du modèle.
+
 ## Variable E2B mentionnée dans l'ancien audit
 
 La note ci-dessous décrit une configuration E2B envisagée au moment de cet audit. Vérifier le fournisseur sélectionné et l'environnement déployé actuellement avant toute action.
@@ -52,7 +59,6 @@ Avant d'activer cette branche, exécuter `migrations/2026_10_23_execution_code_e
 ## Variables précédemment identifiées comme inutilisées (revérifier avant suppression)
 
 L'ancienne recherche dans le code avait identifié les noms suivants comme non lus à ce moment-là. Revérifier la branche et l'environnement déployé actuels avant de les supprimer :
-- `OPENROUTER_API_KEY` (remplacé par `GOOGLE_API_KEY`, migration Gemini)
 - `NOTION_PAGE_ID` (remplacé par la colonne `agents.notion_page_id`, multi-agent)
 - `AGENT_ID` (existait comme secret de repli avant le multi-agent ; l'app
   lit désormais l'agent depuis l'auth utilisateur, plus depuis une URL)

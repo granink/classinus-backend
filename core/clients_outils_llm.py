@@ -50,6 +50,9 @@ def client_avec_outils(modele_id):
         return None
     distributeur = distributeur_du_modele(modele_id)
     cle = fournisseurs_llm.cle_api_du_distributeur(distributeur)
+    # OpenRouter (11/12/2026) : routeur de modèles gratuits, client compatible OpenAI sans route de repli.
+    if distributeur == "openrouter":
+        return fournisseurs_llm.creer_client_openrouter_avec_adaptateur()
     # Imports à la demande : un SDK absent ou cassé ne doit gêner que son fournisseur.
     if distributeur == "claude":
         try:
