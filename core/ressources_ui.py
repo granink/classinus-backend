@@ -47,6 +47,30 @@ def ressources_ui_actives():
     return os.environ.get("CLASSINUS_MCP_UI_ACTIF", "1").strip().lower() not in _FAUX
 
 
+# 12/12/2026 : extension MCP Apps que le client annonce a l'initialisation (SEP-1865). Sans elle, un
+# serveur conforme (Vercel, par exemple) ne declare pas `_meta.ui.resourceUri` sur ses outils, donc le
+# widget n'est jamais lu. Reglable sans toucher au code : CLASSINUS_MCP_UI_EXTENSION (identifiant) et
+# CLASSINUS_MCP_UI_MIME (type du contenu accepte, un seul).
+EXTENSION_MCP_UI_DEFAUT = "io.modelcontextprotocol/ui"
+MIME_MCP_UI_DEFAUT = "text/html;profile=mcp-app"
+
+
+def extensions_client_ui():
+    """`extensions=` de ClientSession pour annoncer qu'on affiche les widgets MCP Apps, sinon None.
+
+    None quand l'interrupteur CLASSINUS_MCP_UI_ACTIF est coupe : la session s'ouvre alors exactement
+    comme avant ce changement. Ne leve jamais.
+    """
+    try:
+        if not ressources_ui_actives():
+            return None
+        extension = os.environ.get("CLASSINUS_MCP_UI_EXTENSION", "").strip() or EXTENSION_MCP_UI_DEFAUT
+        mime = os.environ.get("CLASSINUS_MCP_UI_MIME", "").strip() or MIME_MCP_UI_DEFAUT
+        return {extension: {"mimeTypes": [mime]}}
+    except Exception:
+        return None
+
+
 def _champ(objet, *noms):
     for nom in noms:
         valeur = getattr(objet, nom, None)

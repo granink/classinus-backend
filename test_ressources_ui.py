@@ -237,5 +237,28 @@ class Enveloppe(unittest.TestCase):
         self.assertEqual(r.separer_ressources_ui("{" + r.CLE_ENVELOPPE), ("{" + r.CLE_ENVELOPPE, []))
 
 
+class ExtensionsClientUi(unittest.TestCase):
+    """Annonce MCP Apps a l'initialisation : sans elle, un serveur conforme ne declare pas son widget."""
+
+    def test_annonce_par_defaut(self):
+        with patch.dict("os.environ", {}, clear=False):
+            import os
+            os.environ.pop("CLASSINUS_MCP_UI_ACTIF", None)
+            os.environ.pop("CLASSINUS_MCP_UI_EXTENSION", None)
+            os.environ.pop("CLASSINUS_MCP_UI_MIME", None)
+            self.assertEqual(
+                r.extensions_client_ui(),
+                {"io.modelcontextprotocol/ui": {"mimeTypes": ["text/html;profile=mcp-app"]}},
+            )
+
+    def test_interrupteur_coupe_rien_annonce(self):
+        with patch.dict("os.environ", {"CLASSINUS_MCP_UI_ACTIF": "0"}):
+            self.assertIsNone(r.extensions_client_ui())
+
+    def test_identifiant_et_mime_reglables(self):
+        with patch.dict("os.environ", {"CLASSINUS_MCP_UI_ACTIF": "1", "CLASSINUS_MCP_UI_EXTENSION": "x/ui", "CLASSINUS_MCP_UI_MIME": "text/html"}):
+            self.assertEqual(r.extensions_client_ui(), {"x/ui": {"mimeTypes": ["text/html"]}})
+
+
 if __name__ == "__main__":
     unittest.main()
