@@ -51,7 +51,7 @@ from client_http_supabase import nouveau_client_http_supabase
 
 from registre_outils import SERVEURS_MCP
 from core.cache_arriere_plan import CacheArrierePlan
-from core.ressources_ui import adresse_widget_declaree, collecter_ressources_ui, joindre_ressources_ui
+from core.ressources_ui import adresse_widget_declaree, collecter_ressources_ui, extensions_client_ui, joindre_ressources_ui
 from core import fonctions_desactivees
 from libelles_activite_ia import PARAMETRE_LIBELLE_OUTIL, schema_avec_libelle
 
@@ -377,7 +377,9 @@ async def _lister_outils_async(url, headers=None):
     # fonction ne renvoie plus que 2 flux (read, write), plus 3.
     async with create_mcp_http_client(headers=headers) as http_client:
         async with streamable_http_client(url, http_client=http_client) as (read, write):
-            async with ClientSession(read, write) as session:
+            # 12/12/2026 : on annonce au serveur qu'on sait afficher ses widgets (MCP Apps), sinon il peut
+            # ne pas les declarer sur ses outils (voir core/ressources_ui.py::extensions_client_ui).
+            async with ClientSession(read, write, extensions=extensions_client_ui()) as session:
                 await session.initialize()
                 reponse = await session.list_tools()
                 return reponse.tools
@@ -580,7 +582,7 @@ def _enveloppe_medias_higgsfield(nom_outil, resultat):
 async def _appeler_outil_async(url, nom_outil, arguments, headers=None, adresse_widget=None):
     async with create_mcp_http_client(headers=headers) as http_client:
         async with streamable_http_client(url, http_client=http_client) as (read, write):
-            async with ClientSession(read, write) as session:
+            async with ClientSession(read, write, extensions=extensions_client_ui()) as session:
                 await session.initialize()
                 resultat = await session.call_tool(nom_outil, arguments=arguments)
                 texte = _texte_depuis_blocs_mcp(getattr(resultat, "content", None))
