@@ -12,7 +12,7 @@ cet identifiant en ce que l'ecran affiche :
 - nom : le nom du catalogue public d'OpenRouter (GET /models, sans cle), garde en memoire. Tant que le
   catalogue n'est pas connu, un nom propre est deduit de l'identifiant.
 - distributeur : la cle d'icone du frontend (components/chat/IconeFournisseur.tsx), deduite du createur
-  (le debut de l'identifiant). None quand le createur n'a pas de logo : l'ecran affiche alors l'etoile.
+  (le debut de l'identifiant). None quand le createur n'a pas de logo : l'ecran affiche alors le logo d'OpenRouter.
 
 Regle "la reponse n'attend jamais rien" (CLAUDE.md, 01/12/2026) : decrire_modele_reel ne fait JAMAIS
 d'appel reseau. Le catalogue est lu dans un fil a part ; si l'appel echoue ou n'a pas fini, le nom deduit
@@ -30,7 +30,7 @@ DUREE_CATALOGUE_SECONDES = 6 * 3600
 DELAI_LECTURE_CATALOGUE_SECONDES = 8
 
 # Createur (debut de l'identifiant OpenRouter) vers la cle d'icone du frontend. Un createur absent d'ici
-# n'a pas de logo dans Classinus : distributeur None, l'ecran affiche l'etoile de repli.
+# n'a pas de logo dans Classinus : distributeur None, l'ecran affiche le logo d'OpenRouter.
 DISTRIBUTEUR_PAR_CREATEUR = {
     "meta-llama": "meta",
     "mistralai": "mistral",
