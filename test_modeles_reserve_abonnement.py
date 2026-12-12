@@ -216,9 +216,9 @@ class ModelesGrok(unittest.TestCase):
 
     def test_ordre_finit_par_grok_puis_meta(self):
         from core.fournisseurs_llm import ORDRE_DISTRIBUTEURS
-        # Z.ai, Alibaba et NVIDIA (04/11/2026) viennent apres Meta, dans cet ordre.
+        # Z.ai, Alibaba et NVIDIA (04/11/2026) viennent apres Meta, dans cet ordre, puis OpenRouter (11/12/2026).
         self.assertEqual(ORDRE_DISTRIBUTEURS[:6], ["claude", "gpt", "gemini", "deepseek", "grok", "meta"])
-        self.assertEqual(ORDRE_DISTRIBUTEURS[6:], ["zai", "alibaba", "nvidia"])
+        self.assertEqual(ORDRE_DISTRIBUTEURS[6:], ["zai", "alibaba", "nvidia", "openrouter"])
 
     def test_grok_trois_modeles_trois_niveaux_et_reserve_abonnement(self):
         config = _config_modeles_de_repli()

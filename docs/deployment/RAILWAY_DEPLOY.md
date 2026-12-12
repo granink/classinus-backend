@@ -31,6 +31,13 @@ The table below records what the earlier audit observed. It is not a live query 
 
 - `CLASSTECH_URL_MCP`: full address of the diagnostic MCP server, read by `core/registre_outils.py`. If missing or empty, the default is `https://class-tech.up.railway.app/mcp/diagnostic` (the `class-tech` service in the Granink project). Set it only if the server address changes. On the class-tech side, `MCP_HOTE_PUBLIC` must contain the public host; otherwise the server rejects calls as DNS-rebinding protection.
 
+## Optional variables: OpenRouter (free models router)
+
+- `OPENROUTER_API_KEY`: OpenRouter key, read by `core/fournisseurs_llm.py` for the `openrouter/free` model of the model picker (a router that picks a free model at random for each request, tool calling included). Set it only on the server, never in the frontend. Without it, the OpenRouter provider silently disappears from the picker, like any provider without its key. This variable was previously listed as unused (old embeddings route); it is read again since 11/12/2026.
+- `OPENROUTER_BASE_URL`: optional override of the OpenRouter address (default `https://openrouter.ai/api/v1`).
+
+Before using it, run `migrations/2026_12_11_fournisseur_openrouter.sql` in the correct Supabase project. Free models are rate limited by OpenRouter, and OpenRouter notes that prompts and completions of free models may be logged by the model provider.
+
 ## E2B variable noted in the earlier audit
 
 The note below describes a planned E2B configuration at the time of that audit. Recheck the current provider selection and deployed environment before acting.
@@ -49,7 +56,6 @@ The USD 100 cap is an application-level safeguard based on estimated cost. It do
 
 The earlier code search identified these names as no longer read at that time. Recheck the current branch and deployed environment before removing them:
 
-- `OPENROUTER_API_KEY` (replaced by `GOOGLE_API_KEY` during the Gemini migration).
 - `NOTION_PAGE_ID` (replaced by the `agents.notion_page_id` column for multi-agent support).
 - `AGENT_ID` (previously a fallback secret before multi-agent support; the app now gets the agent from the authenticated user, not from a URL).
 
