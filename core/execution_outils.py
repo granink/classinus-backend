@@ -798,8 +798,8 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
                         for n, s in zip(numeros_sources, sources)
                     )
                     contenu_pour_modele = (
-                        f"{contenu_pour_modele}\n\n[Sources a citer. A la fin de chaque affirmation de ta "
-                        f"reponse qui s'appuie sur l'une d'elles, apres le point, ecris son marqueur [[n]] :\n"
+                        f"{contenu_pour_modele}\n\n[Sources disponibles. Cite avec [[n]] en suivant les regles de "
+                        f"<citations_sources> :\n"
                         f"{lignes_sources}\n]"
                     )
                     # Vaut pour TOUT outil sourcé (bibliotheque,

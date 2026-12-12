@@ -11,7 +11,7 @@ La numérotation repartait à 1 à chaque message et les sources n'étaient conn
 - Le compteur continue après le plus grand numéro déjà donné dans la conversation (`CompteurSources` dans `core/sources_conversation.py`).
 - Une source déjà vue (même adresse et même repère) garde son numéro au lieu d'en recevoir un nouveau. Deux pages d'un même livre sont deux sources.
 - Le modèle reçoit à la fin du message système le bloc `<sources_precedentes>` : « numéro : titre » des 40 sources les plus récentes, pour les citer de nouveau avec `[[n]]` sans relancer de recherche.
-- La consigne `<citations_sources>` (`core/profils_agents.py`) dit aussi où placer le marqueur : après la ponctuation finale, une fois par affirmation, jamais dans un titre ni un bloc de code.
+- La consigne `<citations_sources>` (`core/profils_agents.py`) dit aussi où placer le marqueur : après la ponctuation finale, une seule fois pour une suite de phrases ou de paragraphes tirés des mêmes sources, jamais dans un titre ni un bloc de code.
 
 ## Lecture des sources et règle « le chat n'attend rien »
 - La lecture se fait côté base, par la fonction SQL `sources_de_conversation(p_user_id, p_conversation_id)` (migration `migrations/2026_12_05_sources_de_conversation.sql`). Elle ne rapatrie pas les résultats complets des outils et filtre sur l'utilisateur.
