@@ -40,6 +40,8 @@ Le tableau ci-dessous reprend ce que l'ancien audit avait observé. Ce n'est pas
 
 Avant de l'utiliser, exécuter `migrations/2026_12_11_fournisseur_openrouter.sql` dans le bon projet Supabase. Les modèles gratuits sont limités en débit par OpenRouter, et OpenRouter précise que les requêtes et réponses des modèles gratuits peuvent être journalisées par le fournisseur du modèle.
 
+Sous chaque réponse, Classinus montre le modèle gratuit qui a réellement répondu (son nom et le logo de son créateur), jamais « OpenRouter ». Le routeur nomme le modèle qu'il a choisi dans le champ `model` du flux ; `core/boucle_agent.py` l'émet sous forme d'évènement `modele_reel`, gardé dans le `meta` du message assistant (`meta.modele_reel` : `id`, `nom`, `distributeur`) et envoyé à l'écran dans l'évènement `meta` final. `core/modele_reel_openrouter.py` construit le nom (depuis le catalogue public des modèles d'OpenRouter, chargé en arrière-plan et gardé 6 heures, avec un nom déduit de l'identifiant tant qu'il n'est pas chargé) et la clé d'icône du créateur. Il ne fait jamais d'appel réseau sur le chemin d'un message.
+
 ## Variable E2B mentionnée dans l'ancien audit
 
 La note ci-dessous décrit une configuration E2B envisagée au moment de cet audit. Vérifier le fournisseur sélectionné et l'environnement déployé actuellement avant toute action.

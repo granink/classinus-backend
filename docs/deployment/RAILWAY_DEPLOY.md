@@ -38,6 +38,8 @@ The table below records what the earlier audit observed. It is not a live query 
 
 Before using it, run `migrations/2026_12_11_fournisseur_openrouter.sql` in the correct Supabase project. Free models are rate limited by OpenRouter, and OpenRouter notes that prompts and completions of free models may be logged by the model provider.
 
+Under each answer, Classinus shows the free model that actually answered (its name and the logo of its creator), never "OpenRouter". The router names the model it picked in the `model` field of the stream; `core/boucle_agent.py` emits it as a `modele_reel` event, which is kept in the `meta` of the assistant message (`meta.modele_reel`: `id`, `nom`, `distributeur`) and sent to the screen in the final `meta` event. `core/modele_reel_openrouter.py` builds the name (from OpenRouter's public model catalogue, loaded in the background and cached for 6 hours, with a name deduced from the identifier until it is loaded) and the icon key of the creator. It never makes a network call on the path of a message.
+
 ## E2B variable noted in the earlier audit
 
 The note below describes a planned E2B configuration at the time of that audit. Recheck the current provider selection and deployed environment before acting.

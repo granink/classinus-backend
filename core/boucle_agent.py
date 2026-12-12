@@ -359,7 +359,12 @@ def _generer_conclusion_forcee(client_groq, messages_agent, outils_mcp, modele, 
     etat_filtre = _nouvel_etat_filtre_texte()
     etat_raisonnement = _nouvel_etat_filtre_raisonnement()
     texte_recu = False
+    modele_reel_signale = False
     for chunk in completion:
+        evenement_modele = _evenement_modele_reel(chunk, modele, modele_reel_signale)
+        if evenement_modele:
+            modele_reel_signale = True
+            yield evenement_modele
         if not chunk.choices:
             continue
         delta = chunk.choices[0].delta
@@ -639,6 +644,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         # Ecriture des arguments des outils montree des le premier morceau (voir core/ecriture_outils.py).
         suivi_ecriture = SuiviEcritureOutils(noms_ignores=(NOM_OUTIL_DEMANDER_OUTILS,), nom_lisible_appel=_nom_lisible_appel)
 
+        modele_reel_signale = False
         for chunk in completion:
             # Arrêt demandé : on lâche le flux du modèle tout de suite (12/10/2026).
             if arret is not None and arret.est_demande():
@@ -664,6 +670,12 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
             # morceau final. Lu ici AVANT le saut des morceaux sans choix juste en dessous.
             if getattr(chunk, "usage", None):
                 dernier_usage = chunk.usage
+
+            # Routeur OpenRouter (12/12/2026) : le morceau nomme le modele gratuit choisi.
+            evenement_modele = _evenement_modele_reel(chunk, modele, modele_reel_signale)
+            if evenement_modele:
+                modele_reel_signale = True
+                yield evenement_modele
 
             # Certains fournisseurs (Baseten) envoient des morceaux sans
             # aucun choix (ex. le dernier, qui porte seulement l'usage) :
@@ -1220,6 +1232,21 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
     logging.info(f"Réponse via GROQ (avec outil, plafond_absolu={plafond_absolu} atteint): {modele}")
 
 
+def _evenement_modele_reel(chunk, modele, deja_signale):
+    """
+    Evenement {"type": "modele_reel", "modele": identifiant} quand le modele du selecteur est un routeur
+    OpenRouter (openrouter/free) et que ce morceau du flux nomme le modele qui a vraiment repondu
+    (12/12/2026, demande de Bourama : l'ecran montre ce modele, jamais OpenRouter). None sinon, et None
+    des que l'evenement a deja ete emis pour ce flux.
+    """
+    if deja_signale or not str(modele).startswith("openrouter/"):
+        return None
+    reel = getattr(chunk, "model", None)
+    if not isinstance(reel, str) or not reel or reel == modele:
+        return None
+    return {"type": "modele_reel", "modele": reel}
+
+
 def _ajouter_segment_texte(meta, type_segment, texte):
     """
     Ajoute `texte` au dernier segment de `meta["segments"]` s'il est du
@@ -1302,6 +1329,11 @@ def _relayer_evenements(generateur, accumulateur, meta, fichiers_generes_accumul
                 _ajouter_segment_texte(meta, "texte", event["texte"])
         elif meta is not None and event["type"] == "raisonnement":
             _ajouter_segment_texte(meta, "raisonnement", event["texte"])
+        elif meta is not None and event["type"] == "modele_reel":
+            # Modele gratuit choisi par le routeur openrouter/free (12/12/2026) : garde dans meta pour
+            # l'afficher sous la reponse, en direct et a la reouverture. Le dernier appel du tour gagne
+            # (chaque etape d'une boucle d'outils peut tomber sur un autre modele). Jamais ajoute au texte.
+            meta["modele_reel"] = event["modele"]
         elif meta is not None and event["type"] == "commentaire":
             # 25/11/2026 (demande Bourama) : la note de l'IA est une ligne de la timeline, gardee
             # dans l'ordre pour survivre a la reouverture d'une conversation. Jamais dans
