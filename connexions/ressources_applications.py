@@ -128,7 +128,7 @@ async def _lister_async(url: str, en_tetes: Optional[dict]):
                 capacites = getattr(resultat_init, "capabilities", None)
                 if getattr(capacites, "resources", None) is None:
                     return [], False
-                ressources, tronque = await _toutes_les_pages(session.list_resources, "resources")
+                ressources, tronque = await _toutes_les_pages(session.list_resources, "resources", interface=True)
                 lignes = []
                 for r in ressources:
                     uri = str(getattr(r, "uri", "") or "")
@@ -155,7 +155,7 @@ async def _lister_prompts_async(url: str, en_tetes: Optional[dict]):
                 capacites = getattr(resultat_init, "capabilities", None)
                 if getattr(capacites, "prompts", None) is None:
                     return [], False
-                prompts, tronque = await _toutes_les_pages(session.list_prompts, "prompts")
+                prompts, tronque = await _toutes_les_pages(session.list_prompts, "prompts", interface=True)
                 return prompts_pour_interface(prompts), tronque
 
 

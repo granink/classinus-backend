@@ -97,6 +97,12 @@ TAILLE_MAX_OUTILS_PAR_SERVEUR = max(1, int(_nombre_env("MCP_PERSO_TAILLE_MAX_OUT
 PAGES_MAX_DECOUVERTE = max(1, int(_nombre_env("MCP_PERSO_PAGES_MAX_DECOUVERTE", 20)))
 # Ressources et prompts d'un serveur : nombre listé au maximum, taille de texte rendue au modèle.
 RESSOURCES_MAX_LISTEES = max(1, int(_nombre_env("MCP_PERSO_RESSOURCES_MAX", 200)))
+# Liste montrée à la personne dans le panneau « / » et le menu + (12/12/2026, demande de Bourama : ne pas raccourcir).
+# Plafonds bien plus larges que ceux des outils du modèle ci-dessus, pour ne rien couper en pratique ; si le serveur
+# est lent, la lecture rend ce qu'elle a déjà (liste marquée tronquée) avant le délai, plutôt qu'une erreur.
+RESSOURCES_MAX_INTERFACE = max(1, int(_nombre_env("MCP_PERSO_RESSOURCES_MAX_INTERFACE", 5000)))
+PAGES_MAX_INTERFACE = max(1, int(_nombre_env("MCP_PERSO_PAGES_MAX_INTERFACE", 100)))
+BUDGET_TEMPS_LISTE_INTERFACE = max(1.0, float(_nombre_env("MCP_PERSO_BUDGET_LISTE_INTERFACE_SECONDES", 6)))
 TAILLE_MAX_TEXTE_RESSOURCE = max(1000, int(_nombre_env("MCP_PERSO_TAILLE_MAX_RESSOURCE_CARACTERES", 60000)))
 # Nombre d'outils montrés dans l'aperçu du test d'un serveur (la réponse reste légère).
 APERCU_MAX_OUTILS_TEST = max(1, int(_nombre_env("MCP_PERSO_APERCU_MAX_OUTILS_TEST", 50)))
@@ -300,7 +306,7 @@ async def _lister_ressources_async(url: str, headers: dict | None):
                 capacites = getattr(resultat_init, "capabilities", None)
                 if getattr(capacites, "resources", None) is None:
                     return [], False
-                ressources, tronque = await _toutes_les_pages(session.list_resources, "resources")
+                ressources, tronque = await _toutes_les_pages(session.list_resources, "resources", interface=True)
                 lignes = []
                 for r in ressources:
                     uri = str(getattr(r, "uri", "") or "")
@@ -364,7 +370,7 @@ async def _lister_prompts_async(url: str, headers: dict | None):
                 capacites = getattr(resultat_init, "capabilities", None)
                 if getattr(capacites, "prompts", None) is None:
                     return [], False
-                prompts, tronque = await _toutes_les_pages(session.list_prompts, "prompts")
+                prompts, tronque = await _toutes_les_pages(session.list_prompts, "prompts", interface=True)
                 return prompts_pour_interface(prompts), tronque
 
 
@@ -558,22 +564,30 @@ def _couper(texte: str, limite: int) -> str:
     return texte if len(texte) <= limite else texte[:limite] + "…"
 
 
-async def _toutes_les_pages(appel, champ: str) -> tuple[list, bool]:
-    """Lit les pages d'une liste MCP (curseur) jusqu'au plafond ; renvoie (éléments, liste tronquée)."""
+async def _toutes_les_pages(appel, champ: str, interface: bool = False) -> tuple[list, bool]:
+    """Lit les pages d'une liste MCP (curseur) jusqu'au plafond ; renvoie (éléments, liste tronquée).
+
+    `interface` : liste montrée à la personne (plafonds larges, arrêt avant le délai) et non rendue au modèle.
+    """
+    maximum = RESSOURCES_MAX_INTERFACE if interface else RESSOURCES_MAX_LISTEES
+    pages = PAGES_MAX_INTERFACE if interface else PAGES_MAX_DECOUVERTE
+    debut = time.monotonic()
     elements: list = []
     curseur = None
     vus: set = set()
-    for _ in range(PAGES_MAX_DECOUVERTE):
+    for _ in range(pages):
         parametres = types_mcp.PaginatedRequestParams(cursor=curseur) if curseur else None
         resultat = await appel(params=parametres)
         elements.extend(getattr(resultat, champ, None) or [])
         curseur = getattr(resultat, "next_cursor", None)
         if not curseur or curseur in vus:
-            return elements[:RESSOURCES_MAX_LISTEES], len(elements) > RESSOURCES_MAX_LISTEES
-        if len(elements) >= RESSOURCES_MAX_LISTEES:
-            return elements[:RESSOURCES_MAX_LISTEES], True
+            return elements[:maximum], len(elements) > maximum
+        if len(elements) >= maximum:
+            return elements[:maximum], True
+        if interface and time.monotonic() - debut > BUDGET_TEMPS_LISTE_INTERFACE:
+            return elements[:maximum], True
         vus.add(curseur)
-    return elements[:RESSOURCES_MAX_LISTEES], True
+    return elements[:maximum], True
 
 
 async def _appeler_outil_interne(session, marqueur: str, arguments, erreurs: list | None = None) -> str:
