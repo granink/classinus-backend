@@ -11,6 +11,7 @@ page, alignements (:::centre), souligné (<u>) et barré (~~), et suite d'un doc
 
 Tous les réglages visuels sont dans PARAMETRES : aucune valeur n'est écrite dans le code plus bas.
 """
+import copy
 import io
 import logging
 import re
@@ -369,6 +370,30 @@ def _definir_police(style, nom: str) -> None:
             del polices.attrib[qn(attribut)]
 
 
+def _aligner_styles_lies(styles) -> None:
+    """Recopie l'allure de chaque style de titre dans son style caractère lié (Heading1Char, TitleChar...).
+
+    Le modèle Word de base garde sur ces styles liés la couleur bleue d'origine et la police du thème Office.
+    Word ne les applique pas à un paragraphe de titre, mais d'autres lecteurs le font par dessus la couleur
+    choisie : le lecteur de Classinus (docx-preview) affichait donc des titres bleus. Les deux styles disent
+    maintenant la même chose, quel que soit le lecteur.
+    """
+    par_id = {style.style_id: style for style in styles}
+    for nom in ("Title", "Subtitle", *[f"Heading {numero}" for numero in range(1, 10)]):
+        try:
+            style = styles[nom]
+        except KeyError:
+            continue
+        lien = style.element.find(qn("w:link"))
+        source = style.element.find(qn("w:rPr"))
+        lie = par_id.get(lien.get(qn("w:val"))) if lien is not None else None
+        if lie is None or source is None:
+            continue
+        for ancien in lie.element.findall(qn("w:rPr")):
+            lie.element.remove(ancien)
+        lie.element.append(copy.deepcopy(source))
+
+
 def _appliquer_theme(document, theme: dict) -> None:
     styles = document.styles
     normal = styles["Normal"]
@@ -407,6 +432,17 @@ def _appliquer_theme(document, theme: dict) -> None:
             style.font.color.rgb = RGBColor.from_string(couleurs[numero])
         if numero < len(tailles):
             style.font.size = Pt(tailles[numero])
+
+    # Les niveaux 5 à 9 ne sont pas produits par le générateur, mais un Word continué ou modifié peut en
+    # contenir : ils prennent la couleur et la police du niveau 4 au lieu du bleu du modèle de base.
+    for numero in range(4, 9):
+        style = styles[f"Heading {numero + 1}"]
+        if police_titres:
+            _definir_police(style, police_titres)
+        if couleurs:
+            style.font.color.rgb = RGBColor.from_string(couleurs[min(3, len(couleurs) - 1)])
+
+    _aligner_styles_lies(styles)
 
 
 def _memoriser_options(document, theme: dict, langue: str) -> None:

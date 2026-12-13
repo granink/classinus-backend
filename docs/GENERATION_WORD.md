@@ -34,7 +34,7 @@ A single tool call is limited by the model's reply length, so a long document is
 2. Following calls: `suite_du_document` receives the link returned by the previous call, and `contenu_markdown` holds only the new sections. The theme, language, cover page and table of contents from the start are kept, and the table of contents is rebuilt with all headings.
 3. Last call: `suite_a_venir=false`. It delivers the final document and its PDF preview, and saves it in the person's library.
 
-Theme, colour and language are stored in the file properties (comments) so the continuation keeps the same style. Intermediate files stay in storage (`documents/<identifier>.docx`) without being added to the library.
+Heading colours are written twice: on each heading style (`Title`, `Subtitle`, `Heading 1` to `Heading 9`) and on its linked character style (`Heading1Char`, `TitleChar`...). Word ignores the linked style, but other readers apply it on top of the heading, among them `docx-preview`, the engine of the Classinus reader: left alone, it kept the blue of the base Word template and every heading looked blue. `_aligner_styles_lies` (`core/generation_word_riche.py`) copies each heading style into its linked style, and `TestStylesDeTitresSansBleuDuModele` fails if a heading ever turns back to the template blue.\n\nTheme, colour and language are stored in the file properties (comments) so the continuation keeps the same style. Intermediate files stay in storage (`documents/<identifier>.docx`) without being added to the library.
 
 ## Texts written by the server in the document
 

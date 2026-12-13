@@ -34,7 +34,7 @@ Un appel de l'outil est limité par la longueur de réponse du modèle. Un docum
 2. Appels suivants : `suite_du_document` reçoit le lien renvoyé par l'appel précédent, `contenu_markdown` ne contient que les nouvelles sections. Couleurs, langue, page de garde et sommaire du début sont gardés, et le sommaire est refait avec tous les titres.
 3. Dernier appel : `suite_a_venir=false`. Il livre le document final, son aperçu PDF et l'enregistre dans la bibliothèque de la personne.
 
-Les couleurs, les polices et la langue sont mémorisées dans les propriétés du fichier (commentaires), pour que la suite garde le même style. Les fichiers des parties intermédiaires restent dans le stockage (`documents/<identifiant>.docx`) sans être rangés dans la bibliothèque.
+Les couleurs des titres sont écrites deux fois : sur chaque style de titre (`Title`, `Subtitle`, `Heading 1` à `Heading 9`) et sur son style caractère lié (`Heading1Char`, `TitleChar`...). Word ignore le style lié, mais d'autres lecteurs l'appliquent par dessus le titre, dont `docx-preview`, le moteur du lecteur de Classinus : laissé tel quel, il gardait le bleu du modèle Word de base et tous les titres paraissaient bleus. `_aligner_styles_lies` (`core/generation_word_riche.py`) recopie chaque style de titre dans son style lié, et `TestStylesDeTitresSansBleuDuModele` échoue si un titre redevient bleu.\n\nLes couleurs, les polices et la langue sont mémorisées dans les propriétés du fichier (commentaires), pour que la suite garde le même style. Les fichiers des parties intermédiaires restent dans le stockage (`documents/<identifiant>.docx`) sans être rangés dans la bibliothèque.
 
 ## Textes écrits par le serveur dans le document
 

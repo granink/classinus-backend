@@ -23,6 +23,7 @@ os.environ.setdefault("R2_SECRET_ACCESS_KEY", "t")
 os.environ.setdefault("R2_BUCKET_NAME", "t")
 
 import docx as docx_lib
+from docx.oxml.ns import qn
 from PIL import Image
 
 from core import generation_word_riche as g
@@ -289,6 +290,49 @@ class TestTextesVenantDeSupabase(unittest.TestCase):
             for _ in range(3):
                 self.td.texte_document("sommaire", "fr", "repli")
         self.assertEqual(lecture.call_count, 1)
+
+
+class TestStylesDeTitresSansBleuDuModele(unittest.TestCase):
+    """Un titre ne doit jamais redevenir bleu : ni par son style, ni par son style caractère lié.
+
+    Le lecteur de Classinus (docx-preview) applique le style lié (Heading1Char...) par dessus le titre.
+    Le modèle Word de base y garde le bleu d'origine, donc les deux doivent dire la même chose.
+    """
+
+    NOMS = ["Title", "Subtitle"] + [f"Heading {n}" for n in range(1, 10)]
+    BLEUS_DU_MODELE = {"365F91", "4F81BD", "17365D", "1F497D", "243F60"}
+
+    def _styles(self, **options):
+        octets = g.construire_document_word("T", "# Un\n\n## Deux\n\n### Trois\n\n#### Quatre\n", **options)
+        return docx_lib.Document(io.BytesIO(octets)).styles
+
+    def _couleur_et_police(self, style):
+        rpr = style.element.find(qn("w:rPr"))
+        couleur = rpr.find(qn("w:color")) if rpr is not None else None
+        polices = rpr.find(qn("w:rFonts")) if rpr is not None else None
+        return (
+            None if couleur is None else (couleur.get(qn("w:val")), couleur.get(qn("w:themeColor"))),
+            None if polices is None else polices.get(qn("w:ascii")),
+        )
+
+    def _verifier(self, **options):
+        styles = self._styles(**options)
+        par_id = {style.style_id: style for style in styles}
+        for nom in self.NOMS:
+            style = styles[nom]
+            lien = style.element.find(qn("w:link")).get(qn("w:val"))
+            lie = par_id[lien]
+            (couleur, theme), police = self._couleur_et_police(style)
+            self.assertIsNone(theme, f"{nom} garde une couleur du thème Office")
+            self.assertNotIn(couleur, self.BLEUS_DU_MODELE, f"{nom} est resté bleu")
+            self.assertEqual(self._couleur_et_police(lie), ((couleur, theme), police), f"{lien} diffère de {nom}")
+
+    def test_sans_couleur_demandee(self):
+        self._verifier()
+
+    def test_avec_couleurs_et_polices_choisies(self):
+        self._verifier(couleurs={"principale": "8B5E34", "accent": "E9A441", "texte": "2B2118"},
+                       police="Calibri", police_titres="Georgia")
 
 
 class TestSuiteDuDocument(unittest.TestCase):
