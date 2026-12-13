@@ -8,12 +8,9 @@ un éditeur LaTeX local, un devoir à rendre). Les deux sont indépendants
 -- une formule peut très bien s'afficher en KaTeX sans jamais être
 exportée, et inversement.
 
-Gratuit et local (aucune compilation, pas de clé API requise) : le
-fichier généré est le SOURCE .tex, pas un PDF compilé -- compiler du
-LaTeX nécessiterait une distribution complète (TeX Live, plusieurs
-centaines de Mo) qu'on ne veut pas embarquer sur Railway. Si un PDF
-compilé est un jour nécessaire, ce serait un second outil séparé, pas
-une extension de celui-ci.
+Le fichier livré est le SOURCE .tex. Depuis le 13/12/2026, il est d'abord compilé
+(core/compilation_latex.py) : un document qui ne compile pas n'est pas livré, les erreurs sont
+renvoyées au modèle pour qu'il les corrige, et le PDF obtenu sert d'aperçu.
 
 Réutilise le même bucket Supabase "generations" que les autres modules
 de génération (dossier "latex/" au lieu de "documents/" ou "code/").
@@ -24,7 +21,7 @@ import re
 import uuid
 
 from api.auth import supabase
-from core import stockage_r2
+from core import compilation_latex, stockage_r2
 
 BUCKET = "generations"
 
@@ -75,10 +72,28 @@ def _echapper_titre(titre: str) -> str:
     return resultat
 
 
-def generer_fichier_latex(titre: str, contenu_latex: str) -> str:
+class CompilationLatexErreur(Exception):
+    """Le document ne compile pas. `erreurs` : les messages à renvoyer au modèle."""
+
+    def __init__(self, erreurs: list):
+        super().__init__("; ".join(erreurs))
+        self.erreurs = erreurs
+
+
+def _televerser(chemin: str, contenu: bytes, type_mime: str) -> str:
+    try:
+        stockage_r2.from_(BUCKET).upload(chemin, contenu, {"content-type": type_mime})
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE STORAGE (upload latex {chemin}) : {e}")
+        raise
+    return stockage_r2.from_(BUCKET).get_public_url(chemin)
+
+
+def generer_fichier_latex(titre: str, contenu_latex: str, accepter_erreurs: bool = False) -> dict:
     """
-    Génère un fichier .tex téléchargeable, l'upload dans Supabase
-    Storage, renvoie l'URL publique.
+    Génère un fichier .tex, le compile pour le vérifier, puis l'upload. Renvoie
+    {"url": ..., "url_apercu": PDF compilé ou None, "avertissements": [...]}.
+    Lève CompilationLatexErreur si le document ne compile pas, sauf avec accepter_erreurs.
 
     Si `contenu_latex` contient déjà `\\documentclass`, il est utilisé
     tel quel (le modèle a fourni un document complet, autonomie totale
@@ -95,16 +110,26 @@ def generer_fichier_latex(titre: str, contenu_latex: str) -> str:
     else:
         document_complet = _PREAMBULE % (_echapper_titre(titre), contenu_latex)
 
-    nom_fichier_sur = re.sub(r"[^a-zA-Z0-9-_]+", "_", titre).strip("_") or "document"
-    chemin_stockage = f"latex/{uuid.uuid4()}-{nom_fichier_sur}.tex"
-    try:
-        stockage_r2.from_(BUCKET).upload(
-            chemin_stockage,
-            document_complet.encode("utf-8"),
-            {"content-type": "application/x-tex"},
-        )
-    except Exception as e:
-        logging.error(f"ERREUR SUPABASE STORAGE (upload latex {chemin_stockage}) : {e}")
-        raise
+    avertissements = []
+    pdf = None
+    if not compilation_latex.compilation_disponible():
+        avertissements.append("La compilation n'a pas pu être vérifiée sur ce serveur.")
+    else:
+        resultat = compilation_latex.compiler(document_complet)
+        if resultat["ok"]:
+            pdf = resultat["pdf"]
+        elif not accepter_erreurs:
+            raise CompilationLatexErreur(resultat["erreurs"])
+        else:
+            avertissements.append("Ce fichier ne compile pas : " + " | ".join(resultat["erreurs"]))
 
-    return stockage_r2.from_(BUCKET).get_public_url(chemin_stockage)
+    nom_fichier_sur = re.sub(r"[^a-zA-Z0-9-_]+", "_", titre).strip("_") or "document"
+    base = f"latex/{uuid.uuid4()}-{nom_fichier_sur}"
+    url = _televerser(f"{base}.tex", document_complet.encode("utf-8"), "application/x-tex")
+    url_apercu = None
+    if pdf:
+        try:
+            url_apercu = _televerser(f"{base}_apercu.pdf", pdf, "application/pdf")
+        except Exception:
+            avertissements.append("L'aperçu PDF n'a pas pu être enregistré.")
+    return {"url": url, "url_apercu": url_apercu, "avertissements": avertissements}

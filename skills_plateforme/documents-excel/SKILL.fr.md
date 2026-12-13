@@ -9,17 +9,23 @@ description: "Méthode officielle Classinus pour créer ou modifier un classeur 
 
 À utiliser quand l'utilisateur veut un classeur Excel, à créer ou à modifier. Pour un petit tableau à lire dans la réponse, ne fabrique pas de fichier.
 
-## 1. Préparer le bac à sable
+## 1. La façon normale : `generer_document_excel`
+
+Utilise l'outil `generer_document_excel`. Aucun bac à sable et aucune installation ne sont nécessaires. Il crée plusieurs feuilles, des formules vivantes, des formats de nombres et de dates, une ligne de totaux, des graphiques et des cellules d'hypothèses, ajuste les colonnes, et recalcule les formules avant la livraison. Quand la réponse signale une formule en erreur, corrige et rappelle l'outil avant de donner le fichier.
+
+Pour un changement simple sur un classeur existant, voir la section 3. N'utilise le bac à sable que si l'outil ne sait pas faire ce qui est demandé (mise en forme conditionnelle, listes déroulantes, cellules fusionnées, modification complexe d'un fichier existant).
+
+## 1 bis. Préparer le bac à sable (seulement dans ces cas)
 
 Travaille avec l'outil gerer_execution_code.
 
 1. Vérifie la bibliothèque : `python -c "import openpyxl; print(openpyxl.__version__)"`.
 2. Si elle manque : `pip install openpyxl`. Si l'installation échoue faute de réseau, appelle l'action network, puis demander_acces_reseau pour pypi.org si besoin. Si pip refuse à cause d'un environnement géré, crée un environnement virtuel : `python -m venv /home/user/venv` puis `/home/user/venv/bin/pip install openpyxl`.
-3. Si rien ne marche, dis-le et propose l'outil simple generer_document_excel (une seule feuille, sans formules).
+3. Si rien ne marche, dis-le et utilise `generer_document_excel`, en précisant ce qu'il ne sait pas faire.
 
 Limites : une commande dure 3 minutes au plus, run_command accepte 10000 caractères, un fichier ou un script ne dépasse pas 1 Mo. Pour beaucoup de lignes, écris les données dans un fichier (write_file) et garde un script court qui les lit.
 
-## 2. Construire le classeur
+## 2. Construire le classeur (les mêmes règles valent pour les deux façons)
 
 - Une feuille par sujet, avec un nom clair de 31 caractères au plus, sans les caractères interdits `\ / ? * [ ] :`, tous différents.
 - Les chiffres sont de vrais nombres et les dates de vraies dates, jamais du texte. Un calcul se fait avec une formule : écris la formule dans la cellule, par exemple `ws["D10"] = "=SUM(D2:D9)"`, au lieu d'y mettre le résultat calculé en Python. Ainsi le classeur reste vivant quand l'utilisateur change une valeur.

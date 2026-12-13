@@ -24,6 +24,8 @@ from weasyprint import HTML, URLFetcher
 from api.auth import supabase
 from core import stockage_r2
 from core.conversion_pdf import conversion_disponible, convertir_en_pdf
+from core.generation_excel_riche import construire_classeur
+from core.recalcul_excel import verifier_formules
 
 BUCKET = "generations"
 
@@ -104,21 +106,6 @@ def generer_pdf_depuis_markdown(titre: str, contenu_markdown: str) -> str:
 MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 MIME_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 MIME_PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-
-
-def _nom_feuille_excel(titre: str) -> str:
-    """
-    CORRECTIF 2026-07-31 (audit sécurité/UX) : `titre` vient du modèle et
-    était utilisé tel quel (juste tronqué à 31 caractères) comme nom de
-    feuille -- Excel interdit pourtant les caractères : \\ / ? * [ ] dans
-    un nom de feuille, ainsi qu'un nom vide ou commençant/finissant par
-    une apostrophe. Un titre parfaitement normal ("Budget : prévisions
-    2026", une date "01/08"...) suffisait à faire planter generer_xlsx.
-    """
-    interdits = ':\\/?*[]'
-    nettoye = "".join(c for c in (titre or "") if c not in interdits).strip("'").strip()
-    nettoye = nettoye[:31]
-    return nettoye or "Feuille1"
 
 
 def _uploader_avec_apercu(contenu_bytes: bytes, extension: str, content_type: str, nom_fichier: str, avec_apercu: bool = True) -> dict:
@@ -213,28 +200,20 @@ def generer_docx(
     return resultat
 
 
-def generer_xlsx(titre: str, en_tetes: list, lignes: list) -> dict:
+def generer_xlsx(titre: str, feuilles: list, couleurs: dict = None) -> dict:
     """
-    Génère un classeur Excel à une feuille. `en_tetes` : liste de noms de
-    colonnes. `lignes` : liste de listes (une sous-liste par ligne,
-    valeurs dans le même ordre que en_tetes).
+    Génère un classeur Excel complet (voir core/generation_excel_riche.py), vérifie ses formules en le
+    recalculant, puis l'upload. Lève ValueError si la demande est inexploitable.
     """
-    import io
-    from openpyxl import Workbook
-
-    classeur = Workbook()
-    feuille = classeur.active
-    feuille.title = _nom_feuille_excel(titre)  # voir _nom_feuille_excel : Excel interdit : \ / ? * [ ]
-
-    feuille.append(en_tetes)
-    for cellule in feuille[1]:
-        cellule.font = cellule.font.copy(bold=True)
-    for ligne in lignes:
-        feuille.append(ligne)
-
-    tampon = io.BytesIO()
-    classeur.save(tampon)
-    return _uploader_avec_apercu(tampon.getvalue(), "xlsx", MIME_XLSX, f"{titre}.xlsx")
+    contenu, avertissements = construire_classeur(titre, feuilles, couleurs)
+    controle = verifier_formules(contenu)
+    if not controle["verifie"]:
+        avertissements.append("Les formules n'ont pas pu être vérifiées sur ce serveur.")
+    avertissements += [f"Formule en erreur, à corriger : {erreur}" for erreur in controle["erreurs"]]
+    resultat = _uploader_avec_apercu(contenu, "xlsx", MIME_XLSX, f"{titre}.xlsx")
+    resultat["avertissements"] = avertissements
+    resultat["valeurs"] = controle["valeurs"]
+    return resultat
 
 
 def generer_pptx(

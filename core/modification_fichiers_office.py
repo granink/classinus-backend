@@ -24,7 +24,7 @@ import re
 FAMILLES_MODIFIABLES = ("docx", "xlsx", "pptx")
 
 # Excel interdit ces caractères dans un nom de feuille (même liste que
-# core/generation_documents.py:_nom_feuille_excel, qui, lui, nettoie au lieu de refuser).
+# core/generation_excel_riche.py:_nom_unique, qui, lui, nettoie au lieu de refuser).
 _INTERDITS_NOM_FEUILLE = ":\\/?*[]"
 
 

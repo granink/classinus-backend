@@ -9,17 +9,23 @@ Use this skill when the user wants an Excel workbook created or modified. For a 
 
 [English version] · [Français](SKILL.fr.md)
 
-## 1. Prepare the sandbox
+## 1. The normal way: `generer_document_excel`
+
+Use the `generer_document_excel` tool. No sandbox and no installation are needed. It creates several sheets, live formulas, number and date formats, a totals row, charts and assumption cells, sizes the columns, and recalculates the formulas before delivery. When the answer reports a formula in error, fix it and call the tool again before giving the file.
+
+For a simple change to an existing workbook, see section 3. Use the sandbox only when the tool cannot do what is asked (conditional formatting, dropdown lists, merged cells, a complex change to an existing file).
+
+## 1 bis. Prepare the sandbox (only in those cases)
 
 Use the `gerer_execution_code` tool.
 
 1. Check the library: `python -c "import openpyxl; print(openpyxl.__version__)"`.
 2. If it is missing: `pip install openpyxl`. If installation fails because there is no network, call the network action, then use `demander_acces_reseau` for `pypi.org` if needed. If pip refuses because the environment is managed, create a virtual environment: `python -m venv /home/user/venv`, then `/home/user/venv/bin/pip install openpyxl`.
-3. If nothing works, explain that and offer the simple `generer_document_excel` tool (one sheet, no formulas).
+3. If nothing works, explain that and use `generer_document_excel`, saying what it cannot do.
 
 Limits: each command may run for at most 3 minutes; `run_command` accepts up to 10,000 characters; a file or script must not exceed 1 MB. For large datasets, write the data to a file with `write_file` and keep the script that reads it short.
 
-## 2. Build the workbook
+## 2. Build the workbook (the same rules apply to both ways)
 
 - Use one sheet per topic. Sheet names must be distinct, clear, at most 31 characters, and must not contain the forbidden characters `\ / ? * [ ] :`.
 - Store numbers as actual numbers and dates as actual dates, never as text. Use formulas for calculations. For example, write `ws["D10"] = "=SUM(D2:D9)"` rather than calculating the result in Python. This keeps the workbook live when the user changes a value.

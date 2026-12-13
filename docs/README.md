@@ -26,6 +26,7 @@ Central entry point for all Classinus backend documentation. English is the defa
 - [Tool permissions](./PERMISSIONS_OUTILS.md)
 - [Image search](./RECHERCHE_IMAGE.md)
 - [Word document generation](./GENERATION_WORD.md)
+- [Excel and LaTeX generation](./GENERATION_EXCEL_LATEX.md)
 
 ## Operations and project status
 

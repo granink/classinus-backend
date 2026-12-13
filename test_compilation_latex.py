@@ -1,0 +1,43 @@
+"""Compilation LaTeX avant livraison (13/12/2026) : succes, erreurs signalees, fichiers du serveur proteges."""
+
+import tempfile
+import os, sys, unittest
+
+RACINE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, RACINE)
+sys.path.insert(0, os.path.join(RACINE, "core"))
+os.environ.setdefault("SUPABASE_URL", "https://x.supabase.co")
+os.environ.setdefault("SUPABASE_SECRET", "x")
+os.environ.setdefault("R2_ENDPOINT", "https://r2.test")
+os.environ.setdefault("R2_ACCESS_KEY_ID", "t")
+os.environ.setdefault("R2_SECRET_ACCESS_KEY", "t")
+os.environ.setdefault("R2_BUCKET_NAME", "t")
+
+from core import compilation_latex, generation_latex
+
+
+def _doc(corps):
+    return "\\documentclass{article}\\begin{document}" + corps + "\\end{document}"
+
+
+@unittest.skipUnless(compilation_latex.compilation_disponible(), "pdflatex absent")
+class TestCompilation(unittest.TestCase):
+    def test_le_preambule_standard_compile(self):
+        source = generation_latex._PREAMBULE % ("Été", "Une formule $x^2$ et \\ce{H2O}.")
+        self.assertTrue(compilation_latex.compiler(source)["ok"])
+
+    def test_une_erreur_est_renvoyee(self):
+        resultat = compilation_latex.compiler(_doc("\\commandeinconnue"))
+        self.assertFalse(resultat["ok"])
+        self.assertIn("Undefined control sequence", resultat["erreurs"][0])
+
+    def test_les_fichiers_du_serveur_restent_illisibles(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".tex") as secret:
+            secret.write("SECRET")
+            secret.flush()
+            resultat = compilation_latex.compiler(_doc("\\input{" + secret.name + "}"))
+        self.assertFalse(resultat["ok"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -26,6 +26,7 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 - [Permissions des outils](./PERMISSIONS_OUTILS.fr.md)
 - [Recherche d'image](./RECHERCHE_IMAGE.fr.md)
 - [Génération de documents Word](./GENERATION_WORD.fr.md)
+- [Génération Excel et LaTeX](./GENERATION_EXCEL_LATEX.fr.md)
 
 ## Exploitation et état du projet
 

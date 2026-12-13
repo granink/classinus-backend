@@ -21,7 +21,10 @@ from core.generation_pdf_riche import (
     generer_pdf_riche as _generer_pdf_riche,
 )
 from core.generation_word_riche import PARAMETRES as _PARAMETRES_WORD
-from core.generation_latex import generer_fichier_latex as _generer_fichier_latex
+from core.generation_latex import (
+    CompilationLatexErreur,
+    generer_fichier_latex as _generer_fichier_latex,
+)
 from core.generation_archives import generer_bundle as _generer_bundle
 from core.generation_donnees import exporter_donnees as _exporter_donnees
 from core.calcul_symbolique import calculer_symbolique as _calculer_symbolique, ErreurCalculSymbolique
@@ -232,22 +235,44 @@ generer_document_word = mcp_generation.tool()(generer_document_word)
 
 
 @mcp_generation.tool()
-def generer_document_excel(titre: str, en_tetes: list, lignes: list, ctx: Context) -> str:
+def generer_document_excel(titre: str, feuilles: list, couleurs: dict, ctx: Context) -> str:
     """
-    Génère un classeur Excel (.xlsx) à une feuille. `en_tetes` : liste
-    de noms de colonnes, ex. ["Nom", "Note"]. `lignes` : liste de
-    listes de valeurs, une sous-liste par ligne, ex.
-    [["Awa", 15], ["Ibrahim", 12]]. Renvoie l'URL publique du fichier,
-    et si possible un aperçu PDF prêt à afficher directement dans le
-    chat.
+    Génère un classeur Excel (.xlsx) complet : plusieurs feuilles, formules, formats, totaux, graphiques.
+
+    `feuilles` : liste d'objets, un par feuille :
+    - "nom" ; "en_tetes" : ["Article", "Quantité", "Prix", "Montant"] (ligne 1) ;
+    - "lignes" : une sous-liste par ligne, à partir de la ligne 2, ex. [["Riz", 3, 1500, "=B2*C2"]].
+      Nombres en vrais nombres, dates en "AAAA-MM-JJ". Tout calcul s'écrit en formule, en anglais avec des
+      virgules (SUM, IF, VLOOKUP), jamais calculé par toi ;
+    - "formats" : {"Prix": "montant"} parmi entier, nombre, montant, pourcentage (0.2 = 20 %), date, texte,
+      ou un format Excel ;
+    - "totaux" : {"Montant": "somme"} parmi somme, moyenne, min, max, nombre ; "libelle_total" : mot de la
+      ligne de totaux, dans la langue du classeur ;
+    - "graphiques" : [{"type": "colonnes|barres|ligne|camembert", "titre": ..., "categories": "Article",
+      "series": ["Montant"], "titre_x": ..., "titre_y": ...}] ;
+    - "cellules" : {"G1": "Taux", "H1": 0.18} pour les hypothèses, à référencer dans les formules ($H$1),
+      à placer à droite du tableau ; "formats_cellules" : {"H1": "pourcentage"}.
+
+    `couleurs` : à choisir TOI-MÊME selon le sujet (et les couleurs demandées) : {"principale", "accent",
+    "texte"} en hexadécimal. Varie d'un classeur à l'autre.
+
+    Les formules sont recalculées avant la livraison. Si une ligne "Attention" signale une formule en
+    erreur, corrige et rappelle l'outil avant de donner le fichier. Renvoie l'URL du fichier, les valeurs
+    calculées, et si possible un aperçu PDF.
     """
     try:
-        resultat = _generer_xlsx(titre, en_tetes, lignes)
+        try:
+            resultat = _generer_xlsx(titre, feuilles, couleurs)
+        except ValueError as e:
+            return f"Erreur : {e}"
         _sauvegarder_generation_bibliotheque(
             ctx, resultat["url"], f"{titre}.xlsx",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
-        return _formater_resultat_document(resultat)
+        texte = _formater_resultat_document(resultat)
+        if resultat.get("valeurs"):
+            texte += "\nValeurs calculées : " + " ; ".join(resultat["valeurs"])
+        return texte
     except Exception as e:
         logging.error(f"ERREUR outil generation : {e}")
         return "Erreur : la génération du classeur Excel a échoué, réessaie."
@@ -323,7 +348,7 @@ def generer_code(nom_projet: str, fichiers: dict, ctx: Context) -> str:
 
 
 @mcp_generation.tool()
-def generer_document_latex(titre: str, contenu_latex: str, ctx: Context) -> str:
+def generer_document_latex(titre: str, contenu_latex: str, ctx: Context, accepter_erreurs: bool = False) -> str:
     """
     Génère un fichier LaTeX (.tex) téléchargeable -- distinct de
     l'affichage à l'écran (les formules $...$/$$...$$ rendues en KaTeX
@@ -332,12 +357,24 @@ def generer_document_latex(titre: str, contenu_latex: str, ctx: Context) -> str:
     (formules, texte, éventuellement \\ce{...} pour la chimie), OU un
     document complet si tu inclus toi-même \\documentclass (sinon un
     préambule standard "article" avec amsmath/amssymb/mhchem est ajouté
-    automatiquement). Renvoie l'URL publique du fichier .tex.
+    automatiquement).
+
+    Le fichier est compilé avec pdflatex avant d'être livré : n'utilise pas
+    fontspec ni d'image ou de fichier externe. S'il ne compile pas, rien n'est
+    livré et les erreurs te sont renvoyées : corrige et rappelle l'outil.
+    accepter_erreurs=true livre le .tex quand même, seulement si la personne
+    veut ce fichier tel quel. Renvoie l'URL du .tex et l'aperçu PDF compilé.
     """
     try:
-        url = _generer_fichier_latex(titre, contenu_latex)
-        _sauvegarder_generation_bibliotheque(ctx, url, f"{titre}.tex", "application/x-tex")
-        return f"Fichier LaTeX généré : {url}"
+        try:
+            resultat = _generer_fichier_latex(titre, contenu_latex, accepter_erreurs)
+        except CompilationLatexErreur as e:
+            return (
+                "Erreur : le document ne compile pas, rien n'a été livré. Corrige puis rappelle l'outil.\n"
+                + "\n".join(e.erreurs)
+            )
+        _sauvegarder_generation_bibliotheque(ctx, resultat["url"], f"{titre}.tex", "application/x-tex")
+        return _formater_resultat_document(resultat)
     except Exception as e:
         logging.error(f"ERREUR outil generation : {e}")
         return "Erreur : la génération du fichier LaTeX a échoué, réessaie."
