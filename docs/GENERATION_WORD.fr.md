@@ -58,3 +58,14 @@ Les mots que le serveur ajoute lui-même (le titre du sommaire, le texte d'une i
 ## Tableaux, langue
 
 La première ligne de chaque tableau se répète en haut de chaque page, et une ligne ne se coupe jamais entre deux pages. Le fichier déclare sa langue (`fr-FR` ou `en-US` selon l'option `langue`) pour que le correcteur de Word utilise le bon dictionnaire.
+
+## Allure des documents
+
+- Tableaux : traits fins dans une teinte de la couleur d'accent, aucune bordure verticale, cellules aérées, une ligne sur deux légèrement colorée.
+- Titres espacés, trait sous les titres de niveau 1, barre à gauche des citations et des blocs de code, fond gris clair pour le code.
+- Les puces utilisent le caractère `•` dans la police du texte : la police Symbol du modèle Word de base manque sur beaucoup d'appareils.
+- Tous ces réglages sont dans `PARAMETRES`. Les couleurs viennent toujours du choix de l'IA.
+
+## Formules et lecteurs
+
+Le lecteur de Classinus (`docx-preview`) n'affiche ni `<m:limUpp>` ni `<m:acc>`. Après la conversion, les accents d'une lettre seule deviennent des signes combinants, les barres deviennent `<m:bar>`, les annotations libres (`\overset`) deux lignes empilées, les limites une fonction Word, et les indices à plusieurs éléments sont regroupés. Reste une limite du lecteur : une flèche sur plusieurs lettres (`\overrightarrow{AB}`) s'y affiche sous les lettres, alors que Word la place au dessus.

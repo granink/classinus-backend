@@ -58,3 +58,14 @@ The words the server adds on its own (the heading of the table of contents, the 
 ## Tables, language
 
 The first row of every table repeats at the top of each page, and a row never splits across two pages. The file declares its language (`fr-FR` or `en-US` from the `langue` option) so Word's spell checker uses the right dictionary.
+
+## Document appearance
+
+- Tables: thin lines tinted with the accent colour, no vertical borders, roomier cells, every other row lightly shaded.
+- Spaced headings, a rule under level 1 headings, a left bar on quotes and code blocks, light grey background for code.
+- Bullets use the `•` character in the text font: the Symbol font of the base Word template is missing on many devices.
+- All these settings live in `PARAMETRES`. Colours are still chosen by the AI.
+
+## Formulas and viewers
+
+The Classinus viewer (`docx-preview`) displays neither `<m:limUpp>` nor `<m:acc>`. After conversion, accents on a single letter become combining marks, bars become `<m:bar>`, free annotations (`\overset`) become two stacked lines, limits become a Word function, and subscripts with several elements are grouped. One viewer limitation remains: an arrow over several letters (`\overrightarrow{AB}`) is shown below them there, while Word puts it above.

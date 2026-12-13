@@ -43,6 +43,29 @@ PARAMETRES = {
     "couleur_separateur": "A6A6A6",
     "espace_cellule_pt": 2,
     "espace_apres_tableau_pt": 8,
+    # Allure des tableaux : traits fins teintés, sans bordures verticales, une ligne sur deux légèrement colorée
+    "tableau_trait_fort": 12,  # épaisseur en huitièmes de point (haut, bas)
+    "tableau_trait_fin": 4,  # entre les lignes
+    "tableau_marge_cellule_twips": {"top": 70, "left": 120, "bottom": 70, "right": 120},
+    "tableau_part_blanc_trait": 0.6,  # part de blanc mélangée à la couleur d'accent
+    "tableau_part_blanc_bande": 0.95,
+    # Mise en page
+    "interligne": 1.15,
+    "titres_espace_avant_pt": [20, 14, 10, 8],
+    "titres_espace_apres_pt": [8, 5, 4, 3],
+    "titre1_trait": 6,
+    "citation_trait": 24,
+    "citation_retrait_cm": 0.6,
+    "fond_code": "F4F4F5",
+    "code_trait": 18,
+    "puce": "\u2022",
+    # Accents mathématiques : accent produit par la conversion, et signe combinant qui le remplace
+    "accents_formules": {
+        "^": "\u0302", "~": "\u0303", "\u02d9": "\u0307", "\u00a8": "\u0308", "\u2192": "\u20d7",
+        "\u02c7": "\u030c", "\u00b4": "\u0301", "`": "\u0300", "\u02d8": "\u0306",
+    },
+    "operateurs_limites": ["lim", "max", "min", "sup", "inf"],
+    "barres_formules": ["\u2015", "\u00af", "\u203e", "_", "\u0332"],
     "niveau_titre_max": 4,
     "niveau_liste_max": 3,
     # Aucun thème n'est imposé (12/12/2026) : l'IA choisit couleurs et polices selon le contenu.
@@ -229,6 +252,88 @@ def _niveau_liste(indentation: str, pile: list) -> int:
     return min(len(pile) - 1, PARAMETRES["niveau_liste_max"] - 1)
 
 
+_APRES_BORDURES = (
+    "w:shd", "w:tabs", "w:suppressAutoHyphens", "w:kinsoku", "w:wordWrap", "w:overflowPunct", "w:topLinePunct",
+    "w:autoSpaceDE", "w:autoSpaceDN", "w:bidi", "w:adjustRightInd", "w:snapToGrid", "w:spacing", "w:ind",
+    "w:contextualSpacing", "w:mirrorIndents", "w:suppressOverlap", "w:jc", "w:textDirection", "w:textAlignment",
+    "w:textboxTightWrap", "w:outlineLvl", "w:divId", "w:cnfStyle", "w:rPr", "w:sectPr", "w:pPrChange",
+)
+
+
+def _element_word(nom: str, **attributs):
+    element = OxmlElement(f"w:{nom}")
+    for cle, valeur in attributs.items():
+        element.set(qn(f"w:{cle}"), str(valeur))
+    return element
+
+
+def _bordure_paragraphe(proprietes, cote: str, epaisseur: int, couleur: str, espace: int) -> None:
+    """Trait sur un côté d'un paragraphe (ou d'un style), placé à l'endroit imposé par le format Word."""
+    for ancien in proprietes.findall(qn("w:pBdr")):
+        proprietes.remove(ancien)
+    bordures = _element_word("pBdr")
+    bordures.append(_element_word(cote, val="single", sz=epaisseur, space=espace, color=couleur))
+    proprietes.insert_element_before(bordures, *_APRES_BORDURES)
+
+
+def _fond_paragraphe(proprietes, couleur: str) -> None:
+    proprietes.insert_element_before(
+        _element_word("shd", val="clear", color="auto", fill=couleur), *_APRES_BORDURES[1:]
+    )
+
+
+def _habiller_styles(document, theme: dict) -> None:
+    """Espacements, trait sous les titres principaux et barre des citations (nouveaux documents)."""
+    styles = document.styles
+    styles["Normal"].paragraph_format.line_spacing = PARAMETRES["interligne"]
+    for numero, (avant, apres) in enumerate(
+        zip(PARAMETRES["titres_espace_avant_pt"], PARAMETRES["titres_espace_apres_pt"])
+    ):
+        format_titre = styles[f"Heading {numero + 1}"].paragraph_format
+        format_titre.space_before = Pt(avant)
+        format_titre.space_after = Pt(apres)
+    _bordure_paragraphe(
+        styles["Heading 1"].element.get_or_add_pPr(), "bottom", PARAMETRES["titre1_trait"],
+        theme["couleur_trait_tableau"], 3,
+    )
+    citation = styles["Quote"]
+    citation.paragraph_format.left_indent = Cm(PARAMETRES["citation_retrait_cm"])
+    citation.font.color.rgb = RGBColor.from_string(theme["couleur_citation"])
+    _bordure_paragraphe(
+        citation.element.get_or_add_pPr(), "left", PARAMETRES["citation_trait"], theme["couleur_accent"], 10
+    )
+
+
+def _definir_puces(document) -> None:
+    """Puce « • » dans la police du texte : la police Symbol du modèle de base manque sur beaucoup
+    d'appareils, et la puce n'apparaissait pas dans le lecteur."""
+    numerotation = document.part.numbering_part.numbering_definitions._numbering
+    for niveau in numerotation.xpath('.//w:lvl[w:numFmt[@w:val="bullet"]]'):
+        niveau.find(qn("w:lvlText")).set(qn("w:val"), PARAMETRES["puce"])
+        for polices in niveau.findall(f'{qn("w:rPr")}/{qn("w:rFonts")}'):
+            polices.getparent().remove(polices)
+
+
+def _habiller_tableau(tableau, theme: dict) -> None:
+    """Traits fins teintés, pas de bordures verticales, cellules aérées."""
+    fort, fin = PARAMETRES["tableau_trait_fort"], PARAMETRES["tableau_trait_fin"]
+    bordures = _element_word("tblBorders")
+    for cote, epaisseur, couleur in (
+        ("top", fort, theme["couleur_accent"]), ("left", 0, None), ("bottom", fort, theme["couleur_accent"]),
+        ("right", 0, None), ("insideH", fin, theme["couleur_trait_tableau"]), ("insideV", 0, None),
+    ):
+        if couleur is None:
+            bordures.append(_element_word(cote, val="nil"))
+        else:
+            bordures.append(_element_word(cote, val="single", sz=epaisseur, space=0, color=couleur))
+    marges = _element_word("tblCellMar")
+    for cote, valeur in PARAMETRES["tableau_marge_cellule_twips"].items():
+        marges.append(_element_word(cote, w=valeur, type="dxa"))
+    proprietes = tableau._tbl.tblPr
+    for element in (bordures, marges):
+        proprietes.insert_element_before(element, "w:tblLook", "w:tblCaption", "w:tblDescription", "w:tblPrChange")
+
+
 def _ajouter_separateur(document) -> None:
     paragraphe = document.add_paragraph()
     bordures = OxmlElement("w:pBdr")
@@ -280,6 +385,7 @@ def _ajouter_tableau(document, lignes: list) -> None:
             cellule = tableau.cell(numero_ligne, numero_colonne)
             paragraphe = cellule.paragraphs[0]
             paragraphe.paragraph_format.space_after = Pt(PARAMETRES["espace_cellule_pt"])
+            paragraphe.paragraph_format.line_spacing = 1.0
             _ajouter_texte(paragraphe, texte, gras=entete)
             alignement = alignements[numero_colonne]
             if alignement is None and not entete and _RE_NOMBRE.match(texte or "x"):
@@ -290,6 +396,9 @@ def _ajouter_tableau(document, lignes: list) -> None:
                 paragraphe.alignment = WD_ALIGN_PARAGRAPH.CENTER
             if entete:
                 _griser_cellule(cellule, _theme_courant()["couleur_entete_tableau"])
+            elif numero_ligne % 2 == 0:
+                _griser_cellule(cellule, _theme_courant()["couleur_bande_tableau"])
+    _habiller_tableau(tableau, _theme_courant())
     for numero_ligne, ligne in enumerate(tableau.rows):
         proprietes = ligne._tr.get_or_add_trPr()
         proprietes.append(OxmlElement("w:cantSplit"))  # une ligne ne se coupe pas entre deux pages
@@ -339,6 +448,9 @@ def _resoudre_theme(couleurs, police="", police_titres="", titre="") -> dict:
         "couleurs_titres": [ecrite, ecrite, secondaire, secondaire],
         "couleur_accent": accent,
         "couleur_entete_tableau": _eclaircir(accent, 0.85),
+        "couleur_trait_tableau": _eclaircir(accent, PARAMETRES["tableau_part_blanc_trait"]),
+        "couleur_bande_tableau": _eclaircir(accent, PARAMETRES["tableau_part_blanc_bande"]),
+        "couleur_citation": secondaire,
         "couleur_lien": ecrite,
         "taille_titre_document_pt": PARAMETRES["taille_titre_document_pt"],
         "tailles_titres_pt": PARAMETRES["tailles_titres_pt"],
@@ -496,6 +608,103 @@ def _nettoyer_formule(formule) -> None:
             racine.insert(1, OxmlElement("m:deg"))
 
 
+def _element_math(nom: str, *enfants, valeur: str = None):
+    element = OxmlElement(f"m:{nom}")
+    if valeur is not None:
+        element.set(qn("m:val"), valeur)
+    for enfant in enfants:
+        element.append(enfant)
+    return element
+
+
+def _argument(nom: str, source):
+    """Nouvel argument <m:nom> qui reprend le contenu de l'argument `source`."""
+    return _element_math(nom, *(list(source) if source is not None else []))
+
+
+def _barre(position: str, contenu):
+    reglages = _element_math("barPr", _element_math("pos", valeur=position))
+    return _element_math("bar", reglages, _argument("e", contenu))
+
+
+def _caractere_seul(argument):
+    """Le texte <m:t> d'un argument fait d'un seul caractère, sinon None."""
+    enfants = list(argument) if argument is not None else []
+    if len(enfants) != 1 or enfants[0].tag != qn("m:r"):
+        return None
+    textes = enfants[0].findall(qn("m:t"))
+    return textes[0] if len(textes) == 1 and len(textes[0].text or "") == 1 else None
+
+
+def _remplacer_accents(formule) -> None:
+    """Réécrit les accents et les annotations placés au dessus ou au dessous d'une expression.
+
+    La conversion les produit en <m:limUpp>, <m:limLow> ou <m:groupChr>. Le lecteur de Classinus
+    (docx-preview) n'affiche pas du tout <m:limUpp> ni <m:acc> : la lettre disparaissait avec son accent.
+    Une lettre seule reçoit donc un signe combinant, une barre devient une vraie barre <m:bar>.
+    """
+    accents = PARAMETRES["accents_formules"]
+    barres = PARAMETRES["barres_formules"]
+    for element in reversed(list(formule.iter(qn("m:limUpp"), qn("m:limLow"), qn("m:groupChr")))):
+        base = element.find(qn("m:e"))
+        en_haut = element.tag != qn("m:limLow")
+        if element.tag == qn("m:groupChr"):
+            signe = "".join(c.get(qn("m:val")) or "" for c in element.iter(qn("m:chr")) if c.getparent().getparent() is element)
+            position = element.find(f'{qn("m:groupChrPr")}/{qn("m:pos")}')
+            en_haut = position is not None and position.get(qn("m:val")) == "top"
+            if not en_haut:
+                continue
+        else:
+            limite = element.find(qn("m:lim"))
+            signe = "".join(t.text or "" for t in limite.iter(qn("m:t"))) if limite is not None else ""
+        nouveau = None
+        lettre = _caractere_seul(base)
+        if signe in barres:
+            nouveau = _barre("top" if en_haut else "bot", base)
+        elif en_haut and signe in accents and lettre is not None:
+            lettre.text += accents[signe]
+            nouveau = base[0]
+        elif element.tag == qn("m:limUpp") and signe in accents:
+            reglages = _element_math(
+                "groupChrPr", _element_math("chr", valeur=signe), _element_math("pos", valeur="top")
+            )
+            nouveau = _element_math("groupChr", reglages, _argument("e", base))
+        elif element.tag == qn("m:limUpp"):
+            # Annotation libre (\overset, \xrightarrow) : deux lignes empilées, affichées partout
+            lignes = [_element_math("mr", _argument("e", element.find(qn(f"m:{nom}")))) for nom in ("lim", "e")]
+            nouveau = _element_math("m", *lignes)
+        if nouveau is not None:
+            element.getparent().replace(element, nouveau)
+
+
+def _ecrire_limites(formule) -> None:
+    """lim, max, min... avec leur indice deviennent une fonction Word : l'indice se place sous le mot et
+    LibreOffice n'affiche plus de point d'interrogation renversé autour de la formule."""
+    for indice in list(formule.iter(qn("m:sSub"))):
+        base = indice.find(qn("m:e"))
+        nom = "".join(t.text or "" for t in base.iter(qn("m:t"))) if base is not None else ""
+        suivant = indice.getnext()
+        if nom not in PARAMETRES["operateurs_limites"] or suivant is None:
+            continue
+        sous = indice.find(qn("m:sub"))
+        limite = _element_math("limLow", _argument("e", base), _argument("lim", sous))
+        fonction = _element_math("func", _element_math("fName", limite))
+        indice.getparent().replace(indice, fonction)
+        fonction.append(_element_math("e", suivant))
+
+
+def _grouper_arguments(formule) -> None:
+    """Regroupe dans une boîte les indices et exposants de plusieurs éléments.
+
+    Sans cela, le lecteur de Classinus les empile l'un sous l'autre (x, puis la flèche, puis 0).
+    """
+    for argument in list(formule.iter(qn("m:sub"), qn("m:sup"), qn("m:lim"))):
+        enfants = list(argument)
+        if len(enfants) < 2:
+            continue
+        argument.append(_element_math("box", _element_math("boxPr"), _element_math("e", *enfants)))
+
+
 def _formule_omml(latex):
     """Convertit du LaTeX en équation Word (élément <m:oMath>). Renvoie None si la conversion échoue."""
     latex = (latex or "").strip()
@@ -514,6 +723,9 @@ def _formule_omml(latex):
         )
         formule = racine[0]
         _nettoyer_formule(formule)
+        _remplacer_accents(formule)
+        _ecrire_limites(formule)
+        _grouper_arguments(formule)
         return formule
     except Exception as erreur:
         logging.warning(f"WORD FORMULE IGNOREE ({latex[:80]}) : {erreur}")
@@ -916,7 +1128,10 @@ def _preparer_document(theme: dict = None):
     normal.font.name = PARAMETRES["police"]
     normal.font.size = Pt(PARAMETRES["taille_police_pt"])
     normal.paragraph_format.space_after = Pt(PARAMETRES["espace_apres_pt"])
-    _appliquer_theme(document, theme or _theme_courant())
+    theme = theme or _theme_courant()
+    _appliquer_theme(document, theme)
+    _habiller_styles(document, theme)
+    _definir_puces(document)
     rendu = _RENDU.get()
     _declarer_langue(document, rendu["langue"] if rendu else PARAMETRES["langue_defaut"])
     _ajouter_numeros_de_page(section)
@@ -1030,6 +1245,12 @@ def construire_document_word(
                 morceau = paragraphe.add_run(lignes[i])
                 morceau.font.name = PARAMETRES["police_code"]
                 morceau.font.size = Pt(PARAMETRES["taille_code_pt"])
+                paragraphe.paragraph_format.line_spacing = 1.0
+                proprietes = paragraphe._p.get_or_add_pPr()
+                _bordure_paragraphe(
+                    proprietes, "left", PARAMETRES["code_trait"], _theme_courant()["couleur_trait_tableau"], 8
+                )
+                _fond_paragraphe(proprietes, PARAMETRES["fond_code"])
                 i += 1
             i += 1
             dernier_etait_tableau = False

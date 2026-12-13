@@ -117,9 +117,35 @@ class TestFormules(unittest.TestCase):
         self.assertIn("<m:deg", racine)
 
     def test_accent_vecteur_ne_casse_pas_le_xml(self):
-        corps = _xml(g.construire_document_word("T", r"$$\vec{v}$$"))
+        corps = _xml(g.construire_document_word("T", r"$$\overrightarrow{AB}$$"))
         self.assertIn("m:groupChr", corps)
         self.assertEqual(corps.count("<m:groupChrPr>"), corps.count("</m:groupChrPr>"))
+
+    def test_accents_lisibles_par_le_lecteur(self):
+        # Le lecteur de Classinus n'affiche ni m:limUpp ni m:acc : la lettre disparaissait avec son accent.
+        for latex, attendu in ((r"\hat{x}", "x\u0302"), (r"\vec{v}", "v\u20d7"), (r"\tilde{y}", "y\u0303")):
+            corps = _xml(g.construire_document_word("T", f"$${latex}$$"))
+            self.assertIn(attendu, corps)
+            self.assertNotIn("m:limUpp", corps)
+        corps = _xml(g.construire_document_word("T", r"$$\overline{AB} \overset{a}{=}$$"))
+        self.assertIn("<m:bar>", corps)
+        self.assertNotIn("m:limUpp", corps)
+
+    def test_limite_et_indice_a_plusieurs_elements(self):
+        corps = _xml(g.construire_document_word("T", r"$$\lim_{x \to 0} x + a_{i+1}$$"))
+        self.assertIn("<m:func>", corps)
+        self.assertIn("<m:limLow>", corps)
+        self.assertIn("<m:boxPr/>", corps)
+
+    def test_tableau_sans_bordure_noire_et_puces_en_texte(self):
+        octets = g.construire_document_word("T", "| a |\n|---|\n| 1 |\n| 2 |\n\n- point")
+        corps = _xml(octets)
+        self.assertIn("<w:insideV w:val=\"nil\"/>", corps)
+        self.assertIn("<w:tblCellMar>", corps)
+        with zipfile.ZipFile(io.BytesIO(octets)) as archive:
+            numerotation = archive.read("word/numbering.xml").decode()
+        self.assertIn("\u2022", numerotation)
+        self.assertNotIn("\uf0b7", numerotation)
 
     def test_formule_trop_longue_reste_en_texte(self):
         longue = "x+" * g.PARAMETRES["formule_longueur_max"]
