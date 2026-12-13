@@ -27,6 +27,7 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 - [Recherche d'image](./RECHERCHE_IMAGE.fr.md)
 - [Génération de documents Word](./GENERATION_WORD.fr.md)
 - [Génération Excel et LaTeX](./GENERATION_EXCEL_LATEX.fr.md)
+- [Génération de classeurs Excel](./GENERATION_EXCEL.fr.md)
 
 ## Exploitation et état du projet
 

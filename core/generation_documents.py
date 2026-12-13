@@ -24,7 +24,6 @@ from weasyprint import HTML, URLFetcher
 from api.auth import supabase
 from core import stockage_r2
 from core.conversion_pdf import conversion_disponible, convertir_en_pdf
-from core.generation_excel_riche import construire_classeur
 from core.recalcul_excel import verifier_formules
 
 BUCKET = "generations"
@@ -112,7 +111,7 @@ def _uploader_avec_apercu(contenu_bytes: bytes, extension: str, content_type: st
     """
     Upload le fichier original dans Supabase Storage, puis tente une
     conversion PDF pour l'aperçu (best-effort, voir note ci-dessus).
-    Renvoie {"url": url_original, "url_apercu": url_pdf_ou_None}.
+    Renvoie {"url": url_original, "url_apercu": url_pdf_ou_None, "chemin": chemin_du_fichier_original}.
     """
     chemin = f"documents/{uuid.uuid4()}.{extension}"
     try:
@@ -132,7 +131,7 @@ def _uploader_avec_apercu(contenu_bytes: bytes, extension: str, content_type: st
         except Exception as e:
             logging.warning(f"Aperçu PDF échoué pour {nom_fichier} (fichier original OK quand même) : {e}")
 
-    return {"url": url, "url_apercu": url_apercu}
+    return {"url": url, "url_apercu": url_apercu, "chemin": chemin}
 
 
 def charger_document_word_precedent(url: str) -> bytes:
@@ -200,17 +199,85 @@ def generer_docx(
     return resultat
 
 
-def generer_xlsx(titre: str, feuilles: list, couleurs: dict = None) -> dict:
+_RE_CHEMIN_CLASSEUR = re.compile(r"documents/([0-9a-fA-F-]{36})\.xlsx")
+
+
+def charger_classeur_precedent(url: str) -> dict:
     """
-    Génère un classeur Excel complet (voir core/generation_excel_riche.py), vérifie ses formules en le
-    recalculant, puis l'upload. Lève ValueError si la demande est inexploitable.
+    Relit les données d'un classeur Excel généré plus tôt par generer_xlsx avec suite_a_venir, pour y ajouter
+    une suite. Seuls les liens de NOS fichiers générés sont acceptés : jamais une adresse quelconque.
+    Lève ValueError (message destiné au modèle) si le lien n'est pas valide ou si le fichier est introuvable.
     """
-    contenu, avertissements = construire_classeur(titre, feuilles, couleurs)
-    controle = verifier_formules(contenu)
-    if not controle["verifie"]:
-        avertissements.append("Les formules n'ont pas pu être vérifiées sur ce serveur.")
-    avertissements += [f"Formule en erreur, à corriger : {erreur}" for erreur in controle["erreurs"]]
-    resultat = _uploader_avec_apercu(contenu, "xlsx", MIME_XLSX, f"{titre}.xlsx")
+    from core.generation_excel_riche import PARAMETRES as PARAMETRES_EXCEL, lire_source
+
+    prefixe = stockage_r2.from_(BUCKET).get_public_url("documents/")
+    url = (url or "").strip()
+    reste = url[len(prefixe):] if url.startswith(prefixe) else ""
+    chemin = "documents/" + reste.split("?")[0].split("#")[0]
+    trouve = _RE_CHEMIN_CLASSEUR.fullmatch(chemin)
+    if not trouve:
+        raise ValueError(
+            "suite_du_classeur doit être le lien exact d'un classeur Excel renvoyé par un appel précédent "
+            "de generer_document_excel."
+        )
+    try:
+        brut = stockage_r2.from_(BUCKET).download(f"documents/{trouve.group(1)}{PARAMETRES_EXCEL['suffixe_source']}")
+        return lire_source(brut)
+    except Exception:
+        raise ValueError("Le classeur précédent est introuvable : recommence le classeur depuis le début.")
+
+
+def generer_xlsx(
+    titre: str,
+    en_tetes: list = None,
+    lignes: list = None,
+    options: dict = None,
+    feuilles: list = None,
+    formats=None,
+    graphiques=None,
+    classeur_precedent: dict = None,
+    garder_source: bool = False,
+) -> dict:
+    """
+    Génère un classeur Excel : une ou plusieurs feuilles, couleurs et police choisies par l'IA, formats de colonnes,
+    largeurs adaptées, formules, graphiques, impression lisible. La construction est dans
+    core/generation_excel_riche.py.
+
+    Données : `en_tetes` + `lignes` (une feuille) ou `feuilles` (liste de {nom, en_tetes, lignes, formats,
+    graphiques}). `options` : couleurs ({principale, accent, texte}), police.
+    `classeur_precedent` (voir charger_classeur_precedent) : on ajoute les données à un classeur déjà généré.
+    `garder_source=True` : garde les données à côté du fichier (partie intermédiaire d'un classeur long) et saute
+    la conversion PDF d'aperçu.
+    Le résultat porte "titre" (celui du classeur, repris de la première partie pour une suite) et une liste
+    "avertissements" (valeurs corrigées, formules refusées...).
+    """
+    from core.generation_excel_riche import (
+        PARAMETRES as PARAMETRES_EXCEL, construire_classeur, preparer_classeur, serialiser_source,
+    )
+
+    avertissements = []
+    plan = preparer_classeur(
+        titre, en_tetes, lignes, feuilles, options, classeur_precedent, avertissements, formats, graphiques,
+    )
+    contenu = construire_classeur(plan, avertissements)
+    controle = {"verifie": True, "erreurs": [], "valeurs": []}
+    if not garder_source:
+        controle = verifier_formules(contenu)
+        if not controle["verifie"]:
+            avertissements.append("Les formules n'ont pas pu être vérifiées sur ce serveur.")
+        avertissements += [f"Formule en erreur, à corriger : {erreur}" for erreur in controle["erreurs"]]
+    source = serialiser_source(plan) if garder_source else None
+    resultat = _uploader_avec_apercu(contenu, "xlsx", MIME_XLSX, f"{plan['titre']}.xlsx", avec_apercu=not garder_source)
+    if source is not None:
+        base = resultat["chemin"][: -len(".xlsx")]
+        try:
+            stockage_r2.from_(BUCKET).upload(
+                base + PARAMETRES_EXCEL["suffixe_source"], source, {"content-type": "application/json"}
+            )
+        except Exception as e:
+            logging.error(f"ERREUR SUPABASE STORAGE (upload source classeur {base}) : {e}")
+            raise
+    resultat["titre"] = plan["titre"]
     resultat["avertissements"] = avertissements
     resultat["valeurs"] = controle["valeurs"]
     return resultat

@@ -9,23 +9,23 @@ Use this skill when the user wants an Excel workbook created or modified. For a 
 
 [English version] · [Français](SKILL.fr.md)
 
-## 1. The normal way: `generer_document_excel`
+## 1. Create a new workbook: use generer_document_excel
 
-Use the `generer_document_excel` tool. No sandbox and no installation are needed. It creates several sheets, live formulas, number and date formats, a totals row, charts and assumption cells, sizes the columns, and recalculates the formulas before delivery. When the answer reports a formula in error, fix it and call the tool again before giving the file.
+This is the normal way to create a new workbook. No sandbox and no installation are needed. Choose colors and a font that suit the content, no theme is imposed. It handles several sheets, live formulas (written in English with commas; French function names such as SOMME are converted), column formats (`montant`, `pourcentage`, `date`...), a totals row, assumption cells, automatic column widths, frozen headers with filters, charts (columns, bars, line, pie) in the workbook colors, and printing fitted to one page width. Numbers must be real numbers and dates real dates, never text. The formulas are recalculated before delivery: when the answer reports a formula in error, fix it and call the tool again before giving the file. For more than about 300 rows, call it first with the title, colors, formats, charts and the first rows (`suite_a_venir=true`), then again with `suite_du_classeur` set to the returned URL and only the new rows, as many times as needed, and set `suite_a_venir=false` only on the last call. If a line "Attention" follows the URL, a value was corrected or refused: check it or tell the user.
 
-For a simple change to an existing workbook, see section 3. Use the sandbox only when the tool cannot do what is asked (conditional formatting, dropdown lists, merged cells, a complex change to an existing file).
+Use the sandbox (the sections below) only for something the tool cannot do: modifying an existing workbook, conditional formatting, dropdown lists, merged cells, or a layout it does not offer.
 
-## 1 bis. Prepare the sandbox (only in those cases)
+## 2. Prepare the sandbox (for what the tool cannot do)
 
 Use the `gerer_execution_code` tool.
 
 1. Check the library: `python -c "import openpyxl; print(openpyxl.__version__)"`.
 2. If it is missing: `pip install openpyxl`. If installation fails because there is no network, call the network action, then use `demander_acces_reseau` for `pypi.org` if needed. If pip refuses because the environment is managed, create a virtual environment: `python -m venv /home/user/venv`, then `/home/user/venv/bin/pip install openpyxl`.
-3. If nothing works, explain that and use `generer_document_excel`, saying what it cannot do.
+3. If nothing works, explain that and offer `generer_document_excel` for what it can do (several sheets, formulas, formats, charts).
 
 Limits: each command may run for at most 3 minutes; `run_command` accepts up to 10,000 characters; a file or script must not exceed 1 MB. For large datasets, write the data to a file with `write_file` and keep the script that reads it short.
 
-## 2. Build the workbook (the same rules apply to both ways)
+## 3. Build the workbook
 
 - Use one sheet per topic. Sheet names must be distinct, clear, at most 31 characters, and must not contain the forbidden characters `\ / ? * [ ] :`.
 - Store numbers as actual numbers and dates as actual dates, never as text. Use formulas for calculations. For example, write `ws["D10"] = "=SUM(D2:D9)"` rather than calculating the result in Python. This keeps the workbook live when the user changes a value.
@@ -37,7 +37,7 @@ Limits: each command may run for at most 3 minutes; `run_command` accepts up to 
 - Use conditional formatting and dropdown lists (`DataValidation`) only when they are useful.
 - For very large datasets (tens of thousands of rows), use `Workbook(write_only=True)`.
 
-## 3. Modify an existing workbook
+## 4. Modify an existing workbook
 
 Choose the simplest method that fits:
 
@@ -48,7 +48,7 @@ Choose the simplest method that fits:
 2. Open it with `load_workbook(path)` to modify it. If you only need to read calculated values, use `load_workbook(path, data_only=True)` and NEVER save that workbook: doing so would remove its formulas.
 3. Save under a new name. Leave the original unchanged.
 
-## 4. Verify before delivery
+## 5. Verify before delivery
 
 openpyxl does not calculate formulas, and there is no spreadsheet application in this sandbox, so you cannot see the calculated results here.
 
@@ -56,7 +56,7 @@ Verify the workbook structurally: reopen it, list the sheets and their dimension
 
 Be transparent with the user: values will be calculated when the file is opened in Excel.
 
-## 5. Deliver
+## 6. Deliver
 
 Use the `download_files` action with the path to this file only. If the file exceeds the download size limit, say so.
 

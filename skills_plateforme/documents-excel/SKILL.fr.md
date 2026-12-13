@@ -9,23 +9,23 @@ description: "Méthode officielle Classinus pour créer ou modifier un classeur 
 
 À utiliser quand l'utilisateur veut un classeur Excel, à créer ou à modifier. Pour un petit tableau à lire dans la réponse, ne fabrique pas de fichier.
 
-## 1. La façon normale : `generer_document_excel`
+## 1. Créer un nouveau classeur : utilise generer_document_excel
 
-Utilise l'outil `generer_document_excel`. Aucun bac à sable et aucune installation ne sont nécessaires. Il crée plusieurs feuilles, des formules vivantes, des formats de nombres et de dates, une ligne de totaux, des graphiques et des cellules d'hypothèses, ajuste les colonnes, et recalcule les formules avant la livraison. Quand la réponse signale une formule en erreur, corrige et rappelle l'outil avant de donner le fichier.
+C'est la voie normale pour créer un classeur. Aucun bac à sable ni installation n'est nécessaire. Choisis des couleurs et une police qui vont avec le contenu, aucun thème n'est imposé. L'outil gère plusieurs feuilles, des formules vivantes (en anglais avec des virgules ; les noms français comme SOMME sont convertis), des formats de colonnes (`montant`, `pourcentage`, `date`...), une ligne de totaux, des cellules d'hypothèses, des largeurs de colonnes automatiques, des en-têtes figés avec filtres, des graphiques (colonnes, barres, ligne, camembert) aux couleurs du classeur, et une impression ajustée à la largeur d'une page. Les chiffres sont de vrais nombres et les dates de vraies dates, jamais du texte. Les formules sont recalculées avant la livraison : quand la réponse signale une formule en erreur, corrige-la et rappelle l'outil avant de donner le fichier. Au delà de 300 lignes environ, appelle-le d'abord avec le titre, les couleurs, les formats, les graphiques et les premières lignes (`suite_a_venir=true`), puis rappelle avec `suite_du_classeur` égal à l'URL renvoyée et seulement les nouvelles lignes, autant de fois que nécessaire, et mets `suite_a_venir=false` uniquement au dernier appel. Si une ligne « Attention » suit l'URL, une valeur a été corrigée ou refusée : vérifie-la ou signale-le.
 
-Pour un changement simple sur un classeur existant, voir la section 3. N'utilise le bac à sable que si l'outil ne sait pas faire ce qui est demandé (mise en forme conditionnelle, listes déroulantes, cellules fusionnées, modification complexe d'un fichier existant).
+N'utilise le bac à sable (les sections suivantes) que pour ce que l'outil ne sait pas faire : modifier un classeur existant, la mise en forme conditionnelle, les listes déroulantes, les cellules fusionnées, ou une mise en page qu'il ne propose pas.
 
-## 1 bis. Préparer le bac à sable (seulement dans ces cas)
+## 2. Préparer le bac à sable (pour ce que l'outil ne sait pas faire)
 
 Travaille avec l'outil gerer_execution_code.
 
 1. Vérifie la bibliothèque : `python -c "import openpyxl; print(openpyxl.__version__)"`.
 2. Si elle manque : `pip install openpyxl`. Si l'installation échoue faute de réseau, appelle l'action network, puis demander_acces_reseau pour pypi.org si besoin. Si pip refuse à cause d'un environnement géré, crée un environnement virtuel : `python -m venv /home/user/venv` puis `/home/user/venv/bin/pip install openpyxl`.
-3. Si rien ne marche, dis-le et utilise `generer_document_excel`, en précisant ce qu'il ne sait pas faire.
+3. Si rien ne marche, dis-le et propose generer_document_excel pour ce qu'il sait faire (plusieurs feuilles, formules, formats, graphiques).
 
 Limites : une commande dure 3 minutes au plus, run_command accepte 10000 caractères, un fichier ou un script ne dépasse pas 1 Mo. Pour beaucoup de lignes, écris les données dans un fichier (write_file) et garde un script court qui les lit.
 
-## 2. Construire le classeur (les mêmes règles valent pour les deux façons)
+## 3. Construire le classeur
 
 - Une feuille par sujet, avec un nom clair de 31 caractères au plus, sans les caractères interdits `\ / ? * [ ] :`, tous différents.
 - Les chiffres sont de vrais nombres et les dates de vraies dates, jamais du texte. Un calcul se fait avec une formule : écris la formule dans la cellule, par exemple `ws["D10"] = "=SUM(D2:D9)"`, au lieu d'y mettre le résultat calculé en Python. Ainsi le classeur reste vivant quand l'utilisateur change une valeur.
@@ -37,7 +37,7 @@ Limites : une commande dure 3 minutes au plus, run_command accepte 10000 caract�
 - Mise en forme conditionnelle et listes déroulantes (`DataValidation`) seulement quand elles servent.
 - Très gros volume (plusieurs dizaines de milliers de lignes) : `Workbook(write_only=True)`.
 
-## 3. Modifier un classeur existant
+## 4. Modifier un classeur existant
 
 Choisis la méthode la plus simple qui convient :
 
@@ -48,10 +48,10 @@ Choisis la méthode la plus simple qui convient :
 2. Ouvre-le avec `load_workbook(chemin)` pour le modifier. Pour seulement lire les valeurs calculées, utilise `load_workbook(chemin, data_only=True)` et n'enregistre JAMAIS ce classeur : il aurait perdu toutes ses formules.
 3. Enregistre sous un nouveau nom. L'original reste intact.
 
-## 4. Vérifier avant de livrer
+## 5. Vérifier avant de livrer
 
 openpyxl n'évalue pas les formules et il n'y a pas de tableur dans ce bac à sable : tu ne peux pas voir les résultats. Vérifie donc par la structure : rouvre le fichier, liste les feuilles, les dimensions, et contrôle que chaque formule pointe vers des plages qui existent et qui sont bien remplies. Évite les erreurs classiques : division par zéro non protégée (`=IF(B2=0,0,A2/B2)`), plage décalée, référence à une feuille renommée. Dis honnêtement à l'utilisateur que les valeurs se calculent à l'ouverture dans Excel.
 
-## 5. Livrer
+## 6. Livrer
 
 Utilise l'action download_files avec path vers ce seul fichier. Si le fichier dépasse la limite de taille de téléchargement, dis-le. Termine par une phrase : les feuilles, ce que contient chacune et les hypothèses que tu as posées.

@@ -27,6 +27,7 @@ Central entry point for all Classinus backend documentation. English is the defa
 - [Image search](./RECHERCHE_IMAGE.md)
 - [Word document generation](./GENERATION_WORD.md)
 - [Excel and LaTeX generation](./GENERATION_EXCEL_LATEX.md)
+- [Excel workbook generation](./GENERATION_EXCEL.md)
 
 ## Operations and project status
 

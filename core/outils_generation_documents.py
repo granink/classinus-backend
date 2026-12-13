@@ -12,6 +12,7 @@ import logging
 from core.generation_documents import (
     generer_docx as _generer_docx,
     charger_document_word_precedent as _charger_document_word_precedent,
+    charger_classeur_precedent as _charger_classeur_precedent,
     generer_xlsx as _generer_xlsx,
     generer_pptx as _generer_pptx,
 )
@@ -21,6 +22,7 @@ from core.generation_pdf_riche import (
     generer_pdf_riche as _generer_pdf_riche,
 )
 from core.generation_word_riche import PARAMETRES as _PARAMETRES_WORD
+from core.generation_excel_riche import PARAMETRES as _PARAMETRES_EXCEL
 from core.generation_latex import (
     CompilationLatexErreur,
     generer_fichier_latex as _generer_fichier_latex,
@@ -230,39 +232,99 @@ generer_document_word.__doc__ = _description_word()
 generer_document_word = mcp_generation.tool()(generer_document_word)
 
 
-@mcp_generation.tool()
-def generer_document_excel(titre: str, feuilles: list, couleurs: dict, ctx: Context) -> str:
-    """
-    Génère un classeur Excel (.xlsx) complet : plusieurs feuilles, formules, formats, totaux, graphiques.
+_DOC_EXCEL = (
+    "Génère un classeur Excel (.xlsx). Renvoie l'URL du fichier et, si possible, un aperçu PDF affiché "
+    "dans la conversation.\n\n"
+    "Données : soit en_tetes (noms des colonnes, ex. [\"Nom\", \"Note\"]) et lignes (une sous-liste par ligne, "
+    "ex. [[\"Awa\", 15], [\"Ibrahim\", 12]]) pour une feuille, soit feuilles pour plusieurs : une liste de "
+    "{\"nom\", \"en_tetes\", \"lignes\", \"formats\", \"graphiques\"}. Une feuille par sujet, noms différents. "
+    "Les nombres sont de vrais nombres (15, 12.5), jamais du texte.\n"
+    "Formules : une valeur qui commence par = est un calcul vivant, par exemple \"=SUM(B2:B9)\" ou "
+    "\"=IF(B2=0,0,C2/B2)\". Écris-les en anglais avec des virgules (les noms français comme SOMME et le "
+    "séparateur ; sont acceptés et convertis). La ligne 1 contient les en-têtes, les données commencent à la "
+    "ligne 2. Une formule dangereuse (lien, accès réseau) ou mal fermée est gardée en texte et signalée.\n"
+    "formats : une liste (un format par colonne) ou {\"nom de colonne\": format}, parmi "
+    "{formats}. Avec pourcentage, donne une fraction (0.15) ou le texte \"15%\". Avec date, donne "
+    "\"2026-12-13\" ou \"13/12/2026\". Les textes qui représentent des nombres ou des dates sont convertis "
+    "dans les colonnes qui ont un de ces formats.\n"
+    "graphiques : liste de {\"type\": colonnes, barres, ligne ou camembert, \"titre\", \"categories\" (en-tête de la "
+    "colonne des libellés), \"valeurs\" (liste d'en-têtes de colonnes de nombres), \"titre_axe_x\", "
+    "\"titre_axe_y\"}. Le graphique est placé sous les données (à droite s'il y a plus de 40 lignes), aux couleurs du classeur.\n"
+    "Les valeurs de graphiques peuvent aussi s'appeler series, et les axes titre_x et titre_y. formats accepte "
+    "aussi un format Excel personnalisé (ex. \"#,##0 \\\"FCFA\\\"\").\n"
+    "totaux : {\"nom de colonne\": somme|moyenne|min|max|nombre} ajoute une ligne de totaux (formules), "
+    "avec libelle_total pour son mot, dans la langue du classeur. cellules : {\"G1\": \"Taux\", \"H1\": 0.18} "
+    "pour des hypothèses à droite du tableau, à référencer dans les formules ($H$1), avec formats_cellules. "
+    "Ces trois clés se mettent dans chaque objet de feuilles.\n"
+    "Les formules sont recalculées avant la livraison : si une ligne \"Attention\" signale une formule en "
+    "erreur, corrige-la et rappelle l'outil avant de donner le fichier. Les valeurs calculées sont renvoyées.\n"
+    "Le classeur est mis en forme automatiquement : en-têtes colorés et figés, filtres, lignes alternées, "
+    "largeurs de colonnes adaptées, impression ajustée à la largeur d'une page.\n\n"
+    "couleurs : à choisir TOI-MÊME pour chaque classeur, en accord avec son sujet et son public (et avec "
+    "les couleurs demandées s'il y en a) : {\"principale\", \"accent\", \"texte\"} en hexadécimal, par "
+    "exemple {\"principale\": \"0B5C7A\", ...}. Varie d'un classeur à l'autre, pas de palette par habitude. "
+    "Pour une suite de classeur, passe {}. police : {polices}.\n\n"
+    "Beaucoup de lignes : un seul appel est limité par la longueur de ta réponse. Dès qu'il y a plus de "
+    "300 lignes environ, écris les données en plusieurs appels. Premier appel : titre, couleurs, formats, "
+    "graphiques et premières lignes, avec suite_a_venir=true. Appels suivants : suite_du_classeur = l'URL "
+    "renvoyée par l'appel précédent, et seulement les nouvelles lignes (avec en_tetes et lignes, elles "
+    "s'ajoutent à la feuille unique du début ; avec feuilles, à la feuille de même nom, ou dans une nouvelle "
+    "feuille). Le titre, les couleurs, la police, les formats et les "
+    "graphiques du début sont gardés, et les graphiques couvrent toutes les lignes. Mets suite_a_venir=false "
+    "uniquement au dernier appel : c'est lui qui livre le classeur final et son aperçu.\n\n"
+    "Si une ligne \"Attention\" suit l'URL, une valeur a été corrigée ou refusée : vérifie-la ou signale-le. "
+    "Pour modifier un classeur existant ou obtenir un réglage que cet outil n'a pas, passe par la compétence "
+    "Documents Excel."
+)
 
-    `feuilles` : liste d'objets, un par feuille :
-    - "nom" ; "en_tetes" : ["Article", "Quantité", "Prix", "Montant"] (ligne 1) ;
-    - "lignes" : une sous-liste par ligne, à partir de la ligne 2, ex. [["Riz", 3, 1500, "=B2*C2"]].
-      Nombres en vrais nombres, dates en "AAAA-MM-JJ". Tout calcul s'écrit en formule, en anglais avec des
-      virgules (SUM, IF, VLOOKUP), jamais calculé par toi ;
-    - "formats" : {"Prix": "montant"} parmi entier, nombre, montant, pourcentage (0.2 = 20 %), date, texte,
-      ou un format Excel ;
-    - "totaux" : {"Montant": "somme"} parmi somme, moyenne, min, max, nombre ; "libelle_total" : mot de la
-      ligne de totaux, dans la langue du classeur ;
-    - "graphiques" : [{"type": "colonnes|barres|ligne|camembert", "titre": ..., "categories": "Article",
-      "series": ["Montant"], "titre_x": ..., "titre_y": ...}] ;
-    - "cellules" : {"G1": "Taux", "H1": 0.18} pour les hypothèses, à référencer dans les formules ($H$1),
-      à placer à droite du tableau ; "formats_cellules" : {"H1": "pourcentage"}.
 
-    `couleurs` : à choisir TOI-MÊME selon le sujet (et les couleurs demandées) : {"principale", "accent",
-    "texte"} en hexadécimal. Varie d'un classeur à l'autre.
+def _description_excel() -> str:
+    return _DOC_EXCEL.replace("{formats}", ", ".join(_PARAMETRES_EXCEL["formats"])).replace(
+        "{polices}", ", ".join(_PARAMETRES_EXCEL["polices"])
+    )
 
-    Les formules sont recalculées avant la livraison. Si une ligne "Attention" signale une formule en
-    erreur, corrige et rappelle l'outil avant de donner le fichier. Renvoie l'URL du fichier, les valeurs
-    calculées, et si possible un aperçu PDF.
-    """
+
+def generer_document_excel(
+    titre: str,
+    couleurs: dict,
+    ctx: Context,
+    en_tetes: list = None,
+    lignes: list = None,
+    feuilles: list = None,
+    formats: list = None,
+    graphiques: list = None,
+    police: str = "",
+    suite_du_classeur: str = "",
+    suite_a_venir: bool = False,
+) -> str:
     try:
+        classeur_precedent = None
+        suite = (suite_du_classeur or "").strip()
+        if suite:
+            try:
+                classeur_precedent = _charger_classeur_precedent(suite)
+            except ValueError as e:
+                return f"Erreur : {e}"
         try:
-            resultat = _generer_xlsx(titre, feuilles, couleurs)
+            resultat = _generer_xlsx(
+                titre, en_tetes, lignes, options={"couleurs": couleurs, "police": police}, feuilles=feuilles,
+                formats=formats, graphiques=graphiques, classeur_precedent=classeur_precedent,
+                garder_source=suite_a_venir,
+            )
         except ValueError as e:
             return f"Erreur : {e}"
+        if suite_a_venir:
+            texte = (
+                f"Partie enregistrée : {resultat['url']}\n"
+                f"Pour ajouter la suite, rappelle generer_document_excel avec suite_du_classeur=\"{resultat['url']}\" "
+                "et seulement les nouvelles lignes (suite_a_venir=true s'il en reste ensuite, false pour la "
+                "dernière partie)."
+            )
+            for avertissement in resultat.get("avertissements") or []:
+                texte += f"\nAttention : {avertissement}"
+            return texte
         _sauvegarder_generation_bibliotheque(
-            ctx, resultat["url"], f"{titre}.xlsx",
+            ctx, resultat["url"], f"{resultat['titre']}.xlsx",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
         texte = _formater_resultat_document(resultat)
@@ -272,6 +334,10 @@ def generer_document_excel(titre: str, feuilles: list, couleurs: dict, ctx: Cont
     except Exception as e:
         logging.error(f"ERREUR outil generation : {e}")
         return "Erreur : la génération du classeur Excel a échoué, réessaie."
+
+
+generer_document_excel.__doc__ = _description_excel()
+generer_document_excel = mcp_generation.tool()(generer_document_excel)
 
 
 @mcp_generation.tool()

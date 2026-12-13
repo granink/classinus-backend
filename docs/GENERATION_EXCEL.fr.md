@@ -1,0 +1,59 @@
+# Génération de classeurs Excel
+
+[English version](GENERATION_EXCEL.md) · **Version française**
+
+L'outil `generer_document_excel` produit un fichier `.xlsx` à partir de noms de colonnes et de lignes. Le code vit dans `core/generation_excel_riche.py` (construction du classeur, sans stockage ni réseau), `core/generation_documents.py` (stockage, aperçu PDF, relecture d'un classeur précédent) et `core/outils_generation_documents.py` (outil MCP et texte de description donné au modèle).
+
+## Ce que contient le classeur
+
+- Plusieurs feuilles (`feuilles`, 20 au plus), ou une feuille à partir de `en_tetes` et `lignes`. Les noms de feuilles sont nettoyés (Excel interdit `\ / ? * [ ] :`) et rendus uniques.
+- Couleurs et police choisies par l'IA pour chaque classeur, aucun thème imposé. `couleurs` est obligatoire dans l'outil : `{"principale", "accent", "texte"}`. Le texte des en-têtes et des cellules est ajusté pour rester lisible. Sans couleur, une teinte est tirée du titre. Les séries des graphiques reprennent la même palette.
+- Formats de colonnes (`formats`, une liste ou `{colonne: format}`) : `texte`, `entier`, `decimal`, `montant`, `pourcentage`, `date`, `heure`, `date_heure`. Dans une colonne qui a un format de nombre ou de date, les textes comme `12,5`, `15%`, `1 200,50 €` ou `13/12/2026` deviennent de vrais nombres et de vraies dates. Une colonne sans format garde ses textes tels quels (un identifiant comme `007` n'est jamais changé en nombre).
+- Formules vivantes : une valeur qui commence par `=`. L'IA peut écrire des noms de fonctions français (`SOMME`, `SI`) et le séparateur `;` : ils sont convertis en noms anglais et en virgules, comme le format de fichier l'exige.
+- Graphiques (`graphiques`) : `colonnes`, `barres`, `ligne` ou `camembert`, avec `categories` et `valeurs` désignées par nom ou numéro de colonne. Ils sont placés sous les données (à droite au delà de 40 lignes).
+- Mise en page automatique : en-tête coloré et figé, filtres, lignes alternées, largeurs de colonnes adaptées au contenu, impression ajustée à la largeur d'une page (paysage dès 7 colonnes, en-tête répété).
+
+Tous les réglages visuels sont dans `PARAMETRES` de `core/generation_excel_riche.py`.
+
+## Ce qui est corrigé ou refusé
+
+Chaque correction est listée dans la réponse de l'outil sur une ligne `Attention : ...`, pour que l'IA la vérifie ou la signale à l'utilisateur.
+
+| Cas | Comportement |
+|---|---|
+| Caractères de contrôle invisibles dans un texte | Retirés (sinon Excel refuse tout le fichier) |
+| Texte de plus de 32767 caractères | Coupé |
+| Liste ou objet dans une cellule | Écrit en texte |
+| Lignes plus courtes ou plus longues que l'en-tête | Complétées par des cellules vides, ou coupées |
+| `NaN` ou nombre infini | Laissé vide |
+| Formule dangereuse (`HYPERLINK`, `WEBSERVICE`, `CALL`, `IMPORTXML`..., classeur externe, appel de programme `cmd\|...`) | Gardée en texte simple, jamais exécutée |
+| Formule aux parenthèses ou guillemets mal fermés, ou de plus de 8000 caractères | Gardée en texte simple (Excel proposerait sinon de réparer le fichier) |
+| Format, colonne ou type de graphique inconnu | Ignoré ou remplacé, avec un avertissement |
+| Plus de 300000 cellules, plus de 20 feuilles | Refusé avec un message clair |
+
+Un texte qui commence par `+`, `-` ou `@` n'est jamais traité comme une formule.
+
+## Gros classeurs
+
+Un seul appel est limité par la longueur de la réponse du modèle : beaucoup de lignes s'écrivent donc en plusieurs appels.
+
+1. Premier appel : titre, couleurs, formats, graphiques et premières lignes, avec `suite_a_venir=true`. Les données sont gardées dans le stockage à côté du fichier (`documents/<identifiant>_classeur.json`), aucun aperçu PDF n'est converti et rien n'est ajouté à la bibliothèque.
+2. Appels suivants : `suite_du_classeur` reçoit le lien renvoyé par l'appel précédent, et seulement les nouvelles lignes sont données. Avec `en_tetes` et `lignes`, elles vont dans la feuille unique ; avec `feuilles`, dans la feuille de même nom, ou dans une nouvelle feuille. Le titre, les couleurs, la police, les formats et les graphiques du début sont gardés.
+3. Dernier appel : `suite_a_venir=false`. Il livre le classeur final et son aperçu, et l'enregistre dans la bibliothèque.
+
+Le classeur entier est reconstruit à chaque appel depuis les données gardées, parce que la bibliothèque qui écrit les fichiers (`openpyxl`) perd les graphiques quand elle rouvre un fichier. Les graphiques couvrent donc toujours toutes les lignes. Pour `suite_du_classeur`, seuls les liens de nos propres fichiers générés sont acceptés.
+
+## Totaux, cellules d'hypothèses et recalcul
+
+Dans chaque objet de feuille, l'IA peut aussi donner :
+
+- `totaux` : `{"Montant": "somme"}` (aussi `moyenne`, `min`, `max`, `nombre`) ajoute une ligne de totaux en formules vivantes, avec `libelle_total` comme mot, dans la langue du classeur.
+- `cellules` et `formats_cellules` : cellules libres comme `{"G1": "Taux", "H1": 0.18}` à droite du tableau, pour les hypothèses utilisées dans les formules (`$H$1`).
+- Formats Excel personnalisés (par exemple `#,##0 "FCFA"`) en plus des formats nommés, et dates ISO (`2026-12-13`) converties en vraies dates quand la colonne n'a pas de format.
+- Alias de graphiques : `series` pour `valeurs`, `titre_x` et `titre_y` pour les titres d'axes.
+
+Avant la livraison, le classeur est recalculé avec LibreOffice (`core/recalcul_excel.py`). Les erreurs de formule reviennent en lignes `Attention` pour que l'IA les corrige et rappelle l'outil, et les valeurs calculées reviennent en `Valeurs calculées`. Les parties intermédiaires d'un classeur long ne sont pas recalculées. Voir aussi [Génération Excel et LaTeX](GENERATION_EXCEL_LATEX.fr.md).
+
+## Tests
+
+`test_generation_excel_riche.py` couvre les couleurs, les formats, les valeurs invalides, les formules, les graphiques, la suite et l'outil MCP, sans réseau (faux stockage).
