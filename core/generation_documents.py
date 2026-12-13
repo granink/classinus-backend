@@ -286,6 +286,7 @@ def generer_xlsx(
 def generer_pptx(
     titre: str, diapositives: list, sous_titre: str = "", couleurs: dict = None,
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
+    police_corps: str = "",
 ) -> dict:
     """
     Génère une présentation PowerPoint 16:9, ou ajoute des diapositives à la présentation
@@ -298,6 +299,7 @@ def generer_pptx(
     base = lire_presentation(url_presentation) if url_presentation else None
     contenu, avertissements = construire_presentation(
         titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, base,
+        police_corps=police_corps,
     )
     resultat = _uploader_avec_apercu(contenu, "pptx", MIME_PPTX, f"{titre}.pptx")
     resultat["avertissements"] = avertissements

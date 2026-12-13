@@ -19,6 +19,7 @@ la suivante, dont le titre porte la mention (2/3) ; ce qui ne peut pas être ajo
 
 Les réglages visuels sont dans PARAMETRES : aucune valeur n'est écrite dans le code plus bas.
 """
+import base64
 import io
 import json
 import logging
@@ -48,7 +49,10 @@ PARAMETRES = {
     "taille_titre_couverture_pt": [48, 40, 34, 28],
     "taille_sous_titre_pt": 22,
     "taille_numero_pt": 12,
-    "tailles_corps_pt": [28, 26, 24, 22, 20, 18],
+    "tailles_corps_pt": [32, 30, 28, 26, 24, 22, 20, 18, 16],
+    "taille_pagination_pt": 20,
+    "taille_min_une_colonne_pt": 22,
+    "taille_min_deux_colonnes_pt": 16,
     "taille_code_pt": 16,
     "police_code": "Consolas",
     "interligne": 1.2,
@@ -57,7 +61,21 @@ PARAMETRES = {
     "retrait_puce_po": 0.32,
     "hauteur_barre_po": 0.08,
     "largeur_barre_po": 1.2,
-    "tailles_tableau_pt": [16, 14, 12],
+    "tailles_tableau_pt": [28, 26, 24, 22, 20, 18, 16, 14, 12],
+    "tableau_remplissage": 0.9,
+    "tableau_etirement_max": 3.0,
+    "remplissage_vertical": 0.8,
+    "espace_apres_max_facteur": 2.5,
+    "ecart_colonnes_po": 0.5,
+    "colonnes_max": 3,
+    "hauteur_entete_colonne_po": 0.6,
+    "taille_entete_colonne_pt": 22,
+    "chiffres_max": 8,
+    "chiffres_par_ligne_max": 4,
+    "tailles_chiffre_pt": [54, 44, 36, 28],
+    "tailles_libelle_pt": [20, 18, 16, 14],
+    "tailles_citation_pt": [36, 32, 28, 24, 20],
+    "taille_auteur_citation_pt": 20,
     "colonnes_max_par_tableau": 8,
     "taille_graphique_pt": 14,
     "part_texte_avec_visuel": 0.46,
@@ -71,9 +89,11 @@ PARAMETRES = {
 }
 
 # Aucune palette n'est imposée (12/12/2026) : l'IA choisit les couleurs selon le contenu.
-DECORS = ("bande", "cercles", "filet")
-POLICES_TITRE = ("Calibri", "Georgia", "Trebuchet MS", "Times New Roman", "Arial")
-POLICE_CORPS = "Calibri"
+DECORS = ("bande", "cercles", "filet", "angle", "pastilles", "double")
+POLICES_TITRE = ("Calibri", "Georgia", "Trebuchet MS", "Times New Roman", "Arial", "Segoe UI", "Cambria",
+                 "Verdana", "Garamond", "Century Gothic", "Palatino Linotype", "Tahoma")
+POLICES_CORPS = ("Calibri", "Arial", "Segoe UI", "Verdana", "Tahoma", "Georgia", "Cambria")
+POLICE_CORPS = POLICES_CORPS[0]
 # Si l'IA n'en donne aucune : une teinte tirée du titre, pour ne pas sortir toujours le même document.
 SECOURS = {"fond": "FFFFFF", "texte": "1A1A1A"}
 
@@ -92,6 +112,8 @@ _RE_BLOC = re.compile(
     r"|\\\[(?P<c>.+?)\\\]"
     r"|(?P<e>\\begin\{(?P<env>equation|align|gather)\*?\}.+?\\end\{(?P=env)\*?\})"
 )
+# Une formule dans une phrase qui a des fractions, sommes, racines... est dessinée (image) au lieu d'être aplatie.
+_RE_FORMULE_COMPLEXE = re.compile(r"\\(?:d|t)?frac|\\sum|\\prod|\\int|\\iint|\\oint|\\sqrt|\\lim|\\binom|\\begin")
 _RE_EN_LIGNE = re.compile(
     r"`(?P<c>[^`]+)`"
     r"|\\\((?P<f2>.+?)\\\)"
@@ -126,7 +148,7 @@ def _texte_propre(valeur) -> str:
     return "" if valeur is None else str(valeur).strip()
 
 
-def _palette(couleurs, titre: str, decor: str, police_titre: str) -> dict:
+def _palette(couleurs, titre: str, decor: str, police_titre: str, police_corps: str = "") -> dict:
     """Construit la palette à partir des couleurs choisies par l'IA, en garantissant la lisibilité."""
     couleurs = couleurs if isinstance(couleurs, dict) else {}
     choix = {cle: couleur_valide(couleurs.get(cle)) for cle in ("fond", "texte", "principale", "accent", "couverture")}
@@ -138,12 +160,13 @@ def _palette(couleurs, titre: str, decor: str, police_titre: str) -> dict:
     couverture = choix["couverture"] or principale
     decor = decor if decor in DECORS else DECORS[0]
     police = next((p for p in POLICES_TITRE if p.lower() == police_titre.lower()), POLICES_TITRE[0])
+    police_texte = next((p for p in POLICES_CORPS if p.lower() == police_corps.lower()), POLICE_CORPS)
     texte = lisible(choix["texte"] or SECOURS["texte"], fond)
     return {
         "fond": fond, "texte": texte, "principale": lisible(principale, fond), "accent": accent,
         "discret": lisible(melange(texte, fond, 0.4), fond), "zebre": melange(fond, accent, 0.09),
         "couverture_fond": couverture, "couverture_texte": _sur(couverture),
-        "police_titre": police, "police": POLICE_CORPS, "decor": decor,
+        "police_titre": police, "police": police_texte, "decor": decor,
         "series": [principale, accent if accent != principale else teinte_tournee(principale, 0.5),
                    teinte_tournee(principale, 0.17), teinte_tournee(principale, -0.17),
                    melange(principale, texte, 0.5), melange(principale, fond, 0.5)],
@@ -153,7 +176,7 @@ def _palette(couleurs, titre: str, decor: str, police_titre: str) -> dict:
 # --- Lecture du contenu ----------------------------------------------------
 
 def _morceau(texte: str, **style) -> dict:
-    return {"t": texte, "g": False, "i": False, "code": False, "niveau": 0, "lien": "", **style}
+    return {"t": texte, "g": False, "i": False, "code": False, "niveau": 0, "lien": "", "latex": "", **style}
 
 
 def _morceaux(texte: str, gras: bool = False) -> list:
@@ -168,7 +191,10 @@ def _morceaux(texte: str, gras: bool = False) -> list:
         ajouter(texte[position:trouve.start()])
         g = trouve.groupdict()
         formule = g["f"] or g["f2"]
-        if formule:
+        if formule and _RE_FORMULE_COMPLEXE.search(formule):
+            # Texte de secours si la formule ne peut pas être dessinée ; voir _preparer_formules.
+            ajouter("".join(t for t, _ in segments_en_ligne(formule)), latex=formule.strip())
+        elif formule:
             for t, niveau in segments_en_ligne(formule):
                 ajouter(t, niveau=niveau)
         elif g["c"]:
@@ -299,12 +325,22 @@ def lire_presentation(url: str) -> bytes:
     return _telecharger(url.strip(), PARAMETRES["presentation_octets_max"])
 
 
+def _octets_image(url: str) -> bytes:
+    """Octets d'une image : adresse publique, ou image intégrée (data:image/...;base64,...)."""
+    if url.lower().startswith("data:image/"):
+        entete, _, donnees = url.partition(",")
+        if ";base64" not in entete.lower() or len(donnees) > PARAMETRES["image_octets_max"] * 4 // 3 + 8:
+            raise ValueError("image intégrée illisible ou trop lourde")
+        return base64.b64decode(donnees, validate=False)
+    return _telecharger(url, PARAMETRES["image_octets_max"])
+
+
 def _telecharger_image(url: str):
     """Renvoie (octets, largeur, hauteur) d'une image lisible par PowerPoint, ou None."""
     try:
         from PIL import Image, ImageOps
 
-        image = ImageOps.exif_transpose(Image.open(io.BytesIO(_telecharger(url, PARAMETRES["image_octets_max"]))))
+        image = ImageOps.exif_transpose(Image.open(io.BytesIO(_octets_image(url))))
         image.thumbnail((PARAMETRES["image_pixels_max"],) * 2)
         flux = io.BytesIO()
         if image.mode in ("RGBA", "LA", "P"):
@@ -313,7 +349,7 @@ def _telecharger_image(url: str):
             image.convert("RGB").save(flux, "JPEG", quality=88)
         return flux.getvalue(), image.width, image.height
     except Exception as e:
-        logging.warning(f"Image non ajoutée à la présentation ({url[:120]}) : {e}")
+        logging.warning(f"Image non ajoutée à la présentation ({url[:80]}) : {e}")
         return None
 
 
@@ -356,14 +392,14 @@ def _couper_paragraphe(element: dict, taille_pt: int, largeur_po: float, hauteur
     return [{**element, "morceaux": p, "puce": element["puce"] if n == 0 else None} for n, p in enumerate(parties)]
 
 
-def _paginer(flux: list, largeur_po: float, hauteur_po: float):
+def _paginer(flux: list, largeur_po: float, hauteur_po: float, taille_imposee: int = 0):
     """Renvoie (taille de police, pages). La plus grande taille qui tient sur une page, sinon plusieurs pages."""
     if not flux:
-        return PARAMETRES["tailles_corps_pt"][-1], []
-    for taille in PARAMETRES["tailles_corps_pt"]:
+        return taille_imposee or PARAMETRES["tailles_corps_pt"][-1], []
+    for taille in ([taille_imposee] if taille_imposee else PARAMETRES["tailles_corps_pt"]):
         if sum(_hauteur_element(e, taille, largeur_po) for e in flux) <= hauteur_po:
             return taille, [flux]
-    taille = PARAMETRES["tailles_corps_pt"][-2]
+    taille = taille_imposee or PARAMETRES["taille_pagination_pt"]
     pages, courante, occupee = [], [], 0.0
     for element in flux:
         for partie in _couper_paragraphe(element, taille, largeur_po, hauteur_po):
@@ -375,6 +411,28 @@ def _paginer(flux: list, largeur_po: float, hauteur_po: float):
             occupee += hauteur
     pages.append(courante)
     return taille, pages
+
+
+def _partager_colonnes(flux: list, taille: int, largeur_col: float, hauteur_po: float):
+    """Coupe le texte en deux colonnes équilibrées qui tiennent chacune sur une page, ou renvoie None."""
+    hauteurs = [_hauteur_element(e, taille, largeur_col) for e in flux]
+    meilleur = None
+    for coupe in range(1, len(flux)):
+        gauche, droite = sum(hauteurs[:coupe]), sum(hauteurs[coupe:])
+        if max(gauche, droite) <= hauteur_po and (meilleur is None or max(gauche, droite) < meilleur[0]):
+            meilleur = (max(gauche, droite), coupe)
+    return (flux[:meilleur[1]], flux[meilleur[1]:]) if meilleur else None
+
+
+def _extra_espace(elements: list, taille: int, largeur_po: float, hauteur_po: float) -> float:
+    """Espace en plus (en points) à mettre entre les paragraphes pour que peu de texte n'écrase pas la page."""
+    paragraphes = [e for e in elements if e["genre"] == "paragraphe" and not e["code"]]
+    if len(paragraphes) < 2:
+        return 0.0
+    reste = hauteur_po * PARAMETRES["remplissage_vertical"] - sum(_hauteur_element(e, taille, largeur_po) for e in elements)
+    if reste <= 0:
+        return 0.0
+    return min(reste / len(paragraphes) * 72, PARAMETRES["espace_apres_pt"] * (PARAMETRES["espace_apres_max_facteur"] - 1))
 
 
 def _largeurs_colonnes(lignes: list, largeur_po: float) -> list:
@@ -531,6 +589,18 @@ class _Dessin:
         elif t["decor"] == "bande":
             self.forme(diapositive, MSO_SHAPE.RECTANGLE, 0, 0, 0.28, self.hauteur, t["accent"])
             self.forme(diapositive, MSO_SHAPE.RECTANGLE, 0, self.hauteur - 0.28, self.largeur, 0.28, t["accent"])
+        elif t["decor"] == "angle":
+            clair = melange(t["couverture_fond"], t["couverture_texte"], 0.14)
+            triangle = self.forme(diapositive, MSO_SHAPE.RIGHT_TRIANGLE, 0, self.hauteur * 0.45, self.largeur * 0.4, self.hauteur * 0.55, clair)
+            triangle.rotation = 0
+            self.forme(diapositive, MSO_SHAPE.RECTANGLE, self.largeur - 0.28, 0, 0.28, self.hauteur, t["accent"])
+        elif t["decor"] == "pastilles":
+            for n in range(5):
+                self.forme(diapositive, MSO_SHAPE.OVAL, self.marge + 0.4 + n * 0.42, 1.3, 0.24, 0.24,
+                           t["accent"] if n == 0 else melange(t["couverture_fond"], t["couverture_texte"], 0.3))
+        elif t["decor"] == "double":
+            self.forme(diapositive, MSO_SHAPE.RECTANGLE, self.marge + 0.4, 1.25, 2.2, 0.06, t["accent"])
+            self.forme(diapositive, MSO_SHAPE.RECTANGLE, self.marge + 0.4, 1.4, 1.2, 0.06, melange(t["couverture_fond"], t["couverture_texte"], 0.5))
         else:
             self.forme(diapositive, MSO_SHAPE.RECTANGLE, self.marge + 0.4, 1.3, 1.6, 0.1, t["accent"])
 
@@ -576,7 +646,7 @@ class _Dessin:
     def hauteur_libre(self, haut: float) -> float:
         return self.hauteur - haut - 0.7
 
-    def flux(self, diapositive, elements: list, gauche: float, haut: float, largeur: float, taille: int):
+    def flux(self, diapositive, elements: list, gauche: float, haut: float, largeur: float, taille: int, extra_pt: float = 0.0):
         """Écrit les paragraphes et les formules les uns sous les autres, dans l'ordre."""
         groupe: list = []
         y, numero = haut, 0
@@ -585,12 +655,12 @@ class _Dessin:
             nonlocal y, groupe, numero
             if not groupe:
                 return
-            hauteur = sum(_hauteur_element(e, taille, largeur) for e in groupe)
+            hauteur = sum(_hauteur_element(e, taille, largeur) for e in groupe) + sum(1 for e in groupe if not e["code"]) * extra_pt / 72
             _, cadre = self.zone_texte(diapositive, gauche, y, largeur, hauteur)
             for rang, element in enumerate(groupe):
                 paragraphe = cadre.paragraphs[0] if rang == 0 else cadre.add_paragraph()
                 paragraphe.line_spacing = 1.0
-                paragraphe.space_after = Pt(0 if element["code"] else PARAMETRES["espace_apres_pt"])
+                paragraphe.space_after = Pt(0 if element["code"] else PARAMETRES["espace_apres_pt"] + extra_pt)
                 for morceau in element["morceaux"]:
                     execution = paragraphe.add_run()
                     execution.text = morceau["t"]
@@ -619,7 +689,7 @@ class _Dessin:
             image = diapositive.shapes.add_picture(
                 io.BytesIO(element["png"]), Inches(gauche + (largeur - l) / 2), Inches(y), Inches(l), Inches(h))
             image._element.nvPicPr.cNvPr.set("descr", element["latex"])
-            y += h + PARAMETRES["espace_apres_pt"] / 72
+            y += h + (PARAMETRES["espace_apres_pt"] + extra_pt) / 72
         vider()
 
     def puce(self, paragraphe, element: dict, numero: int):
@@ -636,10 +706,14 @@ class _Dessin:
             symbole = "–" if element["retrait"] else "•"
             proprietes.append(proprietes.makeelement(qn("a:buChar"), {"char": symbole}))
 
-    def tableau(self, diapositive, page: dict, gauche: float, haut: float):
+    def tableau(self, diapositive, page: dict, gauche: float, haut: float, hauteur_libre: float = 0.0):
         t = self.theme
         lignes, largeurs = page["lignes"], page["largeurs"]
         hauteurs = [_hauteur_ligne(l, largeurs, page["taille"]) for l in lignes]
+        cible = hauteur_libre * PARAMETRES["tableau_remplissage"]
+        if hauteur_libre and 0 < sum(hauteurs) < cible:
+            facteur = min(PARAMETRES["tableau_etirement_max"], cible / sum(hauteurs))
+            hauteurs = [h * facteur for h in hauteurs]
         forme = diapositive.shapes.add_table(
             len(lignes), len(largeurs), Inches(gauche), Inches(haut), Inches(sum(largeurs)), Inches(sum(hauteurs)))
         for c, largeur in enumerate(largeurs):
@@ -652,6 +726,7 @@ class _Dessin:
                 cellule = forme.table.cell(r, c)
                 cellule.margin_top = cellule.margin_bottom = Inches(0.05)
                 cellule.text = ""
+                cellule.vertical_anchor = MSO_ANCHOR.MIDDLE
                 execution = cellule.text_frame.paragraphs[0].add_run()
                 execution.text = texte
                 self.style(execution, page["taille"], _sur(fond) if entete else t["texte"], entete)
@@ -701,14 +776,14 @@ class _Dessin:
         l, h = px_l * echelle, px_h * echelle
         image = diapositive.shapes.add_picture(
             io.BytesIO(contenu), Inches(gauche + (largeur - l) / 2), Inches(haut), Inches(l), Inches(h))
-        image._element.nvPicPr.cNvPr.set("descr", legende or visuel["url"])
+        image._element.nvPicPr.cNvPr.set("descr", legende or visuel["url"][:200])
         if legende:
             self.ligne(diapositive, legende, gauche, haut + h + 0.05, largeur, 0.4, 13,
                        self.theme["discret"], alignement=PP_ALIGN.CENTER)
 
     def visuel(self, diapositive, visuel: dict, gauche, haut, largeur, hauteur):
         if visuel["genre"] == "tableau":
-            self.tableau(diapositive, visuel["page"], gauche, haut)
+            self.tableau(diapositive, visuel["page"], gauche, haut, hauteur)
         elif visuel["genre"] == "graphique":
             self.graphique(diapositive, visuel["prepare"], visuel["donnees"], gauche, haut, largeur, hauteur)
         else:
@@ -717,7 +792,8 @@ class _Dessin:
     def contenu(self, titre: str, flux: list, visuels: list, notes: str):
         """Répartit une diapositive demandée sur autant de pages que nécessaire."""
         hauteur = self.hauteur_libre(self.geometrie_titre(f"{titre} (10/10)".strip())[2])
-        plan = []  # (texte de la page, taille, visuel, largeur du texte, largeur du visuel)
+        plan = []  # un dictionnaire par page : page, colonnes, taille, visuel, lt (largeur du texte), lv (du visuel)
+        taille = PARAMETRES["tailles_corps_pt"][-1]
 
         # Peu de texte : le premier visuel se place à côté, les suivants ont leur propre page.
         if flux and visuels:
@@ -730,32 +806,145 @@ class _Dessin:
                 tient = len(decoupe) == 1 and len(decoupe[0]["largeurs"]) <= 4
                 prets = [{**visuels[0], "page": decoupe[0]}] if tient else []
             if len(pages) == 1 and prets:
-                plan.append((flux, taille, prets[0], largeur_texte, largeur_visuel))
+                plan.append({"page": flux, "taille": taille, "visuel": prets[0], "lt": largeur_texte, "lv": largeur_visuel})
 
         restants = visuels[1:] if plan else visuels
         if not plan:
             taille, pages = _paginer(flux, self.zone, hauteur)
-            plan += [(page, taille, None, self.zone, 0) for page in pages]
-        if restants:
-            for visuel in restants:
-                if visuel["genre"] == "tableau":
-                    plan += [([], taille, {**visuel, "page": p}, 0, self.zone)
-                             for p in _pages_de_tableau(visuel["donnees"], self.zone, hauteur)]
-                else:
-                    plan.append(([], taille, visuel, 0, self.zone))
+            deux = self.deux_colonnes(flux, taille, pages, hauteur)
+            if deux:
+                plan.append({"colonnes": deux[1], "taille": deux[0], "visuel": None, "lt": self.zone, "lv": 0})
+            else:
+                plan += [{"page": page, "taille": taille, "visuel": None, "lt": self.zone, "lv": 0} for page in pages]
+        for visuel in restants:
+            if visuel["genre"] == "tableau":
+                plan += [{"taille": taille, "visuel": {**visuel, "page": p}, "lt": 0, "lv": self.zone}
+                         for p in _pages_de_tableau(visuel["donnees"], self.zone, hauteur)]
+            else:
+                plan.append({"taille": taille, "visuel": visuel, "lt": 0, "lv": self.zone})
         # Toutes les images demandées ont échoué : le titre et les notes restent.
-        plan = plan or [([], 0, None, self.zone, 0)]
+        plan = plan or [{"taille": 0, "visuel": None, "lt": self.zone, "lv": 0}]
 
-        for rang, (page, taille, visuel, largeur_texte, largeur_visuel) in enumerate(plan):
+        for rang, entree in enumerate(plan):
             suffixe = f" ({rang + 1}/{len(plan)})" if len(plan) > 1 else ""
             diapositive, haut = self.entete(f"{titre}{suffixe}".strip())
-            if page:
-                self.flux(diapositive, page, self.marge, haut, largeur_texte, taille)
-            if visuel:
+            page, taille, largeur_texte = entree.get("page"), entree["taille"], entree["lt"]
+            if entree.get("colonnes"):
+                largeur_col = (self.zone - PARAMETRES["ecart_colonnes_po"]) / 2
+                for n, colonne in enumerate(entree["colonnes"]):
+                    self.flux(diapositive, colonne, self.marge + n * (largeur_col + PARAMETRES["ecart_colonnes_po"]),
+                              haut, largeur_col, taille)
+            elif page:
+                extra = 0.0 if entree["visuel"] is None and len(plan) > 1 else _extra_espace(page, taille, largeur_texte, self.hauteur_libre(haut))
+                self.flux(diapositive, page, self.marge, haut, largeur_texte, taille, extra)
+            if entree["visuel"]:
                 gauche = self.marge + (largeur_texte + PARAMETRES["ecart_po"] if page else 0)
-                self.visuel(diapositive, visuel, gauche, haut, largeur_visuel, self.hauteur_libre(haut))
+                self.visuel(diapositive, entree["visuel"], gauche, haut, entree["lv"], self.hauteur_libre(haut))
             if notes and rang == 0:
                 diapositive.notes_slide.notes_text_frame.text = notes
+
+    def deux_colonnes(self, flux: list, taille: int, pages: list, hauteur: float):
+        """Un long texte tient souvent en deux colonnes, en plus gros, au lieu de plusieurs pages."""
+        if not flux or (len(pages) <= 1 and taille >= PARAMETRES["taille_min_une_colonne_pt"]):
+            return None
+        largeur_col = (self.zone - PARAMETRES["ecart_colonnes_po"]) / 2
+        for essai in PARAMETRES["tailles_corps_pt"]:
+            if essai < PARAMETRES["taille_min_deux_colonnes_pt"]:
+                break
+            coupe = _partager_colonnes(flux, essai, largeur_col, hauteur)
+            if coupe and (len(pages) > 1 or essai > taille):
+                return essai, coupe
+        return None
+
+    def colonnes(self, titre: str, colonnes: list, notes: str) -> object:
+        """Diapositive à 2 ou 3 colonnes, chacune avec un intertitre facultatif. Renvoie la première diapositive."""
+        n = len(colonnes)
+        ecart = PARAMETRES["ecart_colonnes_po"]
+        largeur_col = (self.zone - ecart * (n - 1)) / n
+        avec_tete = any(c["titre"] for c in colonnes)
+        tete = PARAMETRES["hauteur_entete_colonne_po"] if avec_tete else 0.0
+        hauteur = self.hauteur_libre(self.geometrie_titre(f"{titre} (10/10)".strip())[2]) - tete
+        taille = min(_paginer(c["flux"], largeur_col, hauteur)[0] for c in colonnes)
+        pages = [_paginer(c["flux"], largeur_col, hauteur, taille)[1] for c in colonnes]
+        total = max([len(p) for p in pages] + [1])
+        extra = min((_extra_espace(c["flux"], taille, largeur_col, hauteur) for c in colonnes), default=0.0)
+        premiere = None
+        for rang in range(total):
+            suffixe = f" ({rang + 1}/{total})" if total > 1 else ""
+            diapositive, haut = self.entete(f"{titre}{suffixe}".strip())
+            premiere = premiere or diapositive
+            for i, colonne in enumerate(colonnes):
+                gauche = self.marge + i * (largeur_col + ecart)
+                if colonne["titre"]:
+                    self.ligne(diapositive, colonne["titre"], gauche, haut, largeur_col, tete,
+                               PARAMETRES["taille_entete_colonne_pt"], self.theme["accent"], True, self.theme["police_titre"])
+                if rang < len(pages[i]):
+                    self.flux(diapositive, pages[i][rang], gauche, haut + tete, largeur_col, taille,
+                              extra if total == 1 else 0.0)
+            if notes and rang == 0:
+                diapositive.notes_slide.notes_text_frame.text = notes
+        return premiere
+
+    def chiffres(self, titre: str, chiffres: list, notes: str):
+        """Chiffres clés en grandes cartes. chiffres : [(valeur, libellé)]."""
+        t = self.theme
+        diapositive, haut = self.entete(titre)
+        n = len(chiffres)
+        par_ligne = min(n, PARAMETRES["chiffres_par_ligne_max"]) if n <= PARAMETRES["chiffres_par_ligne_max"] else math.ceil(n / 2)
+        lignes = math.ceil(n / par_ligne)
+        ecart = 0.3
+        largeur = (self.zone - ecart * (par_ligne - 1)) / par_ligne
+        libre = self.hauteur_libre(haut)
+        hauteur = min(2.8, (libre - ecart * (lignes - 1)) / lignes)
+        debut = haut + max(0.0, (libre - (lignes * hauteur + ecart * (lignes - 1))) / 2)
+        for rang, (valeur, libelle) in enumerate(chiffres):
+            x = self.marge + (rang % par_ligne) * (largeur + ecart)
+            y = debut + (rang // par_ligne) * (hauteur + ecart)
+            self.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, largeur, hauteur, melange(t["fond"], t["accent"], 0.12))
+            self.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, 0.09, hauteur, t["accent"])
+            interieur = largeur - 0.5
+            taille_valeur = next((s for s in PARAMETRES["tailles_chiffre_pt"] if _lignes_necessaires(valeur, s, interieur, 0.6) <= 1),
+                                 PARAMETRES["tailles_chiffre_pt"][-1])
+            haut_valeur = hauteur * 0.55
+            self.ligne(diapositive, valeur, x + 0.3, y + 0.1, interieur, haut_valeur, taille_valeur,
+                       t["principale"], True, t["police_titre"])
+            reste = hauteur - haut_valeur - 0.2
+            taille_libelle = next((s for s in PARAMETRES["tailles_libelle_pt"]
+                                   if _lignes_necessaires(libelle, s, interieur) * s * PARAMETRES["interligne"] / 72 <= reste),
+                                  PARAMETRES["tailles_libelle_pt"][-1])
+            self.ligne(diapositive, libelle, x + 0.3, y + 0.1 + haut_valeur, interieur, reste, taille_libelle)
+        if notes:
+            diapositive.notes_slide.notes_text_frame.text = notes
+        return diapositive
+
+    def citation(self, titre: str, texte: str, auteur: str, notes: str):
+        """Une phrase mise en avant, en grand."""
+        t = self.theme
+        diapositive = self.nouvelle(t["fond"])
+        if titre:
+            self.titre(diapositive, titre, self.marge, 0.45, self.zone, 0.7, 20, t["accent"])
+        elif diapositive.shapes.title is not None:
+            element = diapositive.shapes.title._element
+            element.getparent().remove(element)
+        largeur = self.zone - 1.2
+        haut_zone, bas_zone = 1.5, self.hauteur - (1.9 if auteur else 1.2)
+        taille = next((s for s in PARAMETRES["tailles_citation_pt"]
+                       if _lignes_necessaires(texte, s, largeur, 0.5) * s * PARAMETRES["interligne"] / 72 <= bas_zone - haut_zone),
+                      PARAMETRES["tailles_citation_pt"][-1])
+        hauteur_texte = _lignes_necessaires(texte, taille, largeur, 0.5) * taille * PARAMETRES["interligne"] / 72
+        y = haut_zone + max(0.0, (bas_zone - haut_zone - hauteur_texte) / 2)
+        self.forme(diapositive, MSO_SHAPE.RECTANGLE, self.marge, y, 0.1, max(0.5, hauteur_texte), t["accent"])
+        _, cadre = self.zone_texte(diapositive, self.marge + 0.5, y, largeur, hauteur_texte + 0.2)
+        execution = cadre.paragraphs[0].add_run()
+        execution.text = texte
+        self.style(execution, taille, t["texte"], False, t["police_titre"])
+        execution.font.italic = True
+        if auteur:
+            self.ligne(diapositive, "— " + auteur, self.marge + 0.5, y + hauteur_texte + 0.3, largeur, 0.5,
+                       PARAMETRES["taille_auteur_citation_pt"], t["accent"], True)
+        if notes:
+            diapositive.notes_slide.notes_text_frame.text = notes
+        return diapositive
 
     def sommaire(self, titre: str, entrees: list):
         par_page = PARAMETRES["entrees_par_sommaire"]
@@ -800,6 +989,69 @@ def _normaliser_diapositives(diapositives) -> list:
     return resultat
 
 
+def _a_du_contenu(donnees: dict, flux: list, visuels: list) -> bool:
+    return bool(flux or visuels or donnees.get("colonnes") or donnees.get("chiffres") or donnees.get("citation"))
+
+
+def _decouper_en_groupes(liste: list, maximum: int) -> list:
+    """Découpe en groupes de taille voisine, chacun d'au plus `maximum` éléments."""
+    nombre = math.ceil(len(liste) / maximum)
+    taille = math.ceil(len(liste) / nombre)
+    return [liste[i:i + taille] for i in range(0, len(liste), taille)]
+
+
+def _blocs_speciaux(dessin, donnees: dict, titre: str, notes: str, style: dict, rang: int, avertissements: list):
+    """Colonnes, chiffres clés, citation. Renvoie (notes déjà placées, visuels trouvés dans les colonnes)."""
+    placees, visuels_colonnes = False, []
+
+    def poser(diapositive):
+        nonlocal placees
+        if diapositive is not None and notes and not placees:
+            diapositive.notes_slide.notes_text_frame.text = notes
+            placees = True
+
+    citation = donnees.get("citation")
+    if isinstance(citation, str):
+        citation = {"texte": citation}
+    if isinstance(citation, dict) and _texte_propre(citation.get("texte")):
+        poser(dessin.citation(titre, _texte_propre(citation["texte"]), _texte_propre(citation.get("auteur")), ""))
+    elif citation:
+        avertissements.append(f"Diapositive demandée {rang} : la citation est incomplète (texte requis), elle n'a pas été ajoutée.")
+
+    chiffres = donnees.get("chiffres")
+    if chiffres:
+        valides = [(_texte_propre(c.get("valeur")), _texte_propre(c.get("libelle")))
+                   for c in chiffres if isinstance(c, dict) and _texte_propre(c.get("valeur"))] if isinstance(chiffres, list) else []
+        if len(valides) != len(chiffres):
+            avertissements.append(f"Diapositive demandée {rang} : des chiffres clés sans valeur ont été ignorés "
+                                  "(chaque élément : {\"valeur\": ..., \"libelle\": ...}).")
+        for groupe in _decouper_en_groupes(valides, PARAMETRES["chiffres_max"]) if valides else []:
+            poser(dessin.chiffres(titre, groupe, ""))
+
+    colonnes = donnees.get("colonnes")
+    if colonnes:
+        lues = []
+        for colonne in colonnes if isinstance(colonnes, list) else []:
+            brut = colonne if isinstance(colonne, dict) else {"contenu": colonne}
+            flux, visuels = _lire_contenu(brut)
+            visuels_colonnes += visuels
+            if flux:
+                lues.append({"titre": _texte_propre(brut.get("titre")), "flux": flux})
+        if len(lues) >= 2:
+            for groupe in _decouper_en_groupes(lues, PARAMETRES["colonnes_max"]):
+                if len(groupe) == 1:
+                    groupe = groupe + [{"titre": "", "flux": []}]
+                largeur_max = (dessin.zone - PARAMETRES["ecart_colonnes_po"] * (len(groupe) - 1)) / len(groupe)
+                for colonne in groupe:
+                    colonne["flux"] = _preparer_formules(colonne["flux"], style["texte"], largeur_max, rang, avertissements)
+                poser(dessin.colonnes(titre, groupe, ""))
+        else:
+            avertissements.append(f"Diapositive demandée {rang} : il faut au moins deux colonnes avec du texte, "
+                                  "le contenu des colonnes a été ajouté en puces.")
+            donnees["_colonnes_en_puces"] = [c["flux"] for c in lues]
+    return placees, visuels_colonnes
+
+
 def _preparer_visuels(visuels: list, fichiers: dict, rang: int, zone: float, avertissements: list) -> list:
     """Écarte les visuels inutilisables en le signalant."""
     prets = []
@@ -809,8 +1061,8 @@ def _preparer_visuels(visuels: list, fichiers: dict, rang: int, zone: float, ave
                 prets.append({**visuel, "fichier": fichiers[visuel["url"]]})
             else:
                 avertissements.append(
-                    f"Diapositive demandée {rang} : l'image {visuel['url']} n'a pas pu être téléchargée "
-                    "(il faut une adresse publique et directe vers un fichier image)."
+                    f"Diapositive demandée {rang} : l'image {visuel['url'][:80]} n'a pas pu être téléchargée "
+                    "(il faut une adresse publique et directe vers un fichier image, ou une image intégrée data:image/...;base64)."
                 )
         elif visuel["genre"] == "graphique":
             prepare = _donnees_graphique(visuel["donnees"])
@@ -832,11 +1084,43 @@ def _preparer_visuels(visuels: list, fichiers: dict, rang: int, zone: float, ave
     return prets
 
 
+def _eclater_phrase(element: dict, taille: int, couleur: str, largeur_max: float) -> list:
+    """Une phrase avec une formule à fractions, sommes ou racines : texte, formule dessinée, texte.
+
+    Si la formule ne peut pas être dessinée, elle reste dans la phrase, écrite en texte."""
+    sorties, courant, puce = [], [], element["puce"]
+
+    def vider():
+        nonlocal courant, puce
+        brut = _brut(courant).strip()
+        if brut and not re.fullmatch(r"[.,;:]+", brut):
+            courant = [{**courant[0], "t": courant[0]["t"].lstrip()}] + courant[1:]
+            sorties.append(_paragraphe(courant, puce, element["retrait"]))
+            puce = None
+        courant = []
+
+    for morceau in element["morceaux"]:
+        dessinee = image_de_formule(morceau["latex"], taille, couleur) if morceau["latex"] else None
+        if not dessinee:
+            courant.append(morceau)
+            continue
+        vider()
+        png, largeur, hauteur = dessinee
+        reduction = min(1.0, largeur_max / largeur)
+        sorties.append({"genre": "formule", "latex": morceau["latex"], "png": png, "taille": taille,
+                        "largeur": largeur * reduction, "hauteur": hauteur * reduction})
+    vider()
+    return sorties
+
+
 def _preparer_formules(flux: list, couleur: str, largeur_max: float, rang: int, avertissements: list) -> list:
     """Dessine les formules isolées ; celles qui ne peuvent pas l'être sont écrites en texte."""
     elements = []
     taille = PARAMETRES["tailles_corps_pt"][0]
     for element in flux:
+        if element["genre"] == "paragraphe" and any(m["latex"] for m in element["morceaux"]):
+            elements.extend(_eclater_phrase(element, taille, couleur, largeur_max))
+            continue
         if element["genre"] != "formule":
             elements.append(element)
             continue
@@ -859,6 +1143,7 @@ def _preparer_formules(flux: list, couleur: str, largeur_max: float, rang: int, 
 def construire_presentation(
     titre: str, diapositives, sous_titre: str = "", couleurs: dict = None,
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", base: bytes = None,
+    police_corps: str = "",
 ):
     """
     Construit le .pptx, ou ajoute des diapositives à la suite de `base` (un .pptx existant).
@@ -875,15 +1160,17 @@ def construire_presentation(
         couleurs = couleurs or garde.get("couleurs")
         decor = decor or garde.get("decor", "")
         police_titre = police_titre or garde.get("police", "")
+        police_corps = police_corps or garde.get("corps", "")
     else:
         presentation = Presentation()
         presentation.slide_width = Inches(PARAMETRES["largeur_po"])
         presentation.slide_height = Inches(PARAMETRES["hauteur_po"])
-    style = _palette(couleurs, _texte_propre(titre), _texte_propre(decor).lower(), _texte_propre(police_titre))
+    style = _palette(couleurs, _texte_propre(titre), _texte_propre(decor).lower(), _texte_propre(police_titre),
+                     _texte_propre(police_corps))
     presentation.core_properties.category = json.dumps({
         "couleurs": {"fond": style["fond"], "texte": style["texte"], "principale": style["series"][0],
                      "accent": style["accent"], "couverture": style["couverture_fond"]},
-        "decor": style["decor"], "police": style["police_titre"],
+        "decor": style["decor"], "police": style["police_titre"], "corps": style["police"],
     }, separators=(",", ":"))
     dessin = _Dessin(presentation, style)
 
@@ -905,7 +1192,7 @@ def construire_presentation(
         presentation.core_properties.title = _texte_propre(titre)[:255]
         dessin.couverture(_texte_propre(titre), _texte_propre(sous_titre))
         if _texte_propre(titre_sommaire):
-            titres = [(_texte_propre(d.get("titre")), bool(flux or visuels)) for d, flux, visuels in lues]
+            titres = [(_texte_propre(d.get("titre")), _a_du_contenu(d, flux, visuels)) for d, flux, visuels in lues]
             sections = [t for t, rempli in titres if t and not rempli]
             entrees = sections if len(sections) >= 2 else [t for t, _ in titres if t]
             if entrees:
@@ -914,11 +1201,19 @@ def construire_presentation(
     for rang, (donnees, flux, visuels) in enumerate(lues, start=1):
         titre_diapo = _texte_propre(donnees.get("titre"))
         notes = _texte_propre(donnees.get("notes"))
-        if titre_diapo and not (flux or visuels):
+        if titre_diapo and not _a_du_contenu(donnees, flux, visuels):
             diapositive = dessin.couverture(titre_diapo)
             if notes:
                 diapositive.notes_slide.notes_text_frame.text = notes
             continue
+        if any(donnees.get(cle) for cle in ("colonnes", "chiffres", "citation")):
+            placees, en_plus = _blocs_speciaux(dessin, donnees, titre_diapo, notes, style, rang, avertissements)
+            flux = flux + [e for reste in donnees.get("_colonnes_en_puces", []) for e in reste]
+            visuels = visuels + en_plus
+            if placees:
+                notes = ""
+            if not (flux or visuels):
+                continue
         prets = _preparer_visuels(visuels, fichiers, rang, dessin.zone, avertissements)
         largeur_max = dessin.zone * (PARAMETRES["part_texte_avec_visuel"] if prets else 1)
         elements = _preparer_formules(flux, style["texte"], largeur_max, rang, avertissements)

@@ -13,6 +13,8 @@ Use this skill when the user wants a PowerPoint file created or modified. If the
 
 This is the normal way to create a deck. No sandbox and no installation are needed. Choose colors that suit the content, no palette is imposed. It handles the agenda slide, formulas, images from public URLs, tables, native charts and speaker notes, and it splits whatever does not fit across slides. For a long deck, call it once with the first 10 to 15 slides, then again with `url_presentation` set to the returned URL, as many times as needed.
 
+Vary the layouts: a slide can have `colonnes` (2 or 3), `chiffres` (key figures with `valeur` and `libelle`) or `citation`, instead of bullets everywhere. Long text goes into two columns before spilling onto more slides, a table fills the page, and a formula with a fraction or sum inside a sentence is drawn. Images come from a public address or an embedded `data:image/png;base64,...` image. Six decors (`bande`, `cercles`, `filet`, `angle`, `pastilles`, `double`), twelve title fonts and seven body fonts (`police_corps`).
+
 Use the sandbox (section 2) only for something the tool cannot do (free positioning of shapes, a diagram built from shapes, a template provided by the user).
 
 ## 2. Writing rules, and the sandbox when needed

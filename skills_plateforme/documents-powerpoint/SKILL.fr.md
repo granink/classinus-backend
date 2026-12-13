@@ -13,6 +13,8 @@ description: "Méthode officielle Classinus pour créer ou modifier une présent
 
 C'est la façon normale de créer un diaporama. Ni bac à sable ni installation. Choisis des couleurs qui vont avec le contenu, aucune palette n'est imposée. L'outil gère le sommaire, les formules, les images par adresse publique, les tableaux, les graphiques natifs et les notes de l'orateur, et répartit sur plusieurs diapositives ce qui ne tient pas. Pour une longue présentation, appelle le une fois avec les 10 à 15 premières diapositives, puis de nouveau avec `url_presentation` égal à l'URL renvoyée, autant de fois que nécessaire.
 
+Varie les mises en page : une diapositive peut avoir `colonnes` (2 ou 3), `chiffres` (chiffres clés avec `valeur` et `libelle`) ou `citation`, au lieu de tout écrire en puces. Un long texte passe seul en deux colonnes avant de se répartir sur plusieurs pages, un tableau remplit la page, et une formule à fraction ou somme dans une phrase est dessinée. Les images viennent d'une adresse publique ou d'une image intégrée `data:image/png;base64,...`. Six décors (`bande`, `cercles`, `filet`, `angle`, `pastilles`, `double`), douze polices de titre et sept polices de texte (`police_corps`).
+
 N'utilise le bac à sable (section 2) que pour ce que l'outil ne sait pas faire (placement libre de formes, schéma construit avec des formes, modèle fourni par l'utilisateur).
 
 ## 2. Règles de rédaction, et le bac à sable si nécessaire

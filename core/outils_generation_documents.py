@@ -344,6 +344,7 @@ generer_document_excel = mcp_generation.tool()(generer_document_excel)
 def generer_document_powerpoint(
     titre: str, diapositives: list, couleurs: dict, ctx: Context, sous_titre: str = "",
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
+    police_corps: str = "",
 ) -> str:
     """
     Génère une présentation PowerPoint (.pptx) 16:9 avec une page de couverture automatique
@@ -352,15 +353,23 @@ def generer_document_powerpoint(
     *italique*, `code`, blocs de code, liens, tableaux) ou "puces" (liste de textes) ; "notes"
     (notes de l'orateur) ; "tableau" {"en_tetes": [...], "lignes": [[...]]} ; "graphique"
     {"type": "colonnes|barres|ligne|camembert", "categories": [...], "series": [{"nom": ...,
-    "valeurs": [...]}]} ; "image" {"url": adresse publique d'un fichier image, "legende": ...}
-    ou "images" (liste). Les formules s'écrivent en LaTeX : $...$ dans une phrase, $$...$$ seule
-    sur sa ligne. Un élément avec seulement un "titre" devient une page de section.
+    "valeurs": [...]}]} ; "image" {"url": adresse publique d'un fichier image ou image intégrée
+    data:image/png;base64,..., "legende": ...} ou "images" (liste). Les formules s'écrivent en
+    LaTeX : $...$ dans une phrase, $$...$$ seule sur sa ligne ; une formule à fraction, somme ou
+    racine dans une phrase est dessinée. Un élément avec seulement un "titre" devient une page de
+    section. Mises en page en plus du texte : "colonnes" (2 ou 3 éléments, texte ou {"titre":
+    ..., "contenu": ...}), "chiffres" ([{"valeur": "87 %", "libelle": "..."}], 8 au plus par
+    page) et "citation" (texte ou {"texte": ..., "auteur": ...}). Varie les mises en page au lieu
+    de tout écrire en puces ; un long texte se met tout seul en deux colonnes plutôt que sur
+    plusieurs pages.
 
     `couleurs` : à choisir TOI-MÊME pour chaque présentation, en accord avec son sujet et son
     public (et avec les couleurs demandées s'il y en a) : {"fond", "texte", "principale",
     "accent", "couverture"} en hexadécimal. Varie d'une présentation à l'autre, n'utilise pas de
-    palette par habitude. `decor` des pages de titre : "bande", "cercles" ou "filet".
-    `police_titre` : "Calibri", "Georgia", "Trebuchet MS", "Times New Roman" ou "Arial".
+    palette par habitude. `decor` des pages de titre : "bande", "cercles", "filet", "angle", "pastilles" ou "double".
+    `police_titre` : "Calibri", "Georgia", "Trebuchet MS", "Times New Roman", "Arial", "Segoe UI",
+    "Cambria", "Verdana", "Garamond", "Century Gothic", "Palatino Linotype" ou "Tahoma".
+    `police_corps` : "Calibri", "Arial", "Segoe UI", "Verdana", "Tahoma", "Georgia" ou "Cambria".
     `titre_sommaire` : pour ajouter un sommaire, donne son titre dans la langue de la
     présentation.
 
@@ -376,6 +385,7 @@ def generer_document_powerpoint(
     try:
         resultat = _generer_pptx(
             titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, url_presentation,
+            police_corps=police_corps,
         )
         _sauvegarder_generation_bibliotheque(
             ctx, resultat["url"], f"{titre}.pptx",
