@@ -154,7 +154,7 @@ _DOC_WORD = (
     "exemple {\"principale\": \"0B5C7A\", ...}. Varie d'un document à l'autre, pas de palette par habitude. "
     "Pour une suite de document, passe {}.\n"
     "Options : police et police_titres ({polices}), page_de_garde (true) avec sous_titre, auteur et date, "
-    "sommaire (true : liste cliquable des titres, sans numéros de page), langue (fr ou en : langue des "
+    "sommaire (true : liste cliquable des titres avec numéros de page), langue (fr ou en : langue des "
     "libellés ajoutés au document, comme le mot Sommaire).\n\n"
     "Document long : un seul appel est limité par la longueur de ta réponse. Dès que le document dépasse "
     "environ 1500 mots (3 pages), écris-le en plusieurs appels. Premier appel : titre, options et "
