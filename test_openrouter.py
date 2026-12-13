@@ -82,6 +82,35 @@ class Efforts(Base):
             liste = modeles_gratuits_openrouter.candidats("x", "high")
         self.assertEqual(liste, [("juste:free", "high"), ("bas:free", "low")])
 
+    def test_modeles_qui_ne_discutent_pas_sont_ecartes(self):
+        catalogue = [
+            {"id": "perplexity/decider-v1.3:free", "name": "Perplexity: Decider V1.3 (free)"},
+            {"id": "perplexity/decider-flash-v1.3:free", "name": "Perplexity: Decider Flash V1.3 (free)"},
+            {"id": "scaledown/toolcall:free", "name": "ScaleDown: Toolcall (free)"},
+            {"id": "autre/modele:free", "name": "Autre: Toolcall Pro (free)"},
+            {"id": "google/gemma-4-31b-it:free", "name": "Google: Gemma 4 31B (free)"},
+        ]
+        with patch.object(modeles_gratuits_openrouter, "catalogue_gratuit", return_value=catalogue):
+            liste = modeles_gratuits_openrouter.candidats("x", "high")
+        self.assertEqual([m for m, _ in liste], ["google/gemma-4-31b-it:free"])
+
+    def test_sans_effort_aucun_effort_envoye_et_les_memes_exclusions(self):
+        catalogue = [
+            {"id": "perplexity/decider-v1.3:free"},
+            {"id": "a:free", "reasoning": {"supported_efforts": ["high"], "mandatory": True}},
+            {"id": "b:free"},
+        ]
+        with patch.object(modeles_gratuits_openrouter, "catalogue_gratuit", return_value=catalogue):
+            liste = modeles_gratuits_openrouter.candidats("x", None)
+        self.assertEqual(sorted(liste), [("a:free", None), ("b:free", None)])
+
+    def test_mots_exclus_en_plus_par_variable_d_environnement(self):
+        catalogue = [{"id": "x/robot-classeur:free"}, {"id": "y/causeur:free"}]
+        with patch.dict("os.environ", {"OPENROUTER_MOTS_EXCLUS": " Classeur , "}), \
+                patch.object(modeles_gratuits_openrouter, "catalogue_gratuit", return_value=catalogue):
+            liste = modeles_gratuits_openrouter.candidats("x", None)
+        self.assertEqual(liste, [("y/causeur:free", None)])
+
     def test_distributeur_avec_adaptateur(self):
         self.assertTrue(efforts_modeles.est_modele_avec_adaptateur("openrouter/free"))
 
@@ -107,6 +136,27 @@ class Client(Base):
         self.assertEqual(faux.appels[1]["extra_body"], {"reasoning": {"effort": "high"}})
         self.assertNotIn("reasoning_effort", faux.appels[1])
         self.assertEqual(faux.appels[1]["timeout"], adaptateur_openrouter.DELAI_APPEL_FOURNISSEUR_SECONDES)
+
+    def test_sans_effort_le_modele_est_choisi_par_nous_pas_par_le_routeur(self):
+        faux = FauxClientOpenRouter()
+        faux.base_url = "https://exemple.test/v1"
+        faux.chat = NS(completions=NS(create=lambda **a: faux.appels.append(a) or {"ok": True}))
+        client = adaptateur_openrouter.ClientOpenRouter(faux)
+        with patch.object(adaptateur_openrouter, "ouvrir_flux_avec_usage", side_effect=lambda creer, args: creer(**args)), \
+                patch.object(adaptateur_openrouter.modeles_gratuits_openrouter, "candidats", return_value=[("a:free", None)]):
+            client.chat.completions.create(model="openrouter/free", messages=[], timeout=10)
+        self.assertEqual([a["model"] for a in faux.appels], ["a:free"])
+        self.assertNotIn("extra_body", faux.appels[0])
+
+    def test_catalogue_illisible_retour_au_routeur(self):
+        faux = FauxClientOpenRouter()
+        faux.base_url = "https://exemple.test/v1"
+        faux.chat = NS(completions=NS(create=lambda **a: faux.appels.append(a) or {"ok": True}))
+        client = adaptateur_openrouter.ClientOpenRouter(faux)
+        with patch.object(adaptateur_openrouter, "ouvrir_flux_avec_usage", side_effect=lambda creer, args: creer(**args)), \
+                patch.object(adaptateur_openrouter.modeles_gratuits_openrouter, "candidats", return_value=[]):
+            client.chat.completions.create(model="openrouter/free", messages=[], timeout=10)
+        self.assertEqual([a["model"] for a in faux.appels], ["openrouter/free"])
 
     def test_client_avec_outils_avec_la_cle(self):
         with patch.object(fournisseurs_llm, "get_secret", side_effect=lambda nom: CLES.get(nom)):

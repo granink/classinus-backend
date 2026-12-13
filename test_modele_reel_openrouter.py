@@ -84,6 +84,21 @@ class ModeleReel(unittest.TestCase):
     def test_nom_du_catalogue_sans_createur_ni_mention_gratuit(self):
         self.assertEqual(modele_reel_openrouter._nom_du_catalogue("Google: Gemma 4 31B (free)"), "Gemma 4 31B")
 
+    def test_logo_meta_pour_muse_ember_quel_que_soit_le_createur(self):
+        for identifiant in ("meta/muse-ember-1.1:free", "meta-muse/muse-ember-1.1:free", "inconnu/muse-ember-1.1:free"):
+            self.assertEqual(modele_reel_openrouter.distributeur_du_modele(identifiant), "meta", identifiant)
+
+    def test_logos_des_modeles_gratuits_courants(self):
+        attendu = {
+            "nvidia/nemotron-3-ultra:free": "nvidia",
+            "google/gemma-4-26b-it:free": "gemma",
+            "liquid/lfm3-1.7b:free": "liquid",
+            "perplexity/decider-v1.3:free": "perplexity",
+            "meta-llama/llama-3.3-70b-instruct:free": "meta",
+        }
+        for identifiant, cle in attendu.items():
+            self.assertEqual(modele_reel_openrouter.distributeur_du_modele(identifiant), cle, identifiant)
+
     def test_createur_sans_logo(self):
         with patch.object(modele_reel_openrouter, "_rafraichir_en_arriere_plan_si_besoin"):
             decrit = modele_reel_openrouter.decrire_modele_reel("inconnu/foo-bar-7b:free")

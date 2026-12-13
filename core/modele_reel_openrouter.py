@@ -63,6 +63,15 @@ DISTRIBUTEUR_PAR_CREATEUR = {
     "poolside": "poolside",
 }
 
+# Famille de modeles vers la cle d'icone, quand le createur de l'identifiant n'est pas dans la table
+# ci-dessus (12/12/2026 : Muse Ember n'avait pas de logo, son createur n'etait pas "meta-llama").
+# Chaque entree : (mot present dans le nom du modele, cle d'icone).
+DISTRIBUTEUR_PAR_NOM_DE_MODELE = (
+    ("muse", "meta"),
+    ("llama", "meta"),
+    ("gemma", "gemma"),
+)
+
 # Mots dont la casse n'est pas celle d'un mot ordinaire, pour le nom deduit de l'identifiant.
 _MOTS_SPECIAUX = {"gpt": "GPT", "oss": "OSS", "glm": "GLM", "llm": "LLM", "ai": "AI", "vl": "VL", "moe": "MoE"}
 # Mots d'un identifiant qui ne font pas partie du nom d'usage du modele.
@@ -84,7 +93,18 @@ def distributeur_du_modele(identifiant):
     if createur == "google":
         # Les modeles Gemma ont le logo Gemma, les autres modeles de Google celui de Gemini.
         return "gemma" if "gemma" in modele.lower() else "gemini"
-    return DISTRIBUTEUR_PAR_CREATEUR.get(createur)
+    distributeur = DISTRIBUTEUR_PAR_CREATEUR.get(createur)
+    if distributeur:
+        return distributeur
+    # Tous les createurs dont le nom commence par "meta" (meta, meta-llama, meta-muse...) sont Meta.
+    if createur == "meta" or createur.startswith("meta-"):
+        return "meta"
+    # Dernier recours : la famille du modele, lue dans son nom.
+    nom_modele = modele.lower()
+    for mot, cle in DISTRIBUTEUR_PAR_NOM_DE_MODELE:
+        if mot in nom_modele:
+            return cle
+    return None
 
 
 def nom_deduit_de_l_identifiant(identifiant):

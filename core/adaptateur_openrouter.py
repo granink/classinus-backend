@@ -8,9 +8,11 @@ compatible OpenAI (Chat Completions), seule l'adresse change. Meme appel que le 
 (client.chat.completions.create), comme les autres adaptateurs : la boucle d'agent (outils, memoire,
 confirmations, bouton Arreter) n'y voit aucune difference.
 
-Effort de reflexion (12/12/2026) : le routeur n'en expose aucun, on choisit donc nous-memes un modele
-gratuit adapte a l'effort demande (core/modeles_gratuits_openrouter.py). Si ce modele refuse l'appel
-(limite gratuite atteinte, par exemple), on passe au suivant, puis en dernier au routeur openrouter/free.
+Choix du modele (12/12/2026) : le routeur n'expose aucun effort et tire au hasard, y compris des modeles qui
+ne redigent pas (Decider de Perplexity, Toolcall). On choisit donc nous-memes un modele gratuit de
+conversation, adapte a l'effort demande s'il y en a un (core/modeles_gratuits_openrouter.py). Si ce
+modele refuse l'appel (limite gratuite atteinte, par exemple), on passe au suivant, puis en dernier au
+routeur openrouter/free.
 """
 
 import logging
@@ -58,14 +60,16 @@ class ClientOpenRouter(ClientCompatible):
         # pour Baseten et Vultr.
         arguments_openrouter = {**arguments, "timeout": DELAI_APPEL_FOURNISSEUR_SECONDES}
         effort = arguments_openrouter.pop("reasoning_effort", None)
-        essais = []
-        if effort:
-            essais = modeles_gratuits_openrouter.candidats(
-                str(self._client_openrouter.base_url),
-                effort,
-                outils=bool(arguments.get("tools")),
-                images=_contient_une_image(arguments.get("messages")),
-            )[:ESSAIS_MAXIMUM]
+        # 12/12/2026, demande de Bourama : on choisit toujours nous-memes le modele gratuit, avec ou sans
+        # effort, parce que le routeur openrouter/free tire au hasard y compris des modeles qui ne
+        # redigent pas (Decider, Toolcall) et donne alors des reponses vides ou bizarres. Le routeur
+        # ne sert plus que de dernier recours (catalogue illisible, ou tous les essais refuses).
+        essais = modeles_gratuits_openrouter.candidats(
+            str(self._client_openrouter.base_url),
+            effort,
+            outils=bool(arguments.get("tools")),
+            images=_contient_une_image(arguments.get("messages")),
+        )[:ESSAIS_MAXIMUM]
         for modele, envoye in essais:
             try:
                 return self._appeler({**arguments_openrouter, "model": modele}, envoye)
