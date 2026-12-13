@@ -14,13 +14,12 @@ utilisation (voir README_GENERATION.md) : un bucket public nommé
 """
 
 import html
-import html
 import logging
 import re
 import uuid
 
 import markdown as md_lib
-from weasyprint import HTML
+from weasyprint import HTML, URLFetcher
 
 from api.auth import supabase
 from core import stockage_r2
@@ -42,6 +41,10 @@ pre { background: #f2f2f2; padding: 10px; border-radius: 5px; overflow-x: auto; 
 table { border-collapse: collapse; width: 100%; }
 td, th { border: 1px solid #ddd; padding: 6px 10px; }
 """
+
+
+# Seules les données intégrées (data:) sont acceptées : ni fichier local, ni adresse réseau.
+CHERCHEUR_FERME = URLFetcher(allowed_protocols={"data"})
 
 
 def generer_pdf_depuis_markdown(titre: str, contenu_markdown: str) -> str:
@@ -68,7 +71,7 @@ def generer_pdf_depuis_markdown(titre: str, contenu_markdown: str) -> str:
     </html>
     """
 
-    pdf_bytes = HTML(string=html_complet).write_pdf()
+    pdf_bytes = HTML(string=html_complet, url_fetcher=CHERCHEUR_FERME).write_pdf()
 
     chemin = f"documents/{uuid.uuid4()}.pdf"
     try:

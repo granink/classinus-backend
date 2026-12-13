@@ -10,13 +10,16 @@ déplacement de code.
 import logging
 
 from core.generation_documents import (
-    generer_pdf_depuis_markdown,
     generer_docx as _generer_docx,
     charger_document_word_precedent as _charger_document_word_precedent,
     generer_xlsx as _generer_xlsx,
     generer_pptx as _generer_pptx,
 )
 from core.generation_code import generer_zip_depuis_fichiers
+from core.generation_pdf_riche import (
+    charger_source_precedente as _charger_source_pdf_precedente,
+    generer_pdf_riche as _generer_pdf_riche,
+)
 from core.generation_word_riche import PARAMETRES as _PARAMETRES_WORD
 from core.generation_latex import generer_fichier_latex as _generer_fichier_latex
 from core.generation_archives import generer_bundle as _generer_bundle
@@ -32,21 +35,90 @@ from core.outils_generation_commun import mcp_generation, Context, _sauvegarder_
 
 
 
-@mcp_generation.tool()
-def generer_document(titre: str, contenu_markdown: str, ctx: Context) -> str:
-    """
-    Génère un document PDF à partir d'un titre et d'un contenu au format
-    markdown (titres, listes, tableaux, blocs de code supportés).
-    Renvoie l'URL publique du PDF généré, prête à être partagée à
-    l'étudiant.
-    """
+_DOC_PDF = (
+    "Génère un document PDF à partir d'un titre et d'un contenu markdown. Renvoie le lien public du PDF.\n\n"
+    "Contenu : titres #/##/###/####, **gras**, *italique*, <u>souligné</u>, ~~barré~~, `code`, "
+    "[liens](https://...), listes à puces et numérotées, tableaux (| a | b | avec ligne |---|---|), "
+    "citations (> ), blocs de code (```), séparateurs (---).\n"
+    "Formules : $x^2$ dans une phrase, ou $$\\int_0^1 x\\,dx$$ seule sur sa ligne (LaTeX, dessiné en formule "
+    "dans le PDF). Une formule qui ne peut pas être dessinée est signalée dans la réponse.\n"
+    "Images : ![légende](https://lien-direct-public-vers-l-image) (png, jpg, gif, webp). La légende s'affiche "
+    "sous l'image. Une image introuvable est signalée dans la réponse.\n"
+    "Mise en page : une ligne \\newpage fait un saut de page. Pour aligner un bloc : une ligne :::centre "
+    "(ou :::droite, :::justifie), les paragraphes, puis une ligne :::.\n\n"
+    "couleurs : à choisir TOI-MÊME pour chaque document, en accord avec son sujet et son public (et avec "
+    "les couleurs demandées s'il y en a) : {\"principale\", \"accent\", \"texte\"} en hexadécimal, par "
+    "exemple {\"principale\": \"0B5C7A\", ...}. Varie d'un document à l'autre, pas de palette par habitude. "
+    "Pour une suite de document, passe {}.\n"
+    "Options : police et police_titres ({polices}), page_de_garde (true) avec sous_titre, auteur et date, "
+    "sommaire (true : liste cliquable des titres avec numéros de page), langue (fr ou en : langue des "
+    "libellés ajoutés au document, comme le mot Sommaire).\n\n"
+    "Document long : un seul appel est limité par la longueur de ta réponse. Dès que le document dépasse "
+    "environ 1500 mots (3 pages), écris-le en plusieurs appels. Premier appel : titre, options et "
+    "premières sections, avec suite_a_venir=true. Appels suivants : suite_du_document = le lien renvoyé par "
+    "l'appel précédent, et seulement les nouvelles sections dans contenu_markdown (le titre, les couleurs "
+    "et les options du début sont gardés, le sommaire est refait). Mets suite_a_venir=false uniquement "
+    "au dernier appel : c'est lui qui livre le document final."
+)
+
+
+def generer_document(
+    titre: str,
+    contenu_markdown: str,
+    couleurs: dict,
+    ctx: Context,
+    police: str = "",
+    police_titres: str = "",
+    page_de_garde: bool = False,
+    sous_titre: str = "",
+    auteur: str = "",
+    date: str = "",
+    sommaire: bool = False,
+    langue: str = "fr",
+    suite_du_document: str = "",
+    suite_a_venir: bool = False,
+) -> str:
     try:
-        url = generer_pdf_depuis_markdown(titre, contenu_markdown)
-        _sauvegarder_generation_bibliotheque(ctx, url, f"{titre}.pdf", "application/pdf")
-        return url
+        source_precedente = None
+        suite = (suite_du_document or "").strip()
+        if suite:
+            try:
+                source_precedente = _charger_source_pdf_precedente(suite)
+            except ValueError as e:
+                return f"Erreur : {e}"
+        options = {
+            "couleurs": couleurs,
+            "police": police,
+            "police_titres": police_titres,
+            "page_de_garde": page_de_garde,
+            "sous_titre": sous_titre,
+            "auteur": auteur,
+            "date": date,
+            "sommaire": sommaire,
+            "langue": langue,
+        }
+        try:
+            resultat = _generer_pdf_riche(titre, contenu_markdown, options, source_precedente)
+        except ValueError as e:
+            return f"Erreur : {e}"
+        avertissements = "".join(f"\nAttention : {a}" for a in resultat.get("avertissements") or [])
+        if suite_a_venir:
+            return (
+                f"Partie enregistrée : {resultat['url']}\n"
+                f"Pour ajouter la suite, rappelle generer_document avec suite_du_document=\"{resultat['url']}\" "
+                "et seulement les nouvelles sections dans contenu_markdown (suite_a_venir=true s'il en reste "
+                "ensuite, false pour la dernière partie)." + avertissements
+            )
+        titre_final = source_precedente["titre"] if source_precedente else titre
+        _sauvegarder_generation_bibliotheque(ctx, resultat["url"], f"{titre_final}.pdf", "application/pdf")
+        return f"Document généré : {resultat['url']}" + avertissements
     except Exception as e:
         logging.error(f"ERREUR outil generation : {e}")
         return "Erreur : la génération du document a échoué, réessaie."
+
+
+generer_document.__doc__ = _DOC_PDF.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"]))
+generer_document = mcp_generation.tool()(generer_document)
 
 
 def _formater_resultat_document(resultat: dict) -> str:
