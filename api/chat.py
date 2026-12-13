@@ -325,6 +325,8 @@ class EnvoyerMessagePayload(BaseModel):
     # message "user" EXISTANT sous lequel la nouvelle reponse devient une
     # version alternative de l'ancienne (au lieu d'une suite).
     parent_id: Optional[int] = None
+    # Question modifiee (13/12/2026) : id de l'ancienne version, la nouvelle prend sa place.
+    version_de: Optional[int] = None
     regenerer: Optional[bool] = False
     # Vraie question a ranger dans l'historique quand `message` contient en plus des consignes ou du
     # contexte du client (plugin Thonny, 14/10/2026, demande Bourama : sinon le titre de la
@@ -475,6 +477,7 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
                 etat_editeur=payload.etat_editeur,
                 message_automatique=payload.message_automatique or False,
                 parent_id=payload.parent_id,
+                version_de=payload.version_de,
                 # Un reessai n'a de sens que si la question existe deja en base
                 # (parent_id connu). Sans parent_id, par exemple apres un echec
                 # qui n'a rien enregistre, c'est un envoi normal : la question

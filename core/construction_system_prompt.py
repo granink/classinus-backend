@@ -823,7 +823,7 @@ def _est_timeout(erreur):
     return "timeout" in str(erreur).lower()
 
 
-def _repli_si_reponse_partielle(reponse_accumulee):
+def _repli_si_reponse_partielle(reponse_accumulee, meta=None):
     """
     Bug signale par Bourama (04/09) : quand un modele de la cascade
     echoue APRES avoir deja streame du texte "reponse" visible cote
@@ -852,6 +852,9 @@ def _repli_si_reponse_partielle(reponse_accumulee):
     """
     if reponse_accumulee:
         reponse_accumulee.clear()
+        # Le texte retire de l'ecran ne doit pas revenir a la reouverture (13/12/2026).
+        if meta and meta.get("segments"):
+            meta["segments"] = [s for s in meta["segments"] if s.get("type") not in ("texte", "raisonnement")]
         return {"type": "reponse_annulee"}
     return None
 

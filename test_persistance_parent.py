@@ -54,7 +54,8 @@ class _Requete:
             faux.prochain_id += 1
             return _Resultat([{**self._insertion, "id": faux.prochain_id, "created_at": "2026-10-31T00:00:00Z"}])
         if "id" in self._filtres:
-            return _Resultat([{"id": self._filtres["id"], "role": faux.parent_role}] if faux.parent_existe else [])
+            ligne = {"id": self._filtres["id"], "role": faux.parent_role, "parent_id": faux.parent_du_parent}
+            return _Resultat([ligne] if faux.parent_existe else [])
         return _Resultat([{"id": faux.derniere_id}] if faux.derniere_id else [])
 
 
@@ -63,6 +64,7 @@ class _FauxSupabase:
         self.parent_existe = False
         self.parent_role = "assistant"
         self.derniere_id = None
+        self.parent_du_parent = None
         self.insertions = []
         self.prochain_id = 100
 
@@ -135,6 +137,28 @@ class ParentEffectifTest(unittest.TestCase):
         self.assertEqual(historique[0]["parent_id"], 42)
         self.assertEqual(historique[1]["parent_id"], 101)
         self.assertEqual(ids["message_id_user"], 101)
+
+    def test_question_modifiee_prend_la_place_de_l_ancienne(self):
+        FAUX.parent_existe = True
+        FAUX.parent_role = "user"
+        FAUX.parent_du_parent = None
+        FAUX.derniere_id = 42
+        # Premier message modifie : toujours sans parent, jamais range a la fin du fil.
+        self.assertIsNone(persistance_echanges._parent_effectif("u1", "clovis", "conv1", None, version_de=7))
+        FAUX.parent_du_parent = 5
+        self.assertEqual(persistance_echanges._parent_effectif("u1", "clovis", "conv1", 5, version_de=7), 5)
+
+    def test_reponse_arretee_sans_texte_est_gardee(self):
+        ids = persistance_echanges._sauvegarder_echange(
+            "u1", "clovis", "question", "", conversation_id="conv1", meta_assistant={"interrompue": True}
+        )
+        historique = [charge for table, charge in FAUX.insertions if table == "historique_conversations"]
+        self.assertEqual([ligne["role"] for ligne in historique], ["user", "assistant"])
+        self.assertIsNotNone(ids)
+
+    def test_reponse_vide_sans_arret_non_gardee(self):
+        self.assertIsNone(persistance_echanges._sauvegarder_echange("u1", "clovis", "question", "", conversation_id="conv1"))
+        self.assertEqual(FAUX.insertions, [])
 
 
 if __name__ == "__main__":

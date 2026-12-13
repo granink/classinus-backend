@@ -77,7 +77,7 @@ from routage_outils import (
 )
 from prompt_voix_bambara import est_client_voix_bambara, OUTILS_TOUJOURS_VOIX_BAMBARA
 from construction_system_prompt import _construire_system_prompt, _est_timeout, _repli_si_reponse_partielle, separer_partie_variable, MARQUEUR_PARTIE_VARIABLE
-from persistance_echanges import _sauvegarder_echange, _finaliser_memoire_en_arriere_plan, _enregistrer_question_en_fond, _derniere_question_sans_reponse, _question_du_dernier_echange, _sauvegarder_suite_reponse
+from persistance_echanges import _sauvegarder_echange, _finaliser_memoire_en_arriere_plan, _enregistrer_question_en_fond, _derniere_question_sans_reponse, _question_du_dernier_echange, _sauvegarder_suite_reponse, _marquer_coupee
 from historique_outils import historique_texte_seul, journal_outils_historique, a_des_outils_allegers, champs_historique_outil
 from historique_conversation import (
     alleger_historique_ancien,
@@ -223,7 +223,7 @@ def _si_visible(fonction, user_id, valeur_masquee, lecture, *args):
     return lecture(*args)
 
 
-def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, agent_id=None, conversation_id=None, longueur_reponse="neutre", image_url=None, image_urls=None, localisation=None, fuseau_horaire=None, images_base64=None, recherche_forcee=False, outil_force=None, ignorer_suggestion_outils=False, modele_force=None, sans_enseignant=False, natif=False, canal_en_direct=False, message_automatique=False, parent_id=None, regenerer=False, zips_en_attente=None, etat_editeur=None, effort_reflexion=None, arret_tour=None, message_enregistre=None, client=None, libelles_client=None, origine=None, langue_interface="fr", contexte_video=None, erreurs_typees=False, utilisateur_autorisations=None, contexte_ajoute=None):
+def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, agent_id=None, conversation_id=None, longueur_reponse="neutre", image_url=None, image_urls=None, localisation=None, fuseau_horaire=None, images_base64=None, recherche_forcee=False, outil_force=None, ignorer_suggestion_outils=False, modele_force=None, sans_enseignant=False, natif=False, canal_en_direct=False, message_automatique=False, parent_id=None, regenerer=False, zips_en_attente=None, etat_editeur=None, effort_reflexion=None, arret_tour=None, message_enregistre=None, client=None, libelles_client=None, origine=None, langue_interface="fr", contexte_video=None, erreurs_typees=False, utilisateur_autorisations=None, contexte_ajoute=None, version_de=None):
     """
     Generateur d'evenements. Chaque element produit est un dictionnaire :
     - {"type": "statut", "texte": "..."}         -> un outil MCP est en cours d'utilisation (ou, depuis le 11/09/2026, Gemini en train de lire une image/video jointe)
@@ -511,6 +511,26 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         reponse_accumulee = []
         meta_assistant = {}
         fichiers_generes_accumules = []
+
+        def _enregistrer_reprise():
+            texte = "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules)
+            texte_reprise = reprise.get("message_utilisateur")
+            # Message tape : un echange normal, rattache a la reponse interrompue.
+            if texte_reprise:
+                return _sauvegarder_echange(
+                    user_id, agent_id, texte_reprise, texte, conversation_id, modele=modele_reprise,
+                    meta_assistant=meta_assistant, parent_id=parent_id, sauvegarder_message_utilisateur=True,
+                )
+            # Simple clic Continuer (13/12/2026) : la suite est ajoutee a la reponse commencee.
+            # En creer une deuxieme la faisait passer pour une autre version, et la discussion
+            # rouverte n'affichait plus que la fin : la reponse paraissait coupee.
+            agent_suite = agent_id or get_secret("AGENT_ID") or AGENT_ID_PAR_DEFAUT
+            question = parent_id or _question_du_dernier_echange(user_id, agent_suite, conversation_id)
+            return _sauvegarder_suite_reponse(
+                user_id, agent_suite, question, texte, conversation_id,
+                modele=modele_reprise, meta_assistant=meta_assistant,
+            )
+
         try:
             yield from _capturer_reponse(
                 _agent_groq(
@@ -531,31 +551,16 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # tapé par l'utilisateur, c'est un échange normal chaîné à la réponse interrompue
             # (parent_id) ; sans texte (simple clic Continuer), aucune ligne "user" inventée,
             # la continuation devient la suite rattachée à la question d'origine.
-            texte_reprise = reprise.get("message_utilisateur")
-            if user_id and "".join(reponse_accumulee).strip():
-                if texte_reprise:
-                    ids_historique = _sauvegarder_echange(
-                        user_id, agent_id, texte_reprise,
-                        "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules),
-                        conversation_id, modele=modele_reprise, meta_assistant=meta_assistant,
-                        parent_id=parent_id, sauvegarder_message_utilisateur=True,
-                    )
-                elif parent_id or (parent_reprise := _derniere_question_sans_reponse(user_id, agent_id, conversation_id)):
-                    # Sans parent recu (15/11/2026), la suite se rattache a la question restee
-                    # sans reponse dans ce fil, au lieu d'etre perdue.
-                    ids_historique = _sauvegarder_echange(
-                        user_id, agent_id, "",
-                        "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules),
-                        conversation_id, modele=modele_reprise, meta_assistant=meta_assistant,
-                        parent_id=parent_id or parent_reprise,
-                        sauvegarder_message_utilisateur=False,
-                    )
-                else:
-                    ids_historique = None
+            if user_id and ("".join(reponse_accumulee).strip() or meta_assistant.get("interrompue")):
+                ids_historique = _enregistrer_reprise()
                 if ids_historique:
                     yield {"type": "meta", **ids_historique}
         except Exception as e:
             logging.error(f"ERREUR GROQ (reprise apres limite/répétition) {modele_reprise}: {e}")
+            if user_id and _marquer_coupee(meta_assistant, reponse_accumulee).get("interrompue"):
+                ids_historique = _enregistrer_reprise()
+                if ids_historique:
+                    yield {"type": "meta", **ids_historique}
             evenement = evenement_echec(
                 e, langue_interface, erreurs_typees,
                 messages_agent=messages_agent, outils_mcp=outils_mcp, table_routage=table_routage,
@@ -713,7 +718,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # avant la confirmation, sous la meme question. Sans parent recu du client, la
             # question est retrouvee dans le fil.
             texte_suite = "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules)
-            if user_id and "".join(reponse_accumulee).strip():
+            if user_id and ("".join(reponse_accumulee).strip() or meta_assistant.get("interrompue")):
                 agent_suite = agent_id or get_secret("AGENT_ID") or AGENT_ID_PAR_DEFAUT
                 question_suite = parent_id or _question_du_dernier_echange(user_id, agent_suite, conversation_id)
                 ids_historique = _sauvegarder_suite_reponse(
@@ -724,6 +729,15 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     yield {"type": "meta", **ids_historique}
         except Exception as e:
             logging.error(f"ERREUR GROQ (reprise apres confirmation) {modele_reprise}: {e}")
+            if user_id and _marquer_coupee(meta_assistant, reponse_accumulee).get("interrompue"):
+                agent_suite = agent_id or get_secret("AGENT_ID") or AGENT_ID_PAR_DEFAUT
+                ids_historique = _sauvegarder_suite_reponse(
+                    user_id, agent_suite, parent_id or _question_du_dernier_echange(user_id, agent_suite, conversation_id),
+                    "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules),
+                    conversation_id, modele=modele_reprise, meta_assistant=meta_assistant,
+                )
+                if ids_historique:
+                    yield {"type": "meta", **ids_historique}
             evenement = evenement_echec(
                 e, langue_interface, erreurs_typees,
                 messages_agent=messages_agent, outils_mcp=outils_mcp, table_routage=table_routage,
@@ -1565,7 +1579,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         # En arriere-plan (01/12/2026) : rend un Future, lu a la fin du tour par _sauvegarder_echange.
         question_id = _enregistrer_question_en_fond(
             user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre),
-            conversation_id, parent_id, meta_utilisateur,
+            conversation_id, parent_id, meta_utilisateur, version_de,
         )
 
     if toutes_les_urls_images or images_base64:
@@ -1885,6 +1899,15 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     forcer_cloture_sujets_en_arriere_plan(system_final, historique, conversation_id)
             except Exception as e:
                 logging.error(f"ERREUR MODELE PREMIUM AVEC OUTILS ({modele_force}) : {e}")
+                ids_historique = _sauvegarder_echange(
+                    user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre),
+                    "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules),
+                    conversation_id, modele=modele_force, meta_utilisateur=meta_utilisateur,
+                    meta_assistant=_marquer_coupee(meta_assistant, reponse_accumulee),
+                    parent_id=parent_id, sauvegarder_message_utilisateur=not regenerer, question_id=question_id
+                ) if meta_assistant.get("segments") or "".join(reponse_accumulee).strip() else None
+                if ids_historique:
+                    yield {"type": "meta", **ids_historique}
                 evenement = evenement_echec(
                     e, langue_interface, erreurs_typees, avec_texte=not reponse_accumulee,
                     messages_agent=messages_agent, nb_messages_depart=len(messages_base), outils_mcp=outils_mcp,
@@ -1926,6 +1949,15 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 forcer_cloture_sujets_en_arriere_plan(system_final, historique, conversation_id)
         except Exception as e:
             logging.error(f"ERREUR MODELE PREMIUM ({modele_force}) : {e}")
+            if "".join(reponse_accumulee).strip():
+                ids_historique = _sauvegarder_echange(
+                    user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre),
+                    "".join(reponse_accumulee), conversation_id, modele=modele_force, meta_utilisateur=meta_utilisateur,
+                    meta_assistant=_marquer_coupee(meta_assistant_premium, reponse_accumulee),
+                    parent_id=parent_id, sauvegarder_message_utilisateur=not regenerer, question_id=question_id
+                )
+                if ids_historique:
+                    yield {"type": "meta", **ids_historique}
             evenement = evenement_echec(e, langue_interface, erreurs_typees, avec_texte=not reponse_accumulee)
             if evenement:
                 yield evenement
@@ -2006,7 +2038,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 if not _est_timeout(e):
                     tout_est_timeout = False
                     logging.error(f"ERREUR DEEPSEEK {DEEPSEEK_PRIMARY}: {e}")
-                evenement_repli = _repli_si_reponse_partielle(reponse_accumulee)
+                evenement_repli = _repli_si_reponse_partielle(reponse_accumulee, meta_assistant)
                 if evenement_repli:
                     yield evenement_repli
 
@@ -2035,7 +2067,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             if not _est_timeout(e):
                 tout_est_timeout = False
                 logging.error(f"ERREUR GROQ {GROQ_PRIMARY}: {e}")
-            evenement_repli = _repli_si_reponse_partielle(reponse_accumulee)
+            evenement_repli = _repli_si_reponse_partielle(reponse_accumulee, meta_assistant)
             if evenement_repli:
                 yield evenement_repli
 
@@ -2090,7 +2122,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 if not _est_timeout(e):
                     tout_est_timeout = False
                     logging.error(f"ERREUR GROQ {model}: {e}")
-                evenement_repli = _repli_si_reponse_partielle(reponse_accumulee)
+                evenement_repli = _repli_si_reponse_partielle(reponse_accumulee, meta_assistant)
                 if evenement_repli:
                     yield evenement_repli
                 continue
@@ -2220,7 +2252,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             if not _est_timeout(e):
                 tout_est_timeout = False
             logging.error(f"ERREUR GEMINI: {e}")
-            evenement_repli = _repli_si_reponse_partielle(reponse_accumulee)
+            evenement_repli = _repli_si_reponse_partielle(reponse_accumulee, meta_assistant)
             if evenement_repli:
                 yield evenement_repli
 
@@ -2236,6 +2268,16 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     modele_reprise_echec = DEEPSEEK_PRIMARY if client_deepseek else GROQ_PRIMARY
     if erreurs_typees:
         messages_agent[0] = message_systeme(systeme_base, modele_reprise_echec)
+    # Les etapes deja affichees (outils) restent dans la discussion rouverte (13/12/2026).
+    if meta_assistant.get("segments"):
+        ids_historique = _sauvegarder_echange(
+            user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre),
+            "".join(reponse_accumulee), conversation_id, modele=modele_reprise_echec,
+            meta_utilisateur=meta_utilisateur, meta_assistant=_marquer_coupee(meta_assistant, reponse_accumulee),
+            parent_id=parent_id, sauvegarder_message_utilisateur=not regenerer, question_id=question_id
+        )
+        if ids_historique:
+            yield {"type": "meta", **ids_historique}
     evenement = evenement_echec(
         derniere_erreur, langue_interface, erreurs_typees,
         messages_agent=messages_agent, nb_messages_depart=len(messages_base), outils_mcp=outils_mcp,

@@ -1323,6 +1323,9 @@ def _relayer_evenements(generateur, accumulateur, meta, fichiers_generes_accumul
     for event in generateur:
         if suivi_duree is not None:
             suivi_duree.evenement(event["type"])
+        # Arret demande (13/12/2026) : note avec la reponse, pour la rouvrir comme interrompue.
+        if meta is not None and event["type"] == "arret_tour":
+            meta["interrompue"] = True
         if event["type"] == "reponse":
             accumulateur.append(event["texte"])
             if meta is not None:

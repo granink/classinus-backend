@@ -127,8 +127,8 @@ class ChatReprise(unittest.TestCase):
 
     def test_reprise_reussie_sauvegardee_dans_la_conversation(self):
         # Correctif 31/10/2026 (bouton Continuer) : une continuation réussie doit être persistée
-        # dans le fil d'origine et renvoyer l'événement meta, sans inventer de ligne "user"
-        # quand l'utilisateur a juste cliqué Continuer (parent_id = question d'origine).
+        # dans le fil d'origine et renvoyer l'événement meta. Depuis le 13/12/2026, un simple clic
+        # Continuer l'ajoute à la réponse commencée au lieu d'en créer une autre version.
         def reussit(*args, **kwargs):
             yield {"type": "reponse", "texte": "suite"}
 
@@ -141,7 +141,7 @@ class ChatReprise(unittest.TestCase):
         reprise = {"etat_reprise": self.ETAT, "type": "continuer_agent", "message_utilisateur": None}
         with patch.object(main, "_agent_groq", reussit), patch.object(main, "_client_pour_reprise", lambda m: None), \
                 patch.object(main, "_catalogue_pour_demander_outils", lambda *a, **k: ([], {})), \
-                patch.object(main, "_sauvegarder_echange", fausse_sauvegarde):
+                patch.object(main, "_sauvegarder_suite_reponse", fausse_sauvegarde):
             evenements = list(main.chat(
                 reprise=reprise, user_id="u1", agent_id="a1", conversation_id="c1",
                 parent_id=7, erreurs_typees=True,
@@ -151,9 +151,7 @@ class ChatReprise(unittest.TestCase):
         self.assertEqual(evenements[1]["message_id_assistant"], 8)
         self.assertEqual(len(sauvegardes), 1)
         args, kwargs = sauvegardes[0]
-        self.assertEqual(args[:5], ("u1", "a1", "", "suite", "c1"))
-        self.assertEqual(kwargs["parent_id"], 7)
-        self.assertFalse(kwargs["sauvegarder_message_utilisateur"])
+        self.assertEqual(args[:5], ("u1", "a1", 7, "suite", "c1"))
 
 
 class ArretUtilisateur(unittest.TestCase):
