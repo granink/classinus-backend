@@ -910,7 +910,6 @@ REGISTRE_AFFICHAGE_OUTILS = {
     "lancer_generation_3d": {"label": "Génération d'un modèle 3D", "icone": "Box", "onglet": "generer"},
     "envoyer_pour_signature": {"label": "Envoi pour signature", "icone": "FileSignature", "onglet": "generer"},
     "consulter_statut_generation": {"label": "Statut d'une génération", "icone": "RefreshCw", "onglet": "generer"},
-    "deployer_site": {"label": "Déploiement d'un site", "icone": "Rocket", "onglet": "generer"},
     "exporter_donnees": {"label": "Export de données", "icone": "FileOutput", "onglet": "generer"},
     "calculer_symbolique": {"label": "Calcul symbolique", "icone": "Divide", "onglet": "generer"},
     # Ajouté 10/09/2026 (demande Bourama) : Wolfram n'avait aucune entrée
@@ -1527,7 +1526,7 @@ CATEGORIES_OUTILS = {
     "generation_documents": [
         "generer_document", "generer_document_word", "generer_document_excel",
         "generer_document_powerpoint", "generer_document_latex", "generer_code",
-        "generer_site_zip", "generer_bundle", "generer_image", "detourer_objet_image", "deployer_site",
+        "generer_site_zip", "generer_bundle", "generer_image", "detourer_objet_image",
         "exporter_donnees", "calculer_symbolique",
         # 21/11/2026 : travail sur les documents joints (modifier un fichier, fusionner, couper, tourner, remplir un PDF)
         "modifier_document_conversation", "fusionner_pdf", "decouper_pdf", "tourner_pages_pdf", "remplir_formulaire_pdf",
@@ -1931,7 +1930,7 @@ GROUPES_OUTILS = {
     ],
     "telephone": ["gerer_dossier_telephone", "explorer_dossier", "gerer_session_concentration"],
     "skills": ["gerer_skill", "gerer_comportement_public"],
-    "site": ["generer_site_zip", "deployer_site"],
+    "site": ["generer_site_zip"],
 }
 
 # ---------------------------------------------------------------------------

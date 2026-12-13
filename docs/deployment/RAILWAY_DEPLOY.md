@@ -22,7 +22,6 @@ The table below records what the earlier audit observed. It is not a live query 
 | `TAVILY_API_KEY` | `core/registre_outils.py` (web search tool) |
 | `CLOUDCONVERT_API_KEY` | `core/conversion_pdf.py` (Word/Excel/PowerPoint PDF previews) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY_PEM_B64` | `core/notifications_push.py` (generated once with `scripts/generer_cles_vapid.py`) |
-| `VERCEL_API_TOKEN` | `core/generation_site.py` (deployment of generated websites) |
 | `URL_RETOUR_APP` | `connexions/notion.py`, `connexions/oauth_generique.py`, `api/agents.py` (OAuth callback; must match the actual public API deployment URL) |
 | `RAILPACK_BUILD_APT_PACKAGES` / `RAILPACK_DEPLOY_APT_PACKAGES` | Native Railpack configuration (see `railpack.json`) |
 | `RAILPACK_PYTHON_PLAYWRIGHT_INSTALL` | Set to `1` to install the browser used for animation video rendering (`core/rendu_animation_processus.py`). Railpack no longer does this by default since version 0.35. |

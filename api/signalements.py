@@ -24,6 +24,7 @@ from api.journal import journaliser
 from api.permissions_hierarchie import _est_admin
 from core import communaute_produits, produits_publics
 from core.erreurs import erreur_api
+from core.partages_visuels import ErreurPartageVisuel, obtenir_partage_public
 # Fonctionnalité "Programme" désactivée et isolée le 29/08/2026 (demande
 # Bourama) -- voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
 # from core.bibliotheque_programme import declasser_document_admin
@@ -36,7 +37,8 @@ router = APIRouter(prefix="/api/signalements", tags=["signalements"])
 # l'admin mais ne peuvent plus être "retirés" via cet endpoint (voir plus bas).
 # "produit_public" ajouté le 28/11/2026 (produits publics, publication immédiate puis retrait sur signalement).
 # "commentaire_produit" ajouté le 30/11/2026 (commentaire d'un produit public ; le retirer supprime le commentaire).
-TYPES_SIGNALEMENT = ("bibliotheque_publique", "produit_public", "commentaire_produit")
+# "site_publie" ajouté le 13/12/2026 (site partagé par lien ; le retirer arrête le lien).
+TYPES_SIGNALEMENT = ("bibliotheque_publique", "produit_public", "commentaire_produit", "site_publie")
 
 
 def _exige_admin(utilisateur):
@@ -49,6 +51,7 @@ class CreerSignalementPayload(BaseModel):
     bibliotheque_publique_id: str | None = None
     produit_public_id: str | None = None
     commentaire_id: str | None = None
+    partage_visuel_id: str | None = None
     fichier_id: str | None = None
     type_emplacement: str | None = None
     emplacement_id: str | None = None
@@ -66,6 +69,7 @@ class SignalementReponse(BaseModel):
     bibliotheque_publique_id: str | None = None
     produit_public_id: str | None = None
     commentaire_id: str | None = None
+    partage_visuel_id: str | None = None
     fichier_id: str | None = None
     type_emplacement: str | None = None
     emplacement_id: str | None = None
@@ -121,11 +125,22 @@ def creer_signalement(
         # Le produit concerné est celui du commentaire, pas celui annoncé par l'écran.
         produit_public_id = commentaire["element_id"]
 
+    partage_visuel_id = None
+    if payload.type_signalement == "site_publie":
+        partage_visuel_id = (payload.partage_visuel_id or "").strip()
+        if not partage_visuel_id:
+            raise erreur_api(400, "CIBLE_DU_SIGNALEMENT_MANQUANTE")
+        try:
+            partage_visuel_id = obtenir_partage_public(supabase, partage_visuel_id)["id"]
+        except ErreurPartageVisuel as e:
+            raise erreur_api(404 if e.code == "PARTAGE_VISUEL_INTROUVABLE" else 503, e.code)
+
     ligne = {
         "type_signalement": payload.type_signalement,
         "bibliotheque_publique_id": payload.bibliotheque_publique_id,
         "produit_public_id": produit_public_id,
         "commentaire_id": commentaire_id,
+        "partage_visuel_id": partage_visuel_id,
         "fichier_id": payload.fichier_id,
         "type_emplacement": payload.type_emplacement,
         "emplacement_id": payload.emplacement_id,
@@ -149,7 +164,7 @@ def creer_signalement(
         action="signalement.cree",
         user_id=utilisateur.id if utilisateur else None,
         cible_type=payload.type_signalement,
-        cible_id=payload.bibliotheque_publique_id or commentaire_id or payload.produit_public_id or payload.fichier_id,
+        cible_id=payload.bibliotheque_publique_id or partage_visuel_id or commentaire_id or payload.produit_public_id or payload.fichier_id,
         details={"motif": payload.motif.strip()},
         request=request,
     )
@@ -214,6 +229,14 @@ def traiter_signalement(
                 except Exception as e:
                     logging.error(f"ERREUR SUPABASE (retrait commentaire {signalement['commentaire_id']}) : {e}")
                     raise erreur_api(500, "ERREUR_INCONNUE")
+        elif signalement["type_signalement"] == "site_publie":
+            # Le lien est arrêté tout de suite (même effet que l'arrêt par son propriétaire).
+            try:
+                supabase.table("partages_visuels").update({"retire_a": "now()"}).eq(
+                    "id", signalement["partage_visuel_id"]).is_("retire_a", "null").execute()
+            except Exception as e:
+                logging.error(f"ERREUR SUPABASE (retrait site {signalement['partage_visuel_id']}) : {e}")
+                raise erreur_api(500, "ERREUR_INCONNUE")
         else:
             # "document_programme" désactivé le 29/08/2026 -- ne peut plus
             # être retiré via cet endpoint (voir

@@ -2,8 +2,7 @@
 Publier une page du workspace avec un lien (04/12/2026, demande de Bourama : Classinus doit pouvoir faire exactement
 comme Claude).
 
-Avant, le seul moyen d'avoir un lien en ligne passait par deployer_site, qui dépend d'UNE clé Vercel de la plateforme
-(VERCEL_API_TOKEN) : sans elle, l'outil n'était même pas proposé. Ici, la page est servie par Classinus lui-même, par
+La page est servie par Classinus lui-même (seul moyen de mise en ligne depuis le 13/12/2026), par
 le partage par lien déjà en place (core/partages_visuels.py, page /partage/<id> du frontend, iframe isolée sans accès
 au compte de personne). Aucune clé de plateforme, aucun compte tiers.
 

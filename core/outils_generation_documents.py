@@ -28,10 +28,6 @@ from core.generation_latex import (
 from core.generation_archives import generer_bundle as _generer_bundle
 from core.generation_donnees import exporter_donnees as _exporter_donnees
 from core.calcul_symbolique import calculer_symbolique as _calculer_symbolique, ErreurCalculSymbolique
-from core.generation_site import (
-    deployer_site as _deployer_site,
-    site_deploiement_disponible,
-)
 
 from core.zip_edition import modifier_zip as _modifier_zip
 from core.outils_generation_commun import mcp_generation, Context, _sauvegarder_generation_bibliotheque
@@ -448,8 +444,8 @@ def generer_site_zip(nom_projet: str, fichiers: dict, ctx: Context) -> str:
     (HTML/CSS/JS). `fichiers` est un dictionnaire {chemin: contenu}, ex.
     {"index.html": "<html>...</html>", "style.css": "body {...}"}.
     À utiliser quand l'utilisateur veut le code source pour l'héberger
-    lui-même ailleurs, plutôt qu'un lien en ligne (voir deployer_site
-    pour ce second cas). Un seul fichier -> renvoyé directement (pas de
+    lui-même ailleurs, plutôt qu'un lien en ligne (publier_page, pour ce
+    second cas). Un seul fichier -> renvoyé directement (pas de
     zip) ; plusieurs -> archive .zip. Renvoie l'URL publique.
     """
     try:
@@ -526,28 +522,6 @@ def exporter_donnees(nom: str, donnees: dict, format: str = "json", ctx: Context
 
 
 
-# Enregistré conditionnellement, gate par VERCEL_API_TOKEN (voir
-# generation_site.py). generer_site_zip (juste au-dessus, non
-# conditionnel) reste toujours disponible pour le cas "code seul" :
-# seul ce second outil, le déploiement en ligne, dépend de la clé.
-# 02/09/2026, demande Bourama (auto-sauvegarde bibliothèque de tout ce
-# que l'IA génère) : volontairement NON branché ici -- un déploiement
-# Vercel est un site en ligne, pas un fichier téléchargeable, il n'y a
-# rien de concret à ranger dans la bibliothèque (contrairement à
-# generer_site_zip juste au-dessus, qui lui produit une vraie archive).
-if site_deploiement_disponible():
-    @mcp_generation.tool()
-    def deployer_site(nom_projet: str, fichiers: dict) -> str:
-        """
-        Déploie un site web statique (HTML/CSS/JS) en ligne sur Vercel
-        et renvoie l'URL publique directement utilisable. À utiliser
-        quand l'utilisateur veut un lien en ligne plutôt que le code
-        source (voir generer_site_zip pour ce second cas). `fichiers`
-        est un dictionnaire {chemin: contenu}, ex.
-        {"index.html": "<html>...</html>"}.
-        """
-        try:
-            return _deployer_site(nom_projet, fichiers)
-        except Exception as e:
-            logging.error(f"ERREUR outil generation : {e}")
-            return "Erreur : le déploiement du site a échoué, réessaie."
+# 13/12/2026, demande de Bourama : la mise en ligne de sites sur le compte Vercel de la plateforme est supprimée pour
+# de bon. NE JAMAIS LA REMETTRE, sous aucune forme. Un site se met en ligne avec publier_page (lien Classinus, avec
+# propriétaire, arrêt et signalement), et generer_site_zip donne le code.
