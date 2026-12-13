@@ -217,7 +217,7 @@ class TestPageDeGardeEtSommaire(unittest.TestCase):
         octets = g.construire_document_word("T", self.MD, sommaire=True)
         textes = _textes(octets)
         debut = textes.index("Sommaire")
-        self.assertEqual(textes[debut + 1:debut + 4], ["Un", "Deux", "Trois"])
+        self.assertEqual([t.strip() for t in textes[debut + 1:debut + 4]], ["Un", "Deux", "Trois"])
         self.assertNotIn("Quatre", textes[debut + 1:debut + 5])
         corps = _xml(octets)
         self.assertIn("w:anchor=", corps)
@@ -345,7 +345,7 @@ class TestSuiteDuDocument(unittest.TestCase):
         self.assertEqual(textes[0], "Rapport")
         self.assertEqual(textes.count("Table of contents"), 1)
         sommaire = textes[textes.index("Table of contents") + 1:]
-        self.assertEqual(sommaire[:3], ["Un", "Deux", "Deux bis"])
+        self.assertEqual([t.strip() for t in sommaire[:3]], ["Un", "Deux", "Deux bis"])
         for texte in ("A", "B", "C"):
             self.assertIn(texte, textes)
         self.assertEqual(textes.count("ignore"), 0)
@@ -363,7 +363,7 @@ class TestSuiteDuDocument(unittest.TestCase):
             octets = g.construire_document_word("R", f"# P{n}\n\ntexte {n}", document_existant=octets)
         textes = _textes(octets)
         self.assertEqual(textes.count("Sommaire"), 1)
-        self.assertEqual(textes[textes.index("Sommaire") + 1:textes.index("Sommaire") + 4], ["P1", "P2", "P3"])
+        self.assertEqual([t.strip() for t in textes[textes.index("Sommaire") + 1:textes.index("Sommaire") + 4]], ["P1", "P2", "P3"])
         corps = _xml(octets)
         noms = re.findall(r'<w:bookmarkStart w:id="\d+" w:name="([^"]+)"', corps)
         self.assertEqual(len(noms), len(set(noms)))
@@ -479,3 +479,56 @@ class TestOutilMcp(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestTableauxSommaireEtLangue(unittest.TestCase):
+    """Défauts trouvés en comparant le générateur aux bonnes pratiques (13/12/2026)."""
+
+    MD = "# Un\n\n| A | B |\n|---|---|\n| x | y |\n| z | w |\n\n# Deux\n\nTexte.\n"
+
+    def _construire(self, **options):
+        from core.generation_word_riche import construire_document_word
+
+        return construire_document_word("T", self.MD, **options)
+
+    def _xml(self, contenu, nom="word/document.xml"):
+        import zipfile
+
+        return zipfile.ZipFile(io.BytesIO(contenu)).read(nom).decode()
+
+    def test_entete_de_tableau_repetee_et_lignes_non_coupees(self):
+        xml = self._xml(self._construire())
+        self.assertEqual(xml.count("<w:tblHeader"), 1)
+        self.assertEqual(xml.count("<w:cantSplit"), 3)
+
+    def test_langue_declaree(self):
+        self.assertIn('w:val="fr-FR"', self._xml(self._construire(), "word/styles.xml"))
+        self.assertIn('w:val="en-US"', self._xml(self._construire(langue="en"), "word/styles.xml"))
+
+    def test_sommaire_a_des_champs_de_numero_de_page_et_une_tabulation_a_points(self):
+        xml = self._xml(self._construire(sommaire=True))
+        self.assertEqual(xml.count("PAGEREF"), 2)
+        self.assertIn('w:leader="dot"', xml)
+
+    def test_numeros_renseignes_d_apres_les_pages(self):
+        from core.generation_word_riche import _libelle, renseigner_numeros_sommaire
+
+        contenu = self._construire(sommaire=True)
+        pages = ["Page de garde", f"{_libelle('sommaire')} Un Deux", "Un\nTableau", "Deux\nTexte"]
+        xml = self._xml(renseigner_numeros_sommaire(contenu, pages))
+        self.assertRegex(xml, r'PAGEREF[^<]*</w:instrText>.*?<w:t[^>]*>3</w:t>')
+        self.assertRegex(xml, r'<w:t[^>]*>4</w:t>')
+
+    def test_titre_introuvable_garde_un_numero_vide(self):
+        from core.generation_word_riche import _libelle, renseigner_numeros_sommaire
+
+        contenu = self._construire(sommaire=True)
+        xml = self._xml(renseigner_numeros_sommaire(contenu, ["garde", f"{_libelle('sommaire')} Un Deux", "rien"]))
+        self.assertNotRegex(xml, r'<w:t[^>]*>[0-9]+</w:t>\s*</w:r>\s*<w:r><w:fldChar w:fldCharType="end"')
+
+    def test_sans_sommaire_le_fichier_est_inchange(self):
+        from core.generation_word_riche import document_a_un_sommaire, renseigner_numeros_sommaire
+
+        contenu = self._construire()
+        self.assertFalse(document_a_un_sommaire(contenu))
+        self.assertEqual(renseigner_numeros_sommaire(contenu, ["a"]), contenu)

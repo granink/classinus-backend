@@ -24,7 +24,7 @@ Les formules LaTeX sont converties en vraies équations Word (modifiables dans W
 - `couleurs` : `{"principale", "accent", "texte"}`. Aucun thème n'est imposé : l'IA choisit les couleurs selon le contenu. Un texte illisible sur la page blanche est ajusté automatiquement. Sans couleur, une teinte est tirée du titre.
 - `police`, `police_titres` : une des polices de `PARAMETRES["polices"]`.
 - `page_de_garde` (avec `sous_titre`, `auteur`, `date`), `sommaire`, `langue` (`fr` ou `en` : langue des libellés ajoutés au document).
-- Le sommaire est une liste cliquable des titres (niveaux 1 à 3) sans numéros de page : Word ne peut pas calculer la pagination ici, et un numéro faux serait pire qu'aucun. C'est un vrai champ Word, que l'on peut mettre à jour dans Word pour obtenir les numéros.
+- Le sommaire est une liste cliquable des titres (niveaux 1 à 3) avec des points de conduite et le vrai numéro de page. Le serveur convertit le fichier terminé avec LibreOffice (`core/pagination_word.py`), trouve la page de chaque titre et l'écrit dans le champ de numéro de page (`PAGEREF`). Un titre introuvable (par exemple avec une formule) garde un numéro vide, jamais un numéro inventé. Word recalcule les numéros seul (F9 ou impression), et ils peuvent différer un peu de la pagination de LibreOffice. Pour un document écrit en plusieurs appels, les numéros sont remplis au dernier appel.
 
 ## Documents longs
 
@@ -54,3 +54,7 @@ Les mots que le serveur ajoute lui-même (le titre du sommaire, le texte d'une i
 ## Tests
 
 `python -m unittest test_generation_word_riche -v`
+
+## Tableaux, langue
+
+La première ligne de chaque tableau se répète en haut de chaque page, et une ligne ne se coupe jamais entre deux pages. Le fichier déclare sa langue (`fr-FR` ou `en-US` selon l'option `langue`) pour que le correcteur de Word utilise le bon dictionnaire.

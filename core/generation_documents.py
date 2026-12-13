@@ -170,6 +170,18 @@ def charger_document_word_precedent(url: str) -> bytes:
         raise ValueError("Le document précédent est introuvable : recommence le document depuis le début.")
 
 
+def _renseigner_sommaire(contenu: bytes) -> bytes:
+    """Remplit les numéros de page du sommaire d'après la pagination réelle (conversion locale, core/pagination_word.py).
+    Best-effort : sans conversion possible, le document reste valide, numéros vides que Word recalcule."""
+    from core.generation_word_riche import document_a_un_sommaire, renseigner_numeros_sommaire
+    from core.pagination_word import pages_du_document
+
+    if not document_a_un_sommaire(contenu):
+        return contenu
+    pages = pages_du_document(contenu)
+    return renseigner_numeros_sommaire(contenu, pages) if pages else contenu
+
+
 def generer_docx(
     titre: str,
     contenu_markdown: str,
@@ -194,6 +206,8 @@ def generer_docx(
     contenu = construire_document_word(
         titre, contenu_markdown, document_existant=document_existant, avertissements=avertissements, **(options or {})
     )
+    if avec_apercu:
+        contenu = _renseigner_sommaire(contenu)
     resultat = _uploader_avec_apercu(contenu, "docx", MIME_DOCX, f"{titre}.docx", avec_apercu=avec_apercu)
     resultat["avertissements"] = avertissements
     return resultat

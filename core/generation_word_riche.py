@@ -19,7 +19,7 @@ import time
 from contextvars import ContextVar
 
 import docx as docx_lib
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_TAB_ALIGNMENT, WD_TAB_LEADER
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import qn
@@ -51,6 +51,8 @@ PARAMETRES = {
     "taille_titre_document_pt": 28,
     "tailles_titres_pt": [18, 14, 12, 11],
     "langue_defaut": "fr",
+    "codes_langue_word": {"fr": "fr-FR", "en": "en-US"},  # langue déclarée dans le fichier (correcteur de Word)
+    "sommaire_tabulation_cm": 16.0,  # position du numéro de page (largeur utile : 21 cm moins 2 marges de 2,5 cm)
     # Repli de sécurité seulement : les textes visibles (Sommaire, image indisponible) viennent de la table
     # Supabase textes_documents (core/textes_documents.py). Ces valeurs ne servent que si la base est injoignable.
     "libelles": {
@@ -288,6 +290,11 @@ def _ajouter_tableau(document, lignes: list) -> None:
                 paragraphe.alignment = WD_ALIGN_PARAGRAPH.CENTER
             if entete:
                 _griser_cellule(cellule, _theme_courant()["couleur_entete_tableau"])
+    for numero_ligne, ligne in enumerate(tableau.rows):
+        proprietes = ligne._tr.get_or_add_trPr()
+        proprietes.append(OxmlElement("w:cantSplit"))  # une ligne ne se coupe pas entre deux pages
+        if numero_ligne == 0:
+            proprietes.append(OxmlElement("w:tblHeader"))  # l'en-tête se répète en haut de chaque page
 
 
 def _ajouter_numeros_de_page(section) -> None:
@@ -708,12 +715,86 @@ def _ajouter_instruction_champ(paragraphe, instruction: str) -> None:
     paragraphe._p.append(morceau)
 
 
+def _ajouter_numero_de_page_sommaire(paragraphe, signet: str) -> None:
+    """Tabulation à points, puis champ PAGEREF vers le titre : Word recalcule le numéro (F9 ou impression).
+    Le numéro écrit dans le champ (vide ici) est rempli par renseigner_numeros_sommaire."""
+    tabulation = OxmlElement("w:r")
+    tabulation.append(OxmlElement("w:tab"))
+    paragraphe._p.append(tabulation)
+    _ajouter_champ(paragraphe, "begin")
+    _ajouter_instruction_champ(paragraphe, f" PAGEREF {signet} \\h ")
+    _ajouter_champ(paragraphe, "separate")
+    resultat = OxmlElement("w:r")
+    texte = OxmlElement("w:t")
+    texte.text = ""
+    resultat.append(texte)
+    paragraphe._p.append(resultat)
+    _ajouter_champ(paragraphe, "end")
+
+
+def document_a_un_sommaire(contenu_docx: bytes) -> bool:
+    document = docx_lib.Document(io.BytesIO(contenu_docx))
+    return bool(_region_sommaire_ecrit(document))
+
+
+def _texte_normalise(texte: str) -> str:
+    return re.sub(r"\s+", " ", texte or "").strip().lower()
+
+
+def renseigner_numeros_sommaire(contenu_docx: bytes, pages_pdf: list) -> bytes:
+    """Écrit dans le sommaire le vrai numéro de page de chaque titre.
+
+    `pages_pdf` : le texte de chaque page du PDF obtenu en convertissant ce même fichier (LibreOffice).
+    Un titre introuvable (formule dans le titre, par exemple) garde un numéro vide : jamais un numéro inventé.
+    Sans sommaire, renvoie le fichier tel quel.
+    """
+    document = docx_lib.Document(io.BytesIO(contenu_docx))
+    region = _region_sommaire_ecrit(document)
+    if not region:
+        return contenu_docx
+    entrees = []  # (paragraphe du sommaire, texte du titre)
+    for paragraphe in region:
+        reference = paragraphe._p.xpath('.//w:instrText[contains(., "PAGEREF")]')
+        if not reference:
+            continue
+        signet = reference[0].text.split()[1]
+        titre = paragraphe._p.xpath(f'./w:hyperlink[@w:anchor="{signet}"]//w:t')
+        entrees.append((paragraphe, _texte_normalise("".join(t.text or "" for t in titre))))
+    if not entrees:
+        return contenu_docx
+    pages = [_texte_normalise(t) for t in pages_pdf]
+    # Le sommaire occupe lui aussi des pages : le corps commence après la dernière page qui porte son dernier titre.
+    debut_sommaire = next((i for i, t in enumerate(pages) if _texte_normalise(_libelle("sommaire")) in t), 0)
+    dernier = entrees[-1][1]
+    fin_sommaire = next((i for i in range(debut_sommaire, len(pages)) if dernier and dernier in pages[i]), debut_sommaire)
+    courante = fin_sommaire + 1
+    for paragraphe, titre in entrees:
+        trouvee = next((i for i in range(courante, len(pages)) if titre and titre in pages[i]), None)
+        if trouvee is None:
+            continue
+        courante = trouvee
+        champ = paragraphe._p.xpath('./w:r[w:fldChar[@w:fldCharType="separate"]]')
+        if champ:
+            cible = champ[-1].getnext()
+            textes = cible.xpath("./w:t") if cible is not None else []
+            if textes:
+                textes[0].text = str(trouvee + 1)
+    flux = io.BytesIO()
+    document.save(flux)
+    return flux.getvalue()
+
+
+def _region_sommaire_ecrit(document) -> list:
+    """Paragraphes du sommaire déjà écrit (ceux qui portent un champ PAGEREF)."""
+    return [p for p in document.paragraphs if p._p.xpath('.//w:instrText[contains(., "PAGEREF")]')]
+
+
 def _finaliser_sommaire(document, theme: dict) -> None:
     """Écrit (ou réécrit) le sommaire à l'emplacement réservé, d'après tous les titres du document.
 
-    Les entrées sont des liens vers les titres, sans numéros de page : Word ne peut pas calculer la
-    pagination ici, et un numéro faux serait pire qu'aucun. Le champ reste un vrai champ Word (clic droit,
-    « Mettre à jour le champ » dans Word si l'on veut les numéros).
+    Chaque entrée est un lien vers son titre, suivi d'une tabulation à points et d'un champ PAGEREF (numéro de
+    page). Le numéro est laissé vide ici : generer_docx le remplit d'après la pagination réelle (renseigner_
+    numeros_sommaire), et Word le recalcule seul (F9 ou impression). Jamais de numéro inventé.
     """
     region = _region_sommaire(document)
     if region is None:
@@ -743,10 +824,13 @@ def _finaliser_sommaire(document, theme: dict) -> None:
         paragraphe = document.add_paragraph()
         paragraphe.paragraph_format.left_indent = Cm(PARAMETRES["sommaire_retrait_cm"] * (niveau - 1))
         paragraphe.paragraph_format.space_after = Pt(PARAMETRES["sommaire_espace_pt"])
+        paragraphe.paragraph_format.tab_stops.add_tab_stop(
+            Cm(PARAMETRES["sommaire_tabulation_cm"]), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS
+        )
         if rang == 0:
             _ajouter_champ(paragraphe, "begin")
             _ajouter_instruction_champ(
-                paragraphe, f' TOC \\o "1-{PARAMETRES["sommaire_niveau_max"]}" \\h \\z \\n '
+                paragraphe, f' TOC \\o "1-{PARAMETRES["sommaire_niveau_max"]}" \\h \\z '
             )
             _ajouter_champ(paragraphe, "separate")
         lien = OxmlElement("w:hyperlink")
@@ -759,6 +843,7 @@ def _finaliser_sommaire(document, theme: dict) -> None:
         execution.append(contenu)
         lien.append(execution)
         paragraphe._p.append(lien)
+        _ajouter_numero_de_page_sommaire(paragraphe, signet)
         if rang == len(entrees) - 1:
             _ajouter_champ(paragraphe, "end")
         nouveaux.append(paragraphe)
@@ -808,6 +893,18 @@ def _ajouter_page_de_garde(document, titre, sous_titre, auteur, date) -> None:
         document.add_page_break()
 
 
+def _declarer_langue(document, langue: str) -> None:
+    """Langue du texte (correcteur orthographique de Word) : w:lang dans les valeurs par défaut du fichier."""
+    code = PARAMETRES["codes_langue_word"].get(langue) or PARAMETRES["codes_langue_word"][PARAMETRES["langue_defaut"]]
+    for propriete in document.styles.element.xpath("./w:docDefaults/w:rPrDefault/w:rPr"):
+        for ancien in propriete.findall(qn("w:lang")):
+            propriete.remove(ancien)
+        balise = OxmlElement("w:lang")
+        balise.set(qn("w:val"), code)
+        balise.set(qn("w:eastAsia"), code)
+        propriete.append(balise)
+
+
 def _preparer_document(theme: dict = None):
     document = docx_lib.Document()
     section = document.sections[0]
@@ -820,6 +917,8 @@ def _preparer_document(theme: dict = None):
     normal.font.size = Pt(PARAMETRES["taille_police_pt"])
     normal.paragraph_format.space_after = Pt(PARAMETRES["espace_apres_pt"])
     _appliquer_theme(document, theme or _theme_courant())
+    rendu = _RENDU.get()
+    _declarer_langue(document, rendu["langue"] if rendu else PARAMETRES["langue_defaut"])
     _ajouter_numeros_de_page(section)
     return document
 

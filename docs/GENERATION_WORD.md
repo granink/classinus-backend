@@ -24,7 +24,7 @@ LaTeX formulas are converted into real Word equations (editable in Word) with th
 - `couleurs`: `{"principale", "accent", "texte"}`. No theme is imposed: the AI chooses colours to suit the content. Text that would be unreadable on the white page is adjusted automatically. With no colour, a hue is derived from the title.
 - `police`, `police_titres`: one of the fonts in `PARAMETRES["polices"]`.
 - `page_de_garde` (cover page, with `sous_titre`, `auteur`, `date`), `sommaire` (table of contents), `langue` (`fr` or `en`: language of the labels added to the document).
-- The table of contents is a clickable list of headings (levels 1 to 3) without page numbers: Word cannot compute pagination here, and a wrong number is worse than none. It is a real Word field, which can be updated in Word to get page numbers.
+- The table of contents is a clickable list of headings (levels 1 to 3) with a dotted leader and the real page number. The server converts the finished file with LibreOffice (`core/pagination_word.py`), finds the page of each heading and writes it in the page-number field (`PAGEREF`). A title it cannot find (for example one containing a formula) keeps an empty number, never an invented one. Word recalculates the numbers by itself (F9 or printing), and they can differ slightly from LibreOffice's pagination. For a document written in several calls, the numbers are filled in at the last call.
 
 ## Long documents
 
@@ -54,3 +54,7 @@ The words the server adds on its own (the heading of the table of contents, the 
 ## Tests
 
 `python -m unittest test_generation_word_riche -v`
+
+## Tables, language
+
+The first row of every table repeats at the top of each page, and a row never splits across two pages. The file declares its language (`fr-FR` or `en-US` from the `langue` option) so Word's spell checker uses the right dictionary.
