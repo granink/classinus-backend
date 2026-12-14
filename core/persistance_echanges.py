@@ -122,6 +122,25 @@ def _enregistrer_question(user_id, agent_id, message_utilisateur, conversation_i
     """
     if not user_id or not (message_utilisateur or "").strip():
         return None
+    # Meme question renvoyee alors que la precedente n'a toujours aucune reponse (Reessayer ou
+    # nouvel envoi apres un echec) : on garde la ligne existante, sinon la discussion rouverte
+    # affiche la question deux fois l'une sous l'autre (13/12/2026).
+    if conversation_id and version_de is None:
+        try:
+            res_fin = (
+                supabase.table("historique_conversations")
+                .select("id, role, content")
+                .eq("user_id", user_id).eq("agent_id", agent_id).eq("conversation_id", conversation_id)
+                .order("created_at", desc=True)
+                .order("id", desc=True)
+                .limit(1)
+                .execute()
+            )
+            fin = res_fin.data or []
+            if fin and fin[0].get("role") == "user" and fin[0].get("content") == message_utilisateur:
+                return fin[0]["id"]
+        except Exception as e:
+            logging.error(f"ERREUR SUPABASE (recherche d'une question deja enregistree) : {e}")
     try:
         parent_effectif = _parent_effectif(user_id, agent_id, conversation_id, parent_id, version_de)
         res = (

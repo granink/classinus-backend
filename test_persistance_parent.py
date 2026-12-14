@@ -56,7 +56,7 @@ class _Requete:
         if "id" in self._filtres:
             ligne = {"id": self._filtres["id"], "role": faux.parent_role, "parent_id": faux.parent_du_parent}
             return _Resultat([ligne] if faux.parent_existe else [])
-        return _Resultat([{"id": faux.derniere_id}] if faux.derniere_id else [])
+        return _Resultat([{"id": faux.derniere_id, **faux.derniere_ligne}] if faux.derniere_id else [])
 
 
 class _FauxSupabase:
@@ -64,6 +64,7 @@ class _FauxSupabase:
         self.parent_existe = False
         self.parent_role = "assistant"
         self.derniere_id = None
+        self.derniere_ligne = {}
         self.parent_du_parent = None
         self.insertions = []
         self.prochain_id = 100
@@ -159,6 +160,15 @@ class ParentEffectifTest(unittest.TestCase):
     def test_reponse_vide_sans_arret_non_gardee(self):
         self.assertIsNone(persistance_echanges._sauvegarder_echange("u1", "clovis", "question", "", conversation_id="conv1"))
         self.assertEqual(FAUX.insertions, [])
+
+    def test_question_renvoyee_sans_reponse_non_dupliquee(self):
+        FAUX.derniere_id = 42
+        FAUX.derniere_ligne = {"role": "user", "content": "question"}
+        self.assertEqual(persistance_echanges._enregistrer_question("u1", "clovis", "question", "conv1"), 42)
+        self.assertEqual(FAUX.insertions, [])
+        persistance_echanges._enregistrer_question("u1", "clovis", "autre question", "conv1")
+        self.assertEqual(len(FAUX.insertions), 1)
+        FAUX.derniere_ligne = {}
 
 
 if __name__ == "__main__":
