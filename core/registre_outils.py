@@ -1838,7 +1838,7 @@ INDEX_CATEGORIES_OUTILS = (
     "serveurs_personnalises (serveurs MCP ajoutés par l'utilisateur lui-même, quel que soit leur nom, "
     "par exemple Render ou un CRM ; le nom du serveur figure dans la description de chaque outil), "
     "generation_documents, "
-    "execution_code (lancer du code et des commandes, gérer, modifier et chercher dans des fichiers dans un espace de travail, cloner un dépôt GitHub public avec git pour le lire), "
+    "execution_code (lancer du code et des commandes, gérer, modifier et chercher dans des fichiers dans un espace de travail, cloner un dépôt GitHub public avec git pour le lire, traiter une image ou une photo envoyée par la personne : recadrer, redimensionner, convertir), "
     "navigateur (ouvrir un site web dans un vrai navigateur, le parcourir, cliquer, remplir un formulaire, "
     "prendre une capture d'écran d'une page ; pas pour chercher une information sur le web), "
     "montage_video (créer ou modifier une vidéo : couper, assembler, sous-titrer, effets, animations ; "

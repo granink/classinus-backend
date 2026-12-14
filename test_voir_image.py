@@ -151,5 +151,18 @@ class ActionDansLeWorkspace(unittest.TestCase):
         self.assertIn("voir_image", outils_execution_code.gerer_execution_code.__doc__)
 
 
+class DescriptionDeLOutil(unittest.TestCase):
+    def test_la_duree_annoncee_au_modele_est_celle_du_prompt_et_de_la_configuration(self):
+        # Le prompt et la configuration disent 3 minutes (180 s) ; la description disait encore 60 secondes.
+        doc = outils_execution_code.gerer_execution_code.__doc__
+        self.assertIn("3 minutes au plus", doc)
+        self.assertNotIn("60 secondes", doc)
+
+    def test_la_description_parle_d_images_pour_etre_trouvee_par_demander_outils(self):
+        doc = outils_execution_code.gerer_execution_code.__doc__.lower()
+        for mot in ("image", "photo", "recadrer", "redimensionner", "pillow", "voir_image"):
+            self.assertIn(mot, doc)
+
+
 if __name__ == "__main__":
     unittest.main()

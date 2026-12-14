@@ -1324,11 +1324,13 @@ def gerer_execution_code(
     question: str = "",
 ) -> str:
     """Execute du code ou gère les fichiers d'un workspace Linux isolé propre à cette conversation.
+    Sert aussi à traiter une image, une photo, un document ou des données avec Python (recadrer, redimensionner,
+    convertir, tracer un graphique, calculer), puis à vérifier le résultat avec voir_image.
 
     Actions : run_code exécute du code en Python, JavaScript, TypeScript ou Bash;
-    run_command lance une commande shell courte (60 secondes au plus, sinon elle est coupée);
+    run_command lance une commande shell courte (3 minutes au plus, sinon elle est coupée);
     run_background lance une commande LONGUE (installation de paquets, build, suite de tests) qui
-    continue en arrière-plan sans cette limite de 60 secondes et renvoie un job_id;
+    continue en arrière-plan sans cette limite et renvoie un job_id;
     command_status (paramètre job_id) renvoie l'état de cette tâche (en cours, terminée avec son
     code de sortie, arrêtée ou interrompue) et la fin de sa sortie : relis-la régulièrement, car un
     workspace inactif plus de quelques minutes est mis en pause et la tâche s'arrête;
@@ -1373,6 +1375,9 @@ def gerer_execution_code(
     Pour un domaine absent de la liste, demander_acces_reseau (paramètre domain, un nom de domaine
     exact) demande à l'utilisateur de l'autoriser : valable pour cette conversation seulement, effectif
     dès l'action suivante dans le workspace.
+    Python 3 est installé avec Pillow et numpy en général : essaie import avant d'installer quoi que ce soit.
+    Le disque du workspace est petit : n'installe pas de bibliothèque lourde (OpenCV, torch...) sauf nécessité, et
+    lance toute installation avec run_background.
     Les fichiers restent disponibles entre les actions d'une même conversation. Aucune confirmation
     utilisateur n'est demandée, sauf pour demander_acces_reseau. Les commandes et sorties sont bornées par la configuration actuelle.
     Pour une première création, un délai MCP de 180 secondes est prévu. Tout contenu du workspace
