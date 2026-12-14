@@ -327,6 +327,8 @@ class EnvoyerMessagePayload(BaseModel):
     parent_id: Optional[int] = None
     # Question modifiee (13/12/2026) : id de l'ancienne version, la nouvelle prend sa place.
     version_de: Optional[int] = None
+    # Bouton Continuer (14/12/2026) : id de la reponse a completer.
+    suite_de: Optional[int] = None
     regenerer: Optional[bool] = False
     # Vraie question a ranger dans l'historique quand `message` contient en plus des consignes ou du
     # contexte du client (plugin Thonny, 14/10/2026, demande Bourama : sinon le titre de la
@@ -443,6 +445,7 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
                 agent_id=payload.agent_id,
                 conversation_id=payload.conversation_id,
                 parent_id=payload.parent_id,
+                suite_de=payload.suite_de,
                 arret_tour=arret,
                 langue_interface=langue_interface,
                 erreurs_typees=bool(payload.erreurs_typees),

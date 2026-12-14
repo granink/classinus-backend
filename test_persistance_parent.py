@@ -41,6 +41,9 @@ class _Requete:
     def limit(self, *_args, **_kwargs):
         return self
 
+    def update(self, _charge):
+        return self
+
     def insert(self, charge):
         self._insertion = charge
         return self
@@ -169,6 +172,14 @@ class ParentEffectifTest(unittest.TestCase):
         persistance_echanges._enregistrer_question("u1", "clovis", "autre question", "conv1")
         self.assertEqual(len(FAUX.insertions), 1)
         FAUX.derniere_ligne = {}
+
+    def test_continuer_complete_la_reponse_affichee(self):
+        FAUX.parent_existe = True
+        FAUX.parent_role = "assistant"
+        FAUX.parent_du_parent = 3
+        ids = persistance_echanges._sauvegarder_suite_reponse("u1", "clovis", 3, "suite", "conv1", reponse_id=7)
+        self.assertEqual(ids["message_id_assistant"], 7)
+        self.assertEqual(ids["message_id_user"], 3)
 
 
 if __name__ == "__main__":

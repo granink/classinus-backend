@@ -223,7 +223,7 @@ def _si_visible(fonction, user_id, valeur_masquee, lecture, *args):
     return lecture(*args)
 
 
-def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, agent_id=None, conversation_id=None, longueur_reponse="neutre", image_url=None, image_urls=None, localisation=None, fuseau_horaire=None, images_base64=None, recherche_forcee=False, outil_force=None, ignorer_suggestion_outils=False, modele_force=None, sans_enseignant=False, natif=False, canal_en_direct=False, message_automatique=False, parent_id=None, regenerer=False, zips_en_attente=None, etat_editeur=None, effort_reflexion=None, arret_tour=None, message_enregistre=None, client=None, libelles_client=None, origine=None, langue_interface="fr", contexte_video=None, erreurs_typees=False, utilisateur_autorisations=None, contexte_ajoute=None, version_de=None):
+def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, agent_id=None, conversation_id=None, longueur_reponse="neutre", image_url=None, image_urls=None, localisation=None, fuseau_horaire=None, images_base64=None, recherche_forcee=False, outil_force=None, ignorer_suggestion_outils=False, modele_force=None, sans_enseignant=False, natif=False, canal_en_direct=False, message_automatique=False, parent_id=None, regenerer=False, zips_en_attente=None, etat_editeur=None, effort_reflexion=None, arret_tour=None, message_enregistre=None, client=None, libelles_client=None, origine=None, langue_interface="fr", contexte_video=None, erreurs_typees=False, utilisateur_autorisations=None, contexte_ajoute=None, version_de=None, suite_de=None):
     """
     Generateur d'evenements. Chaque element produit est un dictionnaire :
     - {"type": "statut", "texte": "..."}         -> un outil MCP est en cours d'utilisation (ou, depuis le 11/09/2026, Gemini en train de lire une image/video jointe)
@@ -528,7 +528,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             question = parent_id or _question_du_dernier_echange(user_id, agent_suite, conversation_id)
             return _sauvegarder_suite_reponse(
                 user_id, agent_suite, question, texte, conversation_id,
-                modele=modele_reprise, meta_assistant=meta_assistant,
+                modele=modele_reprise, meta_assistant=meta_assistant, reponse_id=suite_de,
             )
 
         try:
@@ -723,7 +723,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 question_suite = parent_id or _question_du_dernier_echange(user_id, agent_suite, conversation_id)
                 ids_historique = _sauvegarder_suite_reponse(
                     user_id, agent_suite, question_suite, texte_suite, conversation_id,
-                    modele=modele_reprise, meta_assistant=meta_assistant,
+                    modele=modele_reprise, meta_assistant=meta_assistant, reponse_id=suite_de,
                 )
                 if ids_historique:
                     yield {"type": "meta", **ids_historique}
@@ -734,7 +734,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 ids_historique = _sauvegarder_suite_reponse(
                     user_id, agent_suite, parent_id or _question_du_dernier_echange(user_id, agent_suite, conversation_id),
                     "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules),
-                    conversation_id, modele=modele_reprise, meta_assistant=meta_assistant,
+                    conversation_id, modele=modele_reprise, meta_assistant=meta_assistant, reponse_id=suite_de,
                 )
                 if ids_historique:
                     yield {"type": "meta", **ids_historique}

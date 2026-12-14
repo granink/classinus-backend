@@ -261,7 +261,7 @@ def _marquer_coupee(meta_assistant, reponse_accumulee):
     return meta
 
 
-def _sauvegarder_suite_reponse(user_id, agent_id, question_id, texte, conversation_id=None, modele=None, meta_assistant=None):
+def _sauvegarder_suite_reponse(user_id, agent_id, question_id, texte, conversation_id=None, modele=None, meta_assistant=None, reponse_id=None):
     """
     Enregistre la SUITE d'une reponse deja commencee (15/11/2026, apres la confirmation d'un
     outil) : avant, cette suite n'etait jamais ecrite, donc perdue au rechargement.
@@ -272,21 +272,34 @@ def _sauvegarder_suite_reponse(user_id, agent_id, question_id, texte, conversati
     reponse est creee sous la question. Renvoie les identifiants pour l'evenement "meta".
     """
     coupee = bool((meta_assistant or {}).get("interrompue"))
-    if not user_id or not question_id or not ((texte or "").strip() or coupee):
+    if not user_id or not (question_id or reponse_id) or not ((texte or "").strip() or coupee):
         return None
     # Vrai modele gratuit du routeur openrouter/free (12/12/2026) : decrit avant l'ecriture, sans reseau.
     completer_modele_reel(meta_assistant)
     try:
-        res = (
-            supabase.table("historique_conversations")
-            .select("id, content, meta, created_at")
-            .eq("parent_id", question_id).eq("role", "assistant")
-            .order("created_at", desc=True)
-            .order("id", desc=True)
-            .limit(1)
-            .execute()
-        )
-        lignes = res.data or []
+        lignes = []
+        # La reponse que l'utilisateur continue, meme si ce n'est pas la derniere version
+        # ecrite (14/12/2026) : sinon la suite partait dans une autre version.
+        if reponse_id:
+            lignes = (
+                supabase.table("historique_conversations")
+                .select("id, parent_id, content, meta, created_at")
+                .eq("id", reponse_id).eq("user_id", user_id).eq("agent_id", agent_id).eq("role", "assistant")
+                .limit(1)
+                .execute()
+            ).data or []
+            if lignes:
+                question_id = lignes[0].get("parent_id") or question_id
+        if not lignes and question_id:
+            lignes = (
+                supabase.table("historique_conversations")
+                .select("id, content, meta, created_at")
+                .eq("parent_id", question_id).eq("role", "assistant")
+                .order("created_at", desc=True)
+                .order("id", desc=True)
+                .limit(1)
+                .execute()
+            ).data or []
         if not lignes:
             return _sauvegarder_echange(
                 user_id, agent_id, "", texte, conversation_id, modele=modele, meta_assistant=meta_assistant,
