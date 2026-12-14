@@ -51,6 +51,36 @@ class PreparerImage(unittest.TestCase):
         self.assertEqual(voir_image_workspace.nettoyer_question(None), "")
 
 
+def _pdf(pages=3):
+    import fitz
+
+    document = fitz.open()
+    for numero in range(pages):
+        document.new_page().insert_text((72, 72), f"Page {numero + 1}")
+    return document.tobytes()
+
+
+class PagePdf(unittest.TestCase):
+    def _voir(self, octets, page=1):
+        with patch("core.description_multimedia.analyser_image_pour_modele", return_value="Texte."):
+            return voir_image_workspace.voir_image(octets, "a.pdf", "", page)
+
+    def test_la_page_demandee_est_rendue(self):
+        resultat = self._voir(_pdf(), 2)
+        self.assertIn("page 2 sur 3", captures_modele.sans_image(resultat))
+        self.assertEqual(len(captures_modele.galerie(resultat)), 1)
+
+    def test_page_inexistante(self):
+        for page in (0, 4):
+            with self.assertRaises(voir_image_workspace.ErreurImage) as e:
+                self._voir(_pdf(), page)
+            self.assertIn("3 page(s)", str(e.exception))
+
+    def test_pdf_abime(self):
+        with self.assertRaises(voir_image_workspace.ErreurImage):
+            self._voir(b"%PDF-1.7 abime")
+
+
 class Enveloppe(unittest.TestCase):
     def _resultat(self, analyse="Visage entier, boîte 30 % 20 % 70 % 60 %."):
         with patch("core.description_multimedia.analyser_image_pour_modele", return_value=analyse):

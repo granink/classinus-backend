@@ -1223,7 +1223,7 @@ def _republier_sites_publies(sandbox, configuration: dict, user_id: str, convers
     return "\n\nSite publié mis à jour automatiquement au même lien : " + " ; ".join(adresses)
 
 
-def _voir_image(sandbox, configuration: dict, path: str, question: str) -> str:
+def _voir_image(sandbox, configuration: dict, path: str, question: str, page: int = 1) -> str:
     """Action voir_image (14/12/2026) : lit l'image du workspace, la réduit et renvoie l'enveloppe d'analyse
     (core/voir_image_workspace.py). Les erreurs sont des phrases pour le modèle, jamais une exception."""
     from core import voir_image_workspace as _vi
@@ -1241,13 +1241,13 @@ def _voir_image(sandbox, configuration: dict, path: str, question: str) -> str:
         return f"Le fichier {relatif} est vide : l'image n'a pas été écrite en entier."
     limite = _vi.octets_max()
     if taille > limite:
-        return f"L'image fait {taille} octets, au-delà de la limite de {limite} octets : réduis-la d'abord avec Pillow."
+        return f"Le fichier fait {taille} octets, au-delà de la limite de {limite} octets : réduis-le d'abord (image avec Pillow, PDF en gardant moins de pages)."
     # Une photo de plusieurs Mo est lue par morceaux : plus de temps qu'un fichier texte.
     octets = _lire_octets_fichier(sandbox, distant, taille, max(timeout_fichier, 30), limite)
     if octets is None:
         return "Impossible de lire cette image dans le workspace."
     try:
-        return _vi.voir_image(octets, relatif, question)
+        return _vi.voir_image(octets, relatif, question, page)
     except _vi.ErreurImage as erreur:
         return str(erreur)
 
@@ -1322,6 +1322,7 @@ def gerer_execution_code(
     title: str = "",
     share_id: str = "",
     question: str = "",
+    page: int = 1,
 ) -> str:
     """Execute du code ou gère les fichiers d'un workspace Linux isolé propre à cette conversation.
     Sert aussi à traiter une image, une photo, un document ou des données avec Python (recadrer, redimensionner,
@@ -1347,7 +1348,8 @@ def gerer_execution_code(
     voir_image ouvre l'image du workspace donnée par path et renvoie sa taille en pixels et une analyse (ce qu'elle
     montre, la position du sujet principal en pourcentages, le texte lisible), puis l'affiche à la personne :
     utilise-la pour vérifier un résultat visuel (recadrage, graphique, image générée) AVANT de dire que c'est fait,
-    car tu ne vois pas les pixels toi-même; question (optionnel) est ce que tu veux vérifier, par exemple « le visage
+    car tu ne vois pas les pixels toi-même; path peut aussi être un PDF, et page (à partir de 1, 1 par défaut) choisit
+    la page affichée; question (optionnel) est ce que tu veux vérifier, par exemple « le visage
     est-il entier et centré ? ». Pour travailler sur un dépôt GitHub public, vérifie d'abord network puis
     utilise run_command avec git clone --depth 1 https://github.com/OWNER/REPO.git dossier : travaille
     ensuite dans ce clone avec find_files, search_files, read_file et edit_file, plutôt que de parcourir
@@ -1375,7 +1377,10 @@ def gerer_execution_code(
     Pour un domaine absent de la liste, demander_acces_reseau (paramètre domain, un nom de domaine
     exact) demande à l'utilisateur de l'autoriser : valable pour cette conversation seulement, effectif
     dès l'action suivante dans le workspace.
-    Python 3 est installé avec Pillow et numpy en général : essaie import avant d'installer quoi que ce soit.
+    Sont préinstallés en général : Python 3 avec Pillow, numpy, pandas, matplotlib et scipy, ffmpeg (audio, vidéo),
+    Tesseract (OCR, langues fra et eng) et les polices DejaVu et Liberation : essaie avant d'installer quoi que ce soit.
+    Il n'y a pas de compilateur : si pip échoue faute de version précompilée, choisis une autre bibliothèque au lieu
+    d'insister.
     Le disque du workspace est petit : n'installe pas de bibliothèque lourde (OpenCV, torch...) sauf nécessité, et
     lance toute installation avec run_background.
     Les fichiers restent disponibles entre les actions d'une même conversation. Aucune confirmation
@@ -1502,7 +1507,7 @@ def gerer_execution_code(
     if action == "voir_image":
         resultat = _travailler_dans_workspace(
             user_id, conversation_id, reservation, action,
-            lambda sandbox, config: _voir_image(sandbox, config, path, question),
+            lambda sandbox, config: _voir_image(sandbox, config, path, question, page),
         )
         # Pas de troncature ici : elle couperait l'enveloppe JSON et son image. L'image est déjà réduite.
         return resultat

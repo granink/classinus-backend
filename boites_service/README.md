@@ -40,6 +40,13 @@ prints one JSON line (page, text, screenshot path).
 | Console and errors | PILOTE_CONSOLE_MAX (200 lines) |
 | Fake network responses | PILOTE_SIMULATIONS_MAX (20), PILOTE_CORPS_MAX (200000) |
 
+## What is preinstalled in the box image
+
+Python 3 with Pillow, numpy, pandas, matplotlib and scipy, Playwright and Chromium, ffmpeg, Tesseract (French and
+English), the DejaVu and Liberation fonts, git, Node.js and npm. The image is shared by all boxes, while each box
+disk is taken from the server memory: for a heavy and common library, preinstalling it beats enlarging the disk.
+No compiler and no LibreOffice.
+
 ## Deploying on the Vultr server (Coolify)
 
 1. New resource, Docker Compose, repository classinus-backend, file `boites_service/docker-compose.yml`.

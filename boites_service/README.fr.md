@@ -42,6 +42,13 @@ qui renvoie une ligne JSON (page, texte, chemin de la capture).
 | Console et erreurs | PILOTE_CONSOLE_MAX (200 lignes) |
 | Fausses réponses réseau | PILOTE_SIMULATIONS_MAX (20), PILOTE_CORPS_MAX (200000) |
 
+## Ce qui est préinstallé dans l'image des boîtes
+
+Python 3 avec Pillow, numpy, pandas, matplotlib et scipy, Playwright et Chromium, ffmpeg, Tesseract (français et
+anglais), les polices DejaVu et Liberation, git, Node.js et npm. L'image est partagée entre toutes les boîtes,
+alors que le disque de chaque boîte est pris sur la mémoire du serveur : pour une bibliothèque lourde et courante,
+la préinstaller vaut mieux qu'agrandir le disque. Ni compilateur ni LibreOffice.
+
 ## Déploiement sur le serveur Vultr (Coolify)
 
 1. Nouvelle ressource, Docker Compose, dépôt classinus-backend, fichier `boites_service/docker-compose.yml`.
