@@ -1,14 +1,20 @@
 # Image des boîtes : ce que voient le code de l'élève ET le navigateur de la conversation. Une seule boîte par
 # conversation, donc un seul jeu d'outils : le terminal lance une application, Chromium (piloté par Playwright)
 # l'ouvre dans la même boîte. Aucun secret, aucun outil d'administration.
-# Pillow et numpy sont préinstallés (mêmes versions que constraints.txt) : le disque de la boîte est un tmpfs de
-# 256 Mo (BOITES_DISQUE), trop juste pour que le modèle installe lui-même des bibliothèques d'image lourdes.
+# Les bibliothèques lourdes et courantes sont préinstallées (versions de constraints.txt quand elles y sont) :
+# le disque de la boîte est un tmpfs de 256 Mo (BOITES_DISQUE), pris sur la mémoire du serveur et trop juste pour
+# les installer. L'image est partagée entre toutes les boîtes : elles ne coûtent ni mémoire ni disque par personne.
+# ffmpeg (audio, vidéo), Tesseract français et anglais (OCR), polices DejaVu et Liberation (texte des graphiques
+# et des images). Pas de compilateur ni de LibreOffice : trop lourds pour des cas rares, et le backend convertit
+# déjà les fichiers Office.
 FROM python:3.12-slim
 # Pas de cache pip (il remplirait le petit disque de la boîte) ni de vérification de version de pip (appel réseau inutile).
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/pw PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl ca-certificates git nodejs npm \
+      ffmpeg tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng fonts-dejavu-core fonts-liberation \
  && pip install --no-cache-dir playwright==1.58.0 pillow==13.0.0 numpy==2.5.5 \
+      pandas==3.1.2 matplotlib==3.11.2 scipy==1.18.1 \
  && playwright install --with-deps chromium \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd -g 1000 user && useradd -u 1000 -g 1000 -m -d /home/user -s /bin/bash user
