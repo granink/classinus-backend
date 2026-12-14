@@ -94,6 +94,8 @@ from autorisations_outils import enregistrer_autorisation
 from recherche_imposee import DEBUT_RESULTATS, requete_de_recherche
 from boucle_agent import _agent_groq, _capturer_reponse, _ajouter_segment_texte, retirer_consigne_de_fin, consigne_de_reprise
 from erreur_tour import evenement_echec
+from correction_liens import CorrecteurLiens, corriger_flux, liens_de_la_conversation
+from constantes_agent import supabase as _base_liens
 
 logging.basicConfig(level=logging.INFO)
 
@@ -105,6 +107,10 @@ logging.basicConfig(level=logging.INFO)
 _EXTENSIONS_IMAGE_GENEREE = {"png", "jpg", "jpeg", "gif", "webp", "svg"}
 _EXTENSIONS_AUDIO_GENEREE = {"mp3", "wav", "ogg", "m4a"}
 _EXTENSIONS_VIDEO_GENEREE = {"mp4", "webm", "mov"}
+
+
+def _correcteur_liens(user_id, conversation_id):
+    return CorrecteurLiens(lambda: liens_de_la_conversation(_base_liens, user_id, conversation_id))
 
 
 def _bloc_fichiers_generes(fichiers):
@@ -544,6 +550,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 reponse_accumulee,
                 meta_assistant,
                 fichiers_generes_accumules,
+                correcteur=_correcteur_liens(user_id, conversation_id),
             )
             # Correctif 31/10/2026 (bouton Continuer) : la continuation était seulement
             # diffusée en direct, jamais sauvegardée -- au rechargement elle disparaissait et
@@ -711,6 +718,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 reponse_accumulee,
                 meta_assistant,
                 fichiers_generes_accumules,
+                correcteur=_correcteur_liens(user_id, conversation_id),
             )
             # Correctif 15/11/2026 (messages perdus, signale par Bourama) : la suite de la
             # reponse apres un clic sur Confirmer ou Refuser etait seulement diffusee en
@@ -1885,6 +1893,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     reponse_accumulee,
                     meta_assistant,
                     fichiers_generes_accumules,
+                    correcteur=_correcteur_liens(user_id, conversation_id),
                 )
                 ids_historique = _sauvegarder_echange(
                     user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre),
@@ -1926,16 +1935,17 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         # Vrai modele gratuit du routeur openrouter/free (12/12/2026), garde avec la reponse.
         meta_assistant_premium = {}
         try:
-            for morceau in generer_reponse_premium(modele_force, systeme_avec_identite(system_modele, modele_force), messages_premium, effort=effort_reflexion):
-                if isinstance(morceau, dict):
-                    if morceau.get("type") == "modele_reel":
-                        meta_assistant_premium["modele_reel"] = morceau["modele"]
-                    # Reflexion du modele (DeepSeek) : affichee a l'ecran
-                    # mais jamais sauvegardee comme partie de la reponse.
-                    yield morceau
-                    continue
-                reponse_accumulee.append(morceau)
-                yield {"type": "reponse", "texte": morceau}
+            flux = (
+                morceau if isinstance(morceau, dict) else {"type": "reponse", "texte": morceau}
+                for morceau in generer_reponse_premium(modele_force, systeme_avec_identite(system_modele, modele_force), messages_premium, effort=effort_reflexion)
+            )
+            for evenement_flux in corriger_flux(flux, _correcteur_liens(user_id, conversation_id)):
+                if evenement_flux.get("type") == "reponse":
+                    reponse_accumulee.append(evenement_flux["texte"])
+                elif evenement_flux.get("type") == "modele_reel":
+                    meta_assistant_premium["modele_reel"] = evenement_flux["modele"]
+                # La reflexion du modele (DeepSeek) est affichee mais jamais sauvegardee.
+                yield evenement_flux
             logging.info(f"Réponse via MODELE PREMIUM : {modele_force}")
             ids_historique = _sauvegarder_echange(
                 user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre), "".join(reponse_accumulee), conversation_id, modele=modele_force, meta_utilisateur=meta_utilisateur,
@@ -2025,6 +2035,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     reponse_accumulee,
                     meta_assistant,
                     fichiers_generes_accumules,
+                    correcteur=_correcteur_liens(user_id, conversation_id),
                 )
                 ids_historique = _sauvegarder_echange(user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre), "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules), conversation_id, modele=DEEPSEEK_PRIMARY, meta_utilisateur=meta_utilisateur, meta_assistant=meta_assistant, parent_id=parent_id, sauvegarder_message_utilisateur=not regenerer, question_id=question_id)
                 if ids_historique:
@@ -2054,6 +2065,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 reponse_accumulee,
                 meta_assistant,
                 fichiers_generes_accumules,
+                correcteur=_correcteur_liens(user_id, conversation_id),
             )
             ids_historique = _sauvegarder_echange(user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre), "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules), conversation_id, modele=GROQ_PRIMARY, meta_utilisateur=meta_utilisateur, meta_assistant=meta_assistant, parent_id=parent_id, sauvegarder_message_utilisateur=not regenerer, question_id=question_id)
             if ids_historique:
@@ -2100,6 +2112,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     reponse_accumulee,
                     meta_assistant,
                     fichiers_generes_accumules,
+                    correcteur=_correcteur_liens(user_id, conversation_id),
                 )
                 ids_historique = _sauvegarder_echange(user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre), "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules), conversation_id, modele=model, meta_utilisateur=meta_utilisateur, meta_assistant=meta_assistant, parent_id=parent_id, sauvegarder_message_utilisateur=not regenerer, question_id=question_id)
                 # Signale au frontend quand la reponse vient d'un modele de
@@ -2225,11 +2238,11 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     system_instruction=system_gemini_sans_outils
                 )
             )
-            for chunk in response:
-                if chunk.text:
-                    reponse_accumulee.append(chunk.text)
-                    _ajouter_segment_texte(meta_assistant, "texte", chunk.text)
-                    yield {"type": "reponse", "texte": chunk.text}
+            flux = ({"type": "reponse", "texte": chunk.text} for chunk in response if chunk.text)
+            for evenement_flux in corriger_flux(flux, _correcteur_liens(user_id, conversation_id)):
+                reponse_accumulee.append(evenement_flux["texte"])
+                _ajouter_segment_texte(meta_assistant, "texte", evenement_flux["texte"])
+                yield evenement_flux
             logging.info("Réponse via GEMINI")
             # CORRECTIF 15/09/2026 (demande Bourama, chantier structure
             # chronologique de l'historique) : ce chemin de secours

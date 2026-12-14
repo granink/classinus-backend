@@ -6,6 +6,7 @@
 import json
 import logging
 import httpx
+from correction_liens import CorrecteurLiens, corriger_flux
 from groq import Groq
 from core import sources_conversation
 from core.mcp_tools import parametres_outils, PARAMETRE_DELAI_OUTIL
@@ -1264,7 +1265,7 @@ def _ajouter_segment_texte(meta, type_segment, texte):
         segments.append({"type": type_segment, "texte": texte})
 
 
-def _capturer_reponse(generateur, accumulateur, meta=None, fichiers_generes_accumules=None):
+def _capturer_reponse(generateur, accumulateur, meta=None, fichiers_generes_accumules=None, correcteur=None):
     """
     Relaie tous les evenements d'un generateur tel quel, en accumulant au
     passage le texte des evenements "reponse" dans `accumulateur` (une
@@ -1308,6 +1309,8 @@ def _capturer_reponse(generateur, accumulateur, meta=None, fichiers_generes_accu
     liste sert a core/main.py pour ajouter un bloc equivalent, garanti
     par le code, au texte sauvegarde -- voir _texte_avec_fichiers_generes.
     """
+    # Liens recopies de travers par le modele : corriges avant l'affichage et l'enregistrement.
+    generateur = corriger_flux(generateur, correcteur or CorrecteurLiens())
     # Duree de chaque serie d'outils (06/12/2026, demande Bourama) : notee dans le premier segment de
     # la serie, pour que le compteur de temps survive a la reouverture d'une conversation.
     suivi_duree = SuiviDureeSerie(meta) if meta is not None else None
