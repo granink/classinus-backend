@@ -130,6 +130,19 @@ class BoiteUnique(unittest.TestCase):
         self.assertEqual(a[a.index("--network") + 1], "boites_internes")
         self.assertEqual(a[a.index("--memory-swap") + 1], a[a.index("--memory") + 1])
 
+    def test_un_plantage_ne_laisse_pas_de_fichier_core_dans_le_petit_disque(self):
+        # 14/12/2026 : des « Bus error (core dumped) » ont rempli le disque de la boîte pendant un recadrage de photo.
+        a = self._arguments_de_creation()
+        self.assertIn("core=0", a)
+        self.assertEqual(a[a.index("core=0") - 1], "--ulimit")
+        self.assertIn("nofile=1024:1024", a)
+
+    def test_pip_ne_garde_pas_de_cache_dans_la_boite(self):
+        dockerfile = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "boites_service", "Dockerfile.boite"),
+                          encoding="utf-8").read()
+        self.assertIn("PIP_NO_CACHE_DIR=1", dockerfile)
+        self.assertIn("PIP_DISABLE_PIP_VERSION_CHECK=1", dockerfile)
+
     def test_localhost_reste_dans_la_boite_sans_passer_par_le_proxy(self):
         a = self._arguments_de_creation()
         self.assertIn("NO_PROXY=localhost,127.0.0.1,::1", a)

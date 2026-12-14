@@ -138,6 +138,8 @@ class Docker:
             "--network", self.reseau,
             "--memory", self.memoire, "--memory-swap", self.memoire, "--cpus", self.cpus,
             "--pids-limit", self.pids, "--ulimit", "nofile=1024:1024",
+            # Pas de fichier core après un plantage : il remplirait le petit disque de la boîte (14/12/2026).
+            "--ulimit", "core=0",
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
             # Chromium écrit beaucoup dans /tmp et /dev/shm : tailles à la mesure de la boîte, jamais illimitées.
             "--read-only", "--shm-size", self.shm, "--tmpfs", f"/tmp:rw,size={self.tmp}",
