@@ -98,3 +98,14 @@ the project owner's decision from 3 December 2026. Classinus is the AI, and Clas
 - In any text a person or the model reads (errors, labels, prompts, documentation), say "Classinus" or "the conversation", never "the Classinus chat" or "Classinus's chat".
 - The identity rule given to the model is `REGLE_IDENTITE_CLASSINUS` in `core/profils_agents.py`. Keep it.
 - Internal names (files, tables, variables) that contain "chat" stay as they are.
+
+## Every model's capabilities must be verified before the model is added
+
+the project owner's order from 14 December 2026. It is a rule that is never skipped, not a question: never ask whether to verify.
+
+- Every model in the picker carries four capabilities in `modeles_llm`: `voit_images`, `voit_videos`, `entend_audio`, `appelle_outils`, plus the date `capacites_verifiees_le`.
+- Before a model is added, run `scripts/verifier_capacites_modele.py MODEL_ID`. It really tests the model through the same path as the chat and prints the SQL to paste in the migration that adds the model. Never write a capability from memory, from a comment or from a provider's marketing page.
+- `true` means verified and capable, `false` means verified and not capable, `NULL` means not verified. A model that is not verified is treated as not capable: Gemini reads the media, as before. A technical error during a test leaves `NULL`, never `false`.
+- Gemini is always the fallback reader. When the chosen model cannot read a media itself, Gemini reads it and passes the description.
+- Existing models are covered too: `python scripts/verifier_capacites_modele.py --tous-les-modeles` lists those that are still not verified.
+- A task that adds a model without its verified capabilities is not finished.

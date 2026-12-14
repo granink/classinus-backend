@@ -686,6 +686,15 @@ def _lire_config_modeles_supabase():
         specialites = _specialites_en_liste(ligne.get("specialites"))
         if specialites:
             entree_modele["specialites"] = specialites
+        # Capacites verifiees (14/12/2026, demande de Bourama) : voit_images, voit_videos, entend_audio,
+        # appelle_outils. Une colonne absente ou vide (NULL) veut dire pas encore verifie, jamais supposee.
+        capacites = {
+            nom: bool(ligne[nom])
+            for nom in ("voit_images", "voit_videos", "entend_audio", "appelle_outils")
+            if ligne.get(nom) is not None
+        }
+        if capacites:
+            entree_modele["capacites"] = capacites
         modeles.setdefault(ligne["distributeur"], {})[ligne["palier"]] = entree_modele
         niveau = ligne["niveau"]
         niveaux[ligne["palier"]] = min(niveau, niveaux.get(ligne["palier"], niveau))

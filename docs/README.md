@@ -22,6 +22,7 @@ Central entry point for all Classinus backend documentation. English is the defa
 - [Deployment overview](./DEPLOIEMENT.md)
 - [Data and security](./DONNEES_ET_SECURITE.md)
 - [AI providers and RAG](./IA_ET_RAG.md)
+- [Model capabilities](./CAPACITES_MODELES.md)
 - [MCP and connectors](./MCP_ET_CONNECTEURS.md)
 - [Tool permissions](./PERMISSIONS_OUTILS.md)
 - [Image search](./RECHERCHE_IMAGE.md)

@@ -144,3 +144,14 @@ Décision du responsable du projet du 3 décembre 2026. Classinus est l'IA, et C
 - Dans tout texte lu par une personne ou par le modèle (erreurs, libellés, consignes, documentation), dire « Classinus » ou « la conversation », jamais « le chat de Classinus ».
 - La règle d'identité donnée au modèle est `REGLE_IDENTITE_CLASSINUS` dans `core/profils_agents.py`. La conserver.
 - Les noms internes (fichiers, tables, variables) qui contiennent « chat » restent tels quels.
+
+## Les capacités de chaque modèle sont toujours vérifiées avant son ajout
+
+Ordre du responsable du projet du 14 décembre 2026. C'est une règle qu'on ne saute jamais, pas une question : ne jamais demander s'il faut vérifier.
+
+- Chaque modèle du sélecteur porte quatre capacités dans `modeles_llm` : `voit_images`, `voit_videos`, `entend_audio`, `appelle_outils`, plus la date `capacites_verifiees_le`.
+- Avant d'ajouter un modèle, lancer `scripts/verifier_capacites_modele.py ID_DU_MODELE`. Il teste réellement le modèle par le même chemin que le chat et écrit le SQL à coller dans la migration d'ajout. Ne jamais écrire une capacité de mémoire, d'après un commentaire ou d'après la page commerciale d'un fournisseur.
+- `true` veut dire vérifié et capable, `false` vérifié et incapable, `NULL` pas vérifié. Un modèle pas vérifié est traité comme incapable : Gemini lit le média, comme avant. Une erreur technique pendant un test laisse `NULL`, jamais `false`.
+- Gemini est toujours le lecteur de secours. Quand le modèle choisi ne sait pas lire un média lui-même, Gemini le lit et passe la description.
+- Les modèles existants sont couverts aussi : `python scripts/verifier_capacites_modele.py --tous-les-modeles` liste ceux qui ne sont pas encore vérifiés.
+- Une tâche qui ajoute un modèle sans ses capacités vérifiées n'est pas terminée.

@@ -22,6 +22,7 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 - [Vue d'ensemble du déploiement](./DEPLOIEMENT.fr.md)
 - [Données et sécurité](./DONNEES_ET_SECURITE.fr.md)
 - [Fournisseurs IA et RAG](./IA_ET_RAG.fr.md)
+- [Capacités des modèles](./CAPACITES_MODELES.fr.md)
 - [MCP et connecteurs](./MCP_ET_CONNECTEURS.fr.md)
 - [Permissions des outils](./PERMISSIONS_OUTILS.fr.md)
 - [Recherche d'image](./RECHERCHE_IMAGE.fr.md)
