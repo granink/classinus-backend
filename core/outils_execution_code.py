@@ -1017,6 +1017,8 @@ def _action_pour_reservation(action: str) -> str:
         # Pousser vers GitHub et publier une page lisent des fichiers du workspace (04/12/2026).
         "pousser_github": "read_file",
         "publier_page": "read_file",
+        # Ouvrir une image du workspace est une lecture de fichier (14/12/2026).
+        "voir_image": "read_file",
     }.get(action, action)
 
 
@@ -1221,6 +1223,35 @@ def _republier_sites_publies(sandbox, configuration: dict, user_id: str, convers
     return "\n\nSite publié mis à jour automatiquement au même lien : " + " ; ".join(adresses)
 
 
+def _voir_image(sandbox, configuration: dict, path: str, question: str) -> str:
+    """Action voir_image (14/12/2026) : lit l'image du workspace, la réduit et renvoie l'enveloppe d'analyse
+    (core/voir_image_workspace.py). Les erreurs sont des phrases pour le modèle, jamais une exception."""
+    from core import voir_image_workspace as _vi
+
+    relatif = _chemin_relatif_sur(path)
+    distant = _chemin_distant(path)
+    timeout_fichier = max(1, int(configuration.get("file_operation_reserve_seconds", 10)))
+    try:
+        taille = _taille_fichier(sandbox, distant, timeout_fichier)
+    except FileNotFoundError:
+        return f"Fichier introuvable : {relatif}"
+    except OSError:
+        return "Impossible de vérifier la taille de l'image."
+    if taille <= 0:
+        return f"Le fichier {relatif} est vide : l'image n'a pas été écrite en entier."
+    limite = _vi.octets_max()
+    if taille > limite:
+        return f"L'image fait {taille} octets, au-delà de la limite de {limite} octets : réduis-la d'abord avec Pillow."
+    # Une photo de plusieurs Mo est lue par morceaux : plus de temps qu'un fichier texte.
+    octets = _lire_octets_fichier(sandbox, distant, taille, max(timeout_fichier, 30), limite)
+    if octets is None:
+        return "Impossible de lire cette image dans le workspace."
+    try:
+        return _vi.voir_image(octets, relatif, question)
+    except _vi.ErreurImage as erreur:
+        return str(erreur)
+
+
 def _pousser_ou_publier(sandbox, configuration: dict, action: str, user_id: str, path: str, jeton_github,
                         repo: str, branch: str, mode: str, commit_message: str, title: str, share_id: str,
                         conversation_id: str = "") -> str:
@@ -1267,7 +1298,7 @@ def _pousser_ou_publier(sandbox, configuration: dict, action: str, user_id: str,
 
 @mcp_execution_code.tool()
 def gerer_execution_code(
-    action: Literal["run_code", "run_command", "write_file", "edit_file", "read_file", "search_files", "find_files", "list_files", "download_files", "importer_fichier", "run_background", "command_status", "command_stop", "network", "demander_acces_reseau", "close", "pousser_github", "publier_page"],
+    action: Literal["run_code", "run_command", "write_file", "edit_file", "read_file", "search_files", "find_files", "list_files", "download_files", "importer_fichier", "run_background", "command_status", "command_stop", "network", "demander_acces_reseau", "close", "pousser_github", "publier_page", "voir_image"],
     ctx: Context,
     language: Literal["python", "javascript", "typescript", "bash"] = "python",
     code: str = "",
@@ -1290,6 +1321,7 @@ def gerer_execution_code(
     commit_message: str = "",
     title: str = "",
     share_id: str = "",
+    question: str = "",
 ) -> str:
     """Execute du code ou gère les fichiers d'un workspace Linux isolé propre à cette conversation.
 
@@ -1309,7 +1341,12 @@ def gerer_execution_code(
     fichier simple comme *.py) limite la recherche aux fichiers dont le nom correspond; une ligne de résultat
     trop longue (fichier minifié) est coupée; find_files cherche les noms
     de fichiers correspondant au motif glob pattern (ex. *.py), dans path ou tout le workspace si path est vide;
-    list_files liste le workspace. Pour travailler sur un dépôt GitHub public, vérifie d'abord network puis
+    list_files liste le workspace;
+    voir_image ouvre l'image du workspace donnée par path et renvoie sa taille en pixels et une analyse (ce qu'elle
+    montre, la position du sujet principal en pourcentages, le texte lisible), puis l'affiche à la personne :
+    utilise-la pour vérifier un résultat visuel (recadrage, graphique, image générée) AVANT de dire que c'est fait,
+    car tu ne vois pas les pixels toi-même; question (optionnel) est ce que tu veux vérifier, par exemple « le visage
+    est-il entier et centré ? ». Pour travailler sur un dépôt GitHub public, vérifie d'abord network puis
     utilise run_command avec git clone --depth 1 https://github.com/OWNER/REPO.git dossier : travaille
     ensuite dans ce clone avec find_files, search_files, read_file et edit_file, plutôt que de parcourir
     les fichiers un par un par l'API GitHub.
@@ -1365,7 +1402,7 @@ def gerer_execution_code(
         return "Aucune commande fournie."
     if action in ("command_status", "command_stop") and not _id_tache_valide(job_id):
         return "Indique job_id : l'identifiant renvoyé au lancement de la tâche."
-    if action in ("read_file", "write_file", "edit_file"):
+    if action in ("read_file", "write_file", "edit_file", "voir_image"):
         try:
             _chemin_relatif_sur(path)
         except ValueError as e:
@@ -1456,6 +1493,14 @@ def gerer_execution_code(
         except Exception as e:
             logging.error("ERREUR validation fermeture sandbox: %s", type(e).__name__)
         return "Workspace fermé. Les fichiers de ce workspace ont été supprimés."
+
+    if action == "voir_image":
+        resultat = _travailler_dans_workspace(
+            user_id, conversation_id, reservation, action,
+            lambda sandbox, config: _voir_image(sandbox, config, path, question),
+        )
+        # Pas de troncature ici : elle couperait l'enveloppe JSON et son image. L'image est déjà réduite.
+        return resultat
 
     if action in ("pousser_github", "publier_page"):
         resultat = _travailler_dans_workspace(

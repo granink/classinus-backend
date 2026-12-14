@@ -879,6 +879,7 @@ REGISTRE_AFFICHAGE_OUTILS = {
     "gerer_execution_code:importer_fichier": {"label": "Import de fichier", "icone": "FilePlus", "onglet": None},
     "gerer_execution_code:read_file": {"label": "Lecture de fichier", "icone": "FileText", "onglet": None},
     "gerer_execution_code:list_files": {"label": "Liste des fichiers", "icone": "FolderOpen", "onglet": None},
+    "gerer_execution_code:voir_image": {"label": "Vue d'une image", "icone": "Eye", "onglet": None},
     "gerer_execution_code:download_files": {"label": "Export de fichiers", "icone": "Download", "onglet": None},
     "gerer_execution_code:demander_acces_reseau": {"label": "Accès à un site", "icone": "Globe", "onglet": None},
     "gerer_execution_code:network": {"label": "Réseau autorisé", "icone": "Terminal", "onglet": None},
