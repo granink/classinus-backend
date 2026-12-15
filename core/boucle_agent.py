@@ -26,6 +26,7 @@ from fournisseurs_llm import CONSIGNE_LANGUE_REFLEXION, DEEPSEEK_REASONING_EFFOR
 from execution_outils import _AttenteConfirmation, _traiter_appels, cle_autorisation_appel
 from autorisations_outils import AutorisationsDuTour
 from routage_outils import (
+    note_outils_reserves_aux_comptes,
     _ecrire_outils_retenus,
     _separer_appels_garder_outils,
     NOM_OUTIL_GARDER_OUTILS,
@@ -412,7 +413,8 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                  appels_en_cours_a_finir=None, modele=GROQ_PRIMARY, reasoning_effort=None, agent_nom=None,
                  rattrapage_tool_code_restant=1, conversation_id=None,
                  catalogue_complet=None, table_routage_complet=None, user_id=None, arret=None,
-                 user_id_autorisations=None, erreur_si_vide=False, recherche_imposee=None):
+                 user_id_autorisations=None, erreur_si_vide=False, recherche_imposee=None,
+                 compte_connecte=True):
     """
     Boucle d'agent generique sur le modele Groq utilise (par defaut
     GROQ_PRIMARY, mais peut recevoir n'importe quel modele Groq qui sait
@@ -428,6 +430,11 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
     `arret` (12/10/2026, bouton Arrêter) : jeton d'arrêt du tour (core/arret_tour.py).
     Dès qu'il est levé, la boucle s'arrête sans exception (la cascade de chat() ne doit
     pas basculer sur un autre modèle) : plus d'appel au modèle, plus de nouvel outil.
+
+    `compte_connecte` : distinct de user_id, qui vaut None volontairement sur les chemins de reprise
+    alors que la personne est connectée. Faux seulement quand main.py sait que c'est un visiteur sans
+    compte : demander_outils lui explique alors qu'elle doit se connecter. Vrai par défaut, donc sans
+    information explicite rien ne change.
 
     `recherche_imposee` (07/12/2026) : requête à chercher sur le web avant le premier appel au
     modèle (bouton « Forcer une recherche web »), voir core/recherche_imposee.py.
@@ -766,7 +773,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                     catalogue_complet=catalogue_complet, table_routage_complet=table_routage_complet,
                     user_id=user_id, arret=arret,
                     user_id_autorisations=user_id_autorisations,
-                    erreur_si_vide=erreur_si_vide,
+                    erreur_si_vide=erreur_si_vide, compte_connecte=compte_connecte,
                 )
                 return
             else:
@@ -991,6 +998,8 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                 # vide (aucun outil autorise du tout sur la plateforme) :
                 # meme reponse honnete dans les deux cas.
                 contenu_reponse = "Aucun outil supplémentaire n'est disponible pour cette conversation."
+                if not compte_connecte:
+                    contenu_reponse += note_outils_reserves_aux_comptes()
                 statut_fin = f"{nom_lisible_demande} : aucun outil disponible"
                 resultat_affichage = "Aucun outil supplémentaire n'est disponible pour cette conversation."
             else:
@@ -1146,6 +1155,8 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                         statut_fin = f"{nom_lisible_demande} : service à connecter"
                     else:
                         contenu_reponse = "Aucun outil correspondant à ces besoins n'existe dans le catalogue de Classinus."
+                        if not compte_connecte:
+                            contenu_reponse += note_outils_reserves_aux_comptes()
                         statut_fin = f"{nom_lisible_demande} : rien trouvé"
                     resultat_affichage = "\n".join(lignes_detail)
                 # Serveur MCP externe (27/10/2026, demande de Bourama) : quand rien ne répond au besoin,

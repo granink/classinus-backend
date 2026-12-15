@@ -25,8 +25,8 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 from typing import Dict, List, Optional, Literal
 
-from api.auth import utilisateur_optionnel, supabase
-from core.erreurs import erreur_api
+from api.auth import utilisateur_optionnel, session_refusee_par_supabase, supabase
+from core.erreurs import erreur_api, MESSAGES_EN, MESSAGES_FR
 from core.chrono_etapes import ChronoEtapes
 from core.video_workspaces import chemin_video, lire_metadonnees_video, workspace_dir
 from core.arret_tour import autres_tours_en_cours, demander_arret_utilisateur, fermer_arret, ouvrir_arret
@@ -713,7 +713,12 @@ async def arreter_tour(
 
 @router.post("")
 @limiteur.limit("20/minute")
-def envoyer_message(request: Request, payload: EnvoyerMessagePayload, utilisateur=Depends(utilisateur_optionnel)):
+def envoyer_message(
+    request: Request,
+    payload: EnvoyerMessagePayload,
+    utilisateur=Depends(utilisateur_optionnel),
+    session_refusee: bool = Depends(session_refusee_par_supabase),
+):
     """
     Limite : 20 messages/minute par utilisateur connecté (ou par IP pour
     un visiteur anonyme) -- voir core/limitation_debit.py. Empêche le
@@ -739,6 +744,19 @@ def envoyer_message(request: Request, payload: EnvoyerMessagePayload, utilisateu
     email_utilisateur = getattr(utilisateur, "email", None)
     valeur_langue = request.headers.get("accept-language", "fr").split(",", 1)[0].strip().lower()
     langue_interface = "en" if valeur_langue == "en" or valeur_langue.startswith("en-") else "fr"
+    if session_refusee:
+        # Un jeton envoyé mais refusé par Supabase (session supprimée, par exemple après une
+        # déconnexion sur un autre appareil) ne doit pas passer en visiteur anonyme : le chat
+        # répondrait sans mémoire ni connecteurs ni exécution de code, sans prévenir. Message
+        # fixe, aucun appel au modèle. Un vrai visiteur (aucun jeton) et une panne de Supabase
+        # ne passent jamais par ici.
+        logging.info("Chat refusé : session refusée par Supabase, message de reconnexion envoyé.")
+        messages_session = MESSAGES_EN if langue_interface == "en" else MESSAGES_FR
+        return StreamingResponse(
+            _evenement_bloque(messages_session["SESSION_EXPIREE"]),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     # Le montage vidéo est réservé aux comptes connectés et aux sources déposées
     # dans CETTE conversation. Ne jamais accepter le chemin absolu fourni par le client.

@@ -24,6 +24,7 @@ Central entry point for all Classinus backend documentation. English is the defa
 - [AI providers and RAG](./IA_ET_RAG.md)
 - [MCP and connectors](./MCP_ET_CONNECTEURS.md)
 - [Tool permissions](./PERMISSIONS_OUTILS.md)
+- [Sign-in required in the chat](./CONNEXION_REQUISE.md)
 - [Image search](./RECHERCHE_IMAGE.md)
 - [Word document generation](./GENERATION_WORD.md)
 - [Excel and LaTeX generation](./GENERATION_EXCEL_LATEX.md)

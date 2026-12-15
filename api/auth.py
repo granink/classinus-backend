@@ -7,8 +7,9 @@ Next.js via le SDK JS Supabase.
 
 import os
 import logging
-from fastapi import Header, HTTPException, Request
+from fastapi import Depends, Header, HTTPException, Request
 from supabase import create_client, ClientOptions
+from supabase_auth.errors import AuthApiError, AuthSessionMissingError
 from core.client_http_supabase import nouveau_client_http_supabase
 from core.erreurs import erreur_api
 from core.verification_jeton import utilisateur_depuis_jeton
@@ -98,6 +99,10 @@ def utilisateur_optionnel(request: Request, authorization: str = Header(default=
     Variante de utilisateur_courant pour les routes publiques mais
     personnalisables. Renvoie None si le token est absent, mal forme,
     invalide ou expire, plutot qu'une 401.
+
+    Quand Supabase refuse explicitement un jeton envoye, le refus est note sur la requete
+    (voir session_refusee_par_supabase) : le resultat reste None, mais la route peut ainsi
+    dire "reconnecte-toi" a la place de traiter la personne comme un visiteur sans compte.
     """
     if not authorization or not authorization.startswith("Bearer "):
         return None
@@ -112,11 +117,42 @@ def utilisateur_optionnel(request: Request, authorization: str = Header(default=
 
     try:
         utilisateur = utilisateur_depuis_jeton(supabase, token)
-    except Exception:
+    except Exception as e:
+        request.state._session_refusee = _jeton_refuse_par_supabase(e)
         return None
 
     if utilisateur is None:
+        request.state._session_refusee = True
         return None
 
     _memoriser_utilisateur_requete(request, token, utilisateur)
     return utilisateur
+
+
+# Statuts HTTP par lesquels Supabase dit explicitement "ce jeton n'est pas bon" (session
+# supprimee, jeton perime ou mal forme). Les erreurs reseau (statut 0) et les pannes du
+# serveur (429, 5xx) n'en font volontairement pas partie.
+_STATUTS_JETON_REFUSE = (400, 401, 403)
+
+
+def _jeton_refuse_par_supabase(erreur: Exception) -> bool:
+    if isinstance(erreur, AuthSessionMissingError):
+        return True
+    return isinstance(erreur, AuthApiError) and erreur.status in _STATUTS_JETON_REFUSE
+
+
+def session_refusee_par_supabase(request: Request, utilisateur=Depends(utilisateur_optionnel)) -> bool:
+    """
+    Dependance FastAPI pour les routes publiques qui doivent distinguer un visiteur sans
+    compte d'une session qui n'existe plus (deconnexion depuis un autre appareil, session
+    supprimee). utilisateur_optionnel renvoie None dans les deux cas.
+
+    Renvoie True seulement si un jeton a ete envoye ET que Supabase l'a explicitement
+    refuse. Aucun jeton : False (vrai visiteur). Jeton valide : False. Panne ou coupure
+    reseau cote Supabase : False aussi, pour ne jamais dire "reconnecte-toi" a quelqu'un
+    dont la session est peut-etre bonne.
+
+    Aucun appel supplementaire a Supabase : FastAPI n'execute utilisateur_optionnel
+    qu'une fois par requete, meme si la route le declare elle aussi.
+    """
+    return utilisateur is None and bool(getattr(request.state, "_session_refusee", False))

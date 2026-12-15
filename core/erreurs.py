@@ -199,6 +199,7 @@ MESSAGES_FR: dict[str, str] = {
     "GITHUB_DEPOTS_INDISPONIBLE": "Impossible de récupérer la liste des dépôts.",
     "RECHERCHE_INDISPONIBLE": "La recherche est indisponible pour le moment.",
     "SESSION_EXPIREE": "Ta session a expiré, reconnecte-toi.",
+    "CONNEXION_REQUISE_POUR_OUTIL": "Je ne peux pas faire ça sans compte : connecte-toi pour utiliser cet outil.",
     "REQUETE_INVALIDE": "Les informations envoyées ne respectent pas le format attendu. Vérifie les champs puis réessaie.",
     "REQUETE_TROP_VOLUMINEUSE": "Ton message et ses pièces jointes dépassent la taille maximale acceptée ({taille_max} Mo). Retire une pièce jointe ou raccourcis le texte, puis réessaie.",
     # Limites de champs du chat (422) : une valeur brute `maximum` suffit, le texte est reconstruit dans la langue active.
@@ -720,6 +721,7 @@ MESSAGES_EN: dict[str, str] = {
     "RIEN_N_A_ETE_COMPRIS_REESSAIE": "Nothing was understood, try again closer to the microphone.",
     "SERVICE_INCONNU": "Unknown service « {service} ».",
     "SESSION_EXPIREE": "Your session has expired, please sign in again.",
+    "CONNEXION_REQUISE_POUR_OUTIL": "I can't do that without an account: sign in to use this tool.",
     "SEULS_LES_FICHIERS_PDF_SONT_ACCEPTES": "Only PDF files are accepted.",
     "TOKEN_INVALIDE": "Invalid or expired token.",
     "TOKEN_MANQUANT": "Missing authentication token.",
