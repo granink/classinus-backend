@@ -337,27 +337,27 @@ class TestVerrousParPalier(unittest.TestCase):
 
 
 class TestVerificationDuChat(unittest.TestCase):
-    """api/chat.py : le modele force par le client est revalide avec le palier de la PERSONNE."""
+    """api/chat.py : depuis le 15/12/2026 le chat ne verifie plus les droits, il honore le modele choisi."""
 
     def setUp(self):
         reinitialiser_cache_config_modeles()
         self.addCleanup(reinitialiser_cache_config_modeles)
 
-    def resoudre(self, palier_personne, modele_id):
+    def test_un_modele_connu_est_honore_sans_aucune_lecture_de_droits(self):
         from api import chat
 
-        # 02/12/2026 : le reglage de l'agent vient de la memoire du serveur (core/reglages_agent.py).
-        with patch.object(chat, "lire_reglage_agent", return_value="claude"), patch.object(chat, "palier_pour_modeles", return_value=palier_personne), \
-                patch.dict(os.environ, CLES_DEEPSEEK_SEULE, clear=True):
-            return chat._resoudre_modele_force("agent-unique", modele_id, "a@b.c", UUID_A)
-
-    def test_un_modele_de_son_palier_est_accepte_pas_un_modele_plus_haut(self):
         with patch.dict(os.environ, CLES_DEEPSEEK_SEULE, clear=True):
             haut = next(m for m in modeles_disponibles_pour_agent("claude", "max") if m["palier"] == "max")["modele_id"]
             bas = next(m for m in modeles_disponibles_pour_agent("claude", "pro") if m["palier"] == "pro")["modele_id"]
-        self.assertEqual(self.resoudre("pro", bas), bas)
-        self.assertIsNone(self.resoudre("pro", haut))
-        self.assertEqual(self.resoudre("max", haut), haut)
+            self.assertEqual(chat._resoudre_modele_force("agent-unique", bas, "a@b.c", UUID_A), bas)
+            self.assertEqual(chat._resoudre_modele_force("agent-unique", haut, "a@b.c", UUID_A), haut)
+
+    def test_un_modele_inconnu_ou_absent_donne_aucun_modele_force(self):
+        from api import chat
+
+        self.assertIsNone(chat._resoudre_modele_force("agent-unique", "modele-qui-n-existe-pas", "a@b.c", UUID_A))
+        self.assertIsNone(chat._resoudre_modele_force("agent-unique", None, "a@b.c", UUID_A))
+        self.assertIsNone(chat._resoudre_modele_force("agent-unique", "", "a@b.c", UUID_A))
 
 
 class TestRoutesAdmin(unittest.TestCase):

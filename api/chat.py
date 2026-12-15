@@ -46,9 +46,7 @@ from main import chat as chat_generateur  # core/main.py:chat()
 from core.contexte_ajoute import ElementContexte, NOMBRE_MAX_ELEMENTS
 from erreur_tour import classer_erreur
 from core.libelles_outils_anglais import traduire_libelle_outil
-from fournisseurs_llm import modele_id_est_autorise
-from core.deblocage_paliers import palier_pour_modeles  # 25/11/2026, palier de la personne
-from core.reglages_agent import lire_reglage_agent  # 02/12/2026, reglages de l'agent gardes en memoire
+from fournisseurs_llm import distributeur_pour_modele_id
 from core.outils_page_bambara import effort_reflexion_page
 
 logging.basicConfig(level=logging.INFO)
@@ -358,36 +356,23 @@ class EnvoyerMessagePayload(BaseModel):
         return valeurs
 
 
-_REGLAGE_ABSENT = object()
-
-
 def _resoudre_modele_force(agent_id, modele_demande, email=None, user_id=None):
     """
-    Revalide `modele_demande` (envoye par le frontend) contre ce que
-    l'agent `agent_id` a REELLEMENT debloque en base (distributeur_debloque/
-    palier_debloque, voir api/agents.py et core/fournisseurs_llm.py) --
-    jamais de confiance aveugle dans un modele_id venu du client, sinon
-    n'importe qui pourrait forcer Claude/GPT sur un agent qui n'a rien
-    debloque. Retourne None (repli silencieux sur la cascade Groq
-    habituelle) si `modele_demande` est absent, si l'agent est introuvable,
-    ou si le modele n'est pas dans la liste autorisee pour CET agent.
+    Modele choisi par la personne avec le bouton du chat (envoye par le frontend).
+
+    15/12/2026, ordre de Bourama : le chat ne verifie plus rien avant d'appeler le modele, plus jamais
+    (regle "le chat n'attend rien"). Le bouton informe du modele choisi et ce choix part tel quel avec le
+    message, il prend donc effet tout de suite. Seul controle gratuit : l'identifiant doit etre un modele
+    connu (simple lecture de la configuration deja en memoire, jamais de base), sinon on ne saurait pas
+    quel fournisseur appeler. Un identifiant inconnu ou absent donne None : repli silencieux sur la cascade
+    habituelle. Les modeles verrouilles restent grises dans le selecteur du frontend.
     """
-    if not modele_demande or not agent_id:
+    if not modele_demande:
         return None
-    # 02/12/2026, regle "le chat n'attend rien" (CLAUDE.md) : le reglage de l'agent est garde
-    # en memoire du serveur, jamais relu en bloquant le message (core/reglages_agent.py).
-    # Agent introuvable ou lecture impossible : None, repli silencieux comme avant.
-    distributeur = lire_reglage_agent(agent_id, "distributeur_debloque", defaut=_REGLAGE_ABSENT)
-    if distributeur is _REGLAGE_ABSENT:
+    if distributeur_pour_modele_id(modele_demande) is None:
+        logging.error(f"Modele '{modele_demande}' demande mais inconnu, ignore.")
         return None
-    ligne = {"distributeur_debloque": distributeur}
-    # 25/11/2026 : le palier est celui de la PERSONNE (un seul agent), pas celui de l'agent.
-    if modele_id_est_autorise(modele_demande, ligne.get("distributeur_debloque"), palier_pour_modeles(user_id), email):
-        return modele_demande
-    logging.error(
-        f"Modele '{modele_demande}' demande mais non debloque pour l'agent {agent_id} -- ignore, repli sur Groq."
-    )
-    return None
+    return modele_demande
 
 
 def _reprise_pour_chat(reprise: RepriseConfirmation) -> dict:
