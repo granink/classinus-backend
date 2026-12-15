@@ -29,6 +29,7 @@ _construire_parts_gemini) -- brancher les outils sur les 3 nouveaux SDKs
 fait ici. A previlegier pour la v2 si Bourama le confirme.
 """
 
+import json
 import os
 import time
 import logging
@@ -230,10 +231,96 @@ def creer_client_openrouter_avec_adaptateur():
     if client is None:
         return None
     try:
+        from adaptateur_openrouter import ClientOpenRouterGratuit
+    except ImportError:
+        from core.adaptateur_openrouter import ClientOpenRouterGratuit
+    return ClientOpenRouterGratuit(client)
+
+
+def cle_openrouter_disponible():
+    """True si la cle OpenRouter est posee sur le serveur."""
+    return bool(get_secret("OPENROUTER_API_KEY"))
+
+
+def info_openrouter_seul(modele_id, config=None):
+    """Slug OpenRouter d'un modele servi UNIQUEMENT par OpenRouter, None pour tout autre modele."""
+    config = config or _config_modeles()
+    for paliers in (config.get("modeles") or {}).values():
+        for info in paliers.values():
+            if info.get("id") == modele_id and info.get("openrouter_seul") and info.get("openrouter"):
+                return info["openrouter"]
+    return None
+
+
+def correspondance_openrouter(config=None, seul=None):
+    """{identifiant du selecteur: slug OpenRouter} des modeles qui ont un slug."""
+    config = config or _config_modeles()
+    correspondance = {}
+    for paliers in (config.get("modeles") or {}).values():
+        for info in paliers.values():
+            if not info.get("openrouter"):
+                continue
+            if seul is not None and bool(info.get("openrouter_seul")) != seul:
+                continue
+            correspondance[info["id"]] = info["openrouter"]
+    return correspondance
+
+
+def preferences_openrouter(config=None):
+    """{identifiant du selecteur: preferences de fournisseur OpenRouter}."""
+    config = config or _config_modeles()
+    preferences = {}
+    for paliers in (config.get("modeles") or {}).values():
+        for info in paliers.values():
+            if info.get("openrouter_fournisseur"):
+                preferences[info["id"]] = info["openrouter_fournisseur"]
+    return preferences
+
+
+def slug_openrouter_route(modele_id, config=None):
+    """Slug OpenRouter d'un modele de route de remplacement, None sinon (route d'origine)."""
+    config = config or _config_modeles()
+    if not cle_openrouter_disponible():
+        return None
+    for distributeur, paliers in (config.get("modeles") or {}).items():
+        if not (config.get("fournisseurs", {}).get(distributeur) or {}).get("openrouter_actif"):
+            continue
+        for info in paliers.values():
+            if info.get("id") == modele_id and info.get("openrouter") and not info.get("openrouter_seul"):
+                return info["openrouter"]
+    return None
+
+
+def _client_openrouter_generique(modele_id, client_origine=None, seul=False):
+    client_openrouter = creer_client_openrouter()
+    if client_openrouter is None:
+        return None
+    try:
         from adaptateur_openrouter import ClientOpenRouter
     except ImportError:
         from core.adaptateur_openrouter import ClientOpenRouter
-    return ClientOpenRouter(client)
+    config = _config_modeles()
+    if seul:
+        correspondance = correspondance_openrouter(config, seul=True)
+    else:
+        slug = slug_openrouter_route(modele_id, config)
+        correspondance = {modele_id: slug} if slug else {}
+        if not correspondance:
+            return None
+    return ClientOpenRouter(correspondance, client_openrouter, client_repli=None if seul else client_origine, preferences_fournisseur=preferences_openrouter(config))
+
+
+def creer_client_openrouter_seul(modele_id):
+    """Client pour un modele servi uniquement par OpenRouter. None si non concerne ou sans cle."""
+    if not info_openrouter_seul(modele_id):
+        return None
+    return _client_openrouter_generique(modele_id, seul=True)
+
+
+def envelopper_route_openrouter(modele_id, client_origine):
+    """Route de remplacement avec repli sur le client d'origine. Rend l'origine tel quel si non concerne."""
+    client = _client_openrouter_generique(modele_id, client_origine=client_origine, seul=False)
+    return client if client is not None else client_origine
 
 
 def cle_api_du_distributeur(distributeur):
@@ -611,6 +698,15 @@ def _groupe_en_entier(valeur):
         return None
 
 
+def _preferences_fournisseur_openrouter(valeur):
+    if isinstance(valeur, str):
+        try:
+            valeur = json.loads(valeur)
+        except ValueError:
+            return {}
+    return valeur if isinstance(valeur, dict) else {}
+
+
 def _specialites_en_liste(valeur):
     """Specialites d'un modele (colonne specialites de modeles_llm, 07/12/2026) en liste d'identifiants texte ;
     liste vide si la colonne est absente (migration pas encore appliquee), vide ou illisible."""
@@ -650,6 +746,7 @@ def _lire_config_modeles_supabase():
             # Interrupteurs Baseten (29/10/2026) et Vultr (04/11/2026) : eteints si la colonne est absente.
             "baseten_actif": bool(ligne.get("baseten_actif")),
             "vultr_actif": bool(ligne.get("vultr_actif")),
+            "openrouter_actif": bool(ligne.get("openrouter_actif")),
         }
     modeles = {}
     niveaux = {}
@@ -672,6 +769,14 @@ def _lire_config_modeles_supabase():
             entree_modele["baseten_seul"] = True
         if ligne.get("vultr_seul") and identifiant_vultr:
             entree_modele["vultr_seul"] = True
+        slug_openrouter = ligne.get("modele_id_openrouter")
+        if slug_openrouter:
+            entree_modele["openrouter"] = slug_openrouter
+        if ligne.get("openrouter_seul") and slug_openrouter:
+            entree_modele["openrouter_seul"] = True
+        preferences_or = _preferences_fournisseur_openrouter(ligne.get("openrouter_fournisseur"))
+        if preferences_or:
+            entree_modele["openrouter_fournisseur"] = preferences_or
         # Modeles Bientot un par un (04/11/2026, demande de Bourama) : DeepSeek Pro et Muse Spark Open
         # restent Bientot meme si leur fournisseur est ouvert.
         if ligne.get("reserve_abonnement", ligne.get("bientot")):
@@ -958,6 +1063,9 @@ def modeles_disponibles_pour_agent(distributeur_debloque, palier_debloque, email
                 # ouvert a tout le monde malgre un Bientot eventuel, mais seulement si la cle Vultr existe.
                 if not cle_vultr_disponible():
                     continue
+            elif info.get("openrouter_seul"):
+                if not cle_openrouter_disponible():
+                    continue
             elif not (fournisseur_ouvert or (debloque_a_la_main and cle_disponible)):
                 continue
             # Dedoublonnage par modele_id (cas DeepSeek, ou deux paliers
@@ -1029,7 +1137,7 @@ def modeles_reserve_abonnement_pour_agent(distributeur_debloque, palier_debloque
                 continue
             # Bientot : un modele marque Bientot lui-meme (04/11/2026), ou tout modele d'un
             # fournisseur Bientot sauf ceux servis seulement par Baseten ou Vultr (ouverts a tous).
-            if not (info.get("reserve_abonnement") or (fournisseur_reserve_abonnement and not info.get("baseten_seul") and not info.get("vultr_seul"))):
+            if not (info.get("reserve_abonnement") or (fournisseur_reserve_abonnement and not info.get("baseten_seul") and not info.get("vultr_seul") and not info.get("openrouter_seul"))):
                 continue
             ids_a_exclure.add(info["id"])
             modeles_du_distributeur.append({
@@ -1317,22 +1425,39 @@ def _stream_vultr(modele_id, system_prompt, messages, distributeur=None, effort=
             yield delta.content
 
 
-def _stream_openrouter(modele_id, system_prompt, messages, effort=None):
-    # Modeles gratuits d'OpenRouter (11/12/2026) : chemin texte seul, API compatible OpenAI.
-    # L'effort choisi part a l'adaptateur, qui choisit le modele en consequence
-    # (core/adaptateur_openrouter.py). La reflexion, si OpenRouter l'envoie, est remontee comme
-    # evenement et jamais ajoutee a la reponse.
-    client = creer_client_openrouter_avec_adaptateur()
+def _stream_openrouter(modele_id, system_prompt, messages, distributeur=None, effort=None, repli=None):
+    # Routeur gratuit conserve de staging ; modele "openrouter seul" et routes de remplacement
+    # utilisent le client generique. Repli texte seul uniquement si l'ouverture refuse.
+    if info_openrouter_seul(modele_id):
+        client = creer_client_openrouter_seul(modele_id)
+    elif distributeur == "openrouter" or modele_id == "openrouter/free":
+        client = creer_client_openrouter_avec_adaptateur()
+    else:
+        client = envelopper_route_openrouter(modele_id, None)
     if client is None:
         raise RuntimeError(f"{modele_id} : cle OpenRouter absente")
     messages_openai = ([{"role": "system", "content": system_prompt}] if system_prompt else []) + messages
-    effort_envoye = effort_a_envoyer(modele_id, effort, "openrouter")
-    flux = client.chat.completions.create(
-        model=modele_id,
-        messages=messages_openai,
-        stream=True,
-        **({"reasoning_effort": effort_envoye} if effort_envoye else {}),
-    )
+    effort_envoye = effort_a_envoyer(modele_id, effort, distributeur or "openrouter")
+    try:
+        flux = client.chat.completions.create(
+            model=modele_id,
+            messages=messages_openai,
+            stream=True,
+            **({"reasoning_effort": effort_envoye} if effort_envoye else {}),
+        )
+    except Exception as erreur:
+        if repli is None:
+            raise
+        try:
+            from adaptateur_openrouter import est_erreur_repli_openrouter, noter_ecart_openrouter
+        except ImportError:
+            from core.adaptateur_openrouter import est_erreur_repli_openrouter, noter_ecart_openrouter
+        if not est_erreur_repli_openrouter(erreur):
+            raise
+        noter_ecart_openrouter(correspondance_openrouter().get(modele_id, modele_id), erreur)
+        logging.warning(f"OpenRouter refuse {modele_id} (texte seul), repli sur la route d'origine : {erreur}")
+        yield from repli()
+        return
     modele_reel_signale = False
     for morceau in flux:
         # Le routeur nomme le modele gratuit qu'il a choisi (12/12/2026) : signale une seule fois, pour
@@ -1424,7 +1549,13 @@ def generer_reponse_premium(modele_id, system_prompt, messages, effort=None):
     if info_vultr_seul(modele_id):
         yield from _stream_vultr(modele_id, system_prompt, messages, distributeur=distributeur, effort=effort)
         return
+    if info_openrouter_seul(modele_id):
+        yield from _stream_openrouter(modele_id, system_prompt, messages, distributeur=distributeur, effort=effort)
+        return
     streamer = _STREAMERS_PAR_DISTRIBUTEUR[distributeur]
+    if slug_openrouter_route(modele_id):
+        yield from _stream_openrouter(modele_id, system_prompt, messages, distributeur=distributeur, effort=effort, repli=lambda: streamer(modele_id, system_prompt, messages, effort=effort))
+        return
     # Chaque fournisseur recoit l'effort choisi (22/11/2026, regle "tout modele a son effort",
     # voir CLAUDE.md) : avant, seul DeepSeek le recevait sur ce chemin texte seul.
     yield from streamer(modele_id, system_prompt, messages, effort=effort)

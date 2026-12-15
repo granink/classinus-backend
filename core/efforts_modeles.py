@@ -126,6 +126,15 @@ def distributeur_du_modele(modele_id):
 
 def efforts_pour_modele(modele_id, distributeur=None):
     """Efforts possibles pour ce modèle, dans l'ordre d'affichage. Vide : pas de réglage."""
+    slug_openrouter = fournisseurs_llm.info_openrouter_seul(modele_id) if modele_id else None
+    if slug_openrouter:
+        try:
+            from adaptateur_openrouter import efforts_du_catalogue
+        except ImportError:
+            from core.adaptateur_openrouter import efforts_du_catalogue
+        efforts_catalogue = efforts_du_catalogue(slug_openrouter)
+        if efforts_catalogue is not None:
+            return efforts_catalogue
     for prefixe, efforts in EFFORTS_PAR_PREFIXE_MODELE:
         if str(modele_id or "").startswith(prefixe):
             return list(efforts)
