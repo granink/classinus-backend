@@ -23,4 +23,6 @@ Valeurs : `true` vérifié et capable, `false` vérifié et incapable, `NULL` pa
 
 ## État actuel
 
-Les colonnes, la lecture et le script de vérification existent. Le chat envoie encore chaque image à Gemini d'abord : envoyer un média directement au modèle choisi demande que chaque adaptateur de fournisseur sache traduire un message d'image, et seules les routes OpenRouter et Vultr le font aujourd'hui. `voit_videos` et `entend_audio` n'ont pas encore de chemin direct et restent `NULL`.
+Les colonnes, la lecture, le script de vérification et la traduction des images par les trois adaptateurs natifs existent (`core/adaptateur_claude.py`, `core/adaptateur_gemini.py`, `core/adaptateur_responses.py` pour GPT, Grok et Meta). Un adaptateur n'envoie une image qu'à un modèle vérifié capable de la voir (`ClientCompatible.images_permises`) ; pour tout autre modèle l'image est écartée comme avant. Images acceptées : JPEG, PNG et WebP envoyées en data URL, tout le reste est signalé au modèle par une courte note.
+
+Pas encore fait : le chat envoie encore chaque image à Gemini d'abord. Brancher le chemin direct dans `core/main.py` attend le test réel de chaque adaptateur (`scripts/verifier_capacites_modele.py` sur Railway). `voit_videos` et `entend_audio` n'ont pas encore de chemin direct et restent `NULL`.

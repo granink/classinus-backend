@@ -11,6 +11,7 @@ recevoir à l'identique avec les résultats d'outils : les parties du tour sont 
 quelles dans fournisseur_etat (voir core/adaptateur_commun.py).
 """
 
+import base64
 import json
 
 from google import genai
@@ -19,12 +20,14 @@ from google.genai import types
 try:
     from adaptateur_commun import (
         CLE_ETAT_FOURNISSEUR, DELAI_APPEL_FOURNISSEUR_SECONDES, TEXTE_RESULTAT_VIDE, ClientCompatible, Flux,
-        arguments_en_dict, fragment_appel, morceau, noms_des_appels, texte_du_contenu, verifier_reponse_non_vide,
+        TEXTE_IMAGE_NON_TRANSMISE, arguments_en_dict, fragment_appel, morceau, noms_des_appels, parties_du_contenu,
+        texte_du_contenu, verifier_reponse_non_vide,
     )
 except ImportError:
     from core.adaptateur_commun import (
         CLE_ETAT_FOURNISSEUR, DELAI_APPEL_FOURNISSEUR_SECONDES, TEXTE_RESULTAT_VIDE, ClientCompatible, Flux,
-        arguments_en_dict, fragment_appel, morceau, noms_des_appels, texte_du_contenu, verifier_reponse_non_vide,
+        TEXTE_IMAGE_NON_TRANSMISE, arguments_en_dict, fragment_appel, morceau, noms_des_appels, parties_du_contenu,
+        texte_du_contenu, verifier_reponse_non_vide,
     )
 
 NIVEAUX_REFLEXION = {
@@ -50,9 +53,12 @@ def _convertir_outils(outils):
     return [types.Tool(function_declarations=declarations)] if declarations else None
 
 
-def _convertir_messages(messages):
+def _convertir_messages(messages, avec_images=False):
     """
     Messages de la boucle vers (consigne système, contenus Gemini).
+
+    avec_images : les images des messages utilisateur partent en parties binaires, dans l'ordre. Sinon
+    elles sont ecartees, comme avant (voir ClientCompatible.images_permises).
 
     Les résultats d'un même lot d'appels doivent arriver ensemble dans un seul message
     utilisateur, avant tout texte : ils sont donc rassemblés puis vidés au prochain message
@@ -80,9 +86,20 @@ def _convertir_messages(messages):
             elif texte:
                 textes_en_attente.append(types.Part(text=f"[Consigne du système] {texte}"))
         elif role == "user":
-            texte = texte_du_contenu(message.get("content"))
-            if texte:
-                textes_en_attente.append(types.Part(text=texte))
+            if avec_images:
+                for genre, valeur in parties_du_contenu(message.get("content")):
+                    if genre == "texte":
+                        textes_en_attente.append(types.Part(text=valeur))
+                    elif genre == "image":
+                        textes_en_attente.append(types.Part.from_bytes(
+                            data=base64.b64decode(valeur[1]), mime_type=valeur[0],
+                        ))
+                    else:
+                        textes_en_attente.append(types.Part(text=TEXTE_IMAGE_NON_TRANSMISE))
+            else:
+                texte = texte_du_contenu(message.get("content"))
+                if texte:
+                    textes_en_attente.append(types.Part(text=texte))
         elif role == "tool":
             identifiant = message.get("tool_call_id")
             resultats_en_attente.append(types.Part(function_response=types.FunctionResponse(
@@ -125,7 +142,7 @@ class ClientGemini(ClientCompatible):
         )
 
     def create(self, *, model, messages, tools=None, reasoning_effort=None, **_ignores):
-        systeme, contenus = _convertir_messages(messages)
+        systeme, contenus = _convertir_messages(messages, avec_images=self.images_permises(model))
         reflexion = {"include_thoughts": True}
         if reasoning_effort in NIVEAUX_REFLEXION:
             reflexion["thinking_level"] = NIVEAUX_REFLEXION[reasoning_effort]

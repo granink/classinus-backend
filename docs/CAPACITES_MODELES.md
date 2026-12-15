@@ -23,4 +23,6 @@ Values: `true` is verified and capable, `false` is verified and not capable, `NU
 
 ## Current state
 
-The columns, the reading and the verification script exist. The chat still sends every image to Gemini first: sending a media directly to the chosen model needs each provider adapter to translate an image message, and only the OpenRouter and Vultr routes do it today. `voit_videos` and `entend_audio` have no direct path yet and stay `NULL`.
+The columns, the reading, the verification script and the image translation of the three native adapters exist (`core/adaptateur_claude.py`, `core/adaptateur_gemini.py`, `core/adaptateur_responses.py` for GPT, Grok and Meta). An adapter sends an image only to a model verified as able to see it (`ClientCompatible.images_permises`); for any other model the image is dropped as before. Accepted images are JPEG, PNG and WebP sent as data URLs, anything else is reported to the model in a short note.
+
+Not done yet: the chat still sends every image to Gemini first. Plugging the direct path into `core/main.py` waits for the real test of each adapter (`scripts/verifier_capacites_modele.py` on Railway). `voit_videos` and `entend_audio` have no direct path yet and stay `NULL`.

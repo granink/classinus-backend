@@ -83,6 +83,9 @@ def sonde_outils(client, modele_id):
 
 def sonde_images(client, modele_id):
     from verifier_fournisseurs import lire
+    # Le modele n'est pas encore verifie : l'adaptateur ne lui enverrait pas l'image (voir
+    # ClientCompatible.images_permises). La sonde est justement ce qui permet de le verifier.
+    client.images_sans_verification = True
     flux = client.chat.completions.create(
         model=modele_id, tools=None, stream=True,
         messages=[{"role": "user", "content": [

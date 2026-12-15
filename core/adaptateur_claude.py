@@ -18,12 +18,14 @@ from anthropic import Anthropic
 try:
     from adaptateur_commun import (
         CLE_ETAT_FOURNISSEUR, DELAI_APPEL_FOURNISSEUR_SECONDES, TEXTE_RESULTAT_VIDE, ClientCompatible, Flux,
-        arguments_en_dict, fragment_appel, morceau, texte_du_contenu, verifier_reponse_non_vide,
+        TEXTE_IMAGE_NON_TRANSMISE, arguments_en_dict, fragment_appel, morceau, parties_du_contenu,
+        texte_du_contenu, verifier_reponse_non_vide,
     )
 except ImportError:
     from core.adaptateur_commun import (
         CLE_ETAT_FOURNISSEUR, DELAI_APPEL_FOURNISSEUR_SECONDES, TEXTE_RESULTAT_VIDE, ClientCompatible, Flux,
-        arguments_en_dict, fragment_appel, morceau, texte_du_contenu, verifier_reponse_non_vide,
+        TEXTE_IMAGE_NON_TRANSMISE, arguments_en_dict, fragment_appel, morceau, parties_du_contenu,
+        texte_du_contenu, verifier_reponse_non_vide,
     )
 
 # max_tokens est obligatoire chez Anthropic et compte aussi la réflexion : assez large pour
@@ -48,13 +50,16 @@ def _convertir_outils(outils):
     return convertis
 
 
-def _convertir_messages(messages):
+def _convertir_messages(messages, avec_images=False):
     """
     Messages de la boucle vers (système, messages Anthropic).
 
     Anthropic n'a pas de rôle système dans les messages : le premier message système devient le
     paramètre system, les consignes ajoutées en cours de route deviennent du texte côté
     utilisateur. Les résultats d'outils reviennent dans un message utilisateur, avant tout texte.
+
+    avec_images : les images des messages utilisateur partent en blocs image base64, dans l'ordre. Sinon
+    elles sont ecartees, comme avant (voir ClientCompatible.images_permises).
 
     Renvoie aussi l'indice du dernier message de l'HISTORIQUE (juste avant la première consigne
     système ajoutée en cours de route, voir core/main.py : la partie variable du prompt vient
@@ -85,9 +90,20 @@ def _convertir_messages(messages):
                     fin_historique = len(converti) - 1
                 textes_en_attente.append({"type": "text", "text": f"[Consigne du système] {texte}"})
         elif role == "user":
-            texte = texte_du_contenu(message.get("content"))
-            if texte:
-                textes_en_attente.append({"type": "text", "text": texte})
+            if avec_images:
+                for genre, valeur in parties_du_contenu(message.get("content")):
+                    if genre == "texte":
+                        textes_en_attente.append({"type": "text", "text": valeur})
+                    elif genre == "image":
+                        textes_en_attente.append({"type": "image", "source": {
+                            "type": "base64", "media_type": valeur[0], "data": valeur[1],
+                        }})
+                    else:
+                        textes_en_attente.append({"type": "text", "text": TEXTE_IMAGE_NON_TRANSMISE})
+            else:
+                texte = texte_du_contenu(message.get("content"))
+                if texte:
+                    textes_en_attente.append({"type": "text", "text": texte})
         elif role == "tool":
             resultats_en_attente.append({
                 "type": "tool_result",
@@ -124,7 +140,7 @@ def _convertir_messages(messages):
 # un peu plus que le prix normal, une fois.
 #   CLAUDE_CACHE_PROMPT : "0" coupe tout le cache (par défaut actif).
 #   CLAUDE_CACHE_TTL    : "5m" (défaut) ou "1h" (écriture plus chère, utile si les tours sont espacés).
-TYPES_BLOCS_AVEC_CACHE = {"text", "tool_use", "tool_result"}
+TYPES_BLOCS_AVEC_CACHE = {"text", "tool_use", "tool_result", "image"}
 
 
 def _cache_actif():
@@ -187,7 +203,7 @@ class ClientClaude(ClientCompatible):
         self._client = Anthropic(api_key=cle_api, timeout=DELAI_APPEL_FOURNISSEUR_SECONDES, max_retries=1)
 
     def create(self, *, model, messages, tools=None, reasoning_effort=None, **_ignores):
-        systeme, converti, fin_historique = _convertir_messages(messages)
+        systeme, converti, fin_historique = _convertir_messages(messages, avec_images=self.images_permises(model))
         arguments = {
             "model": model,
             "max_tokens": MAX_TOKENS_SORTIE_CLAUDE,

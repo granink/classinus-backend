@@ -27,12 +27,14 @@ from openai import BadRequestError, NotFoundError, OpenAI
 try:
     from adaptateur_commun import (
         CLE_ETAT_FOURNISSEUR, DELAI_APPEL_FOURNISSEUR_SECONDES, ClientCompatible, Flux,
-        fragment_appel, morceau, texte_du_contenu, verifier_reponse_non_vide,
+        TEXTE_IMAGE_NON_TRANSMISE, fragment_appel, morceau, parties_du_contenu, texte_du_contenu,
+        verifier_reponse_non_vide,
     )
 except ImportError:
     from core.adaptateur_commun import (
         CLE_ETAT_FOURNISSEUR, DELAI_APPEL_FOURNISSEUR_SECONDES, ClientCompatible, Flux,
-        fragment_appel, morceau, texte_du_contenu, verifier_reponse_non_vide,
+        TEXTE_IMAGE_NON_TRANSMISE, fragment_appel, morceau, parties_du_contenu, texte_du_contenu,
+        verifier_reponse_non_vide,
     )
 
 ADRESSE_XAI = "https://api.x.ai/v1"
@@ -65,12 +67,15 @@ def _convertir_outils(outils):
     return convertis
 
 
-def _convertir_messages(messages, rejouer_raisonnement_sans_chiffrement):
+def _convertir_messages(messages, rejouer_raisonnement_sans_chiffrement, avec_images=False):
     """
     Messages de la boucle vers (instructions, éléments d'entrée) de l'API Responses.
 
     Le premier message système devient les instructions ; les consignes système ajoutées en
     cours de route (rattrapage, répétition) restent des messages système dans l'entrée.
+
+    avec_images : un message utilisateur qui porte une image devient une liste de parties input_text et
+    input_image (data URL), dans l'ordre. Sinon les images sont ecartees, comme avant.
     """
     instructions = None
     entree = []
@@ -83,7 +88,19 @@ def _convertir_messages(messages, rejouer_raisonnement_sans_chiffrement):
             elif texte:
                 entree.append({"role": "system", "content": texte})
         elif role == "user":
-            entree.append({"role": "user", "content": texte_du_contenu(message.get("content"))})
+            parties = parties_du_contenu(message.get("content")) if avec_images else []
+            if any(genre != "texte" for genre, _ in parties):
+                contenu = []
+                for genre, valeur in parties:
+                    if genre == "texte":
+                        contenu.append({"type": "input_text", "text": valeur})
+                    elif genre == "image":
+                        contenu.append({"type": "input_image", "image_url": f"data:{valeur[0]};base64,{valeur[1]}"})
+                    else:
+                        contenu.append({"type": "input_text", "text": TEXTE_IMAGE_NON_TRANSMISE})
+                entree.append({"role": "user", "content": contenu})
+            else:
+                entree.append({"role": "user", "content": texte_du_contenu(message.get("content"))})
         elif role == "assistant":
             texte = texte_du_contenu(message.get("content"))
             if texte:
@@ -219,7 +236,8 @@ class ClientResponses(ClientCompatible):
         # délai de 10 s est trop court (voir core/adaptateur_commun.py).
         # Meta, comme xAI : seul le raisonnement chiffré est rejoué entre les tours d'outils.
         instructions, entree = _convertir_messages(
-            messages, rejouer_raisonnement_sans_chiffrement=(self.fournisseur == "openai")
+            messages, rejouer_raisonnement_sans_chiffrement=(self.fournisseur == "openai"),
+            avec_images=self.images_permises(model),
         )
         flux_api = self._ouvrir(model, instructions, entree, _convertir_outils(tools), reasoning_effort)
         self._etat_dernier_tour = None

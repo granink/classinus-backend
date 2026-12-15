@@ -19,6 +19,8 @@ Deux points communs à tous les adaptateurs :
   après une confirmation ou une limite d'outils (l'état de reprise passe par le frontend).
 """
 
+import base64
+import binascii
 import json
 import types
 
@@ -70,6 +72,58 @@ def texte_du_contenu(contenu):
         elif isinstance(partie, str):
             morceaux.append(partie)
     return "\n".join(m for m in morceaux if m)
+
+
+# Images envoyees directement au modele (15/12/2026, chantier capacites des modeles).
+# La boucle parle le format OpenAI : une image est une partie {"type": "image_url", "image_url": {"url": ...}}.
+# Formats acceptes par les trois API natives (Claude, Gemini, Responses). Le GIF n'est pas dans la liste
+# parce que Gemini ne le liste pas : une image refusee est signalee au modele, jamais perdue en silence.
+TYPES_IMAGE_ACCEPTES = ("image/jpeg", "image/png", "image/webp")
+
+TEXTE_IMAGE_NON_TRANSMISE = (
+    "[Une image jointe n'a pas pu etre transmise : seules les images JPEG, PNG et WebP envoyees en "
+    "donnees integrees sont prises en charge.]"
+)
+
+
+def image_de_data_url(url):
+    """(type mime, donnees base64) d'une data URL d'image acceptee, sinon None. Aucune URL distante."""
+    if not isinstance(url, str) or not url.startswith("data:") or ";base64," not in url:
+        return None
+    entete, donnees = url[5:].split(";base64,", 1)
+    type_mime = entete.strip().lower()
+    if type_mime not in TYPES_IMAGE_ACCEPTES or not donnees:
+        return None
+    try:
+        base64.b64decode(donnees, validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    return type_mime, donnees
+
+
+def parties_du_contenu(contenu):
+    """
+    Parties d'un champ content, dans l'ordre : ("texte", str), ("image", (mime, base64)) ou
+    ("image_refusee", None). Une chaine est un seul texte.
+    """
+    if contenu is None:
+        return []
+    if isinstance(contenu, str):
+        return [("texte", contenu)] if contenu else []
+    parties = []
+    for partie in contenu:
+        if isinstance(partie, str):
+            if partie:
+                parties.append(("texte", partie))
+        elif isinstance(partie, dict) and partie.get("type") == "text":
+            if partie.get("text"):
+                parties.append(("texte", partie["text"]))
+        elif isinstance(partie, dict) and partie.get("type") == "image_url":
+            lien = partie.get("image_url")
+            url = lien.get("url") if isinstance(lien, dict) else lien
+            image = image_de_data_url(url)
+            parties.append(("image", image) if image else ("image_refusee", None))
+    return parties
 
 
 def arguments_en_dict(arguments):
@@ -133,6 +187,22 @@ class ClientCompatible:
     def __init__(self):
         self.chat = types.SimpleNamespace(completions=self)
         self._etat_dernier_tour = None
+        # Vrai seulement pour la sonde de scripts/verifier_capacites_modele.py : elle doit pouvoir
+        # envoyer une image a un modele pas encore verifie, justement pour le verifier.
+        self.images_sans_verification = False
+
+    def images_permises(self, modele):
+        """
+        Une image n'est envoyee qu'a un modele verifie capable de la voir (voit_images vaut true). Sinon
+        elle est ecartee comme avant ce chantier : on ne suppose jamais une capacite.
+        """
+        if self.images_sans_verification:
+            return True
+        try:
+            from capacites_modeles import modele_sait
+        except ImportError:
+            from core.capacites_modeles import modele_sait
+        return modele_sait(modele, "voit_images")
 
     def create(self, **arguments):
         raise NotImplementedError

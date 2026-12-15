@@ -21,11 +21,12 @@ Fait et testé (16 tests, `test_capacites_modeles.py`) :
 - Colonnes `voit_images`, `voit_videos`, `entend_audio`, `appelle_outils`, `capacites_verifiees_le` dans `modeles_llm`. Appliquées sur Classinus Staging (28 modèles, aucun vérifié, donc aucun changement de comportement). Pas appliquées en production.
 - Lecture des colonnes dans `core/fournisseurs_llm.py`, et `core/capacites_modeles.py` (`modele_sait`, `lecteur_du_media`, `modeles_non_verifies`).
 - `scripts/verifier_capacites_modele.py` (test d'appel d'outil et test d'image par le vrai chemin du chat).
+- Traduction des images dans les adaptateurs Claude, Gemini et Responses (`test_envoi_images_adaptateurs.py`, 22 tests), derrière une barrière : un adaptateur n'envoie une image qu'à un modèle vérifié avec `voit_images = true`, ou à la sonde de vérification. Pas encore branché au chat.
 - Règle ajoutée à `CLAUDE.md` et `CLAUDE.fr.md`, page `docs/CAPACITES_MODELES.md` et `.fr.md`, index et notes Supabase mis à jour.
 
 ## Suite
 
 1. Lancer `scripts/verifier_capacites_modele.py` sur Railway (les clés API y sont) pour les 27 modèles actifs, et écrire les résultats.
-2. Envoyer une image directement au modèle choisi quand il est vérifié capable de la lire. Seules les routes OpenRouter et Vultr traduisent un message d'image aujourd'hui : les adaptateurs Claude, Gemini et Responses (GPT, Grok, Meta) doivent le faire, et il faut le tester en vrai.
+2. Lancer la sonde en vrai (l'étape 1 le fait), puis brancher le chemin direct dans `core/main.py` : envoyer l'image au modèle choisi quand il est vérifié capable de la lire, Gemini reste le secours. Les adaptateurs traduisent maintenant l'image, mais rien n'a encore été testé contre un vrai fournisseur. Meta et Grok sont les moins connus : une erreur laisse la capacité à `NULL`.
 3. Vidéos et audio : pas encore de chemin direct, ils restent `NULL` et Gemini les lit.
 4. Appliquer la migration en production après validation.
