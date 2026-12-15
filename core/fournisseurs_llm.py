@@ -67,7 +67,7 @@ HIERARCHIE_MODELES = {
         "pro": {"id": "gpt-6-luna", "label": "GPT-6 Luna"},
         "premium": {"id": "gpt-6.1-terra", "label": "GPT-6.1 Terra"},
         "max": {"id": "gpt-6.2-sol", "label": "GPT-6.2 Sol"},
-        "ultra": {"id": "gpt-6.2-astra", "label": "GPT-6.2 Astra"},
+        "ultra": {"id": "gpt-6.3-astra", "label": "GPT-6.3 Astra"},
     },
     "gemini": {
         # 21/11/2026, demande de Bourama : Gemini 4 Neon prend le palier max, Argon descend au palier

@@ -80,6 +80,10 @@ EFFORTS_PAR_PREFIXE_MODELE = (
     ("qwen3.8", ("low", "medium", "xhigh")),
     ("claude-sonnet-5-5", ("low", "medium", "high", "xhigh", "max")),
     ("claude-opus-5-5", ("low", "medium", "high", "xhigh", "max")),
+    # GPT-6.3 Astra (15/12/2026, demande de Bourama ; doc OpenAI developers.openai.com/api/docs/models/gpt-6.3-astra
+    # consultee le 15/12/2026) : low, medium, high, xhigh, max ; "none" n'est pas liste. Le defaut n'est pas
+    # documente : le plus leger (low) est donc envoye quand rien de valide n'est demande (effort_defaut).
+    ("gpt-6.3-astra", ("low", "medium", "high", "xhigh", "max")),
     # GPT-6.2 Astra et Sol (sortis le 17/11/2026, doc OpenAI verifiee le 21/11/2026) : low a max,
     # "none" refuse par l'API (erreur 400). Les anciennes regles gpt-6-astra et gpt-6.1-sol restent plus bas.
     ("gpt-6.2-astra", ("low", "medium", "high", "xhigh", "max")),
