@@ -161,6 +161,25 @@ class RouteDeChat(unittest.TestCase):
         self.assertEqual(self._textes(reponse), [MESSAGES_EN["SESSION_EXPIREE"]])
         generateur.assert_not_called()
 
+    def test_session_refusee_envoie_une_erreur_typee_au_chat_du_site(self):
+        generateur = MagicMock()
+        erreur = AuthApiError("session supprimée", 403, "session_not_found")
+        app = FastAPI()
+        app.state.limiter = self.chat.limiteur
+        app.include_router(self.chat.router)
+        corps = {"message": "bonjour", "historique": [], "erreurs_typees": True}
+        with patch.object(auth.supabase.auth, "get_user", MagicMock(side_effect=erreur)), patch.object(
+            self.chat, "_evenements_sse", generateur
+        ):
+            reponse = TestClient(app).post("/api/chat", json=corps, headers={"Authorization": "Bearer ancien"})
+        evenements = [
+            json.loads(ligne[len("data: "):])
+            for ligne in reponse.text.splitlines()
+            if ligne.startswith("data: ") and ligne != "data: [DONE]"
+        ]
+        self.assertEqual(evenements, [{"type": "erreur_tour", "code": "session", "etat_reprise": None}])
+        generateur.assert_not_called()
+
     def test_visiteur_sans_jeton_continue_vers_le_modele(self):
         def faux_flux(payload, user_id, langue, email=None):
             self.assertIsNone(user_id)

@@ -16,6 +16,7 @@ CODE_DELAI = "delai"
 CODE_FORTE_DEMANDE = "forte_demande"
 CODE_SERVEUR = "serveur"
 CODE_VIDE = "vide"  # le modele a fini sans texte ni outil (01/11/2026)
+CODE_SESSION = "session"  # jeton refuse par Supabase : le site invite a se reconnecter (15/12/2026)
 
 _STATUTS_FORTE_DEMANDE = {413, 429, 503, 529}
 _MOTS_FORTE_DEMANDE = (

@@ -538,6 +538,16 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
     yield "data: [DONE]\n\n"
 
 
+def _evenement_session_refusee(texte: str, erreurs_typees: bool):
+    """Jeton refusé par Supabase. Le chat du site reçoit une erreur typée « session » : il affiche
+    « Se connecter » et referme proprement la session locale. Les autres clients gardent le texte."""
+    if erreurs_typees:
+        yield f"data: {json.dumps({'type': 'erreur_tour', 'code': 'session', 'etat_reprise': None})}\n\n"
+        yield "data: [DONE]\n\n"
+    else:
+        yield from _evenement_bloque(texte)
+
+
 def _evenement_bloque(texte: str):
     """Même forme d'événement que le message d'erreur générique de
     _evenements_sse ci-dessus -- le frontend l'affiche déjà comme un
@@ -738,7 +748,7 @@ def envoyer_message(
         logging.info("Chat refusé : session refusée par Supabase, message de reconnexion envoyé.")
         messages_session = MESSAGES_EN if langue_interface == "en" else MESSAGES_FR
         return StreamingResponse(
-            _evenement_bloque(messages_session["SESSION_EXPIREE"]),
+            _evenement_session_refusee(messages_session["SESSION_EXPIREE"], bool(payload.erreurs_typees)),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )

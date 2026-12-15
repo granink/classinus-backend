@@ -144,3 +144,7 @@ Décision du responsable du projet du 3 décembre 2026. Classinus est l'IA, et C
 - Dans tout texte lu par une personne ou par le modèle (erreurs, libellés, consignes, documentation), dire « Classinus » ou « la conversation », jamais « le chat de Classinus ».
 - La règle d'identité donnée au modèle est `REGLE_IDENTITE_CLASSINUS` dans `core/profils_agents.py`. La conserver.
 - Les noms internes (fichiers, tables, variables) qui contiennent « chat » restent tels quels.
+
+## Un jeton refusé reçoit une réponse typée, jamais un plantage
+
+Règle du propriétaire du projet du 15 décembre 2026. Quand Supabase refuse un jeton, la route du chat répond par l'erreur typée `session` (`_evenement_session_refusee` dans `api/chat.py`) pour que le site ferme la session et affiche « Se connecter ». Les clients qui ne demandent pas les erreurs typées gardent le texte simple. Toute nouvelle route qui exige un compte répond 401 avec un message clair, jamais une erreur 500.

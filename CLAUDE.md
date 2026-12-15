@@ -98,3 +98,7 @@ the project owner's decision from 3 December 2026. Classinus is the AI, and Clas
 - In any text a person or the model reads (errors, labels, prompts, documentation), say "Classinus" or "the conversation", never "the Classinus chat" or "Classinus's chat".
 - The identity rule given to the model is `REGLE_IDENTITE_CLASSINUS` in `core/profils_agents.py`. Keep it.
 - Internal names (files, tables, variables) that contain "chat" stay as they are.
+
+## A refused token gets a typed answer, never a crash
+
+the project owner's rule from 15 December 2026. When Supabase refuses a token, the chat route answers with the typed error `session` (`_evenement_session_refusee` in `api/chat.py`) so the site can close the session and show "Sign in". Clients that do not ask for typed errors keep the plain text. Any new route that needs an account answers 401 with a clear message, never a 500.
