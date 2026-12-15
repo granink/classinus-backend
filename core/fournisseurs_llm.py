@@ -773,6 +773,18 @@ def libelles_reserve_abonnement():
     return dict(_config_modeles()["textes"].get("reserve_abonnement") or {})
 
 
+def libelles_palier(palier):
+    """Nom d'un palier d'abonnement, par langue (textes palier_nom_<palier> de textes_modeles_llm).
+    Sans palier (None), c'est le plus bas, celui de quelqu'un qui n'a rien débloqué (Free).
+    Dictionnaire vide si le texte n'existe pas encore dans Supabase."""
+    paliers = ordre_des_paliers()
+    if palier is None:
+        palier = paliers[0] if paliers else None
+    if palier is None:
+        return {}
+    return dict(_config_modeles()["textes"].get(f"palier_nom_{palier}") or {})
+
+
 def libelles_efforts(efforts):
     """Nom de chaque niveau d'effort de reflexion, par langue (textes effort_<niveau> de textes_modeles_llm).
     Seuls les niveaux du modele sont renvoyes ; un niveau sans texte dans Supabase est simplement absent."""
