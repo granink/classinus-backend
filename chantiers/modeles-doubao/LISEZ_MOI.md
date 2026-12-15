@@ -2,12 +2,15 @@
 
 Demande de Bourama : afficher les modèles Doubao dans le sélecteur de modèles, même s'ils ne sont pas branchés.
 
-## Fait
-- Base Supabase (projet Clovis/Classinus) : fournisseur `doubao` (nom affiché ByteDance, ordre 11, clé `DOUBAO_API_KEY`) et deux modèles, `doubao-seed-2-1-turbo` (palier pro, groupe 4) et `doubao-seed-2-1-pro` (palier premium, groupe 3). Tous marqués réservés (grisés avec verrou, jamais choisissables). Fichier : `migrations/2026_12_15_fournisseur_doubao_affiche.sql`.
-- Frontend (staging) : logo `public/icones-fournisseurs/doubao.svg`, ajout dans `IconeFournisseur.tsx` et `reglagesReponse.ts` (ordre d'affichage et nom de repli).
+## Décision
+Doubao passe par la vitrine du frontend (lib/modelesVitrine.ts dans classinus-frontend), comme les autres modèles non branchés. Rien dans la base Supabase, rien dans le backend. Une première version avec des lignes en base (fournisseur doubao) a été retirée des deux bases (Classinus et Classinus Staging) : elle ne s'affichait pas, car l'ordre du panneau est dans le frontend.
 
-## Reste à faire pour les brancher
-1. Poser la clé `DOUBAO_API_KEY` sur le serveur.
-2. Écrire l'adaptateur Doubao (API compatible OpenAI, Volcano Engine ou BytePlus ModelArk) dans le backend.
-3. Passer `reserve_abonnement` à faux dans Supabase (fournisseur et modèles).
-4. Ajouter Doubao aux listes de repli de `core/fournisseurs_llm.py` et `core/efforts_modeles.py` si besoin.
+## Fait (main du frontend)
+- Deux modèles en vitrine : Doubao Seed 2.1 Pro et Doubao Seed 2.1 Turbo, fournisseur ByteDance, logo ByteDance (public/icones-fournisseurs/bytedance.svg et public/logos-entreprises/bytedance.svg).
+- Fournisseur bytedance ajouté à l'ordre du panneau (reglagesReponse.ts) et aux icônes (IconeFournisseur.tsx, IconeEntreprise.tsx).
+
+## Pas fait
+- Staging du frontend n'a pas la vitrine : les modèles n'y apparaissent pas tant que main n'y est pas fusionné.
+
+## Pour les brancher plus tard
+Clé DOUBAO_API_KEY sur le serveur, adaptateur backend, lignes fournisseurs_llm et modeles_llm dans Supabase, puis retirer les deux entrées de MODELES_VITRINE.
