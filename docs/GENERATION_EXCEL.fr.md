@@ -57,3 +57,7 @@ Avant la livraison, le classeur est recalculé avec LibreOffice (`core/recalcul_
 ## Tests
 
 `test_generation_excel_riche.py` couvre les couleurs, les formats, les valeurs invalides, les formules, les graphiques, la suite et l'outil MCP, sans réseau (faux stockage).
+
+## Résultats des formules dans les fichiers de l'exécuteur de code (15 décembre 2026)
+
+L'exécuteur de code (openpyxl, pandas) écrit les formules sans leurs résultats : le lecteur de Classinus affichait des cases vides (Moyenne, Rang, Mention) et des graphiques sans valeurs. Avant qu'un fichier `.xlsx` de l'exécuteur de code reçoive son lien (`download_files`, fichier seul ou ZIP), `core/recalcul_excel.py` (`completer_resultats`) le recalcule avec LibreOffice et enregistre les résultats à côté des formules. Le lien pointe donc toujours vers un fichier complet, y compris quand il est téléchargé et ouvert dans Excel. Cela prend environ une seconde et ne retarde jamais la réponse du chat : le recalcul se fait dans l'appel d'outil qui publie le fichier. Si LibreOffice est absent, si le fichier est trop gros (5 Mo), si le recalcul échoue ou ferait perdre des formules, le fichier d'origine est publié tel quel.
