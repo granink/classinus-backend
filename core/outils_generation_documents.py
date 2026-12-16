@@ -354,7 +354,13 @@ def generer_document_powerpoint(
     (notes de l'orateur) ; "tableau" {"en_tetes": [...], "lignes": [[...]]} ; "graphique"
     {"type": "colonnes|barres|ligne|camembert", "categories": [...], "series": [{"nom": ...,
     "valeurs": [...]}]} ; "image" {"url": adresse publique d'un fichier image ou image intégrée
-    data:image/png;base64,..., "legende": ...} ou "images" (liste). Les formules s'écrivent en
+    data:image/png;base64,..., "legende": ...} ou "images" (liste). Tu décides de la mise en page de chaque
+    image selon la demande, avec ces clés facultatives dans le même dict : "position" ("gauche",
+    "droite", "haut", "bas", "centre" ou "plein" pour le plein cadre), "taille" (pourcentage de la
+    diapositive, de 10 à 100), "cadrage" ("remplir" : l'image remplit sa zone en étant rognée, ou
+    "entiere" : image entière avec des marges) et "texte_dessus" (phrase posée sur l'image avec un
+    voile pour rester lisible, le titre y est aussi posé en plein cadre). Sans ces clés, l'image
+    reste à droite du texte, ou seule sur sa page. Les formules s'écrivent en
     LaTeX : $...$ dans une phrase, $$...$$ seule sur sa ligne ; une formule à fraction, somme ou
     racine dans une phrase est dessinée. Un élément avec seulement un "titre" devient une page de
     section. Mises en page en plus du texte : "colonnes" (2 ou 3 éléments, texte ou {"titre":

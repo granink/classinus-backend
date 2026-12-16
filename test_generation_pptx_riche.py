@@ -89,3 +89,136 @@ def test_suite_garde_police_du_corps():
 
 def test_parametres_coherents():
     assert PARAMETRES["tailles_corps_pt"] == sorted(PARAMETRES["tailles_corps_pt"], reverse=True)
+
+
+# --- Réglages d'image décidés par l'IA (position, taille, cadrage, texte par-dessus) ---
+
+def _uri(largeur=400, hauteur=200):
+    flux = io.BytesIO()
+    Image.new("RGB", (largeur, hauteur), (10, 120, 200)).save(flux, "PNG")
+    return "data:image/png;base64," + base64.b64encode(flux.getvalue()).decode()
+
+
+def _image(**reglages):
+    return {"url": _uri(), "legende": "", **reglages}
+
+
+def _formes(diapositive):
+    image = next(f for f in diapositive.shapes if f.shape_type == 13)
+    textes = [f for f in diapositive.shapes if f.has_text_frame and "Point" in f.text_frame.text]
+    return image, textes
+
+
+TEXTE = "- Point un\n- Point deux"
+
+
+def test_image_sans_reglage_reste_a_droite_comme_avant():
+    p, av = _construire([{"titre": "I", "contenu": TEXTE, "image": _image()}])
+    image, textes = _formes(p.slides[1])
+    assert not av and textes[0].left < image.left and image.left > p.slide_width * 0.4
+
+
+def test_position_gauche_met_l_image_a_gauche():
+    p, av = _construire([{"titre": "I", "contenu": TEXTE, "image": _image(position="gauche")}])
+    image, textes = _formes(p.slides[1])
+    assert not av and image.left < textes[0].left and not _hors_page(p)
+
+
+def test_position_haut_et_bas():
+    p, _ = _construire([{"titre": "H", "contenu": TEXTE, "image": _image(position="haut")},
+                        {"titre": "B", "contenu": TEXTE, "image": _image(position="Bas")}])
+    image, textes = _formes(p.slides[1])
+    assert image.top < textes[0].top
+    image, textes = _formes(p.slides[2])
+    assert image.top > textes[0].top and not _hors_page(p)
+
+
+def test_taille_en_pourcentage_de_la_zone():
+    # Image large : sa largeur est celle de la case (30 % de la zone), le texte garde le reste.
+    p, _ = _construire([{"titre": "T", "contenu": TEXTE, "image": _image(position="droite", taille="30%")}])
+    image, textes = _formes(p.slides[1])
+    zone = p.slide_width - 2 * int(PARAMETRES["marge_po"] * 914400)
+    assert abs(image.width - zone * 0.30) < zone * 0.01
+    assert textes[0].width > zone * 0.6
+
+
+def test_taille_seule_place_l_image_a_droite():
+    p, _ = _construire([{"titre": "T", "contenu": TEXTE, "image": _image(taille=40)}])
+    image, textes = _formes(p.slides[1])
+    assert image.left > textes[0].left
+
+
+def test_centre_image_seule_au_milieu():
+    p, _ = _construire([{"titre": "C", "image": _image(position="centre", taille=50)}])
+    image, _ = _formes(p.slides[1])
+    assert abs((image.left + image.width / 2) - p.slide_width / 2) < 20000
+
+
+def test_cadrage_remplir_rogne_et_entiere_garde_tout():
+    carre = {"url": _uri(300, 300)}
+    p, _ = _construire([{"titre": "R", "image": {**carre, "position": "droite", "cadrage": "remplir"}},
+                        {"titre": "E", "image": {**carre, "position": "droite", "cadrage": "entiere"}}])
+    rogne, _ = _formes(p.slides[1])
+    entiere, _ = _formes(p.slides[2])
+    assert rogne.crop_top > 0 and rogne.crop_bottom > 0
+    assert entiere.crop_top == 0 and entiere.crop_left == 0
+    assert abs(entiere.width - entiere.height) < 5  # proportions gardées
+
+
+def test_plein_cadre_avec_titre_et_phrase_sur_voile():
+    p, av = _construire([{"titre": "Grand titre", "notes": "n", "image": _image(position="plein", texte_dessus="Une phrase sur l'image")}])
+    assert len(p.slides) == 2 and not av
+    d = p.slides[1]
+    image, _ = _formes(d)
+    assert (image.left, image.top, image.width, image.height) == (0, 0, p.slide_width, p.slide_height)
+    ordre = [f.name for f in d.shapes]
+    assert d.shapes.title.text_frame.text == "Grand titre"
+    assert list(d.shapes)[-1].text_frame.text == "Une phrase sur l'image"
+    assert list(d.shapes).index(d.shapes.title) > list(d.shapes).index(image)  # titre devant l'image
+    assert 'a:alpha' in d.shapes._spTree.xml  # voile transparent
+    assert d.notes_slide.notes_text_frame.text == "n"
+    assert not _hors_page(p)
+
+
+def test_plein_cadre_sans_texte_n_a_ni_titre_vide_ni_voile():
+    p, _ = _construire([{"image": _image(position="plein")}])
+    d = p.slides[1]
+    assert d.shapes.title is None and 'a:alpha' not in d.shapes._spTree.xml
+
+
+def test_plein_cadre_garde_le_texte_sur_la_page_suivante():
+    p, _ = _construire([{"titre": "Mix", "contenu": TEXTE, "image": _image(position="plein")}])
+    assert len(p.slides) == 3
+    assert "Point deux" in "".join(f.text_frame.text for f in p.slides[2].shapes if f.has_text_frame)
+    assert "(" not in p.slides[2].shapes.title.text_frame.text  # pas de (2/2) : une seule page de texte
+
+
+def test_texte_dessus_sans_plein_cadre_pose_un_voile_sur_l_image():
+    p, _ = _construire([{"titre": "T", "contenu": TEXTE, "image": _image(position="gauche", texte_dessus="Légende forte")}])
+    d = p.slides[1]
+    assert "Légende forte" in "".join(f.text_frame.text for f in d.shapes if f.has_text_frame)
+    assert 'a:alpha' in d.shapes._spTree.xml and not _hors_page(p)
+
+
+def test_reglages_inconnus_sont_signales_et_ignores():
+    p, av = _construire([{"titre": "X", "contenu": TEXTE,
+                          "image": _image(position="diagonale", taille="énorme", cadrage="zigzag")}])
+    assert len(av) == 3
+    image, textes = _formes(p.slides[1])
+    assert image.left > textes[0].left  # place habituelle
+
+
+def test_trop_de_texte_l_image_reglee_a_sa_propre_page():
+    long = "\n".join(f"- Point {i} " + "mot " * 30 for i in range(40))
+    p, _ = _construire([{"titre": "L", "contenu": long, "image": _image(position="gauche", taille=50)}])
+    derniere, _ = _formes(p.slides[len(p.slides) - 1])
+    assert derniere.left < p.slide_width / 2 and not _hors_page(p)
+    tout = " ".join(f.text_frame.text for d in p.slides for f in d.shapes if f.has_text_frame)
+    assert "Point 39 " in tout
+
+
+def test_taille_ne_prend_jamais_toute_la_place_du_texte():
+    p, _ = _construire([{"titre": "T", "contenu": TEXTE, "image": _image(position="droite", taille=100)}])
+    image, textes = _formes(p.slides[1])
+    assert textes and textes[0].width > 0.2 * (p.slide_width - 2 * int(PARAMETRES["marge_po"] * 914400))
+    assert not _hors_page(p)
