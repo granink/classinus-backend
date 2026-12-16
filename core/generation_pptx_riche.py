@@ -10,8 +10,13 @@ Chaque diapositive est un dictionnaire. Clés reconnues (toutes facultatives sau
     tableau   : {"en_tetes": [...], "lignes": [[...], ...]}
     graphique : {"type": "colonnes|barres|ligne|camembert", "categories": [...],
                  "series": [{"nom": "...", "valeurs": [...]}]}
-    image     : "https://..." ou {"url": "https://...", "legende": "..."}
+    image     : "https://..." ou {"url": "https://...", "legende": "...", + réglages facultatifs}
     images    : liste d'images de la même forme
+Réglages facultatifs d'une image (décidés par l'IA selon la demande ; sans eux, l'image se place comme avant) :
+    position      : "gauche", "droite", "haut", "bas", "centre" ou "plein" (plein cadre)
+    taille        : pourcentage de la zone de la diapositive (10 à 100), 100 avec "plein"
+    cadrage       : "remplir" (l'image remplit sa zone, rognée) ou "entiere" (entière, avec des marges)
+    texte_dessus  : phrase posée sur l'image, sur un voile pour rester lisible
 Une diapositive qui n'a qu'un titre devient une page de section.
 
 Règle (12/12/2026) : rien ne doit être perdu. Ce qui ne tient pas sur une diapositive continue sur
@@ -25,6 +30,7 @@ import json
 import logging
 import math
 import re
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
 from pptx import Presentation
@@ -33,6 +39,7 @@ from pptx.dml.color import RGBColor
 from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
 from pptx.enum.shapes import MSO_SHAPE, PP_PLACEHOLDER
 from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
+from lxml import etree
 from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
@@ -80,6 +87,13 @@ PARAMETRES = {
     "taille_graphique_pt": 14,
     "part_texte_avec_visuel": 0.46,
     "ecart_po": 0.3,
+    "taille_image_defaut_pct": {"gauche": 54, "droite": 54, "haut": 50, "bas": 50, "centre": 80, "plein": 100},
+    "taille_image_min_pct": 10,
+    "part_min_texte": 0.25,
+    "voile_opacite": 0.6,
+    "voile_hauteur_max": 0.85,
+    "voile_marge_po": 0.3,
+    "tailles_texte_dessus_pt": [28, 24, 20, 18, 16],
     "diapositives_max": 300,
     "entrees_par_sommaire": 9,
     "image_octets_max": 12 * 1024 * 1024,
@@ -96,6 +110,15 @@ POLICES_CORPS = ("Calibri", "Arial", "Segoe UI", "Verdana", "Tahoma", "Georgia",
 POLICE_CORPS = POLICES_CORPS[0]
 # Si l'IA n'en donne aucune : une teinte tirée du titre, pour ne pas sortir toujours le même document.
 SECOURS = {"fond": "FFFFFF", "texte": "1A1A1A"}
+
+POSITIONS_IMAGE = {
+    "gauche": "gauche", "droite": "droite", "haut": "haut", "bas": "bas", "centre": "centre",
+    "plein": "plein", "plein cadre": "plein", "plein ecran": "plein",
+}
+CADRAGES_IMAGE = {
+    "remplir": "remplir", "rogner": "remplir", "recadrer": "remplir",
+    "entiere": "entiere", "entier": "entiere", "marges": "entiere",
+}
 
 _NOM_NUMERO = "classinus_numero"
 _NOM_HORS_NUMERO = "classinus_hors_numero"
@@ -227,6 +250,63 @@ def _decouper_cellules(ligne: str) -> list:
     return [c.replace("\\|", "|").strip() for c in re.split(r"(?<!\\)\|", contenu)]
 
 
+def _sans_accent(texte: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", texte) if unicodedata.category(c) != "Mn")
+
+
+def _mot_cle(valeur) -> str:
+    return _sans_accent(_texte_propre(valeur)).lower().replace("_", " ").replace("-", " ")
+
+
+def _reglages_image(donnees: dict) -> tuple:
+    """Réglages facultatifs d'une image. Renvoie (réglages reconnus, phrases pour ce qui est ignoré)."""
+    reglages, ignores = {}, []
+    if _texte_propre(donnees.get("position")):
+        position = POSITIONS_IMAGE.get(_mot_cle(donnees.get("position")))
+        if position:
+            reglages["position"] = position
+        else:
+            ignores.append(f"la position d'image « {_texte_propre(donnees.get('position'))[:30]} » est inconnue "
+                           "(gauche, droite, haut, bas, centre ou plein) : l'image garde sa place habituelle.")
+    if _texte_propre(donnees.get("cadrage")):
+        cadrage = CADRAGES_IMAGE.get(_mot_cle(donnees.get("cadrage")))
+        if cadrage:
+            reglages["cadrage"] = cadrage
+        else:
+            ignores.append(f"le cadrage d'image « {_texte_propre(donnees.get('cadrage'))[:30]} » est inconnu "
+                           "(remplir ou entiere) : il a été ignoré.")
+    if _texte_propre(donnees.get("taille")):
+        try:
+            taille = float(_texte_propre(donnees.get("taille")).replace("%", "").replace(",", ".").strip())
+        except ValueError:
+            taille = 0.0
+        if taille > 0:
+            reglages["taille"] = min(100.0, max(float(PARAMETRES["taille_image_min_pct"]), taille))
+        else:
+            ignores.append("la taille d'image doit être un pourcentage de la diapositive (10 à 100) : elle a été ignorée.")
+    if _texte_propre(donnees.get("texte_dessus")):
+        reglages["texte"] = _texte_propre(donnees.get("texte_dessus"))
+    return reglages, ignores
+
+
+def _reglages_de(visuel: dict) -> dict:
+    """Réglages d'une image (vide pour un tableau, un graphique ou une image sans réglage)."""
+    return (visuel.get("reglages") or {}) if visuel.get("genre") == "image" else {}
+
+
+def _position_image(reglages: dict, avec_texte: bool) -> str:
+    """Position retenue, ou "" si l'image garde sa place habituelle. Une taille seule suffit à la placer."""
+    if reglages.get("position"):
+        return reglages["position"]
+    if reglages.get("taille"):
+        return "droite" if avec_texte else "centre"
+    return ""
+
+
+def _taille_image(reglages: dict, position: str) -> float:
+    return reglages.get("taille") or PARAMETRES["taille_image_defaut_pct"][position]
+
+
 def _lire_texte(texte: str, flux: list, visuels: list) -> None:
     """Lit un texte sans bloc de code ni formule isolée."""
     lignes = texte.split("\n")
@@ -297,7 +377,9 @@ def _lire_contenu(diapositive: dict) -> tuple:
         donnees = image if isinstance(image, dict) else {"url": image}
         url = _texte_propre(donnees.get("url"))
         if url:
-            visuels.append({"genre": "image", "url": url, "legende": _texte_propre(donnees.get("legende"))})
+            reglages, ignores = _reglages_image(donnees)
+            visuels.append({"genre": "image", "url": url, "legende": _texte_propre(donnees.get("legende")),
+                            "reglages": reglages, "ignores": ignores})
     return flux, visuels
 
 
@@ -781,32 +863,163 @@ class _Dessin:
             self.ligne(diapositive, legende, gauche, haut + h + 0.05, largeur, 0.4, 13,
                        self.theme["discret"], alignement=PP_ALIGN.CENTER)
 
+    def cases(self, position: str, taille: float, haut: float, avec_texte: bool) -> tuple:
+        """(case du texte ou None, case de l'image), en pouces, pour une position d'image.
+
+        `taille` est un pourcentage de la zone libre ; avec du texte, il garde toujours sa part minimale."""
+        libre = self.hauteur_libre(haut)
+        ecart, gauche, zone = PARAMETRES["ecart_po"], self.marge, self.zone
+        part = taille / 100
+        reste = 1 - PARAMETRES["part_min_texte"]
+        if position == "plein":
+            return None, (0.0, 0.0, self.largeur, self.hauteur)
+        if position == "centre":
+            lv, hv = zone * part, libre * part
+            return None, (gauche + (zone - lv) / 2, haut + (libre - hv) / 2, lv, hv)
+        if position in ("gauche", "droite"):
+            lv = min(zone * part, zone * reste - ecart) if avec_texte else zone * part
+            x_image = gauche if position == "gauche" else gauche + zone - lv
+            image = (x_image, haut, lv, libre)
+            if not avec_texte:
+                return None, image
+            x_texte = gauche + lv + ecart if position == "gauche" else gauche
+            return (x_texte, haut, zone - lv - ecart, libre), image
+        hv = min(libre * part, libre * reste - ecart) if avec_texte else libre * part
+        y_image = haut if position == "haut" else haut + libre - hv
+        image = (gauche, y_image, zone, hv)
+        if not avec_texte:
+            return None, image
+        y_texte = haut + hv + ecart if position == "haut" else haut
+        return (gauche, y_texte, zone, libre - hv - ecart), image
+
+    def poser_image(self, diapositive, visuel: dict, gauche, haut, largeur, hauteur, remplir: bool) -> tuple:
+        """Pose l'image dans la case : rognée pour la remplir, ou entière et centrée. Renvoie sa place réelle."""
+        contenu, px_l, px_h = visuel["fichier"]
+        description = visuel["legende"] or visuel["url"][:200]
+        if remplir:
+            echelle = max(largeur / px_l, hauteur / px_h)
+            image = diapositive.shapes.add_picture(
+                io.BytesIO(contenu), Inches(gauche), Inches(haut), Inches(largeur), Inches(hauteur))
+            image.crop_left = image.crop_right = (1 - largeur / (px_l * echelle)) / 2
+            image.crop_top = image.crop_bottom = (1 - hauteur / (px_h * echelle)) / 2
+            place = (gauche, haut, largeur, hauteur)
+        else:
+            echelle = min(largeur / px_l, hauteur / px_h)
+            l, h = px_l * echelle, px_h * echelle
+            place = (gauche + (largeur - l) / 2, haut + (hauteur - h) / 2, l, h)
+            image = diapositive.shapes.add_picture(
+                io.BytesIO(contenu), Inches(place[0]), Inches(place[1]), Inches(l), Inches(h))
+        image._element.nvPicPr.cNvPr.set("descr", description)
+        return place
+
+    def texte_sur_image(self, diapositive, place: tuple, titre: str, texte: str) -> None:
+        """Titre et/ou phrase au bas de l'image, sur un voile pour rester lisibles."""
+        if not (titre or texte):
+            return
+        t = self.theme
+        gauche, haut, largeur, hauteur = place
+        marge = PARAMETRES["voile_marge_po"]
+        utile = max(1.0, largeur - 2 * marge)
+        maximum = hauteur * PARAMETRES["voile_hauteur_max"]
+        interligne = PARAMETRES["interligne"]
+        taille_titre = h_titre = 0
+        if titre:
+            tailles = PARAMETRES["tailles_titre_pt"]
+            taille_titre = next((s for s in tailles if _lignes_necessaires(titre, s, utile, 0.55) <= 2), tailles[-1])
+            h_titre = _lignes_necessaires(titre, taille_titre, utile, 0.55) * taille_titre * interligne / 72 + 0.1
+        taille_texte = h_texte = 0
+        if texte:
+            for taille_texte in PARAMETRES["tailles_texte_dessus_pt"]:
+                h_texte = _lignes_necessaires(texte, taille_texte, utile) * taille_texte * interligne / 72 + 0.1
+                if h_titre + h_texte + 2 * marge <= maximum:
+                    break
+        total = min(hauteur, h_titre + h_texte + 2 * marge)
+        haut_voile = haut + hauteur - total
+        voile = self.forme(diapositive, MSO_SHAPE.RECTANGLE, gauche, haut_voile, largeur, total, t["couverture_fond"])
+        couleur = voile._element.spPr.find(qn("a:solidFill")).find(qn("a:srgbClr"))
+        etree.SubElement(couleur, qn("a:alpha")).set("val", str(int(PARAMETRES["voile_opacite"] * 100000)))
+        y = haut_voile + marge
+        if titre:
+            self.titre(diapositive, titre, gauche + marge, y, utile, h_titre, taille_titre,
+                       t["couverture_texte"], MSO_ANCHOR.TOP)
+            # Le titre de la diapositive était là avant l'image : il revient devant elle.
+            if diapositive.shapes.title is not None:
+                element = diapositive.shapes.title._element
+                arbre = element.getparent()
+                arbre.remove(element)
+                arbre.append(element)
+            y += h_titre
+        if texte:
+            self.ligne(diapositive, texte, gauche + marge, y, utile, h_texte, taille_texte, t["couverture_texte"])
+
+    def image_reglee(self, diapositive, visuel: dict, gauche, haut, largeur, hauteur):
+        """Image avec des réglages de l'IA : cadrage, légende sous l'image, texte par-dessus."""
+        reglages = visuel.get("reglages") or {}
+        legende = visuel["legende"]
+        reserve = 0.45 if legende else 0.0
+        place = self.poser_image(diapositive, visuel, gauche, haut, largeur, hauteur - reserve,
+                                 reglages.get("cadrage") == "remplir")
+        if legende:
+            self.ligne(diapositive, legende, gauche, place[1] + place[3] + 0.05, largeur, 0.4, 13,
+                       self.theme["discret"], alignement=PP_ALIGN.CENTER)
+        self.texte_sur_image(diapositive, place, "", reglages.get("texte", ""))
+
+    def plein_cadre(self, titre: str, visuel: dict, notes: str):
+        """Image sur toute la diapositive, avec le titre et la phrase demandés sur un voile."""
+        reglages = visuel.get("reglages") or {}
+        diapositive = self.nouvelle(self.theme["fond"], numerotee=False)
+        place = self.poser_image(diapositive, visuel, 0.0, 0.0, self.largeur, self.hauteur,
+                                 reglages.get("cadrage", "remplir") == "remplir")
+        if not titre and diapositive.shapes.title is not None:
+            element = diapositive.shapes.title._element
+            element.getparent().remove(element)
+        self.texte_sur_image(diapositive, (0.0, 0.0, self.largeur, self.hauteur), titre, reglages.get("texte", ""))
+        if notes:
+            diapositive.notes_slide.notes_text_frame.text = notes
+        return diapositive
+
     def visuel(self, diapositive, visuel: dict, gauche, haut, largeur, hauteur):
         if visuel["genre"] == "tableau":
             self.tableau(diapositive, visuel["page"], gauche, haut, hauteur)
         elif visuel["genre"] == "graphique":
             self.graphique(diapositive, visuel["prepare"], visuel["donnees"], gauche, haut, largeur, hauteur)
+        elif visuel.get("reglages"):
+            self.image_reglee(diapositive, visuel, gauche, haut, largeur, hauteur)
         else:
             self.image(diapositive, visuel, gauche, haut, largeur, hauteur)
 
     def contenu(self, titre: str, flux: list, visuels: list, notes: str):
         """Répartit une diapositive demandée sur autant de pages que nécessaire."""
-        hauteur = self.hauteur_libre(self.geometrie_titre(f"{titre} (10/10)".strip())[2])
+        haut_plan = self.geometrie_titre(f"{titre} (10/10)".strip())[2]
+        hauteur = self.hauteur_libre(haut_plan)
+        # Image en plein cadre : une diapositive à elle, avant les pages de texte.
+        pleins = [{"plein": v} for v in visuels if _reglages_de(v).get("position") == "plein"]
+        visuels = [v for v in visuels if _reglages_de(v).get("position") != "plein"]
         plan = []  # un dictionnaire par page : page, colonnes, taille, visuel, lt (largeur du texte), lv (du visuel)
         taille = PARAMETRES["tailles_corps_pt"][-1]
 
         # Peu de texte : le premier visuel se place à côté, les suivants ont leur propre page.
         if flux and visuels:
+            premier = visuels[0]
+            reglages = _reglages_de(premier)
+            position = _position_image(reglages, True)
             largeur_texte = self.zone * PARAMETRES["part_texte_avec_visuel"]
             largeur_visuel = self.zone - largeur_texte - PARAMETRES["ecart_po"]
-            taille, pages = _paginer(flux, largeur_texte, hauteur)
-            prets = [visuels[0]]
-            if visuels[0]["genre"] == "tableau":
-                decoupe = _pages_de_tableau(visuels[0]["donnees"], largeur_visuel, hauteur)
+            hauteur_texte = hauteur
+            if position and position != "centre":
+                case_texte, case_image = self.cases(position, _taille_image(reglages, position), haut_plan, True)
+                largeur_texte, hauteur_texte, largeur_visuel = case_texte[2], case_texte[3], case_image[2]
+            taille, pages = _paginer(flux, largeur_texte, hauteur_texte)
+            prets = [premier]
+            if premier["genre"] == "tableau":
+                decoupe = _pages_de_tableau(premier["donnees"], largeur_visuel, hauteur)
                 tient = len(decoupe) == 1 and len(decoupe[0]["largeurs"]) <= 4
-                prets = [{**visuels[0], "page": decoupe[0]}] if tient else []
-            if len(pages) == 1 and prets:
-                plan.append({"page": flux, "taille": taille, "visuel": prets[0], "lt": largeur_texte, "lv": largeur_visuel})
+                prets = [{**premier, "page": decoupe[0]}] if tient else []
+            if len(pages) == 1 and prets and position != "centre":
+                entree = {"page": flux, "taille": taille, "visuel": prets[0], "lt": largeur_texte, "lv": largeur_visuel}
+                if position:
+                    entree.update(position=position, taille_img=_taille_image(reglages, position))
+                plan.append(entree)
 
         restants = visuels[1:] if plan else visuels
         if not plan:
@@ -821,27 +1034,51 @@ class _Dessin:
                 plan += [{"taille": taille, "visuel": {**visuel, "page": p}, "lt": 0, "lv": self.zone}
                          for p in _pages_de_tableau(visuel["donnees"], self.zone, hauteur)]
             else:
-                plan.append({"taille": taille, "visuel": visuel, "lt": 0, "lv": self.zone})
+                entree = {"taille": taille, "visuel": visuel, "lt": 0, "lv": self.zone}
+                reglages = _reglages_de(visuel)
+                position = _position_image(reglages, False)
+                if position:
+                    entree.update(position=position, taille_img=_taille_image(reglages, position))
+                plan.append(entree)
+        plan = pleins + plan
         # Toutes les images demandées ont échoué : le titre et les notes restent.
         plan = plan or [{"taille": 0, "visuel": None, "lt": self.zone, "lv": 0}]
 
-        for rang, entree in enumerate(plan):
-            suffixe = f" ({rang + 1}/{len(plan)})" if len(plan) > 1 else ""
+        pages_de_texte = sum(1 for entree in plan if not entree.get("plein"))
+        numero = 0
+        for entree in plan:
+            if entree.get("plein"):
+                self.plein_cadre(titre, entree["plein"], notes)
+                notes = ""
+                continue
+            numero += 1
+            suffixe = f" ({numero}/{pages_de_texte})" if pages_de_texte > 1 else ""
             diapositive, haut = self.entete(f"{titre}{suffixe}".strip())
             page, taille, largeur_texte = entree.get("page"), entree["taille"], entree["lt"]
+            case_texte = case_image = None
+            if entree.get("position"):
+                case_texte, case_image = self.cases(entree["position"], entree["taille_img"], haut, bool(page))
             if entree.get("colonnes"):
                 largeur_col = (self.zone - PARAMETRES["ecart_colonnes_po"]) / 2
                 for n, colonne in enumerate(entree["colonnes"]):
                     self.flux(diapositive, colonne, self.marge + n * (largeur_col + PARAMETRES["ecart_colonnes_po"]),
                               haut, largeur_col, taille)
+            elif page and case_texte:
+                gauche, haut_texte, largeur_case, hauteur_case = case_texte
+                extra = _extra_espace(page, taille, largeur_case, hauteur_case)
+                self.flux(diapositive, page, gauche, haut_texte, largeur_case, taille, extra)
             elif page:
-                extra = 0.0 if entree["visuel"] is None and len(plan) > 1 else _extra_espace(page, taille, largeur_texte, self.hauteur_libre(haut))
+                extra = 0.0 if entree["visuel"] is None and pages_de_texte > 1 else _extra_espace(page, taille, largeur_texte, self.hauteur_libre(haut))
                 self.flux(diapositive, page, self.marge, haut, largeur_texte, taille, extra)
             if entree["visuel"]:
-                gauche = self.marge + (largeur_texte + PARAMETRES["ecart_po"] if page else 0)
-                self.visuel(diapositive, entree["visuel"], gauche, haut, entree["lv"], self.hauteur_libre(haut))
-            if notes and rang == 0:
+                if case_image:
+                    self.visuel(diapositive, entree["visuel"], *case_image)
+                else:
+                    gauche = self.marge + (largeur_texte + PARAMETRES["ecart_po"] if page else 0)
+                    self.visuel(diapositive, entree["visuel"], gauche, haut, entree["lv"], self.hauteur_libre(haut))
+            if notes and numero == 1:
                 diapositive.notes_slide.notes_text_frame.text = notes
+                notes = ""
 
     def deux_colonnes(self, flux: list, taille: int, pages: list, hauteur: float):
         """Un long texte tient souvent en deux colonnes, en plus gros, au lieu de plusieurs pages."""
@@ -1057,6 +1294,8 @@ def _preparer_visuels(visuels: list, fichiers: dict, rang: int, zone: float, ave
     prets = []
     for visuel in visuels:
         if visuel["genre"] == "image":
+            for phrase in visuel.get("ignores", []):
+                avertissements.append(f"Diapositive demandée {rang} : {phrase}")
             if fichiers.get(visuel["url"]):
                 prets.append({**visuel, "fichier": fichiers[visuel["url"]]})
             else:
