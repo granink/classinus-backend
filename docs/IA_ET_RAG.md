@@ -76,13 +76,13 @@ Tools are registered and filtered by registry and permission modules, especially
 Besides tools, the model can answer with fenced display blocks that the frontend renders as cards. They are output formats, not tools: nothing is executed server-side. Their instructions live in `INSTRUCTIONS_FORMATS_AFFICHAGE` (`core/profils_agents.py`) and are covered by `test_affichages_riches_prompt.py`.
 
 - `meteo`: weather of a place, current conditions and daily forecast.
-- `recette`: recipe with servings the user can change.
-- `itineraire`: trip or visit program, day by day.
 - `produits`: side-by-side comparison of two to four products.
 - `etapes`: numbered how-to steps.
 - `suivi`: two to four follow-up questions shown under the answer as clickable suggestions (see below).
 
 Figures, prices and links in these blocks must come from a tool or a search, never from the model's memory.
+
+The `recette` (recipe) and `itineraire` (itinerary) blocks are no longer described to the model (removed on 2026-12-16 to free system prompt space), but the frontend still renders them so that messages already generated keep displaying.
 
 ### Follow-up questions (`suivi`)
 
