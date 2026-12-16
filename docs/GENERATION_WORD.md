@@ -69,3 +69,24 @@ The first row of every table repeats at the top of each page, and a row never sp
 ## Formulas and viewers
 
 The Classinus viewer (`docx-preview`) displays neither `<m:limUpp>` nor `<m:acc>`. After conversion, accents on a single letter become combining marks, bars become `<m:bar>`, free annotations (`\overset`) become two stacked lines, limits become a Word function, and subscripts with several elements are grouped. One viewer limitation remains: an arrow over several letters (`\overrightarrow{AB}`) is shown below them there, while Word puts it above.
+
+## Long documents, layout and nothing left as raw code (17/12/2026)
+
+### `generer_document_long` (core/document_long.py)
+For documents of 20 to 300 pages (Word, PDF or Markdown). The chat AI only supplies the plan (chapters with target pages and a short instruction). The server then:
+1. writes each chapter with a writing model, in replies of at most about 1300 words, until the chapter reaches its target length (a premature end marker does not close a chapter that is under 75% of its target);
+2. assembles the file (a page break between chapters) and **counts the real pages** (LibreOffice conversion for Word, the renderer for PDF);
+3. if the file has fewer than 92% of the pages wanted, reopens every chapter with extra words and starts again (at most 2 times), then delivers and states the real page count.
+
+One call works about 200 seconds (`duree_appel_secondes`, at least one step) and returns the progress. State (plan, text written) is saved in storage under `documents-longs/<id>.json`, only readable with the right `user_id`; the AI calls the tool again with `reprise_id`. The writing model is set by the `CLASSINUS_MODELE_DOCUMENT_LONG` environment variable (a model identifier from the catalogue); without it, the main Groq model is used. Limits: 40 chapters, 25 pages per chapter, 300 pages.
+
+### Page count in the normal tools
+`generer_document_word` and `generer_document` accept `pages_demandees`: on the final call the server counts the real pages and tells the AI how many are missing.
+
+### Layout
+Options `orientation`, `marges_cm`, `taille_police_pt`, `interligne` (kept when a document is continued). Markdown blocks closed by `:::`: coloured boxes (`:::info`, `:::astuce`, `:::attention`, `:::danger`, `:::succes`, `:::definition`, `:::exemple`, `:::encadre <hex colour>`), full band (`:::bandeau`), columns (`:::colonnes 2|3` with `|||` between columns). In Word, columns are continuous sections and boxes are paragraph shading with a left bar.
+
+### Nothing left as raw code (core/normalisation_document.py)
+Before building, the markdown is cleaned: LaTeX environments (`align`, `equation`, `gather`...) become display formulas, LaTeX text commands (`\textbf`, `\section`, `\item`) become markdown, task lists, footnotes, `==highlight==` and common HTML (`<br>`, `<sub>`, `<sup>`, `<div>`, `<b>`) are converted. Formulas now also work inside headings, bold and italic text. Code blocks are never touched.
+
+Tests: `python -m unittest test_document_long -v`

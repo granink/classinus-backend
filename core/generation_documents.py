@@ -174,6 +174,7 @@ def generer_docx(
     options: dict = None,
     document_existant: bytes = None,
     avec_apercu: bool = True,
+    compter_pages: bool = False,
 ) -> dict:
     """
     Génère un document Word à partir de markdown : titres, gras, italique, souligné, barré, liens, listes
@@ -184,6 +185,8 @@ def generer_docx(
     `options` : couleurs, police, police_titres, page_de_garde, sous_titre, auteur, date, sommaire, langue.
     `document_existant` : octets d'un Word déjà généré, auquel on ajoute le contenu (document long en
     plusieurs appels). `avec_apercu=False` saute la conversion PDF (parties intermédiaires).
+    `compter_pages=True` ajoute au résultat "pages" : le nombre de pages réel du fichier (None si le comptage
+    n'est pas possible), d'après une conversion locale.
     Le résultat porte une liste "avertissements" (images introuvables, couleur invalide...).
     """
     from core.generation_word_riche import construire_document_word
@@ -194,8 +197,15 @@ def generer_docx(
     )
     if avec_apercu:
         contenu = _renseigner_sommaire(contenu)
+    pages = None
+    if compter_pages:
+        from core.pagination_word import pages_du_document
+
+        liste_pages = pages_du_document(contenu)
+        pages = len(liste_pages) if liste_pages else None
     resultat = _uploader_avec_apercu(contenu, "docx", MIME_DOCX, f"{titre}.docx", avec_apercu=avec_apercu)
     resultat["avertissements"] = avertissements
+    resultat["pages"] = pages
     return resultat
 
 

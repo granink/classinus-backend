@@ -19,13 +19,17 @@ import time
 from contextvars import ContextVar
 
 import docx as docx_lib
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_TAB_ALIGNMENT, WD_TAB_LEADER
+from docx.enum.section import WD_ORIENT, WD_SECTION
+from docx.enum.text import (
+    WD_ALIGN_PARAGRAPH, WD_BREAK, WD_COLOR_INDEX, WD_TAB_ALIGNMENT, WD_TAB_LEADER,
+)
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import qn
 from docx.shared import Cm, Mm, Pt, RGBColor
 
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange
+from core.normalisation_document import normaliser_markdown
 from core.textes_documents import langues_disponibles, texte_document
 
 PARAMETRES = {
@@ -114,6 +118,36 @@ PARAMETRES = {
     "formule_lignes_max": 40,
     # Marque gardée dans les propriétés du fichier pour reprendre le même thème à la suite d'un document
     "marque_options": "classinus-word:",
+    # Mise en page choisie par l'IA (13/12/2026) : orientation, marges, taille du texte, interligne
+    "marge_min_cm": 1.0,
+    "marge_max_cm": 4.0,
+    "taille_min_pt": 8,
+    "taille_max_pt": 16,
+    "interligne_min": 1.0,
+    "interligne_max": 2.5,
+    # Encadrés (fond coloré avec barre à gauche) : nom -> (fond, barre). None : dérivé de la couleur d'accent.
+    "encadres": {
+        "encadre": None, "definition": None, "exemple": None, "theoreme": None,
+        "info": ("E8F1FB", "2F6FB3"), "astuce": ("E9F6EC", "2E8B4F"), "succes": ("E9F6EC", "2E8B4F"),
+        "attention": ("FFF4DC", "D98E04"), "danger": ("FDEAEA", "C0392B"),
+    },
+    "noms_encadres": {
+        "encadre": "encadre", "encadré": "encadre", "boite": "encadre", "boîte": "encadre", "fond": "encadre",
+        "box": "encadre", "callout": "encadre", "note": "info", "info": "info", "astuce": "astuce", "tip": "astuce",
+        "succes": "succes", "succès": "succes", "success": "succes", "attention": "attention",
+        "warning": "attention", "danger": "danger", "definition": "definition", "définition": "definition",
+        "exemple": "exemple", "example": "exemple", "theoreme": "theoreme", "théorème": "theoreme",
+        "theorem": "theoreme",
+    },
+    "noms_bandeau": ["bandeau", "banner"],
+    "noms_colonnes": ["colonnes", "colonne", "columns", "column"],
+    "encadre_part_blanc_fond": 0.9,
+    "encadre_part_blanc_fond_perso": 0.88,
+    "encadre_trait": 24,
+    "encadre_retrait_cm": 0.3,
+    "encadre_espace_cm": 0.25,
+    "colonnes_max": 3,
+    "colonnes_espace_cm": 1.0,
 }
 
 _RENDU: ContextVar = ContextVar("rendu_word", default=None)
@@ -141,6 +175,10 @@ _RE_EN_LIGNE = re.compile(
     r"|\[(?P<lt>[^\]]+)\]\((?P<lu>https?://[^)\s]+)\)"
     r"|<u>(?P<u>.+?)</u>"
     r"|~~(?P<s>.+?)~~"
+    r"|(?P<br><br\s*/?>)"
+    r"|<sub>(?P<sub>.+?)</sub>"
+    r"|<sup>(?P<sup>.+?)</sup>"
+    r"|==(?=\S)(?P<mark>[^=\n]+?)(?<=\S)=="
     r"|\$\$(?P<d>.+?)\$\$"
     r"|\\\((?P<m2>.+?)\\\)"
     r"|(?<![\\\w$])\$(?!\s|\$)(?P<m>[^$\n]+?)(?<![\s\\])\$(?![\w$])"
@@ -152,6 +190,8 @@ _RE_SAUT_PAGE = re.compile(
 )
 _RE_ALIGNEMENT = re.compile(r"^\s*:::\s*(centre|center|droite|right|gauche|left|justifi[ée]|justify)\s*$", re.IGNORECASE)
 _RE_FIN_ALIGNEMENT = re.compile(r"^\s*:::\s*$")
+_RE_DIRECTIVE = re.compile(r"^\s*:::\s*(?P<nom>[^\s:]+)(?:\s+(?P<argument>\S.*?))?\s*$")
+_RE_SEPARATEUR_COLONNE = re.compile(r"^\s*(\|\|\||:::\s*(colonne|column|suivante|next))\s*$", re.IGNORECASE)
 _RE_IMAGE = re.compile(r'^\s*!\[(?P<alt>[^\]]*)\]\((?P<url>https?://[^)\s]+)(?:\s+"[^"]*")?\)\s*$')
 _ALIGNEMENTS = {
     "centre": WD_ALIGN_PARAGRAPH.CENTER, "center": WD_ALIGN_PARAGRAPH.CENTER,
@@ -182,24 +222,41 @@ def _ajouter_lien(paragraphe, texte: str, url: str) -> None:
     paragraphe._p.append(lien)
 
 
-def _ajouter_texte(paragraphe, texte: str, gras: bool = False) -> None:
-    """Ajoute le texte au paragraphe en traduisant le gras, l'italique, le code et les liens."""
+def _ajouter_texte(
+    paragraphe, texte: str, gras: bool = False, italique: bool = False, souligne: bool = False, barre: bool = False
+) -> None:
+    """Ajoute le texte au paragraphe en traduisant le gras, l'italique, le code, les liens et les formules.
+
+    Les styles s'emboîtent : une formule ou un exposant dans du gras, de l'italique ou un titre est traduit
+    aussi, il ne reste jamais en texte brut."""
+
+    def ecrire(contenu: str, **plus):
+        morceau = paragraphe.add_run(contenu)
+        morceau.bold = True if (gras or plus.get("gras")) else None
+        if italique or plus.get("italique"):
+            morceau.italic = True
+        if souligne or plus.get("souligne"):
+            morceau.underline = True
+        if barre or plus.get("barre"):
+            morceau.font.strike = True
+        return morceau
+
+    def emboiter(contenu: str, **plus) -> None:
+        _ajouter_texte(
+            paragraphe, contenu, gras=gras or plus.get("gras", False), italique=italique or plus.get("italique", False),
+            souligne=souligne or plus.get("souligne", False), barre=barre or plus.get("barre", False),
+        )
+
     position = 0
     for trouve in _RE_EN_LIGNE.finditer(texte):
         if trouve.start() > position:
-            morceau = paragraphe.add_run(texte[position:trouve.start()])
-            morceau.bold = gras or None
+            ecrire(texte[position:trouve.start()])
         if trouve.group("gi") is not None:
-            morceau = paragraphe.add_run(trouve.group("gi"))
-            morceau.bold = True
-            morceau.italic = True
+            emboiter(trouve.group("gi"), gras=True, italique=True)
         elif trouve.group("g") is not None or trouve.group("g2") is not None:
-            morceau = paragraphe.add_run(trouve.group("g") or trouve.group("g2"))
-            morceau.bold = True
+            emboiter(trouve.group("g") or trouve.group("g2"), gras=True)
         elif trouve.group("i") is not None or trouve.group("i2") is not None:
-            morceau = paragraphe.add_run(trouve.group("i") or trouve.group("i2"))
-            morceau.italic = True
-            morceau.bold = gras or None
+            emboiter(trouve.group("i") or trouve.group("i2"), italique=True)
         elif trouve.group("c") is not None:
             morceau = paragraphe.add_run(trouve.group("c"))
             morceau.font.name = PARAMETRES["police_code"]
@@ -207,13 +264,17 @@ def _ajouter_texte(paragraphe, texte: str, gras: bool = False) -> None:
         elif trouve.group("lt") is not None:
             _ajouter_lien(paragraphe, trouve.group("lt"), trouve.group("lu"))
         elif trouve.group("u") is not None:
-            morceau = paragraphe.add_run(trouve.group("u"))
-            morceau.underline = True
-            morceau.bold = gras or None
+            emboiter(trouve.group("u"), souligne=True)
         elif trouve.group("s") is not None:
-            morceau = paragraphe.add_run(trouve.group("s"))
-            morceau.font.strike = True
-            morceau.bold = gras or None
+            emboiter(trouve.group("s"), barre=True)
+        elif trouve.group("br") is not None:
+            paragraphe.add_run().add_break()
+        elif trouve.group("sub") is not None:
+            ecrire(trouve.group("sub")).font.subscript = True
+        elif trouve.group("sup") is not None:
+            ecrire(trouve.group("sup")).font.superscript = True
+        elif trouve.group("mark") is not None:
+            ecrire(trouve.group("mark")).font.highlight_color = WD_COLOR_INDEX.YELLOW
         else:
             formule = _formule_omml(trouve.group("d") or trouve.group("m2") or trouve.group("m"))
             if formule is None:
@@ -222,8 +283,7 @@ def _ajouter_texte(paragraphe, texte: str, gras: bool = False) -> None:
                 paragraphe._p.append(formule)
         position = trouve.end()
     if position < len(texte):
-        morceau = paragraphe.add_run(texte[position:])
-        morceau.bold = gras or None
+        ecrire(texte[position:])
 
 
 def _nouvelle_numerotation(document, nom_style: str) -> int:
@@ -564,15 +624,22 @@ def _appliquer_theme(document, theme: dict) -> None:
     _aligner_styles_lies(styles)
 
 
-def _memoriser_options(document, theme: dict, langue: str) -> None:
-    """Garde couleurs, polices et langue dans les propriétés du fichier, pour continuer le document plus tard."""
-    paires = {**theme["choix"], "police": theme["police"], "titres": theme["police_titres"], "langue": langue}
+def _memoriser_options(document, theme: dict, langue: str, mise_en_page: dict = None) -> None:
+    """Garde couleurs, polices, langue et mise en page dans les propriétés du fichier, pour continuer le document."""
+    mise_en_page = mise_en_page or _mise_en_page_courante()
+    paires = {
+        **theme["choix"], "police": theme["police"], "titres": theme["police_titres"], "langue": langue,
+        "orientation": mise_en_page["orientation"], "marge": mise_en_page["marge_cm"],
+        "taille": mise_en_page["taille_police_pt"], "interligne": mise_en_page["interligne"],
+    }
     document.core_properties.comments = PARAMETRES["marque_options"] + ";".join(f"{c}={v}" for c, v in paires.items())
 
 
 def _lire_options(document) -> dict:
     texte = document.core_properties.comments or ""
-    options = dict.fromkeys(("texte", "principale", "accent", "police", "titres", "langue"), "")
+    options = dict.fromkeys(
+        ("texte", "principale", "accent", "police", "titres", "langue", "orientation", "marge", "taille", "interligne"), ""
+    )
     if texte.startswith(PARAMETRES["marque_options"]):
         for paire in texte[len(PARAMETRES["marque_options"]):].split(";"):
             cle, _, valeur = paire.partition("=")
@@ -1037,7 +1104,7 @@ def _finaliser_sommaire(document, theme: dict) -> None:
         paragraphe.paragraph_format.left_indent = Cm(PARAMETRES["sommaire_retrait_cm"] * (niveau - 1))
         paragraphe.paragraph_format.space_after = Pt(PARAMETRES["sommaire_espace_pt"])
         paragraphe.paragraph_format.tab_stops.add_tab_stop(
-            Cm(PARAMETRES["sommaire_tabulation_cm"]), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS
+            Cm(_mise_en_page_courante()["largeur_utile_cm"]), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS
         )
         if rang == 0:
             _ajouter_champ(paragraphe, "begin")
@@ -1117,20 +1184,138 @@ def _declarer_langue(document, langue: str) -> None:
         propriete.append(balise)
 
 
-def _preparer_document(theme: dict = None):
-    document = docx_lib.Document()
-    section = document.sections[0]
-    section.page_width = Mm(PARAMETRES["largeur_page_mm"])
-    section.page_height = Mm(PARAMETRES["hauteur_page_mm"])
+def _mise_en_page_valide(orientation="", marges_cm=0, taille_police_pt=0, interligne=0) -> dict:
+    """Mise en page demandée, ramenée à des valeurs raisonnables (une valeur absente ou absurde est ignorée)."""
+    def nombre(valeur, minimum, maximum, defaut):
+        try:
+            valeur = float(valeur)
+        except (TypeError, ValueError):
+            return defaut
+        return valeur if minimum <= valeur <= maximum else defaut
+
+    paysage = str(orientation or "").strip().lower() in ("paysage", "landscape")
+    marge = nombre(marges_cm, PARAMETRES["marge_min_cm"], PARAMETRES["marge_max_cm"], PARAMETRES["marge_cm"])
+    largeur_mm = PARAMETRES["hauteur_page_mm"] if paysage else PARAMETRES["largeur_page_mm"]
+    return {
+        "orientation": "paysage" if paysage else "portrait",
+        "marge_cm": marge,
+        "taille_police_pt": nombre(
+            taille_police_pt, PARAMETRES["taille_min_pt"], PARAMETRES["taille_max_pt"], PARAMETRES["taille_police_pt"]
+        ),
+        "interligne": nombre(interligne, PARAMETRES["interligne_min"], PARAMETRES["interligne_max"], PARAMETRES["interligne"]),
+        "largeur_utile_cm": largeur_mm / 10 - 2 * marge,
+    }
+
+
+def _appliquer_orientation(section, mise_en_page: dict) -> None:
+    largeur, hauteur = Mm(PARAMETRES["largeur_page_mm"]), Mm(PARAMETRES["hauteur_page_mm"])
+    if mise_en_page["orientation"] == "paysage":
+        section.orientation = WD_ORIENT.LANDSCAPE
+        largeur, hauteur = hauteur, largeur
+    section.page_width, section.page_height = largeur, hauteur
     for cote in ("left_margin", "right_margin", "top_margin", "bottom_margin"):
-        setattr(section, cote, Cm(PARAMETRES["marge_cm"]))
+        setattr(section, cote, Cm(mise_en_page["marge_cm"]))
+
+
+def _mise_en_page_courante() -> dict:
+    rendu = _RENDU.get()
+    return rendu["mise_en_page"] if rendu and rendu.get("mise_en_page") else _mise_en_page_valide()
+
+
+_SUIVANTS_COLONNES = (
+    "formProt", "vAlign", "noEndnote", "titlePg", "textDirection", "bidi", "rtlGutter", "docGrid",
+    "printerSettings", "sectPrChange",
+)
+
+
+def _definir_colonnes(section, nombre: int) -> None:
+    """Nombre de colonnes de la section (une seule colonne : le texte reprend sur toute la largeur)."""
+    proprietes = section._sectPr
+    for ancien in proprietes.findall(qn("w:cols")):
+        proprietes.remove(ancien)
+    colonnes = OxmlElement("w:cols")
+    colonnes.set(qn("w:num"), str(nombre))
+    colonnes.set(qn("w:space"), str(int(Cm(PARAMETRES["colonnes_espace_cm"]).twips)))
+    suivant = next((e for e in proprietes if e.tag in {qn(f"w:{n}") for n in _SUIVANTS_COLONNES}), None)
+    if suivant is None:
+        proprietes.append(colonnes)
+    else:
+        suivant.addprevious(colonnes)
+
+
+def _paragraphe_invisible(paragraphe) -> None:
+    """Paragraphe qui ne prend aucune place visible (il ne sert qu'à porter un saut de section ou de colonne)."""
+    paragraphe.paragraph_format.space_before = Pt(0)
+    paragraphe.paragraph_format.space_after = Pt(0)
+    paragraphe.paragraph_format.line_spacing = Pt(1)
+    for morceau in paragraphe.runs:
+        morceau.font.size = Pt(1)
+
+
+def _saut_de_section(document, nombre: int) -> None:
+    """Saut de section continu : le texte qui suit s'écrit sur `nombre` colonnes (1 : toute la largeur)."""
+    _definir_colonnes(document.add_section(WD_SECTION.CONTINUOUS), nombre)
+    _paragraphe_invisible(document.paragraphs[-1])
+
+
+def _ouvrir_colonnes(document, nombre: int) -> None:
+    _saut_de_section(document, nombre)
+
+
+def _fermer_colonnes(document) -> None:
+    _saut_de_section(document, 1)
+
+
+def _changer_de_colonne(document) -> None:
+    paragraphe = document.add_paragraph()
+    paragraphe.add_run().add_break(WD_BREAK.COLUMN)
+    _paragraphe_invisible(paragraphe)
+
+
+def _style_encadre(nom: str, argument: str, theme: dict) -> dict:
+    """Fond et barre d'un encadré : nom prédéfini, couleur hexadécimale donnée, ou couleur d'accent du document."""
+    nom = PARAMETRES["noms_encadres"].get(nom.lower(), "encadre")
+    choisie = couleur_valide(argument or "")
+    predefini = PARAMETRES["encadres"].get(nom)
+    if choisie:
+        fond, barre = _eclaircir(choisie, PARAMETRES["encadre_part_blanc_fond_perso"]), choisie
+    elif predefini:
+        fond, barre = predefini
+    else:
+        fond, barre = _eclaircir(theme["couleur_accent"], PARAMETRES["encadre_part_blanc_fond"]), theme["couleur_accent"]
+    return {"fond": fond, "barre": barre, "texte_blanc": False}
+
+
+def _style_bandeau(theme: dict) -> dict:
+    return {"fond": theme["couleurs_titres"][0], "barre": None, "texte_blanc": True}
+
+
+def _habiller_paragraphe_encadre(paragraphe, encadre: dict) -> None:
+    """Fond coloré (et barre à gauche) sur un paragraphe appartenant à un encadré."""
+    proprietes = paragraphe._p.get_or_add_pPr()
+    if encadre["barre"]:
+        _bordure_paragraphe(proprietes, "left", PARAMETRES["encadre_trait"], encadre["barre"], 8)
+        if paragraphe.paragraph_format.left_indent is None:
+            paragraphe.paragraph_format.left_indent = Cm(PARAMETRES["encadre_retrait_cm"])
+    _fond_paragraphe(proprietes, encadre["fond"])
+    if encadre["texte_blanc"]:
+        for morceau in paragraphe.runs:
+            morceau.font.color.rgb = RGBColor.from_string("FFFFFF")
+
+
+def _preparer_document(theme: dict = None, mise_en_page: dict = None):
+    document = docx_lib.Document()
+    mise_en_page = mise_en_page or _mise_en_page_courante()
+    section = document.sections[0]
+    _appliquer_orientation(section, mise_en_page)
     normal = document.styles["Normal"]
     normal.font.name = PARAMETRES["police"]
-    normal.font.size = Pt(PARAMETRES["taille_police_pt"])
+    normal.font.size = Pt(mise_en_page["taille_police_pt"])
     normal.paragraph_format.space_after = Pt(PARAMETRES["espace_apres_pt"])
     theme = theme or _theme_courant()
-    _appliquer_theme(document, theme)
+    _appliquer_theme(document, {**theme, "taille_police_pt": mise_en_page["taille_police_pt"]})
     _habiller_styles(document, theme)
+    document.styles["Normal"].paragraph_format.line_spacing = mise_en_page["interligne"]
     _definir_puces(document)
     rendu = _RENDU.get()
     _declarer_langue(document, rendu["langue"] if rendu else PARAMETRES["langue_defaut"])
@@ -1152,6 +1337,10 @@ def construire_document_word(
     langue: str = "",
     document_existant: bytes = None,
     avertissements: list = None,
+    orientation: str = "",
+    marges_cm=0,
+    taille_police_pt=0,
+    interligne=0,
 ) -> bytes:
     """Construit le .docx et le renvoie sous forme d'octets.
 
@@ -1160,23 +1349,32 @@ def construire_document_word(
     reconstruit avec les nouveaux titres) et les options de mise en forme passées ici sont ignorées.
     `couleurs` : {"principale", "accent", "texte"} en hexadécimal, choisies par l'IA selon le contenu.
     `avertissements`, si c'est une liste, reçoit les problèmes non bloquants (image introuvable, couleur invalide).
+    `orientation` ("portrait" ou "paysage"), `marges_cm`, `taille_police_pt` et `interligne` règlent la page ; une
+    valeur absente ou absurde est ignorée, et la suite d'un document garde la mise en page du début.
     """
     if document_existant is not None:
         document = docx_lib.Document(io.BytesIO(document_existant))
         options = _lire_options(document)
         langue = _langue_valide(options["langue"])
         theme_resolu = _resoudre_theme(options, options["police"], options["titres"], titre)
+        mise_en_page = _mise_en_page_valide(
+            options["orientation"], options["marge"], options["taille"], options["interligne"]
+        )
     else:
         langue = _langue_valide(langue)
         theme_resolu = _resoudre_theme(couleurs, police, police_titres, titre)
-    rendu = {"theme": theme_resolu, "langue": langue, "images": 0, "debut": time.monotonic(), "avertissements": []}
+        mise_en_page = _mise_en_page_valide(orientation, marges_cm, taille_police_pt, interligne)
+    rendu = {
+        "theme": theme_resolu, "langue": langue, "images": 0, "debut": time.monotonic(), "avertissements": [],
+        "mise_en_page": mise_en_page,
+    }
     _RENDU.set(rendu)
     if document_existant is None:
         for nom, valeur in (couleurs or {}).items() if isinstance(couleurs, dict) else ():
             if valeur and not couleur_valide(valeur):
                 _avertir(f"couleur « {nom} » ignorée ({valeur}) : il faut six chiffres hexadécimaux, par exemple 0B5C7A.")
-        document = _preparer_document(theme_resolu)
-        _memoriser_options(document, theme_resolu, langue)
+        document = _preparer_document(theme_resolu, mise_en_page)
+        _memoriser_options(document, theme_resolu, langue, mise_en_page)
         if page_de_garde:
             _ajouter_page_de_garde(document, titre, sous_titre, auteur, date)
         elif titre:
@@ -1184,8 +1382,10 @@ def construire_document_word(
         if sommaire:
             _ajouter_emplacement_sommaire(document)
 
-    lignes = str(contenu_markdown or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    lignes = normaliser_markdown(contenu_markdown, "word").split("\n")
     numeros_en_cours: dict = {}
+    encadre_courant = None
+    pile_blocs: list = []
     pile_indentation: list = []
     dernier_etait_tableau = False
     alignement_courant = None
@@ -1208,18 +1408,49 @@ def construire_document_word(
             dernier_etait_tableau = False
             i += 1
             continue
+        if _RE_FIN_ALIGNEMENT.match(ligne):
+            if pile_blocs:
+                genre, avant = pile_blocs.pop()
+                if genre == "alignement":
+                    alignement_courant = avant
+                elif genre == "encadre":
+                    encadre_courant = avant
+                else:
+                    _fermer_colonnes(document)
+            i += 1
+            continue
+        if pile_blocs and pile_blocs[-1][0] == "colonnes" and _RE_SEPARATEUR_COLONNE.match(ligne):
+            _changer_de_colonne(document)
+            i += 1
+            continue
         balise_alignement = _RE_ALIGNEMENT.match(ligne)
+        directive = None if balise_alignement else _RE_DIRECTIVE.match(ligne)
         if balise_alignement:
+            pile_blocs.append(("alignement", alignement_courant))
             alignement_courant = _ALIGNEMENTS[balise_alignement.group(1).lower()]
             i += 1
             continue
-        if _RE_FIN_ALIGNEMENT.match(ligne):
-            alignement_courant = None
-            i += 1
-            continue
+        if directive:
+            nom_directive = directive.group("nom").lower()
+            if nom_directive in PARAMETRES["noms_colonnes"]:
+                nombre = re.search(r"\d", directive.group("argument") or "")
+                _ouvrir_colonnes(document, min(max(int(nombre.group(0)) if nombre else 2, 2), PARAMETRES["colonnes_max"]))
+                pile_blocs.append(("colonnes", None))
+                i += 1
+                continue
+            if nom_directive in PARAMETRES["noms_bandeau"] or nom_directive in PARAMETRES["noms_encadres"]:
+                pile_blocs.append(("encadre", encadre_courant))
+                if nom_directive in PARAMETRES["noms_bandeau"]:
+                    encadre_courant = _style_bandeau(theme_resolu)
+                else:
+                    encadre_courant = _style_encadre(nom_directive, directive.group("argument"), theme_resolu)
+                i += 1
+                continue
         formule_affichee = _lire_formule_affichee(lignes, i)
         if formule_affichee:
             _ajouter_formule_affichee(document, formule_affichee[0])
+            if encadre_courant:
+                _habiller_paragraphe_encadre(document.paragraphs[-1], encadre_courant)
             if espacer:
                 document.paragraphs[-1].paragraph_format.space_before = Pt(PARAMETRES["espace_apres_tableau_pt"])
             dernier_etait_tableau = False
@@ -1228,6 +1459,8 @@ def construire_document_word(
         image_trouvee = _RE_IMAGE.match(ligne)
         if image_trouvee:
             _ajouter_image(document, image_trouvee.group("alt").strip(), image_trouvee.group("url"))
+            if encadre_courant:
+                _habiller_paragraphe_encadre(document.paragraphs[-1], encadre_courant)
             if espacer:
                 document.paragraphs[-1].paragraph_format.space_before = Pt(PARAMETRES["espace_apres_tableau_pt"])
             dernier_etait_tableau = False
@@ -1271,7 +1504,7 @@ def construire_document_word(
         titre_trouve = _RE_TITRE.match(ligne)
         if titre_trouve:
             niveau = min(len(titre_trouve.group(1)), PARAMETRES["niveau_titre_max"])
-            document.add_heading(titre_trouve.group(2).strip(), level=niveau)
+            _ajouter_texte(document.add_heading("", level=niveau), titre_trouve.group(2).strip())
         elif _RE_SEPARATEUR.match(ligne):
             _ajouter_separateur(document)
         elif est_puce:
@@ -1295,12 +1528,17 @@ def construire_document_word(
             _ajouter_texte(paragraphe, ligne.strip())
         if alignement_courant is not None and document.paragraphs:
             document.paragraphs[-1].alignment = alignement_courant
+        if encadre_courant and document.paragraphs:
+            _habiller_paragraphe_encadre(document.paragraphs[-1], encadre_courant)
         if espacer and document.paragraphs:
             dernier = document.paragraphs[-1].paragraph_format
             if dernier.space_before is None:
                 dernier.space_before = Pt(PARAMETRES["espace_apres_tableau_pt"])
         i += 1
 
+    while pile_blocs:
+        if pile_blocs.pop()[0] == "colonnes":
+            _fermer_colonnes(document)
     _finaliser_sommaire(document, theme_resolu)
     if avertissements is not None:
         avertissements.extend(rendu["avertissements"])
