@@ -31,9 +31,30 @@ from core.generation_archives import generer_bundle as _generer_bundle
 from core.generation_donnees import exporter_donnees as _exporter_donnees
 from core.calcul_symbolique import calculer_symbolique as _calculer_symbolique, ErreurCalculSymbolique
 
+from core import document_long as _document_long
 from core.zip_edition import modifier_zip as _modifier_zip
 from core.outils_generation_commun import mcp_generation, Context, _sauvegarder_generation_bibliotheque
 
+
+
+def _phrase_pages(pages, pages_demandees, outil: str) -> str:
+    """Phrase ajoutée à la réponse : pages réelles du fichier, et ce qui manque si l'utilisateur en voulait plus."""
+    if not pages:
+        return ""
+    texte = f"\nLe document compte {pages} page(s)."
+    try:
+        voulues = int(pages_demandees or 0)
+    except (TypeError, ValueError):
+        voulues = 0
+    if voulues > 0 and pages < voulues * 0.9:
+        texte += (
+            f" Il en manquait environ {voulues - pages} sur les {voulues} demandées : écris les sections qui manquent "
+            f"(développe les parties trop courtes, ajoute des chapitres) et rappelle {outil} avec "
+            "suite_du_document = le lien ci-dessus et suite_a_venir=false avant de répondre à l'utilisateur."
+        )
+    elif voulues > 0:
+        texte += f" Demandé : {voulues}, le compte y est."
+    return texte
 
 
 _DOC_PDF = (
@@ -46,7 +67,19 @@ _DOC_PDF = (
     "Images : ![légende](https://lien-direct-public-vers-l-image) (png, jpg, gif, webp). La légende s'affiche "
     "sous l'image. Une image introuvable est signalée dans la réponse.\n"
     "Mise en page : une ligne \\newpage fait un saut de page. Pour aligner un bloc : une ligne :::centre "
-    "(ou :::droite, :::justifie), les paragraphes, puis une ligne :::.\n\n"
+    "(ou :::droite, :::justifie), les paragraphes, puis une ligne :::.\n"
+    "Encadrés avec fond coloré : une ligne :::info (ou :::astuce, :::attention, :::danger, :::succes, "
+    ":::definition, :::exemple, :::encadre), le contenu, puis une ligne ::: ; pour ta propre couleur : "
+    ":::encadre 2F6FB3. Un bandeau plein (texte blanc sur la couleur principale) : :::bandeau ... :::.\n"
+    "Colonnes : une ligne :::colonnes 2 (ou 3), le texte de la première colonne, une ligne ||| entre les "
+    "colonnes, puis une ligne :::. Les blocs ne s'emboîtent pas (sauf un alignement dans un encadré).\n"
+    "Page : orientation (portrait ou paysage), marges_cm (1 à 4), taille_police_pt (8 à 16), interligne "
+    "(1 à 2,5) : laisse vide pour les valeurs par défaut. À donner au premier appel, ils sont gardés pour "
+    "la suite.\n"
+    "Tout ce qui est écrit en LaTeX (\\begin{align}, \\textbf{...}), en HTML (<br>, <sub>, <sup>) ou en "
+    "liste de tâches (- [ ]) est converti : rien ne reste en code brut.\n"
+    "pages_demandees : si l'utilisateur veut un nombre de pages précis, passe-le au dernier appel : le "
+    "serveur compte les pages réelles et te dit s'il en manque.\n\n"
     "couleurs : à choisir TOI-MÊME pour chaque document, en accord avec son sujet et son public (et avec "
     "les couleurs demandées s'il y en a) : {\"principale\", \"accent\", \"texte\"} en hexadécimal, par "
     "exemple {\"principale\": \"0B5C7A\", ...}. Varie d'un document à l'autre, pas de palette par habitude. "
@@ -78,6 +111,11 @@ def generer_document(
     langue: str = "fr",
     suite_du_document: str = "",
     suite_a_venir: bool = False,
+    orientation: str = "",
+    marges_cm: float = 0,
+    taille_police_pt: float = 0,
+    interligne: float = 0,
+    pages_demandees: int = 0,
 ) -> str:
     try:
         source_precedente = None
@@ -97,6 +135,10 @@ def generer_document(
             "date": date,
             "sommaire": sommaire,
             "langue": langue,
+            "orientation": orientation,
+            "marges_cm": marges_cm,
+            "taille_police_pt": taille_police_pt,
+            "interligne": interligne,
         }
         try:
             resultat = _generer_pdf_riche(titre, contenu_markdown, options, source_precedente)
@@ -112,7 +154,10 @@ def generer_document(
             )
         titre_final = source_precedente["titre"] if source_precedente else titre
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], f"{titre_final}.pdf", "application/pdf")
-        return f"Document généré : {resultat['url']}" + avertissements
+        return (
+            f"Document généré : {resultat['url']}" + avertissements
+            + _phrase_pages(resultat.get("pages"), pages_demandees, "generer_document")
+        )
     except Exception as e:
         logging.error(f"ERREUR outil generation : {e}")
         return "Erreur : la génération du document a échoué, réessaie."
@@ -149,7 +194,19 @@ _DOC_WORD = (
     "Images : ![légende](https://lien-direct-public-vers-l-image) seule sur sa ligne (png, jpg, gif, webp). "
     "La légende s'affiche sous l'image. Une image introuvable est signalée dans la réponse.\n"
     "Mise en page : une ligne \\newpage fait un saut de page. Pour aligner un bloc : une ligne :::centre "
-    "(ou :::droite, :::justifie), les paragraphes, puis une ligne :::.\n\n"
+    "(ou :::droite, :::justifie), les paragraphes, puis une ligne :::.\n"
+    "Encadrés avec fond coloré : une ligne :::info (ou :::astuce, :::attention, :::danger, :::succes, "
+    ":::definition, :::exemple, :::encadre), le contenu, puis une ligne ::: ; pour ta propre couleur : "
+    ":::encadre 2F6FB3. Un bandeau plein (texte blanc sur la couleur principale) : :::bandeau ... :::.\n"
+    "Colonnes : une ligne :::colonnes 2 (ou 3), le texte de la première colonne, une ligne ||| entre les "
+    "colonnes, puis une ligne :::. Les blocs ne s'emboîtent pas (sauf un alignement dans un encadré).\n"
+    "Page : orientation (portrait ou paysage), marges_cm (1 à 4), taille_police_pt (8 à 16), interligne "
+    "(1 à 2,5) : laisse vide pour les valeurs par défaut. À donner au premier appel, ils sont gardés pour "
+    "la suite.\n"
+    "Tout ce qui est écrit en LaTeX (\\begin{align}, \\textbf{...}), en HTML (<br>, <sub>, <sup>) ou en "
+    "liste de tâches (- [ ]) est converti : rien ne reste en code brut.\n"
+    "pages_demandees : si l'utilisateur veut un nombre de pages précis, passe-le au dernier appel : le "
+    "serveur compte les pages réelles et te dit s'il en manque.\n\n"
     "couleurs : à choisir TOI-MÊME pour chaque document, en accord avec son sujet et son public (et avec "
     "les couleurs demandées s'il y en a) : {\"principale\", \"accent\", \"texte\"} en hexadécimal, par "
     "exemple {\"principale\": \"0B5C7A\", ...}. Varie d'un document à l'autre, pas de palette par habitude. "
@@ -185,6 +242,11 @@ def generer_document_word(
     langue: str = "fr",
     suite_du_document: str = "",
     suite_a_venir: bool = False,
+    orientation: str = "",
+    marges_cm: float = 0,
+    taille_police_pt: float = 0,
+    interligne: float = 0,
+    pages_demandees: int = 0,
 ) -> str:
     try:
         document_existant = None
@@ -204,9 +266,14 @@ def generer_document_word(
             "date": date,
             "sommaire": sommaire,
             "langue": langue,
+            "orientation": orientation,
+            "marges_cm": marges_cm,
+            "taille_police_pt": taille_police_pt,
+            "interligne": interligne,
         }
         resultat = _generer_docx(
-            titre, contenu_markdown, options=options, document_existant=document_existant, avec_apercu=not suite_a_venir
+            titre, contenu_markdown, options=options, document_existant=document_existant,
+            avec_apercu=not suite_a_venir, compter_pages=bool(pages_demandees) and not suite_a_venir,
         )
         if suite_a_venir:
             texte = (
@@ -222,7 +289,9 @@ def generer_document_word(
             ctx, resultat["url"], f"{titre}.docx",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         )
-        return _formater_resultat_document(resultat)
+        return _formater_resultat_document(resultat) + _phrase_pages(
+            resultat.get("pages"), pages_demandees, "generer_document_word"
+        )
     except Exception as e:
         logging.error(f"ERREUR outil generation : {e}")
         return "Erreur : la génération du document Word a échoué, réessaie."
@@ -230,6 +299,107 @@ def generer_document_word(
 
 generer_document_word.__doc__ = _description_word()
 generer_document_word = mcp_generation.tool()(generer_document_word)
+
+
+_DOC_LONG = (
+    "Crée un LONG document (20 à 300 pages) en Word, PDF ou Markdown. Utilise cet outil dès que l'utilisateur "
+    "demande plus de 15 pages, ou un nombre de pages précis, ou un livre, un cours complet, un rapport, un mémoire. "
+    "Pour un document court, garde generer_document_word, generer_document ou la suite en plusieurs appels.\n\n"
+    "Toi, tu ne rédiges PAS le document : tu ne fournis que le PLAN. Le serveur fait rédiger les chapitres un par un "
+    "par un modèle d'écriture, compte les pages réelles du fichier, complète s'il en manque, puis assemble le fichier.\n"
+    "format : \"word\", \"pdf\" ou \"markdown\".\n"
+    "plan : la liste des chapitres, chacun {\"titre\", \"pages\" (pages voulues pour ce chapitre, 1 à 25), "
+    "\"consigne\" (ce que le chapitre doit couvrir, en une à trois phrases)}. Le total des pages du plan est le nombre "
+    "de pages visé : fais-le correspondre à la demande (100 pages = par exemple 12 chapitres d'environ 8 pages). "
+    "Chaque chapitre commence sur une nouvelle page. Pas de chapitre « Sommaire » ni « Page de garde » : ils sont "
+    "ajoutés par les options.\n"
+    "brief : les consignes générales pour tout le document (public, niveau, ton, vocabulaire, contraintes).\n"
+    "pages_totales : seulement si le nombre de pages demandé diffère de la somme du plan.\n"
+    "Options de mise en forme (Word et PDF) : couleurs ({\"principale\", \"accent\", \"texte\"} en hexadécimal, à choisir "
+    "selon le sujet), police et police_titres ({polices}), page_de_garde avec sous_titre, auteur et date, sommaire "
+    "(true par défaut), langue (fr ou en), orientation, marges_cm, taille_police_pt, interligne.\n\n"
+    "Un appel travaille environ 3 minutes puis rend la main avec l'avancement (par exemple « 4 chapitres sur 12 »). "
+    "Tant que la réponse dit de continuer, rappelle IMMÉDIATEMENT generer_document_long avec reprise_id (la valeur "
+    "donnée) et rien d'autre ; ne réponds pas à l'utilisateur avant la livraison, sauf une courte phrase "
+    "d'avancement. Le dernier appel renvoie le lien du fichier et le nombre de pages réel. Un long document prend "
+    "plusieurs minutes et coûte plus qu'une réponse normale : préviens l'utilisateur en une phrase au premier appel."
+)
+
+
+def generer_document_long(
+    titre: str = "",
+    format: str = "word",
+    plan: list = None,
+    brief: str = "",
+    couleurs: dict = None,
+    police: str = "",
+    police_titres: str = "",
+    page_de_garde: bool = False,
+    sous_titre: str = "",
+    auteur: str = "",
+    date: str = "",
+    sommaire: bool = True,
+    langue: str = "fr",
+    orientation: str = "",
+    marges_cm: float = 0,
+    taille_police_pt: float = 0,
+    interligne: float = 0,
+    pages_totales: int = 0,
+    reprise_id: str = "",
+    ctx: Context = None,
+) -> str:
+    try:
+        try:
+            user_id = ctx.request_context.request.query_params.get("user_id") or ""
+        except Exception:
+            user_id = ""
+        try:
+            if (reprise_id or "").strip():
+                etat = _document_long.charger_etat(reprise_id, user_id)
+            else:
+                options = {
+                    "couleurs": couleurs or {}, "police": police, "police_titres": police_titres,
+                    "page_de_garde": page_de_garde, "sous_titre": sous_titre, "auteur": auteur, "date": date,
+                    "sommaire": sommaire, "langue": langue, "orientation": orientation, "marges_cm": marges_cm,
+                    "taille_police_pt": taille_police_pt, "interligne": interligne,
+                }
+                etat = _document_long.creer_etat(
+                    titre, format, plan, brief, options, langue, user_id, pages_cible=pages_totales
+                )
+        except ValueError as e:
+            return f"Erreur : {e}"
+        etat = _document_long.avancer(etat)
+        if etat["phase"] != "termine":
+            return (
+                f"{_document_long.resume_avancement(etat)}\n"
+                f"Rappelle generer_document_long avec reprise_id=\"{etat['id']}\" (rien d'autre) pour continuer."
+            )
+        nom, mime = {
+            "word": (f"{etat['titre']}.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+            "pdf": (f"{etat['titre']}.pdf", "application/pdf"),
+            "markdown": (f"{etat['titre']}.md", "text/markdown"),
+        }[etat["format"]]
+        _sauvegarder_generation_bibliotheque(ctx, etat["url"], nom, mime)
+        texte = f"Document généré : {etat['url']}"
+        if etat.get("url_apercu"):
+            texte += f" (aperçu visuel : {etat['url_apercu']})"
+        for avertissement in etat.get("avertissements") or []:
+            texte += f"\nAttention : {avertissement}"
+        voulues = etat["pages_cible"]
+        if etat["pages"]:
+            texte += f"\nPages comptées dans le fichier : {etat['pages']} (visé : {voulues})."
+            if etat["pages"] < voulues * _document_long.PARAMETRES["part_pages_acceptee"]:
+                texte += " Le nombre visé n'est pas atteint : dis-le à l'utilisateur plutôt que d'annoncer le contraire."
+        else:
+            texte += f"\nNombre de pages estimé : {_document_long._pages_estimees(etat)} (visé : {voulues}), non compté dans le fichier."
+        return texte
+    except Exception as e:
+        logging.error(f"ERREUR outil generation (document long) : {e}")
+        return "Erreur : la génération du long document a échoué, réessaie avec reprise_id pour reprendre là où c'était."
+
+
+generer_document_long.__doc__ = _DOC_LONG.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"]))
+generer_document_long = mcp_generation.tool()(generer_document_long)
 
 
 _DOC_EXCEL = (

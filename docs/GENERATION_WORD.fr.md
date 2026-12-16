@@ -69,3 +69,24 @@ La première ligne de chaque tableau se répète en haut de chaque page, et une 
 ## Formules et lecteurs
 
 Le lecteur de Classinus (`docx-preview`) n'affiche ni `<m:limUpp>` ni `<m:acc>`. Après la conversion, les accents d'une lettre seule deviennent des signes combinants, les barres deviennent `<m:bar>`, les annotations libres (`\overset`) deux lignes empilées, les limites une fonction Word, et les indices à plusieurs éléments sont regroupés. Reste une limite du lecteur : une flèche sur plusieurs lettres (`\overrightarrow{AB}`) s'y affiche sous les lettres, alors que Word la place au dessus.
+
+## Longs documents, mise en page et plus rien en code brut (17/12/2026)
+
+### `generer_document_long` (core/document_long.py)
+Pour des documents de 20 à 300 pages (Word, PDF ou Markdown). L'IA du chat ne fournit que le plan (chapitres avec pages visées et courte consigne). Le serveur ensuite :
+1. fait rédiger chaque chapitre par un modèle d'écriture, par réponses d'environ 1300 mots au plus, jusqu'à la longueur visée (une fin annoncée trop tôt ne clôt pas un chapitre qui n'a pas 75 % de sa cible) ;
+2. assemble le fichier (saut de page entre les chapitres) et **compte les pages réelles** (conversion LibreOffice pour Word, le moteur de rendu pour le PDF) ;
+3. si le fichier a moins de 92 % des pages voulues, rouvre chaque chapitre avec des mots en plus et recommence (2 fois au plus), puis livre en indiquant le nombre de pages réel.
+
+Un appel travaille environ 200 secondes (`duree_appel_secondes`, au moins une étape) et rend l'avancement. L'état (plan, texte écrit) est gardé dans le stockage sous `documents-longs/<id>.json`, lisible seulement avec le bon `user_id` ; l'IA rappelle l'outil avec `reprise_id`. Le modèle d'écriture se règle avec la variable d'environnement `CLASSINUS_MODELE_DOCUMENT_LONG` (identifiant d'un modèle du catalogue) ; sans elle, le modèle Groq principal est utilisé. Limites : 40 chapitres, 25 pages par chapitre, 300 pages.
+
+### Comptage des pages dans les outils normaux
+`generer_document_word` et `generer_document` acceptent `pages_demandees` : au dernier appel le serveur compte les pages réelles et dit à l'IA combien il en manque.
+
+### Mise en page
+Options `orientation`, `marges_cm`, `taille_police_pt`, `interligne` (gardées quand on continue un document). Blocs markdown fermés par `:::` : encadrés colorés (`:::info`, `:::astuce`, `:::attention`, `:::danger`, `:::succes`, `:::definition`, `:::exemple`, `:::encadre <couleur hexa>`), bandeau plein (`:::bandeau`), colonnes (`:::colonnes 2|3` avec `|||` entre les colonnes). Dans Word, les colonnes sont des sections continues et les encadrés un fond de paragraphe avec une barre à gauche.
+
+### Plus rien en code brut (core/normalisation_document.py)
+Avant la fabrication, le markdown est remis au propre : les environnements LaTeX (`align`, `equation`, `gather`...) deviennent des formules affichées, les commandes de texte LaTeX (`\textbf`, `\section`, `\item`) deviennent du markdown, les listes de tâches, notes de bas de page, `==surlignage==` et le HTML courant (`<br>`, `<sub>`, `<sup>`, `<div>`, `<b>`) sont convertis. Les formules fonctionnent aussi dans les titres, le gras et l'italique. Les blocs de code ne sont jamais touchés.
+
+Tests : `python -m unittest test_document_long -v`

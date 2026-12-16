@@ -850,6 +850,7 @@ REGISTRE_AFFICHAGE_OUTILS = {
     # --- Génération ---
     "generer_document": {"label": "Génération d'un PDF/texte", "icone": "FileText", "onglet": "generer"},
     "generer_document_word": {"label": "Génération d'un Word", "icone": "FileType", "onglet": "generer"},
+    "generer_document_long": {"label": "Rédaction d'un long document", "icone": "FileType", "onglet": "generer"},
     "generer_document_excel": {"label": "Génération d'un Excel", "icone": "FileSpreadsheet", "onglet": "generer"},
     "generer_document_powerpoint": {"label": "Génération d'un PowerPoint", "icone": "Presentation", "onglet": "generer"},
     "generer_document_latex": {"label": "Génération d'un document LaTeX", "icone": "FileDigit", "onglet": "generer"},
@@ -1525,7 +1526,7 @@ def libelle_outil_plateforme(nom_outil):
 # la main a chaque fois.
 CATEGORIES_OUTILS = {
     "generation_documents": [
-        "generer_document", "generer_document_word", "generer_document_excel",
+        "generer_document", "generer_document_word", "generer_document_long", "generer_document_excel",
         "generer_document_powerpoint", "generer_document_latex", "generer_code",
         "generer_site_zip", "generer_bundle", "generer_image", "detourer_objet_image",
         "exporter_donnees", "calculer_symbolique",

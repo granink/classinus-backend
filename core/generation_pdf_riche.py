@@ -25,6 +25,7 @@ import markdown as md_lib
 from weasyprint import HTML, URLFetcher
 
 from core import generation_word_riche as _word
+from core.normalisation_document import normaliser_markdown
 from core import stockage_r2
 from core.formules_pptx import image_de_formule, lignes_de_formule
 from core.textes_documents import texte_document
@@ -153,8 +154,24 @@ def _traiter_ligne(ligne: str, theme: dict, rendu: dict) -> str:
     return "".join(morceaux)
 
 
+def _balise_encadre(nom: str, argument: str, theme: dict) -> str:
+    if nom in PARAMETRES_BANDEAU:
+        style = _word._style_bandeau(theme)
+    else:
+        style = _word._style_encadre(nom, argument, theme)
+    css = f"background:#{style['fond']};"
+    if style["barre"]:
+        css += f"border-left:4pt solid #{style['barre']};"
+    if style["texte_blanc"]:
+        css += "color:#FFFFFF;"
+    return f'<div class="encadre" style="{css}" markdown="1">'
+
+
+PARAMETRES_BANDEAU = _word.PARAMETRES["noms_bandeau"]
+
+
 def _preparer_markdown(texte: str, theme: dict, rendu: dict) -> str:
-    """Remplace formules, images, sauts de page et alignements par du HTML, hors blocs de code."""
+    """Remplace formules, images, sauts de page, alignements, encadrés et colonnes par du HTML, hors blocs de code."""
     lignes = texte.replace("\r\n", "\n").split("\n")
     sortie, i, en_code, ouverts = [], 0, False, 0
     while i < len(lignes):
@@ -178,13 +195,28 @@ def _preparer_markdown(texte: str, theme: dict, rendu: dict) -> str:
             sortie += ["", "</div>", ""]
             i += 1
             continue
-        trouve = _RE_ALIGNEMENT.fullmatch(net) if net.startswith(":::") else None
-        if trouve and trouve.group("nom").lower() in PARAMETRES["alignements"]:
-            ouverts += 1
-            classe = PARAMETRES["alignements"][trouve.group("nom").lower()]
-            sortie += ["", f'<div class="al-{classe}" markdown="1">', ""]
+        if ouverts and _word._RE_SEPARATEUR_COLONNE.match(ligne):
+            sortie += ["", '<div class="saut-colonne"></div>', ""]
             i += 1
             continue
+        directive = _word._RE_DIRECTIVE.match(ligne) if net.startswith(":::") else None
+        if directive:
+            nom = directive.group("nom").lower()
+            argument = directive.group("argument") or ""
+            balise = None
+            if nom in _word.PARAMETRES["noms_colonnes"]:
+                nombre = re.search(r"\d", argument)
+                n = min(max(int(nombre.group(0)) if nombre else 2, 2), _word.PARAMETRES["colonnes_max"])
+                balise = f'<div class="colonnes" style="column-count:{n}" markdown="1">'
+            elif nom in PARAMETRES["alignements"]:
+                balise = f'<div class="al-{PARAMETRES["alignements"][nom]}" markdown="1">'
+            elif nom in PARAMETRES_BANDEAU or nom in _word.PARAMETRES["noms_encadres"]:
+                balise = _balise_encadre(nom, argument, theme)
+            if balise:
+                ouverts += 1
+                sortie += ["", balise, ""]
+                i += 1
+                continue
         formule = _word._lire_formule_affichee(lignes, i)
         if formule is not None:
             latex, suivante = formule
@@ -204,7 +236,7 @@ def _pile(nom: str) -> str:
     return PARAMETRES["piles_polices"].get(nom, PARAMETRES["pile_defaut"])
 
 
-def _css(theme: dict) -> str:
+def _css(theme: dict, mise_en_page: dict = None) -> str:
     texte = f"#{theme['couleur_texte']}"
     principale, secondaire = f"#{theme['couleurs_titres'][0]}", f"#{theme['couleurs_titres'][2]}"
     accent = f"#{theme['couleur_accent']}"
@@ -213,9 +245,10 @@ def _css(theme: dict) -> str:
     lien = f"#{theme['couleur_lien']}"
     gris = f"#{_word._eclaircir(theme['couleur_texte'], 0.45)}"
     corps, titres = _pile(theme["police"]), _pile(theme["police_titres"])
-    p = PARAMETRES
+    p = {**PARAMETRES, **(mise_en_page or {})}
+    format_page = 'A4 landscape' if p.get('orientation') == 'paysage' else 'A4'
     return f"""
-@page {{ size: A4; margin: {p['marge_cm']}cm;
+@page {{ size: {format_page}; margin: {p['marge_cm']}cm;
   @bottom-center {{ content: counter(page); font-family: {corps}; font-size: 9pt; color: {gris}; }}
   @top-right {{ content: string(titre-courant); font-family: {corps}; font-size: 8pt; color: {gris}; }} }}
 @page garde {{ margin: {p['marge_cm']}cm; @bottom-center {{ content: none; }} @top-right {{ content: none; }} }}
@@ -246,6 +279,10 @@ figcaption {{ font-size: {p['legende_taille_pt']}pt; font-style: italic; color: 
 img.formule {{ vertical-align: middle; }}
 .formule-affichee {{ text-align: center; margin: 0.7em 0; page-break-inside: avoid; }}
 .saut-page {{ page-break-after: always; }}
+.encadre {{ padding: 0.5em 0.9em; margin: 0.8em 0; border-radius: 3px; }}
+.encadre > :last-child {{ margin-bottom: 0; }}
+.colonnes {{ column-gap: {_word.PARAMETRES['colonnes_espace_cm']}cm; }}
+.saut-colonne {{ break-after: column; }}
 .al-center {{ text-align: center; }} .al-right {{ text-align: right; }}
 .al-justify {{ text-align: justify; }} .al-left {{ text-align: left; }}
 .garde {{ page: garde; page-break-after: always; padding-top: 7cm; }}
@@ -302,12 +339,28 @@ def _html_garde(titre: str, sous_titre: str, auteur: str, date: str) -> str:
     )
 
 
+def _mise_en_page_pdf(options: dict) -> dict:
+    """Orientation, marges, taille du texte et interligne demandés (valeurs absurdes ignorées)."""
+    valide = _word._mise_en_page_valide(
+        options.get("orientation", ""), options.get("marges_cm", 0), options.get("taille_police_pt", 0),
+        options.get("interligne", 0),
+    )
+    resultat = {"orientation": valide["orientation"]}
+    if options.get("marges_cm") and valide["marge_cm"] != PARAMETRES["marge_cm"]:
+        resultat["marge_cm"] = valide["marge_cm"]
+    if options.get("taille_police_pt") and valide["taille_police_pt"] != _word.PARAMETRES["taille_police_pt"]:
+        resultat["taille_police_pt"] = valide["taille_police_pt"]
+    if options.get("interligne") and valide["interligne"] != _word.PARAMETRES["interligne"]:
+        resultat["interligne"] = valide["interligne"]
+    return resultat
+
+
 def construire_html(titre: str, contenu_markdown: str, options: dict, rendu: dict) -> str:
     """Page HTML complète du document (testable sans produire le PDF)."""
     theme = _word._resoudre_theme(
         options.get("couleurs"), options.get("police", ""), options.get("police_titres", ""), titre
     )
-    texte_prepare = _preparer_markdown(contenu_markdown, theme, rendu)
+    texte_prepare = _preparer_markdown(normaliser_markdown(contenu_markdown, "pdf"), theme, rendu)
     corps = md_lib.markdown(texte_prepare, extensions=["tables", "fenced_code", "md_in_html"])
     corps, entrees = _ajouter_ancres(corps, PARAMETRES["niveau_sommaire_max"])
     langue = rendu["langue"]
@@ -320,7 +373,7 @@ def construire_html(titre: str, contenu_markdown: str, options: dict, rendu: dic
         debut += _html_sommaire(entrees, langue)
     return (
         f'<html lang="{html.escape(langue)}"><head><meta charset="utf-8">'
-        f"<title>{html.escape(titre)}</title><style>{_css(theme)}</style></head>"
+        f"<title>{html.escape(titre)}</title><style>{_css(theme, _mise_en_page_pdf(options))}</style></head>"
         f"<body>{debut}{corps}</body></html>"
     )
 
@@ -367,7 +420,9 @@ def generer_pdf_riche(titre: str, contenu_markdown: str, options: dict = None, s
         "formules": 0, "images": 0, "debut": time.monotonic(), "avertissements": [], "langue": options["langue"],
     }
     page = construire_html(titre, markdown, options, rendu)
-    pdf = HTML(string=page, url_fetcher=CHERCHEUR_FERME).write_pdf()
+    document_pdf = HTML(string=page, url_fetcher=CHERCHEUR_FERME).render()
+    pdf = document_pdf.write_pdf()
+    pages = len(document_pdf.pages)
 
     identifiant = str(uuid.uuid4())
     base = f"{PARAMETRES['dossier']}/{identifiant}"
@@ -380,4 +435,8 @@ def generer_pdf_riche(titre: str, contenu_markdown: str, options: dict = None, s
     except Exception as erreur:
         logging.error(f"ERREUR STOCKAGE (upload document {base}) : {erreur}")
         raise
-    return {"url": stockage_r2.from_(BUCKET).get_public_url(base + ".pdf"), "avertissements": rendu["avertissements"]}
+    return {
+        "url": stockage_r2.from_(BUCKET).get_public_url(base + ".pdf"),
+        "avertissements": rendu["avertissements"],
+        "pages": pages,
+    }
