@@ -120,7 +120,7 @@ class ModelesReserveAbonnement(unittest.TestCase):
 
     def test_modele_inactif_dans_supabase_disparait(self):
         def retirer_pro(config):
-            del config["modeles"]["deepseek"]["max"]
+            del config["modeles"]["deepseek"][2]
 
         with patch.dict(os.environ, CLES_DEEPSEEK_SEULE, clear=True), _avec_config_supabase(retirer_pro):
             ids = [m["modele_id"] for m in modeles_disponibles_pour_agent("claude", "ultra")]
@@ -158,14 +158,12 @@ class ModelesReserveAbonnement(unittest.TestCase):
             )
 
     def test_groupe_et_badge_max_des_modeles_frontiere(self):
-        def avec_groupes(config):
+        def avec_badge(config):
             config["textes"]["badge_groupe_1"] = {"fr": "Max", "en": "Max"}
-            for info in config["modeles"]["claude"].values():
-                info["groupe"] = 1 if info["id"] == "claude-opus-5-5" else 3
 
-        with patch.dict(os.environ, CLES_DEEPSEEK_SEULE, clear=True), _avec_config_supabase(avec_groupes):
+        with patch.dict(os.environ, CLES_DEEPSEEK_SEULE, clear=True), _avec_config_supabase(avec_badge):
             par_id = {m["modele_id"]: m for m in modeles_reserve_abonnement_pour_agent("claude", "ultra")}
-        frontiere = par_id["claude-opus-5-5"]
+        frontiere = par_id["claude-fable-5-2"]
         self.assertEqual(frontiere["groupe"], 1)
         self.assertEqual(frontiere["libelles_badge"], {"fr": "Max", "en": "Max"})
         sonnet = par_id["claude-sonnet-5-5"]
@@ -198,7 +196,7 @@ class ModelesReserveAbonnement(unittest.TestCase):
     def test_agent_sans_modele_debloque_n_a_rien(self):
         with patch.dict(os.environ, CLES_DEEPSEEK_SEULE, clear=True):
             self.assertEqual(modeles_reserve_abonnement_pour_agent(None, None), [])
-            self.assertEqual(modeles_reserve_abonnement_pour_agent("aucun", "max"), [])
+            self.assertEqual(modeles_reserve_abonnement_pour_agent("aucun", "pro"), [])
 
     def test_un_modele_reserve_abonnement_n_est_jamais_autorise(self):
         with patch.dict(os.environ, CLES_DEEPSEEK_SEULE, clear=True):
@@ -222,9 +220,9 @@ class ModelesGrok(unittest.TestCase):
 
     def test_grok_trois_modeles_trois_niveaux_et_reserve_abonnement(self):
         config = _config_modeles_de_repli()
-        self.assertEqual(config["modeles"]["grok"]["pro"]["id"], "grok-build-0.1")
-        self.assertEqual(config["modeles"]["grok"]["premium"]["id"], "grok-4.3")
-        self.assertEqual(config["modeles"]["grok"]["max"]["id"], "grok-4.7")
+        self.assertEqual(config["modeles"]["grok"][4]["id"], "grok-build-0.1")
+        self.assertEqual(config["modeles"]["grok"][3]["id"], "grok-4.3")
+        self.assertEqual(config["modeles"]["grok"][2]["id"], "grok-4.7")
         self.assertTrue(config["fournisseurs"]["grok"]["reserve_abonnement"])
         self.assertEqual(config["fournisseurs"]["grok"]["variable_cle_api"], "XAI_API_KEY")
 
@@ -247,12 +245,12 @@ class ModelesGrok(unittest.TestCase):
                 # Un agent debloque a Grok seul ne voit que Grok.
                 self.assertEqual({m["distributeur"] for m in modeles_disponibles_pour_agent("grok", "ultra")}, {"grok"})
 
-    def test_grok_build_choisissable_des_le_palier_pro_sans_reserve_abonnement(self):
-        # 19/11/2026, demande de Bourama : Grok Build n'est plus "specialise", il est au palier pro.
+    def test_grok_build_choisissable_des_l_abonnement_pro_sans_reserve_abonnement(self):
+        # Grok Build est du groupe 4 : Free (groupe 5 seulement) ne l'ouvre pas, Pro, Max et Ultra l'ouvrent.
         with _avec_config_supabase(lambda config: config["fournisseurs"]["grok"].update(reserve_abonnement=False)):
             with patch.dict(os.environ, {"XAI_API_KEY": "x"}, clear=True):
-                self.assertFalse(modele_id_est_autorise("grok-build-0.1", "claude", "essentiel"))
-                for palier in ("pro", "premium", "max", "ultra"):
+                self.assertFalse(modele_id_est_autorise("grok-build-0.1", "claude", "free"))
+                for palier in ("pro", "max", "ultra"):
                     self.assertTrue(modele_id_est_autorise("grok-build-0.1", "claude", palier))
 
     def test_grok_sans_cle_invisible(self):
@@ -303,16 +301,16 @@ class ModelesMeta(unittest.TestCase):
 
     def test_meta_deux_modeles_par_son_api_plus_muse_spark_open_par_baseten_et_reserve_abonnement(self):
         config = _config_modeles_de_repli()
-        # Pas de modèle essentiel chez Meta par son API ; depuis le 04/11/2026 le niveau essentiel est
-        # Muse Glimmer 30B (Vultr seul) et Muse Spark Open (Baseten seul) est au niveau intermediaire.
-        essentiel = config["modeles"]["meta"]["essentiel"]
-        self.assertEqual(essentiel["id"], "muse-glimmer-30b")
-        self.assertTrue(essentiel["vultr_seul"])
-        intermediaire = config["modeles"]["meta"]["pro"]
-        self.assertEqual(intermediaire["id"], "muse-spark-open")
-        self.assertTrue(intermediaire["baseten_seul"])
-        self.assertEqual(config["modeles"]["meta"]["premium"]["id"], "muse-spark-1.3")
-        self.assertEqual(config["modeles"]["meta"]["ultra"]["id"], "muse-wonder-1.0")
+        # Meta n'a pas de modele de groupe 2 par son API. Le groupe 5 est Muse Glimmer 30B (Vultr seul) et
+        # Muse Spark Open (Baseten seul) est du groupe 4.
+        basique = config["modeles"]["meta"][5]
+        self.assertEqual(basique["id"], "muse-glimmer-30b")
+        self.assertTrue(basique["vultr_seul"])
+        standard = config["modeles"]["meta"][4]
+        self.assertEqual(standard["id"], "muse-spark-open")
+        self.assertTrue(standard["baseten_seul"])
+        self.assertEqual(config["modeles"]["meta"][3]["id"], "muse-spark-1.3")
+        self.assertEqual(config["modeles"]["meta"][1]["id"], "muse-wonder-1.0")
         self.assertTrue(config["fournisseurs"]["meta"]["reserve_abonnement"])
         self.assertEqual(config["fournisseurs"]["meta"]["variable_cle_api"], "MODEL_API_KEY")
 

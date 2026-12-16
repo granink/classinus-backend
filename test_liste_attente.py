@@ -170,30 +170,34 @@ class TestReperesModeles(unittest.TestCase):
 
     CONFIG = {
         "distributeurs": ["claude", "gpt"],
-        "paliers": ["essentiel", "pro", "ultra"],
+        "groupes": [5, 4, 1],
         "modeles": {
             "claude": {
-                "pro": {"id": "c-petit", "label": "Claude Petit"},
-                "ultra": {"id": "c-grand", "label": "Claude Grand"},
+                4: {"id": "c-petit", "label": "Claude Petit"},
+                1: {"id": "c-grand", "label": "Claude Grand"},
             },
-            "gpt": {"pro": {"id": "g-1", "label": "GPT Un"}, "ultra": {"id": "c-grand", "label": "doublon"}},
+            "gpt": {4: {"id": "g-1", "label": "GPT Un"}, 1: {"id": "c-grand", "label": "doublon"}},
         },
     }
 
-    def test_noms_par_palier_dans_l_ordre_des_fournisseurs_sans_doublon(self):
+    def test_noms_par_groupe_dans_l_ordre_des_fournisseurs_sans_doublon(self):
         from core import fournisseurs_llm
 
         with patch.object(fournisseurs_llm, "_config_modeles", return_value=self.CONFIG):
-            par_palier = liste_attente.noms_modeles_par_palier()
-        self.assertEqual(par_palier, {"essentiel": [], "pro": ["Claude Petit", "GPT Un"], "ultra": ["Claude Grand"]})
+            par_groupe = liste_attente.noms_modeles_par_groupe()
+        self.assertEqual(par_groupe, {"groupe_5": [], "groupe_4": ["Claude Petit", "GPT Un"], "groupe_1": ["Claude Grand"]})
 
-    def test_reperes_remplaces_par_les_noms_du_palier(self):
-        par_palier = {"pro": ["A", "B"], "ultra": ["C"]}
-        texte = "Legers ({modeles:pro}) et frontiere : {modeles:ultra}"
-        self.assertEqual(liste_attente.remplir_reperes_modeles(texte, par_palier), "Legers (A, B) et frontiere : C")
+    def test_reperes_remplaces_par_les_noms_du_groupe(self):
+        par_groupe = {"groupe_4": ["A", "B"], "groupe_1": ["C"]}
+        texte = "Standard ({modeles:groupe_4}) et elite : {modeles:groupe_1}"
+        self.assertEqual(liste_attente.remplir_reperes_modeles(texte, par_groupe), "Standard (A, B) et elite : C")
 
-    def test_palier_inconnu_ou_lecture_en_panne_retire_le_repere_et_ses_parentheses(self):
-        self.assertEqual(liste_attente.remplir_reperes_modeles("Frontiere ({modeles:ultra}) oui", {}), "Frontiere oui")
+    def test_groupe_inconnu_ou_lecture_en_panne_retire_le_repere_et_ses_parentheses(self):
+        self.assertEqual(liste_attente.remplir_reperes_modeles("Elite ({modeles:groupe_1}) oui", {}), "Elite oui")
+
+    def test_un_ancien_repere_par_nom_de_palier_disparait_sans_s_afficher_brut(self):
+        # Les anciens textes (avant le 16/12/2026) portaient {modeles:ultra} : sans nom, le repere disparait.
+        self.assertEqual(liste_attente.remplir_reperes_modeles("Elite ({modeles:ultra}) oui", {"groupe_1": ["C"]}), "Elite oui")
 
     def test_texte_sans_repere_inchange(self):
         self.assertEqual(liste_attente.remplir_reperes_modeles("Rien (a, b)", {}), "Rien (a, b)")
@@ -202,7 +206,7 @@ class TestReperesModeles(unittest.TestCase):
         from core import fournisseurs_llm
 
         res = MagicMock()
-        res.data = [{"cle": "attente_comp_x", "langue": "fr", "texte": "Haut ({modeles:ultra})"}]
+        res.data = [{"cle": "attente_comp_x", "langue": "fr", "texte": "Haut ({modeles:groupe_1})"}]
         client = MagicMock()
         client.table.return_value.select.return_value.like.return_value.execute.return_value = res
         with patch.object(liste_attente, "supabase", client), patch.object(
@@ -226,13 +230,13 @@ class TestModelesPublics(unittest.TestCase):
             "gpt": {"nom_affiche": None},
             "vide": {"nom_affiche": "Sans modele"},
         },
-        "paliers": ["essentiel", "pro", "premium"],
+        "groupes": [4, 1],
         "modeles": {
             "claude": {
-                "essentiel": {"id": "c-petit", "label": "Claude Petit", "groupe": 4},
-                "premium": {"id": "c-grand", "label": "Claude Grand", "groupe": 1},
+                4: {"id": "c-petit", "label": "Claude Petit"},
+                1: {"id": "c-grand", "label": "Claude Grand"},
             },
-            "gpt": {"essentiel": {"id": "g-1", "label": "GPT Un"}},
+            "gpt": {4: {"id": "g-1", "label": "GPT Un"}},
         },
         "textes": {"badge_groupe_1": {"fr": "Max", "en": "Max"}},
     }

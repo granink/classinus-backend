@@ -25,6 +25,14 @@ the project owner's order of 25 November 2026. An architecture rule, not a quest
 - Never offer a setting, a plan or a choice "per agent", and never ask the project owner to decide something "for an agent".
 - The same rule is written in the comment on the `agents` table in Supabase.
 
+## A model is ranked by its group, never by a plan name
+
+Decision of the project owner on 16 December 2026. Architecture rule, not a question.
+
+- A model has only one classification: its **group** (1 Elite, 2 Powerful, 3 Advanced, 4 Standard, 5 Basic), in `modeles_llm.groupe`. The old names essentiel, pro, premium, max, ultra and the level (1 to 5) no longer exist.
+- Free, Pro, Max and Ultra are **plans** (table `abonnements`), never a category of models. Never call a group of models "Pro" or "Max".
+- A plan opens one group and every lighter group (`abonnements.groupe_max`). See `docs/chantiers/CLASSEMENT_MODELES_PAR_GROUPE.md`.
+
 ## Every new piece of user data must be deleted when the account is deleted
 
 An issue was identified on 12 October 2026: account deletion (`api/profiles.py`, function `supprimer_mon_compte`) removed only a small subset of user data. Almost no tables had foreign keys with cascading deletion to the account, so anything not listed manually remained in the database: library and files, Notion and Google tokens, screen-time data, reminders, QCM answers, and more. Google Play and Tunisian law 2004-63 require the deletion of data associated with an account.

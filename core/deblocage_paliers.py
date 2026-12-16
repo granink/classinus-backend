@@ -9,8 +9,9 @@ Aujourd'hui un administrateur debloque un palier a la main. Plus tard, le webhoo
 
 Table : deblocages_paliers (voir migrations/2026_11_25_deblocages_paliers.sql).
 - Actif = non revoque ET (sans date de fin OU date de fin dans le futur).
-- Le palier d'une personne est le plus haut de ses deblocages actifs, dans l'ordre des paliers de la
-  configuration Supabase (core.fournisseurs_llm.ordre_des_paliers), jamais un ordre ecrit en dur ici.
+- Le palier d'une personne est son abonnement (free, pro, max ou ultra). C'est le plus haut de ses deblocages
+  actifs, dans l'ordre de la table abonnements de Supabase (core.fournisseurs_llm.ordre_des_paliers), jamais un
+  ordre ecrit en dur ici. Les modeles ne portent plus de nom de palier : l'abonnement ouvre des groupes de modeles.
 - Les deblocages s'ajoutent : en accorder un nouveau n'en retire aucun. Une revocation garde la ligne.
 
 Acces aux modeles (25/11/2026) : palier_pour_modeles() donne le palier qui decide des modeles qu'une personne peut
@@ -29,9 +30,6 @@ from core.cache_arriere_plan import CacheArrierePlan
 from core.fournisseurs_llm import ordre_des_paliers
 
 SOURCES = ("manuel", "paiement")
-# Palier d'acces anticipe : reserve a la table acces_anticipe_modeles, jamais accorde par un deblocage
-# (le donner a quelqu'un le ferait passer devant la regle d'acces anticipe de core/fournisseurs_llm.py).
-PALIER_ACCES_ANTICIPE = "specialise"
 LONGUEUR_MAX_MOTIF = 500
 # Recherche d'une personne par e-mail : l'API Supabase ne sait pas chercher par e-mail, on parcourt donc
 # les comptes page par page, avec un plafond (route admin, usage rare). L'identifiant reste le chemin sur.
@@ -49,8 +47,8 @@ class ErreurDeblocage(Exception):
 
 
 def paliers_deblocables() -> list[str]:
-    """Les paliers qu'un deblocage peut accorder, du moins fort au plus fort (sans le palier d'acces anticipe)."""
-    return [p for p in ordre_des_paliers() if p != PALIER_ACCES_ANTICIPE]
+    """Les paliers (abonnements) qu'un deblocage peut accorder, du moins fort au plus fort."""
+    return ordre_des_paliers()
 
 
 def _maintenant() -> datetime:

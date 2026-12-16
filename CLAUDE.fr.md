@@ -33,6 +33,14 @@ Ordre du responsable du projet du 25 novembre 2026. Règle d'architecture, pas u
 - Ne jamais proposer de réglage, de palier ou de choix « par agent », et ne jamais demander au responsable du projet de décider quelque chose « pour un agent ».
 - La même règle est écrite dans le commentaire de la table `agents` dans Supabase.
 
+## Un modèle se classe par son groupe, jamais par un nom de palier
+
+Décision du responsable du projet du 16 décembre 2026. Règle d'architecture, pas une question.
+
+- Un modèle n'a qu'une classification : son **groupe** (1 Élite, 2 Puissant, 3 Avancé, 4 Standard, 5 Basique), dans `modeles_llm.groupe`. Les anciens noms essentiel, pro, premium, max, ultra et le niveau (1 à 5) n'existent plus.
+- Free, Pro, Max et Ultra sont des **abonnements** (table `abonnements`), jamais une catégorie de modèles. Ne jamais appeler « Pro » ou « Max » un groupe de modèles.
+- Un abonnement ouvre un groupe et tous les groupes plus légers (`abonnements.groupe_max`). Voir `docs/chantiers/CLASSEMENT_MODELES_PAR_GROUPE.fr.md`.
+
 ## Toute nouvelle donnée liée à un utilisateur doit être purgée à la suppression du compte
 
 Erreur constatée le 12/10/2026 : la suppression de compte

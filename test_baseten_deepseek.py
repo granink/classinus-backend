@@ -74,8 +74,8 @@ class RoutageBaseten(unittest.TestCase):
         config = fournisseurs_llm._config_modeles_de_repli()
         config["fournisseurs"]["deepseek"]["baseten_actif"] = baseten_actif
         if sans_slug:
-            for paliers in config["modeles"]["deepseek"].values():
-                paliers.pop("baseten", None)
+            for info in config["modeles"]["deepseek"].values():
+                info.pop("baseten", None)
         parche_supabase = patch.object(
             fournisseurs_llm, "_lire_config_modeles_supabase", return_value=config
         )
@@ -185,8 +185,8 @@ class RoutageBaseten(unittest.TestCase):
     def test_le_repli_du_code_contient_l_interrupteur_et_les_slugs(self):
         config = fournisseurs_llm._config_modeles_de_repli()
         self.assertFalse(config["fournisseurs"]["deepseek"]["baseten_actif"])
-        flash = config["modeles"]["deepseek"]["essentiel"]
-        pro = config["modeles"]["deepseek"]["max"]
+        flash = config["modeles"]["deepseek"][4]
+        pro = config["modeles"]["deepseek"][2]
         self.assertEqual(flash["baseten"], FLASH_SLUG)
         self.assertEqual(pro["baseten"], "deepseek-ai/DeepSeek-V4-Pro-0813")
 

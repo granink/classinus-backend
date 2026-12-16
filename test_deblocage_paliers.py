@@ -17,12 +17,13 @@ from core import fournisseurs_llm
 from core.fournisseurs_llm import (
     modele_id_est_autorise,
     modeles_reserve_abonnement_pour_agent,
+    _config_modeles_de_repli,
     modeles_disponibles_pour_agent,
     reinitialiser_cache_config_modeles,
 )
 
-ORDRE = ["essentiel", "pro", "premium", "max", "ultra"]
-ORDRE_AVEC_ACCES_ANTICIPE = ORDRE + ["specialise"]
+# Les abonnements, du plus bas au plus haut (table abonnements de Supabase).
+ORDRE = ["free", "pro", "max", "ultra"]
 UUID_A = "11111111-1111-4111-8111-111111111111"
 UUID_ADMIN = "22222222-2222-4222-8222-222222222222"
 
@@ -147,9 +148,9 @@ class TestDeblocagePaliers(unittest.TestCase):
         self.assertEqual(self.lancer(client, d.palier_debloque_de, UUID_A), "pro")
 
     def test_etat_liste_les_actifs_sans_requete_en_double(self):
-        client, _ = faux_supabase(lignes=[{"id": "1", "palier": "premium", "expire_le": None}])
+        client, _ = faux_supabase(lignes=[{"id": "1", "palier": "pro", "expire_le": None}])
         res = self.lancer(client, d.etat, UUID_A)
-        self.assertEqual(res["palier_debloque"], "premium")
+        self.assertEqual(res["palier_debloque"], "pro")
         self.assertEqual(len(res["deblocages"]), 1)
         # Une seule lecture de la table pour tout l'etat.
         self.assertEqual(client.table.call_count, 1)
@@ -185,7 +186,7 @@ class TestPalierPourModeles(unittest.TestCase):
     """Le palier qui decide des modeles qu'une personne peut choisir dans le chat."""
 
     def setUp(self):
-        p = patch("core.deblocage_paliers.ordre_des_paliers", return_value=ORDRE_AVEC_ACCES_ANTICIPE)
+        p = patch("core.deblocage_paliers.ordre_des_paliers", return_value=ORDRE)
         p.start()
         self.addCleanup(p.stop)
         d._cache_lignes.vider()
@@ -213,25 +214,32 @@ class TestPalierPourModeles(unittest.TestCase):
         with patch("core.deblocage_paliers.supabase", client):
             self.assertIsNone(d.palier_pour_modeles(UUID_A))
 
-    def test_le_palier_d_acces_anticipe_ne_s_accorde_pas(self):
-        client, ecr = faux_supabase()
-        with patch("core.deblocage_paliers.supabase", client):
-            with self.assertRaises(d.ErreurDeblocage) as c:
-                d.debloquer(UUID_A, "specialise")
-        self.assertEqual(c.exception.code, "DEBLOCAGE_PALIER_INVALIDE")
-        self.assertEqual(ecr["insert"], [])
+    def test_un_ancien_nom_de_palier_de_modele_ne_s_accorde_pas(self):
+        # Depuis le 16/12/2026 un palier est un abonnement (free, pro, max, ultra) : les anciens noms de classement
+        # des modeles (essentiel, premium, specialise) ne sont plus des paliers.
+        for ancien in ("essentiel", "premium", "specialise"):
+            with self.subTest(ancien=ancien):
+                client, ecr = faux_supabase()
+                with patch("core.deblocage_paliers.supabase", client):
+                    with self.assertRaises(d.ErreurDeblocage) as c:
+                        d.debloquer(UUID_A, ancien)
+                self.assertEqual(c.exception.code, "DEBLOCAGE_PALIER_INVALIDE")
+                self.assertEqual(ecr["insert"], [])
 
-    def test_une_ligne_specialise_deja_en_base_ne_donne_rien(self):
-        client, _ = faux_supabase(lignes=[{"id": "1", "palier": "specialise", "expire_le": None}])
-        with patch("core.deblocage_paliers.supabase", client):
-            self.assertIsNone(d.palier_pour_modeles(UUID_A))
+    def test_une_ligne_avec_un_ancien_nom_deja_en_base_ne_donne_rien(self):
+        for ancien in ("essentiel", "premium", "specialise"):
+            with self.subTest(ancien=ancien):
+                d._cache_lignes.vider()
+                client, _ = faux_supabase(lignes=[{"id": "1", "palier": ancien, "expire_le": None}])
+                with patch("core.deblocage_paliers.supabase", client):
+                    self.assertIsNone(d.palier_pour_modeles(UUID_A))
 
 
 class TestPalierGardeEnMemoire(unittest.TestCase):
     """02/12/2026, chantier chat-ne-rien-attendre-avant-la-question : le palier ne se relit pas a chaque message."""
 
     def setUp(self):
-        p = patch("core.deblocage_paliers.ordre_des_paliers", return_value=ORDRE_AVEC_ACCES_ANTICIPE)
+        p = patch("core.deblocage_paliers.ordre_des_paliers", return_value=ORDRE)
         p.start()
         self.addCleanup(p.stop)
         d._cache_lignes.vider()
@@ -284,28 +292,37 @@ CLES_DEEPSEEK_SEULE = {"DEEPSEEK_API_KEY": "x"}
 
 
 class TestVerrousParPalier(unittest.TestCase):
-    """Tout le monde voit tous les modeles ; ceux au-dessus de son palier sont grises avec le verrou."""
+    """Tout le monde voit tous les modeles ; ceux que son abonnement n'ouvre pas sont grises avec le verrou."""
 
     def setUp(self):
         reinitialiser_cache_config_modeles()
+        config = _config_modeles_de_repli()
+        # Abonnement de test qui ouvre les groupes 4 et 5 : DeepSeek V4.1 Flash (groupe 4) est ouvert et
+        # DeepSeek V4 Pro (groupe 2) est grise. Avec la seule cle DeepSeek, Free n'aurait aucun modele ouvert.
+        config["abonnements"]["test_groupe_4"] = {"ordre": 0, "groupe_max": 4}
+        parche = patch("core.fournisseurs_llm._lire_config_modeles_supabase", return_value=config)
+        parche.start()
+        self.addCleanup(parche.stop)
 
     def tearDown(self):
         reinitialiser_cache_config_modeles()
 
     def listes(self, palier, avec_verrous=True):
+        # palier : l'abonnement de la personne (free, pro, max, ultra).
         with patch.dict(os.environ, CLES_DEEPSEEK_SEULE, clear=True):
             dispo = modeles_disponibles_pour_agent("claude", palier)
             grises = modeles_reserve_abonnement_pour_agent("claude", palier, avec_verrous_palier=avec_verrous)
         return dispo, grises
 
     def test_les_modeles_au_dessus_du_palier_sont_grises(self):
-        dispo, grises = self.listes("pro")
-        sans_verrous = self.listes("pro", avec_verrous=False)[1]
+        dispo, grises = self.listes("test_groupe_4")
+        sans_verrous = self.listes("test_groupe_4", avec_verrous=False)[1]
         ids_dispo = {m["modele_id"] for m in dispo}
         en_plus = [m for m in grises if m not in sans_verrous]
-        self.assertTrue(en_plus, "un modele de palier superieur doit apparaitre grise")
+        self.assertTrue(en_plus, "un modele plus puissant que l'abonnement doit apparaitre grise")
         self.assertTrue(all(m["modele_id"] not in ids_dispo for m in en_plus))
-        self.assertTrue(all(m["palier"] != "pro" for m in en_plus))
+        # L'abonnement de test n'ouvre que les groupes 4 et 5 : tout ce qui est grise est plus puissant.
+        self.assertTrue(all(m["groupe"] < 4 for m in en_plus))
         # Meme forme que les autres modeles grises : le frontend les montre avec le verrou sans changement.
         self.assertTrue(all("libelles_reserve_abonnement" in m and "label" in m and "distributeur" in m for m in en_plus))
 
@@ -320,20 +337,16 @@ class TestVerrousParPalier(unittest.TestCase):
         self.assertEqual(avec, sans)
 
     def test_aucun_modele_n_apparait_deux_fois(self):
-        dispo, grises = self.listes("pro")
+        dispo, grises = self.listes("test_groupe_4")
         ids = [m["modele_id"] for m in dispo] + [m["modele_id"] for m in grises]
         self.assertEqual(len(ids), len(set(ids)))
 
-    def test_le_palier_specialise_n_est_jamais_montre_ni_verrouille(self):
-        _, grises = self.listes("pro")
-        self.assertNotIn("specialise", {m["palier"] for m in grises})
-
     def test_un_modele_grise_ne_peut_pas_etre_impose(self):
-        _, grises = self.listes("pro")
-        verrouille = next(m for m in grises if m["distributeur"] == "deepseek" and m["palier"] == "max")
+        _, grises = self.listes("test_groupe_4")
+        verrouille = next(m for m in grises if m["distributeur"] == "deepseek" and m["groupe"] == 2)
         with patch.dict(os.environ, CLES_DEEPSEEK_SEULE, clear=True):
-            self.assertFalse(modele_id_est_autorise(verrouille["modele_id"], "claude", "pro"))
-            self.assertTrue(modele_id_est_autorise(verrouille["modele_id"], "claude", "max"))
+            self.assertFalse(modele_id_est_autorise(verrouille["modele_id"], "claude", "test_groupe_4"))
+            self.assertTrue(modele_id_est_autorise(verrouille["modele_id"], "claude", "pro"))
 
 
 class TestVerificationDuChat(unittest.TestCase):
@@ -347,8 +360,8 @@ class TestVerificationDuChat(unittest.TestCase):
         from api import chat
 
         with patch.dict(os.environ, CLES_DEEPSEEK_SEULE, clear=True):
-            haut = next(m for m in modeles_disponibles_pour_agent("claude", "max") if m["palier"] == "max")["modele_id"]
-            bas = next(m for m in modeles_disponibles_pour_agent("claude", "pro") if m["palier"] == "pro")["modele_id"]
+            haut = next(m for m in modeles_disponibles_pour_agent("claude", "pro") if m["groupe"] == 2)["modele_id"]
+            bas = next(m for m in modeles_disponibles_pour_agent("claude", "pro") if m["groupe"] == 4)["modele_id"]
             self.assertEqual(chat._resoudre_modele_force("agent-unique", bas, "a@b.c", UUID_A), bas)
             self.assertEqual(chat._resoudre_modele_force("agent-unique", haut, "a@b.c", UUID_A), haut)
 

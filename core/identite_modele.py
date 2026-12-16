@@ -65,8 +65,8 @@ def _depuis_configuration_selecteur(modele_id):
         except ImportError:
             from core import fournisseurs_llm
         config = fournisseurs_llm._config_modeles()
-        for distributeur, paliers in config["modeles"].items():
-            for info in paliers.values():
+        for distributeur, par_groupe in config["modeles"].items():
+            for info in par_groupe.values():
                 if info["id"] == modele_id:
                     # Nom réglé dans Supabase (colonne nom_affiche de fournisseurs_llm),
                     # sinon le nom de repli du code.

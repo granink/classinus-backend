@@ -4,7 +4,7 @@ Vérifie le routage DeepSeek par Vultr sans appel réseau (04/11/2026).
 Interrupteur OFF = route habituelle comme avant (Baseten ou direct). ON (+ clé + identifiant) :
 Vultr reçoit l'identifiant Vultr. Crédit, quota, clé ou modèle refusés par Vultr = repli aussitôt
 sur la route habituelle, sans erreur, avec mise à l'écart de Vultr pour 10 minutes. Toute autre
-erreur remonte comme avant. Le palier pro, sans identifiant Vultr, ne passe jamais par Vultr.
+erreur remonte comme avant. DeepSeek V4 Pro, sans identifiant Vultr, ne passe jamais par Vultr.
 """
 
 import copy
@@ -98,12 +98,12 @@ class RoutageVultr(unittest.TestCase):
         config["fournisseurs"]["deepseek"]["baseten_actif"] = baseten_actif
         # Identifiants Baseten posés ici, jamais lus de la configuration partagée du code : un autre
         # test (test_baseten_deepseek, sans_slug) les y supprime pour toute la suite de tests.
-        # Paliers DeepSeek du repli depuis le 19/11/2026 : pro (V4.1 Flash) et max (V4 Pro).
-        for palier, slug in (("pro", FLASH_BASETEN), ("max", "deepseek-ai/DeepSeek-V4-Pro-0813")):
-            config["modeles"]["deepseek"][palier]["baseten"] = slug
+        # Groupes DeepSeek du repli : 4 (V4.1 Flash) et 2 (V4 Pro).
+        for groupe, slug in ((4, FLASH_BASETEN), (2, "deepseek-ai/DeepSeek-V4-Pro-0813")):
+            config["modeles"]["deepseek"][groupe]["baseten"] = slug
         if not sans_identifiant:
-            for palier in ("pro",):
-                config["modeles"]["deepseek"][palier]["vultr"] = FLASH_VULTR
+            for groupe in (4,):
+                config["modeles"]["deepseek"][groupe]["vultr"] = FLASH_VULTR
         parches = [
             patch.object(fournisseurs_llm, "_lire_config_modeles_supabase", return_value=config),
             patch.dict("os.environ", env, clear=True),
@@ -146,7 +146,7 @@ class RoutageVultr(unittest.TestCase):
         reponse = client.chat.completions.create(model=FLASH_DIRECT, messages=[])
         self.assertEqual(reponse["route"], BASE_URL_DEEPSEEK_DIRECT)
 
-    def test_le_palier_pro_ne_passe_jamais_par_vultr(self):
+    def test_deepseek_v4_pro_ne_passe_jamais_par_vultr(self):
         client = self.client_avec(True, CLES_TOUTES, modele=PRO_DIRECT)
         reponse = client.chat.completions.create(model=PRO_DIRECT, messages=[])
         self.assertEqual(reponse["route"], BASE_URL_DEEPSEEK_DIRECT)
@@ -321,10 +321,10 @@ class LectureSupabase(unittest.TestCase):
                  "baseten_actif": False, "vultr_actif": True},
             ],
             "modeles_llm": [
-                {"distributeur": "deepseek", "palier": "essentiel", "niveau": 1, "modele_id": FLASH_DIRECT,
+                {"distributeur": "deepseek", "groupe": 4, "modele_id": FLASH_DIRECT,
                  "label": "DeepSeek V4 Flash", "actif": True, "modele_id_baseten": None,
                  "modele_id_vultr": FLASH_VULTR},
-                {"distributeur": "deepseek", "palier": "max", "niveau": 3, "modele_id": PRO_DIRECT,
+                {"distributeur": "deepseek", "groupe": 2, "modele_id": PRO_DIRECT,
                  "label": "DeepSeek V4 Pro", "actif": True, "modele_id_baseten": None,
                  "modele_id_vultr": None},
             ],
@@ -342,13 +342,13 @@ class LectureSupabase(unittest.TestCase):
         config = self.lire()
         self.assertTrue(config["fournisseurs"]["deepseek"]["vultr_actif"])
         self.assertEqual(fournisseurs_llm.correspondance_vultr(config), {FLASH_DIRECT: FLASH_VULTR})
-        self.assertNotIn("vultr", config["modeles"]["deepseek"]["max"])
+        self.assertNotIn("vultr", config["modeles"]["deepseek"][2])
 
     def test_migration_pas_appliquee_interrupteur_eteint_rien_ne_casse(self):
         config = self.lire(colonnes_absentes=("vultr_actif", "modele_id_vultr"))
         self.assertFalse(config["fournisseurs"]["deepseek"]["vultr_actif"])
         self.assertEqual(fournisseurs_llm.correspondance_vultr(config), {})
-        self.assertEqual(config["modeles"]["deepseek"]["essentiel"]["id"], FLASH_DIRECT)
+        self.assertEqual(config["modeles"]["deepseek"][4]["id"], FLASH_DIRECT)
 
 
 if __name__ == "__main__":

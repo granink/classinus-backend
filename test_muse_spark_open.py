@@ -74,37 +74,36 @@ class BaseTest(unittest.TestCase):
 class DansLaListe(BaseTest):
     def test_open_disponible_a_tous_malgre_le_reserve_abonnement_de_meta(self):
         self.env({**CLES_AUTRES, "BASETEN_API_KEY": "b"})
-        # Depuis le 04/11/2026 Muse Spark Open est au niveau intermediaire (le niveau essentiel
-        # est Muse Glimmer, qui demande la cle Vultr absente ici) : un agent debloque a
-        # essentiel ne le voit donc pas, un agent debloque a intermediaire ou plus le voit.
-        for distributeur, palier in (("claude", "max"), ("deepseek", "pro"), ("grok", "premium")):
+        # Muse Spark Open est du groupe 4 (le groupe 5 de Meta est Muse Glimmer, qui demande la cle Vultr
+        # absente ici) : la personne en Free (groupe 5 seulement) ne le voit donc pas, celle en Pro ou plus le voit.
+        for distributeur, palier in (("claude", "pro"), ("deepseek", "pro"), ("grok", "max")):
             disponibles = fournisseurs_llm.modeles_disponibles_pour_agent(distributeur, palier)
             ids_meta = [m["modele_id"] for m in disponibles if m["distributeur"] == "meta"]
             self.assertEqual(ids_meta, [OPEN_ID], (distributeur, palier))
-        disponibles = fournisseurs_llm.modeles_disponibles_pour_agent("deepseek", "essentiel")
+        disponibles = fournisseurs_llm.modeles_disponibles_pour_agent("deepseek", "free")
         self.assertEqual([m["modele_id"] for m in disponibles if m["distributeur"] == "meta"], [])
 
     def test_spark_et_wonder_restent_reserve_abonnement_et_open_n_y_est_pas(self):
         self.env({**CLES_AUTRES, "BASETEN_API_KEY": "b"})
-        reserve_abonnement = fournisseurs_llm.modeles_reserve_abonnement_pour_agent("claude", "max")
+        reserve_abonnement = fournisseurs_llm.modeles_reserve_abonnement_pour_agent("claude", "pro")
         ids_meta = [m["modele_id"] for m in reserve_abonnement if m["distributeur"] == "meta"]
         self.assertEqual(ids_meta, ["muse-wonder-1.0", "muse-spark-1.3"])
 
     def test_open_est_choix_valide_cote_serveur(self):
         self.env({**CLES_AUTRES, "BASETEN_API_KEY": "b"})
-        self.assertTrue(fournisseurs_llm.modele_id_est_autorise(OPEN_ID, "claude", "max"))
-        self.assertFalse(fournisseurs_llm.modele_id_est_autorise("muse-spark-1.3", "claude", "max"))
+        self.assertTrue(fournisseurs_llm.modele_id_est_autorise(OPEN_ID, "claude", "pro"))
+        self.assertFalse(fournisseurs_llm.modele_id_est_autorise("muse-spark-1.3", "claude", "pro"))
 
     def test_sans_cle_baseten_open_n_apparait_nulle_part(self):
         self.env(CLES_AUTRES)
-        disponibles = fournisseurs_llm.modeles_disponibles_pour_agent("claude", "max")
-        reserve_abonnement = fournisseurs_llm.modeles_reserve_abonnement_pour_agent("claude", "max")
+        disponibles = fournisseurs_llm.modeles_disponibles_pour_agent("claude", "pro")
+        reserve_abonnement = fournisseurs_llm.modeles_reserve_abonnement_pour_agent("claude", "pro")
         self.assertNotIn(OPEN_ID, [m["modele_id"] for m in disponibles + reserve_abonnement])
-        self.assertFalse(fournisseurs_llm.modele_id_est_autorise(OPEN_ID, "claude", "max"))
+        self.assertFalse(fournisseurs_llm.modele_id_est_autorise(OPEN_ID, "claude", "pro"))
 
     def test_agent_sans_selecteur_ne_voit_rien(self):
         self.env({**CLES_AUTRES, "BASETEN_API_KEY": "b"})
-        self.assertEqual(fournisseurs_llm.modeles_disponibles_pour_agent("aucun", "max"), [])
+        self.assertEqual(fournisseurs_llm.modeles_disponibles_pour_agent("aucun", "pro"), [])
 
     def test_reglage_d_effort_branche_pour_open(self):
         # Doc Baseten (13/11/2026) : low, medium, high, xhigh, defaut xhigh chez eux, donc on envoie
@@ -219,9 +218,9 @@ class FauxSupabase:
             ]
         elif nom == "modeles_llm":
             lignes = [
-                {"distributeur": "deepseek", "palier": "essentiel", "niveau": 1, "modele_id": "deepseek-v4-flash", "label": "DeepSeek V4 Flash", "actif": True, "modele_id_baseten": "deepseek-ai/DeepSeek-V4-Flash-0731"},
-                {"distributeur": "meta", "palier": "premium", "niveau": 2, "modele_id": "muse-spark-1.3", "label": "Muse Spark 1.3", "actif": True, "modele_id_baseten": None},
-                {"distributeur": "meta", "palier": "essentiel", "niveau": 1, "modele_id": OPEN_ID, "label": "Muse Spark Open", "actif": True, "modele_id_baseten": OPEN_SLUG, "baseten_seul": True},
+                {"distributeur": "deepseek", "groupe": 5, "modele_id": "deepseek-v4-flash", "label": "DeepSeek V4 Flash", "actif": True, "modele_id_baseten": "deepseek-ai/DeepSeek-V4-Flash-0731"},
+                {"distributeur": "meta", "groupe": 3, "modele_id": "muse-spark-1.3", "label": "Muse Spark 1.3", "actif": True, "modele_id_baseten": None},
+                {"distributeur": "meta", "groupe": 4, "modele_id": OPEN_ID, "label": "Muse Spark Open", "actif": True, "modele_id_baseten": OPEN_SLUG, "baseten_seul": True},
             ]
         elif nom == "textes_modeles_llm":
             lignes = [{"cle": "reserve_abonnement", "langue": "fr", "texte": "Bientôt"}]
@@ -243,15 +242,15 @@ class LectureSupabase(BaseTest):
 
     def test_colonne_presente_open_est_baseten_seul(self):
         config = self.lire(True)
-        open_ = config["modeles"]["meta"]["essentiel"]
+        open_ = config["modeles"]["meta"][4]
         self.assertTrue(open_["baseten_seul"])
         self.assertEqual(open_["baseten"], OPEN_SLUG)
-        self.assertNotIn("baseten_seul", config["modeles"]["meta"]["premium"])
+        self.assertNotIn("baseten_seul", config["modeles"]["meta"][3])
 
     def test_colonne_absente_deepseek_garde_ses_slugs_et_open_n_est_pas_ouvert(self):
         config = self.lire(False)
-        self.assertEqual(config["modeles"]["deepseek"]["essentiel"]["baseten"], "deepseek-ai/DeepSeek-V4-Flash-0731")
-        self.assertNotIn("baseten_seul", config["modeles"]["meta"]["essentiel"])
+        self.assertEqual(config["modeles"]["deepseek"][5]["baseten"], "deepseek-ai/DeepSeek-V4-Flash-0731")
+        self.assertNotIn("baseten_seul", config["modeles"]["meta"][4])
 
 
 if __name__ == "__main__":

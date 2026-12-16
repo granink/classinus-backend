@@ -37,6 +37,7 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 - [Instantané historique de configuration Railway](./deployment/RAILWAY_DEPLOY.fr.md)
 - [Liste d'attente des modèles « Bientôt »](./chantiers/LISTE_ATTENTE_MODELES.fr.md)
 - [Déblocage de palier par personne (et règle de l'agent unique)](./chantiers/DEBLOCAGE_PALIERS.fr.md)
+- [Classement des modèles par groupe et abonnements (Free, Pro, Max, Ultra)](./chantiers/CLASSEMENT_MODELES_PAR_GROUPE.fr.md)
 - [Interrupteur d'exposition externe des outils](./chantiers/OUTILS_EXTERNES_INTERRUPTEUR.fr.md)
 - [Déblocage d'un modèle pour tout le monde ou une liste d'adresses](./chantiers/DEBLOCAGE_MODELES.fr.md)
 - [Sources du chat numérotées sur toute la conversation](./chantiers/SOURCES_CONVERSATION.fr.md)

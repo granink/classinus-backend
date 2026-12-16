@@ -1,8 +1,8 @@
 """
 Verifie le deblocage d'un modele pour tout le monde ou pour une liste d'adresses (26/11/2026, demande de
 Bourama) : validation, ecriture, revocation, lecture dans la configuration, et surtout ce que la liste des
-modeles choisissables fait avec : malgre le palier et le Bientot, mais jamais sans cle API, jamais pour une
-autre adresse, et sans ouvrir le palier d'acces anticipe. Sans appel reseau.
+modeles choisissables fait avec : malgre l'abonnement et le Bientot, mais jamais sans cle API, jamais pour une
+autre adresse. Sans appel reseau.
 """
 
 import os
@@ -201,12 +201,15 @@ class TestListeDesModeles(unittest.TestCase):
 
     def config(self, tous=(), emails=None, extra=None):
         base = f._config_modeles()
-        cfg = {**base, "deblocages_modeles": {"tous": set(tous), "emails": {k: set(v) for k, v in (emails or {}).items()}}}
+        # Abonnement de test qui ouvre les groupes 4 et 5 seulement (entre Free et Pro), pour avoir une personne
+        # qui ne voit pas encore les modeles du groupe 2.
+        abonnements = {**base["abonnements"], "test_groupe_4": {"ordre": 0, "groupe_max": 4}}
+        cfg = {**base, "abonnements": abonnements, "deblocages_modeles": {"tous": set(tous), "emails": {k: set(v) for k, v in (emails or {}).items()}}}
         if extra:
             cfg = extra(cfg)
         return cfg
 
-    def ids(self, cfg, palier="pro", email=None, env=None, reserve_abonnement=False):
+    def ids(self, cfg, palier="test_groupe_4", email=None, env=None, reserve_abonnement=False):
         env = {"DEEPSEEK_API_KEY": "x"} if env is None else env
         with patch("core.fournisseurs_llm._config_modeles", return_value=cfg), patch.dict(os.environ, env, clear=True):
             dispo = f.modeles_disponibles_pour_agent("claude", palier, email)
@@ -255,23 +258,12 @@ class TestListeDesModeles(unittest.TestCase):
             dispo = {m["modele_id"] for m in f.modeles_disponibles_pour_agent("deepseek", "ultra", None)}
         self.assertNotIn("claude-opus-5-5", dispo)
 
-    def test_le_palier_d_acces_anticipe_reste_ferme(self):
-        def avec_modele_specialise(cfg):
-            modeles = {d: dict(p) for d, p in cfg["modeles"].items()}
-            modeles["deepseek"]["specialise"] = {"id": "ds-secret", "label": "Secret"}
-            return {**cfg, "modeles": modeles}
-
-        cfg = self.config(tous={"deepseek-v4-pro"}, extra=avec_modele_specialise)
-        dispo, _ = self.ids(cfg, email="n-importe-qui@b.co")
-        self.assertIn("deepseek-v4-pro", dispo)       # le deblocage fonctionne
-        self.assertNotIn("ds-secret", dispo)          # mais n'ouvre pas le palier specialise
-
     def test_modele_id_est_autorise_suit_les_deblocages(self):
         cfg = self.config(emails={"a@b.co": {"deepseek-v4-pro"}})
         with patch("core.fournisseurs_llm._config_modeles", return_value=cfg), patch.dict(os.environ, {"DEEPSEEK_API_KEY": "x"}, clear=True):
-            self.assertTrue(f.modele_id_est_autorise("deepseek-v4-pro", "claude", "pro", "a@b.co"))
-            self.assertFalse(f.modele_id_est_autorise("deepseek-v4-pro", "claude", "pro", "autre@b.co"))
-            self.assertFalse(f.modele_id_est_autorise("deepseek-v4-pro", "claude", "pro", None))
+            self.assertTrue(f.modele_id_est_autorise("deepseek-v4-pro", "claude", "test_groupe_4", "a@b.co"))
+            self.assertFalse(f.modele_id_est_autorise("deepseek-v4-pro", "claude", "test_groupe_4", "autre@b.co"))
+            self.assertFalse(f.modele_id_est_autorise("deepseek-v4-pro", "claude", "test_groupe_4", None))
 
 
 class TestRoutesAdmin(unittest.TestCase):

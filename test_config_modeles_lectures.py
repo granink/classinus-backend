@@ -3,7 +3,8 @@ Lecture de la configuration des modeles (01/12/2026) : peu de requetes Supabase,
 quand le cache expire, meme si plusieurs appels arrivent en meme temps.
 
 Avant ce correctif, un rafraichissement du cache faisait 13 lectures l'une apres l'autre (environ 200 ms
-chacune), et plusieurs appels simultanes pouvaient chacun refaire toute la serie.
+chacune), et plusieurs appels simultanes pouvaient chacun refaire toute la serie. Depuis le 16/12/2026, la table
+des abonnements s'ajoute aux lectures (six au total).
 """
 
 import threading
@@ -46,11 +47,17 @@ class FauxClientCompteur:
             }]
         elif nom == "modeles_llm":
             lignes = [{
-                "distributeur": "deepseek", "palier": "essentiel", "niveau": 1, "modele_id": "deepseek-v4-flash",
+                "distributeur": "deepseek", "modele_id": "deepseek-v4-flash",
                 "label": "DeepSeek V4.1 Flash", "actif": True, "modele_id_baseten": "slug-baseten",
                 "modele_id_vultr": "id-vultr", "baseten_seul": False, "vultr_seul": False,
                 "reserve_abonnement": True, "groupe": 5,
             }]
+        elif nom == "abonnements":
+            lignes = [
+                {"cle": "free", "ordre": 1, "groupe_max": 5, "actif": True},
+                {"cle": "pro", "ordre": 2, "groupe_max": 2, "actif": True},
+                {"cle": "ancien", "ordre": 3, "groupe_max": 1, "actif": False},
+            ]
         elif nom == "textes_modeles_llm":
             lignes = [{"cle": "reserve_abonnement", "langue": "fr", "texte": "Bientôt"}]
         else:
@@ -64,12 +71,12 @@ class NombreDeLectures(unittest.TestCase):
                 patch.object(fournisseurs_llm, "_client_supabase_config_modeles", return_value=faux):
             return fournisseurs_llm._lire_config_modeles_supabase()
 
-    def test_cinq_lectures_au_lieu_de_treize(self):
+    def test_six_lectures_au_lieu_de_treize(self):
         faux = FauxClientCompteur()
         self.lire(faux)
         self.assertEqual(
             faux.lectures,
-            ["fournisseurs_llm", "modeles_llm", "textes_modeles_llm", "acces_anticipe_modeles", "deblocages_modeles"],
+            ["fournisseurs_llm", "modeles_llm", "textes_modeles_llm", "abonnements", "acces_anticipe_modeles", "deblocages_modeles"],
         )
 
     def test_les_colonnes_ajoutees_par_migration_arrivent_dans_la_config(self):
@@ -77,13 +84,47 @@ class NombreDeLectures(unittest.TestCase):
         fournisseur = config["fournisseurs"]["deepseek"]
         self.assertFalse(fournisseur["baseten_actif"])
         self.assertTrue(fournisseur["vultr_actif"])
-        modele = config["modeles"]["deepseek"]["essentiel"]
+        modele = config["modeles"]["deepseek"][5]
         self.assertEqual(modele["baseten"], "slug-baseten")
         self.assertEqual(modele["vultr"], "id-vultr")
         self.assertTrue(modele["reserve_abonnement"])
         self.assertEqual(modele["groupe"], 5)
         self.assertNotIn("baseten_seul", modele)
         self.assertNotIn("vultr_seul", modele)
+
+    def test_le_groupe_est_la_cle_du_classement(self):
+        config = self.lire(FauxClientCompteur())
+        self.assertEqual(config["groupes"], [5])
+        self.assertEqual(list(config["modeles"]["deepseek"]), [5])
+        self.assertNotIn("paliers", config)
+
+    def test_les_abonnements_viennent_de_supabase_dans_l_ordre_et_sans_les_inactifs(self):
+        config = self.lire(FauxClientCompteur())
+        self.assertEqual(list(config["abonnements"]), ["free", "pro"])
+        self.assertEqual(config["abonnements"]["pro"]["groupe_max"], 2)
+
+    def test_abonnements_illisibles_repli_du_code_sans_casser_le_reste(self):
+        class SansAbonnements(FauxClientCompteur):
+            def execute(self):
+                if self._table == "abonnements":
+                    raise Exception("table absente")
+                return super().execute()
+
+        config = self.lire(SansAbonnements())
+        self.assertEqual(list(config["abonnements"]), ["free", "pro", "max", "ultra"])
+        self.assertIn("deepseek", config["modeles"])
+
+    def test_un_modele_sans_groupe_est_ignore(self):
+        class SansGroupe(FauxClientCompteur):
+            def execute(self):
+                reponse = super().execute()
+                if self._table == "modeles_llm":
+                    for ligne in reponse.data:
+                        ligne["groupe"] = None
+                return reponse
+
+        config = self.lire(SansGroupe())
+        self.assertEqual(config["modeles"], {})
 
     def test_groupe_illisible_est_ignore_sans_casser_la_lecture(self):
         self.assertIsNone(fournisseurs_llm._groupe_en_entier("abc"))

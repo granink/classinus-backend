@@ -59,8 +59,7 @@ class FiltresModeles(unittest.TestCase):
             _textes_de_filtres(config)
             config["textes"]["puissance_groupe_4"] = {"fr": "Standard", "en": "Standard"}
             # Seuls les groupes 1 et 2 existent chez les modeles ; le groupe 4 a un nom mais aucun modele.
-            config["modeles"]["claude"]["ultra"]["groupe"] = 1
-            config["modeles"]["claude"]["max"]["groupe"] = 2
+            config["modeles"] = {"claude": {g: info for g, info in config["modeles"]["claude"].items() if g in (1, 2)}}
 
         with _avec_config_supabase(modifier):
             filtres = filtres_modeles()
@@ -77,16 +76,16 @@ class FiltresModeles(unittest.TestCase):
 
     def test_les_modeles_portent_leurs_specialites(self):
         def modifier(config):
-            config["modeles"]["deepseek"]["pro"]["specialites"] = ["code", "recherche"]
-            config["modeles"]["claude"]["pro"]["specialites"] = ["design"]
+            config["modeles"]["deepseek"][4]["specialites"] = ["code", "recherche"]
+            config["modeles"]["claude"][4]["specialites"] = ["design"]
 
         with _avec_config_supabase(modifier), patch.dict(os.environ, CLES_DEEPSEEK_SEULE, clear=True):
             disponibles = modeles_disponibles_pour_agent("claude", "ultra")
             reserve_abonnement = modeles_reserve_abonnement_pour_agent("claude", "ultra")
-        deepseek_pro = next(m for m in disponibles if m["palier"] == "pro")
-        self.assertEqual(deepseek_pro["specialites"], ["code", "recherche"])
-        claude_pro = next(m for m in reserve_abonnement if m["distributeur"] == "claude" and m["palier"] == "pro")
-        self.assertEqual(claude_pro["specialites"], ["design"])
+        deepseek_standard = next(m for m in disponibles if m["modele_id"] == "deepseek-v4-flash")
+        self.assertEqual(deepseek_standard["specialites"], ["code", "recherche"])
+        claude_standard = next(m for m in reserve_abonnement if m["distributeur"] == "claude" and m["groupe"] == 4)
+        self.assertEqual(claude_standard["specialites"], ["design"])
         # Un modele non classe a une liste vide, jamais une cle absente.
         self.assertTrue(all(isinstance(m["specialites"], list) for m in disponibles + reserve_abonnement))
         self.assertTrue(any(m["specialites"] == [] for m in disponibles + reserve_abonnement))

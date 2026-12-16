@@ -20,8 +20,8 @@ def config_de_test():
     # DeepSeek ouvert, Meta Bientot, Spark Open ouvert a tous par Baseten mais Bientot lui-meme.
     config["fournisseurs"]["deepseek"]["reserve_abonnement"] = False
     config["fournisseurs"]["meta"]["reserve_abonnement"] = True
-    config["modeles"]["deepseek"]["max"]["reserve_abonnement"] = True
-    config["modeles"]["meta"]["pro"] = {
+    config["modeles"]["deepseek"][2]["reserve_abonnement"] = True
+    config["modeles"]["meta"][4] = {
         "id": "muse-spark-open",
         "label": "Muse Spark Open",
         "baseten": "meta-models/muse-spark-open-1026",
@@ -48,41 +48,41 @@ class ReserveAbonnementParModele(unittest.TestCase):
         return [m["modele_id"] for m in liste]
 
     def test_deepseek_pro_ferme_aux_autres(self):
-        disponibles = fournisseurs_llm.modeles_disponibles_pour_agent("claude", "max", "autre@example.com")
+        disponibles = fournisseurs_llm.modeles_disponibles_pour_agent("claude", "pro", "autre@example.com")
         self.assertIn("deepseek-v4-flash", self.ids(disponibles))
         self.assertNotIn("deepseek-v4-pro", self.ids(disponibles))
 
     def test_spark_open_ferme_aux_autres(self):
-        disponibles = fournisseurs_llm.modeles_disponibles_pour_agent("claude", "max", "autre@example.com")
+        disponibles = fournisseurs_llm.modeles_disponibles_pour_agent("claude", "pro", "autre@example.com")
         self.assertNotIn("muse-spark-open", self.ids(disponibles))
 
     def test_les_deux_figurent_en_reserve_abonnement(self):
-        reserve_abonnement = fournisseurs_llm.modeles_reserve_abonnement_pour_agent("claude", "max", "autre@example.com")
+        reserve_abonnement = fournisseurs_llm.modeles_reserve_abonnement_pour_agent("claude", "pro", "autre@example.com")
         self.assertIn("deepseek-v4-pro", self.ids(reserve_abonnement))
         self.assertIn("muse-spark-open", self.ids(reserve_abonnement))
         self.assertNotIn("deepseek-v4-flash", self.ids(reserve_abonnement))
 
     def test_ceux_qui_voient_tout_gardent_les_deux(self):
-        disponibles = fournisseurs_llm.modeles_disponibles_pour_agent("claude", "max", VOIT_TOUT)
+        disponibles = fournisseurs_llm.modeles_disponibles_pour_agent("claude", "pro", VOIT_TOUT)
         self.assertIn("deepseek-v4-pro", self.ids(disponibles))
         self.assertIn("muse-spark-open", self.ids(disponibles))
-        reserve_abonnement = fournisseurs_llm.modeles_reserve_abonnement_pour_agent("claude", "max", VOIT_TOUT)
+        reserve_abonnement = fournisseurs_llm.modeles_reserve_abonnement_pour_agent("claude", "pro", VOIT_TOUT)
         self.assertNotIn("deepseek-v4-pro", self.ids(reserve_abonnement))
         self.assertNotIn("muse-spark-open", self.ids(reserve_abonnement))
 
     def test_choix_refuse_pour_les_autres_accepte_pour_ceux_qui_voient_tout(self):
-        self.assertFalse(fournisseurs_llm.modele_id_est_autorise("deepseek-v4-pro", "claude", "max", "autre@example.com"))
-        self.assertTrue(fournisseurs_llm.modele_id_est_autorise("deepseek-v4-pro", "claude", "max", VOIT_TOUT))
+        self.assertFalse(fournisseurs_llm.modele_id_est_autorise("deepseek-v4-pro", "claude", "pro", "autre@example.com"))
+        self.assertTrue(fournisseurs_llm.modele_id_est_autorise("deepseek-v4-pro", "claude", "pro", VOIT_TOUT))
 
     def test_grok_build_ouvert_seulement_a_ceux_qui_voient_tout(self):
-        autres = fournisseurs_llm.modeles_disponibles_pour_agent("claude", "max", "autre@example.com")
+        autres = fournisseurs_llm.modeles_disponibles_pour_agent("claude", "pro", "autre@example.com")
         self.assertNotIn("grok-build-0.1", self.ids(autres))
-        self.assertIn("grok-build-0.1", self.ids(fournisseurs_llm.modeles_reserve_abonnement_pour_agent("claude", "max", "autre@example.com")))
-        eux = fournisseurs_llm.modeles_disponibles_pour_agent("claude", "max", VOIT_TOUT)
+        self.assertIn("grok-build-0.1", self.ids(fournisseurs_llm.modeles_reserve_abonnement_pour_agent("claude", "pro", "autre@example.com")))
+        eux = fournisseurs_llm.modeles_disponibles_pour_agent("claude", "pro", VOIT_TOUT)
         self.assertIn("grok-build-0.1", self.ids(eux))
-        self.assertNotIn("grok-build-0.1", self.ids(fournisseurs_llm.modeles_reserve_abonnement_pour_agent("claude", "max", VOIT_TOUT)))
-        self.assertTrue(fournisseurs_llm.modele_id_est_autorise("grok-build-0.1", "claude", "max", VOIT_TOUT))
-        self.assertFalse(fournisseurs_llm.modele_id_est_autorise("grok-build-0.1", "claude", "max", "autre@example.com"))
+        self.assertNotIn("grok-build-0.1", self.ids(fournisseurs_llm.modeles_reserve_abonnement_pour_agent("claude", "pro", VOIT_TOUT)))
+        self.assertTrue(fournisseurs_llm.modele_id_est_autorise("grok-build-0.1", "claude", "pro", VOIT_TOUT))
+        self.assertFalse(fournisseurs_llm.modele_id_est_autorise("grok-build-0.1", "claude", "pro", "autre@example.com"))
 
 
 if __name__ == "__main__":

@@ -15,13 +15,13 @@ Sécurité par ligne activée et aucune règle : seul le backend (clé secrète 
 | Colonne | Rôle |
 | --- | --- |
 | `user_id` | La personne qui reçoit le palier. |
-| `palier` | Un nom de palier de `modeles_llm.palier` (essentiel, pro, premium, max, ultra). Aucune contrainte en base : le code le valide, donc ajouter un palier ne demande aucune migration. |
+| `palier` | La clé d'un abonnement de la table `abonnements` (free, pro, max, ultra). Aucune contrainte en base : le code le valide, donc ajouter un abonnement ne demande aucune migration. |
 | `source` | `manuel` aujourd'hui, `paiement` quand le webhook existera. |
 | `accorde_par`, `motif` | Qui l'a accordé et pourquoi (500 caractères au plus). |
 | `debut`, `expire_le` | Début, et fin facultative. Sans `expire_le`, le déblocage dure jusqu'à sa révocation. |
 | `revoque_le` | Rempli par une révocation. La ligne reste (historique). |
 
-Un déblocage est **actif** quand `revoque_le` est vide et que `expire_le` est vide ou dans le futur. Le palier d'une personne est le **plus haut** de ses déblocages actifs, dans l'ordre des paliers de la configuration Supabase. Les déblocages s'ajoutent : en accorder un nouveau n'en retire aucun.
+Un déblocage est **actif** quand `revoque_le` est vide et que `expire_le` est vide ou dans le futur. Le palier d'une personne est le **plus haut** de ses déblocages actifs, dans l'ordre de la table `abonnements` de Supabase. Les déblocages s'ajoutent : en accorder un nouveau n'en retire aucun.
 
 ## Routes (réservées aux comptes `profiles.role = 'admin'`)
 
@@ -47,7 +47,7 @@ Les routes demandent `profiles.role = 'admin'` pour le compte qui appelle. Aucun
 
 - `core/deblocage_paliers.py` : toute la logique (`debloquer`, `revoquer`, `deblocages_actifs`, `palier_debloque_de`, `etat`). Le futur webhook appellera `debloquer(..., source="paiement")`.
 - `api/deblocage_paliers.py` : la couche HTTP.
-- `core/fournisseurs_llm.py` : `ordre_des_paliers()` donne l'ordre des paliers ; `modeles_reserve_abonnement_pour_agent(..., avec_verrous_palier=True)` ajoute les modèles verrouillés.
+- `core/fournisseurs_llm.py` : `ordre_des_paliers()` donne l'ordre des abonnements ; `modeles_reserve_abonnement_pour_agent(..., avec_verrous_palier=True)` ajoute les modèles verrouillés.
 - `migrations/2026_11_25_deblocages_paliers.sql` : la table et le commentaire de la règle sur `agents`.
 - `test_deblocage_paliers.py` : tests sans accès au réseau.
 
@@ -55,11 +55,12 @@ Les routes demandent `profiles.role = 'admin'` pour le compte qui appelle. Aucun
 
 Décidé par Bourama le 25 novembre 2026 : **tout le monde voit tous les modèles et tous les paliers**, ceux au-dessus de son abonnement sont **grisés avec le verrou** (comme les modèles « Bientôt », le badge Max reste comme aujourd'hui), et chacun n'accède qu'à ce que son palier permet.
 
-- **Quel palier ?** Le plus haut déblocage actif de la personne (`core/deblocage_paliers.py`, `palier_pour_modeles`). Sans déblocage, un visiteur sans compte ou une personne sans abonnement a le **palier le plus bas**. Si la base ne répond pas, on retombe aussi sur le plus bas : on ne donne jamais plus que ce qu'on sait.
+- **Quel palier ?** C'est l'abonnement de la personne (free, pro, max ou ultra) : le plus haut déblocage actif de la personne (`core/deblocage_paliers.py`, `palier_pour_modeles`). Sans déblocage, un visiteur sans compte ou une personne sans abonnement a le **palier le plus bas**. Si la base ne répond pas, on retombe aussi sur le plus bas : on ne donne jamais plus que ce qu'on sait.
+- **Ce que chaque abonnement ouvre.** Un modèle n'a plus de nom de palier : il porte seulement son groupe (1 Élite à 5 Basique). La colonne `abonnements.groupe_max` dit le groupe le plus puissant que l'abonnement ouvre, et il ouvre aussi tous les groupes plus légers. Aujourd'hui : Free ouvre le groupe 5, Pro les groupes 2 à 5, Max et Ultra tous les groupes. Voir [le classement des modèles par groupe](CLASSEMENT_MODELES_PAR_GROUPE.fr.md).
 - **La liste** (`GET /api/agents/{id}`, `api/agents.py`) : `modeles_disponibles` contient ce que le palier de la personne permet de choisir. `modeles_reserve_abonnement` contient (ancien nom `modeles_bientot`, toujours envoyé pour les applications installées avant le 7 décembre 2026) les modèles « Bientôt » **et** ceux d'un palier au-dessus du sien (même forme, donc le frontend les montre grisés avec le verrou sans changement ; un clic ouvre le même parcours qu'aujourd'hui). Fonction : `modeles_reserve_abonnement_pour_agent(..., avec_verrous_palier=True)` dans `core/fournisseurs_llm.py`.
 - **La vérification** (`api/chat.py`, `_resoudre_modele_force`) : le modèle envoyé par le client est revalidé côté serveur avec le palier de la personne. Un modèle grisé ne peut jamais être imposé.
-- **Le palier de l'agent** (`agents.palier_debloque`) ne décide plus de l'accès des personnes : il n'y a qu'un seul agent. `distributeur_debloque` reste lu (il dit quels fournisseurs sont ouverts). Les écrans de création et de modification de l'agent (réservés à son créateur) n'ont pas changé.
-- **Le palier `specialise`** (accès anticipé) ne s'accorde jamais par un déblocage : il reste réservé à la table `acces_anticipe_modeles`.
+- **Le palier de l'agent** (`agents.palier_debloque`, qui contient maintenant la clé d'un abonnement, `ultra` aujourd'hui) ne décide plus de l'accès des personnes : il n'y a qu'un seul agent. `distributeur_debloque` reste lu (il dit quels fournisseurs sont ouverts). Les écrans de création et de modification de l'agent (réservés à son créateur) n'ont pas changé.
+- **L'accès anticipé** n'est pas un palier : il passe seulement par la table `acces_anticipe_modeles`. L'ancien palier `specialise` n'existe plus (depuis le 16 décembre 2026, aucun modèle ne l'utilisait).
 
 ## Ce qui n'est PAS encore fait
 
