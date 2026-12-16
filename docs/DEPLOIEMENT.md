@@ -30,6 +30,12 @@ The backend selects the execution-code provider through `EXECUTION_CODE_FOURNISS
 
 The browser tool is available only when Docker mode is configured and the box service is reachable. The presence of `boites_service/` does not prove that the service is currently deployed or connected.
 
+The box service reaches Docker through a filtering proxy (`socket-proxy` in `boites_service/docker-compose.yml`), and its port listens on `127.0.0.1` unless `BOITES_ECOUTE` says otherwise. If the backend reaches the service by the server's public address and port instead of the HTTPS reverse proxy, set `BOITES_ECOUTE=0.0.0.0` and protect the port with a firewall. See `DONNEES_ET_SECURITE.md`.
+
+### Encryption key for stored tokens
+
+Set `JETONS_CLE_CHIFFREMENT` on the backend (Railway, production and staging) to turn on the encryption of stored OAuth tokens. Generate the key with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` and keep a copy in a password manager: without it, encrypted tokens cannot be read and people must reconnect their accounts. Then run `python -m scripts.chiffrer_jetons_existants simuler` and `appliquer` once to encrypt the rows already stored. Use a different key for staging and production.
+
 ### Separate video montage service
 
 The repository contains `api/main_montage.py` and `Dockerfile.montage` for a separate montage service. The main backend can delegate montage work when `MONTAGE_VIDEO_URL` is configured. Verify the target service and environment variable before treating this path as active.
