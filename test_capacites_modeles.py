@@ -39,7 +39,7 @@ class FauxClient:
 
 
 def _ligne(**capacites):
-    base = {"distributeur": "claude", "palier": "essentiel", "niveau": 1, "modele_id": "modele-test",
+    base = {"distributeur": "claude", "groupe": 5, "modele_id": "modele-test",
             "label": "Modele test", "actif": True}
     base.update(capacites)
     return base
@@ -59,14 +59,14 @@ class LectureDesColonnes(unittest.TestCase):
     def test_capacites_verifiees_sont_lues(self):
         config = _config_lue(_ligne(voit_images=True, voit_videos=False, entend_audio=False, appelle_outils=True))
         self.assertEqual(
-            config["modeles"]["claude"]["essentiel"]["capacites"],
+            config["modeles"]["claude"][5]["capacites"],
             {"voit_images": True, "voit_videos": False, "entend_audio": False, "appelle_outils": True},
         )
 
     def test_colonnes_absentes_ou_null_ne_donnent_aucune_capacite(self):
         for ligne in (_ligne(), _ligne(voit_images=None, appelle_outils=None)):
             config = _config_lue(ligne)
-            self.assertNotIn("capacites", config["modeles"]["claude"]["essentiel"])
+            self.assertNotIn("capacites", config["modeles"]["claude"][5])
 
 
 class RegleJamaisSupposee(unittest.TestCase):
