@@ -199,9 +199,9 @@ class ClientCompatible:
         if self.images_sans_verification:
             return True
         try:
-            from capacites_modeles import modele_sait
-        except ImportError:
             from core.capacites_modeles import modele_sait
+        except ImportError:
+            from capacites_modeles import modele_sait
         return modele_sait(modele, "voit_images")
 
     def create(self, **arguments):

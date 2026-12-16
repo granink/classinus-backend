@@ -67,7 +67,7 @@ HIERARCHIE_MODELES = {
         "pro": {"id": "gpt-6-luna", "label": "GPT-6 Luna"},
         "premium": {"id": "gpt-6.1-terra", "label": "GPT-6.1 Terra"},
         "max": {"id": "gpt-6.2-sol", "label": "GPT-6.2 Sol"},
-        "ultra": {"id": "gpt-6.2-astra", "label": "GPT-6.2 Astra"},
+        "ultra": {"id": "gpt-6.3-astra", "label": "GPT-6.3 Astra"},
     },
     "gemini": {
         # 21/11/2026, demande de Bourama : Gemini 4 Neon prend le palier max, Argon descend au palier
@@ -780,6 +780,18 @@ def reinitialiser_cache_config_modeles():
 def libelles_reserve_abonnement():
     """Mot affiché sur les modèles Bientôt, par langue (table textes_modeles_llm)."""
     return dict(_config_modeles()["textes"].get("reserve_abonnement") or {})
+
+
+def libelles_palier(palier):
+    """Nom d'un palier d'abonnement, par langue (textes palier_nom_<palier> de textes_modeles_llm).
+    Sans palier (None), c'est le plus bas, celui de quelqu'un qui n'a rien débloqué (Free).
+    Dictionnaire vide si le texte n'existe pas encore dans Supabase."""
+    paliers = ordre_des_paliers()
+    if palier is None:
+        palier = paliers[0] if paliers else None
+    if palier is None:
+        return {}
+    return dict(_config_modeles()["textes"].get(f"palier_nom_{palier}") or {})
 
 
 def libelles_efforts(efforts):

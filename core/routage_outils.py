@@ -9,7 +9,8 @@ from constantes_agent import get_secret, supabase, MODELE_ROUTEUR_OUTILS, MODELE
 from taches_fond import lancer_en_fond_ordonne
 from core.cache_arriere_plan import CacheArrierePlan
 from core.mcp_tools import lister_outils_autorises_pour_agent
-from registre_outils import NOMS_CATEGORIES_PROPOSEES_A_L_IA, INDEX_CATEGORIES_OUTILS, OUTILS_TOUJOURS_PRESENTS
+from registre_outils import NOMS_CATEGORIES_PROPOSEES_A_L_IA, INDEX_CATEGORIES_OUTILS, OUTILS_TOUJOURS_PRESENTS, SERVEURS_MCP
+from core.erreurs import MESSAGES_EN, MESSAGES_FR
 from libelles_activite_ia import (
     PARAMETRE_LIBELLE_OUTIL, schema_avec_libelle, libelle_ia_de_l_appel, nettoyer_commentaire, outils_avec_libelle,
 )
@@ -276,6 +277,29 @@ def _texte_categories_perso(categories_perso):
         return ""
     listes = ", ".join(f"{c['categorie']} (serveur « {c['nom']} » de l'utilisateur)" for c in categories_perso)
     return f"Serveurs MCP ajoutés par l'utilisateur, une catégorie chacun : {listes}. "
+
+
+def note_outils_reserves_aux_comptes():
+    """
+    Note ajoutée à la réponse de demander_outils quand la recherche ne trouve rien et que la
+    personne n'a pas de compte connecté.
+
+    Pour un visiteur, les serveurs réservés aux comptes (connecteurs, exécution de code) sont
+    retirés du catalogue : sans cette note, le modèle lirait « aucun outil n'existe » et le
+    dirait tel quel. La liste vient du registre (necessite_utilisateur), jamais écrite à la
+    main. La phrase à dire existe en français et en anglais (core/erreurs.py), le modèle
+    reprend celle de la langue de la personne.
+    """
+    noms = ", ".join(s["nom"] for s in SERVEURS_MCP if s.get("necessite_utilisateur"))
+    return (
+        " Cette personne n'a pas de compte connecté. Certains outils de Classinus ne fonctionnent "
+        f"qu'avec un compte ({noms}). Si sa demande en a besoin, ne tente rien d'autre : dis-lui que tu "
+        "ne peux pas le faire sans compte et qu'elle doit se connecter, en reprenant mot pour mot la "
+        "phrase de sa langue. "
+        f"Français : « {MESSAGES_FR['CONNEXION_REQUISE_POUR_OUTIL']} » "
+        f"English : « {MESSAGES_EN['CONNEXION_REQUISE_POUR_OUTIL']} » "
+        "Si sa demande n'a aucun rapport avec ces outils, ignore cette note."
+    )
 
 
 def _outil_demander_outils(categories_perso=None):

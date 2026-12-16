@@ -177,3 +177,19 @@ class ScriptDeVerification(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_envoi_direct_des_images(monkeypatch):
+    import capacites_modeles as cm
+
+    monkeypatch.setattr(cm, "modele_sait", lambda modele_id, capacite: modele_id == "voyant")
+    image = (b"abc", "image/jpeg; charset=binary")
+    assert cm.parties_images_directes("voyant", [image]) == [
+        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,YWJj"}}
+    ]
+    assert cm.parties_images_directes("aveugle", [image]) is None
+    assert cm.parties_images_directes(None, [image]) is None
+    assert cm.parties_images_directes("voyant", []) is None
+    assert cm.parties_images_directes("voyant", [image, (b"x", "image/bmp")]) is None
+    assert cm.parties_images_directes("voyant", [(b"x" * 3_500_001, "image/png")]) is None
+    assert cm.parties_images_directes("voyant", [image] * 21) is None

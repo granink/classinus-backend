@@ -57,3 +57,7 @@ Before delivery the workbook is recalculated with LibreOffice (`core/recalcul_ex
 ## Tests
 
 `test_generation_excel_riche.py` covers colours, formats, invalid values, formulas, charts, continuation and the MCP tool, with no network (fake storage).
+
+## Formula results in files from the code runner (15 December 2026)
+
+The code runner (openpyxl, pandas) writes formulas without their results, so the Classinus reader showed empty cells (Average, Rank, Mention) and charts without values. Before a `.xlsx` file from the code runner gets its link (`download_files`, single file or ZIP), `core/recalcul_excel.py` (`completer_resultats`) recalculates it with LibreOffice and stores the results next to the formulas. The link therefore always points to a complete file, also when it is downloaded and opened in Excel. It takes about one second and never blocks the chat answer: it runs inside the tool call that publishes the file. If LibreOffice is missing, the file is too large (5 MB), the recalculation fails or formulas would be lost, the original file is published unchanged.

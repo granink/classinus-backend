@@ -76,3 +76,67 @@ def verifier_formules(contenu: bytes) -> dict:
     except Exception as e:
         logging.warning("Recalcul du classeur impossible : %s", e)
         return non_verifie
+
+
+def _a_des_formules_sans_resultat(contenu: bytes) -> bool:
+    """Vrai si le classeur a des formules dont le résultat n'est pas enregistré (cas de openpyxl)."""
+    avec_formules = load_workbook(io.BytesIO(contenu))
+    avec_valeurs = load_workbook(io.BytesIO(contenu), data_only=True)
+    for feuille in avec_formules.worksheets:
+        valeurs = avec_valeurs[feuille.title]
+        for ligne in feuille.iter_rows():
+            for c in ligne:
+                if c.data_type == "f" and valeurs[c.coordinate].value is None:
+                    return True
+    return False
+
+
+def completer_resultats(contenu: bytes) -> bytes:
+    """
+    Renvoie le classeur avec le résultat de ses formules enregistré (recalcul par LibreOffice, 15/12/2026).
+
+    L'exécuteur de code écrit les formules sans leurs résultats : le lecteur de Classinus et les logiciels
+    qui ne calculent pas affichaient des cases vides. Appelé AVANT la publication du lien, donc le fichier
+    que la personne ouvre est toujours complet. Ne lève jamais d'exception : au moindre doute (LibreOffice
+    absent, fichier trop gros, recalcul raté, formules perdues), renvoie le fichier d'origine tel quel.
+    """
+    try:
+        executable = _executable()
+        if executable is None or len(contenu) > TAILLE_MAX_OCTETS or not _a_des_formules_sans_resultat(contenu):
+            return contenu
+        with _place, tempfile.TemporaryDirectory(prefix="recalcul-") as dossier:
+            entree = os.path.join(dossier, "entree.xlsx")
+            sortie = os.path.join(dossier, "sortie")
+            os.makedirs(sortie)
+            with open(entree, "wb") as f:
+                f.write(contenu)
+            subprocess.run(
+                [executable, "--headless", "--norestore", "--nolockcheck", "--nodefault", "--nofirststartwizard",
+                 f"-env:UserInstallation=file://{dossier}/profil",
+                 "--convert-to", "xlsx:Calc MS Excel 2007 XML", "--outdir", sortie, entree],
+                env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": dossier},
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=DUREE_MAX_SECONDES,
+                preexec_fn=_limiter_ressources,
+                check=True,
+            )
+            with open(os.path.join(sortie, "entree.xlsx"), "rb") as f:
+                resultat = f.read()
+        # Le résultat n'est gardé que s'il a gardé les formules ET en a enregistré les résultats.
+        if _a_des_formules_sans_resultat(resultat):
+            return contenu
+        origine = sum(1 for f in load_workbook(io.BytesIO(contenu)).worksheets for l in f.iter_rows() for c in l if c.data_type == "f")
+        gardees = sum(1 for f in load_workbook(io.BytesIO(resultat)).worksheets for l in f.iter_rows() for c in l if c.data_type == "f")
+        return resultat if gardees >= origine else contenu
+    except Exception as e:
+        logging.warning("Recalcul des résultats du classeur impossible : %s", type(e).__name__)
+        return contenu
+
+
+def completer_classeurs(fichiers: dict) -> dict:
+    """Applique completer_resultats aux .xlsx d'un dictionnaire {chemin: contenu}, le reste est inchangé."""
+    return {
+        chemin: (completer_resultats(bytes(c)) if chemin.lower().endswith(".xlsx") and not isinstance(c, str) else c)
+        for chemin, c in fichiers.items()
+    }

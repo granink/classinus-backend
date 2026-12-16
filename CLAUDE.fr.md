@@ -155,3 +155,7 @@ Ordre du responsable du projet du 14 décembre 2026. C'est une règle qu'on ne s
 - Gemini est toujours le lecteur de secours. Quand le modèle choisi ne sait pas lire un média lui-même, Gemini le lit et passe la description.
 - Les modèles existants sont couverts aussi : `python scripts/verifier_capacites_modele.py --tous-les-modeles` liste ceux qui ne sont pas encore vérifiés.
 - Une tâche qui ajoute un modèle sans ses capacités vérifiées n'est pas terminée.
+
+## Un jeton refusé reçoit une réponse typée, jamais un plantage
+
+Règle du propriétaire du projet du 15 décembre 2026. Quand Supabase refuse un jeton, la route du chat répond par l'erreur typée `session` (`_evenement_session_refusee` dans `api/chat.py`) pour que le site ferme la session et affiche « Se connecter ». Les clients qui ne demandent pas les erreurs typées gardent le texte simple. Toute nouvelle route qui exige un compte répond 401 avec un message clair, jamais une erreur 500.

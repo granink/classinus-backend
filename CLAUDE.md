@@ -109,3 +109,7 @@ the project owner's order from 14 December 2026. It is a rule that is never skip
 - Gemini is always the fallback reader. When the chosen model cannot read a media itself, Gemini reads it and passes the description.
 - Existing models are covered too: `python scripts/verifier_capacites_modele.py --tous-les-modeles` lists those that are still not verified.
 - A task that adds a model without its verified capabilities is not finished.
+
+## A refused token gets a typed answer, never a crash
+
+the project owner's rule from 15 December 2026. When Supabase refuses a token, the chat route answers with the typed error `session` (`_evenement_session_refusee` in `api/chat.py`) so the site can close the session and show "Sign in". Clients that do not ask for typed errors keep the plain text. Any new route that needs an account answers 401 with a clear message, never a 500.

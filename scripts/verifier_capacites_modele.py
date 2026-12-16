@@ -6,7 +6,7 @@ Verifie les capacites d'un modele AVANT son ajout (14/12/2026, regle de Bourama)
     python scripts/verifier_capacites_modele.py MODELE_ID --appliquer # ecrit aussi dans modeles_llm
     python scripts/verifier_capacites_modele.py --tous-les-modeles    # liste ceux pas encore verifies
 
-A lancer la ou les cles API existent (Railway). Deux sondes reelles, par le meme chemin que le chat :
+A lancer la ou les cles API existent (le backend dans Coolify). Deux sondes reelles, par le meme chemin que le chat :
   appelle_outils : le modele appelle-t-il l'outil de test et reprend-il son resultat ?
   voit_images    : une image rouge envoyee directement, le modele dit-il la couleur ?
 Un modele qui repond faux est enregistre false. Une erreur technique (reseau, cle, adaptateur qui ne

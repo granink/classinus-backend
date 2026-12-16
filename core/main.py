@@ -90,6 +90,7 @@ from historique_conversation import (
 from historique_reponses_qcm import reponses_qcm_a_injecter
 from execution_outils import _resultat_pour_affichage, cle_autorisation_appel, _champs_timeline
 from core import captures_modele
+from core.capacites_modeles import parties_images_directes
 from autorisations_outils import enregistrer_autorisation
 from recherche_imposee import DEBUT_RESULTATS, requete_de_recherche
 from boucle_agent import _agent_groq, _capturer_reponse, _ajouter_segment_texte, retirer_consigne_de_fin, consigne_de_reprise
@@ -1590,6 +1591,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             conversation_id, parent_id, meta_utilisateur, version_de,
         )
 
+    parties_images = None  # images envoyees telles quelles au modele choisi, voir plus bas
     if toutes_les_urls_images or images_base64:
         # Chemin dédié image(s) : voir docstring ci-dessus. Pas de cascade
         # multi-modeles ici, Gemini est le seul maillon capable de traiter
@@ -1688,64 +1690,72 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 "type": "video",
                 "erreur": "aperçu non conservé après rechargement",
             })
-        try:
-            # 27/09/2026 (demande Bourama, suite à l'audit du chantier OCR
-            # scan PDF) : étape 6 déjà notée plus haut comme "reste à
-            # traiter" (coût/latence) -- avant d'appeler Gemini, on tente
-            # Tesseract (gratuit, local) sur chaque image. Si TOUTES les
-            # images donnent un texte suffisant, on saute l'appel Gemini
-            # entièrement (pas de coût, pas de dépendance au quota) ; dès
-            # qu'UNE SEULE image est insuffisante (photo, schéma, écriture
-            # manuscrite...), on revient au comportement Gemini existant
-            # pour tout le lot, inchangé -- pas de mélange partiel qui
-            # complexifierait la suite. Ne s'applique qu'aux images
-            # (`images`, bytes déjà en main) : les frames vidéo passent
-            # aussi par `images`, donc couvertes pareil.
-            textes_tesseract = [ocr_tesseract_image_fiable(contenu_image) for contenu_image, _ in images]
-            tesseract_suffisant = all(textes_tesseract)
+        # Capacites des modeles (16/12/2026) : un modele choisi et verifie capable de voir recoit
+        # l'image lui-meme (meme boucle avec outils), sans passer par Gemini. Les images extraites
+        # d'une video, et tout ce qui ne remplit pas les conditions, restent lus par Gemini.
+        if (modele_force and not images_base64 and not str(modele_force).startswith("deepseek")
+                and client_avec_outils(modele_force)):
+            parties_images = parties_images_directes(modele_force, images)
 
-            yield {"type": "statut", "texte": "Lecture de l'image..."}
+        if parties_images is None:
+            try:
+                # 27/09/2026 (demande Bourama, suite à l'audit du chantier OCR
+                # scan PDF) : étape 6 déjà notée plus haut comme "reste à
+                # traiter" (coût/latence) -- avant d'appeler Gemini, on tente
+                # Tesseract (gratuit, local) sur chaque image. Si TOUTES les
+                # images donnent un texte suffisant, on saute l'appel Gemini
+                # entièrement (pas de coût, pas de dépendance au quota) ; dès
+                # qu'UNE SEULE image est insuffisante (photo, schéma, écriture
+                # manuscrite...), on revient au comportement Gemini existant
+                # pour tout le lot, inchangé -- pas de mélange partiel qui
+                # complexifierait la suite. Ne s'applique qu'aux images
+                # (`images`, bytes déjà en main) : les frames vidéo passent
+                # aussi par `images`, donc couvertes pareil.
+                textes_tesseract = [ocr_tesseract_image_fiable(contenu_image) for contenu_image, _ in images]
+                tesseract_suffisant = all(textes_tesseract)
 
-            if tesseract_suffisant:
-                description_generee = "\n\n".join(textes_tesseract)
-                logging.info(f"Description TESSERACT (image) générée : {len(description_generee)} caractères (Gemini non appelé)")
-                yield {"type": "statut_termine", "texte": "Lecture de l'image effectuée"}
-            else:
-                # ETAPE 6 (11/09/2026, demande Bourama) : visuel pour l'eleve
-                # pendant la latence ajoutee par ce chantier -- meme mecanisme
-                # SSE statut/statut_termine deja utilise pour les outils
-                # (StatutOutil.tsx cote frontend, rien de nouveau a creer),
-                # meme style de libelle ("... " / "effectuee" / "a echoue").
-                # Les etapes suivantes ("reflechit" puis le texte de reponse)
-                # sont deja couvertes par l'existant (IndicateurReflexion,
-                # streaming normal) une fois cette bulle disparue.
-                client_google = genai.Client(
-                api_key=get_secret("GOOGLE_API_KEY"),
-                http_options=types.HttpOptions(api_version="v1beta"),
-            )
-                response = client_google.models.generate_content_stream(
-                    model=GOOGLE_MODEL,
-                    contents=gemini_messages,
-                    config=types.GenerateContentConfig(
-                        system_instruction=instruction_description_gemini
-                    )
+                yield {"type": "statut", "texte": "Lecture de l'image..."}
+
+                if tesseract_suffisant:
+                    description_generee = "\n\n".join(textes_tesseract)
+                    logging.info(f"Description TESSERACT (image) générée : {len(description_generee)} caractères (Gemini non appelé)")
+                    yield {"type": "statut_termine", "texte": "Lecture de l'image effectuée"}
+                else:
+                    # ETAPE 6 (11/09/2026, demande Bourama) : visuel pour l'eleve
+                    # pendant la latence ajoutee par ce chantier -- meme mecanisme
+                    # SSE statut/statut_termine deja utilise pour les outils
+                    # (StatutOutil.tsx cote frontend, rien de nouveau a creer),
+                    # meme style de libelle ("... " / "effectuee" / "a echoue").
+                    # Les etapes suivantes ("reflechit" puis le texte de reponse)
+                    # sont deja couvertes par l'existant (IndicateurReflexion,
+                    # streaming normal) une fois cette bulle disparue.
+                    client_google = genai.Client(
+                    api_key=get_secret("GOOGLE_API_KEY"),
+                    http_options=types.HttpOptions(api_version="v1beta"),
                 )
-                for chunk in response:
-                    if chunk.text:
-                        description_accumulee.append(chunk.text)
-                description_generee = "".join(description_accumulee)
-                logging.info(f"Description GEMINI (image) générée : {len(description_generee)} caractères")
-                yield {"type": "statut_termine", "texte": "Lecture de l'image effectuée"}
-        except Exception as e:
-            # ETAPE 3 (11/09/2026, demande Bourama) : la description echoue
-            # -- on continue quand meme vers le grand modele (pas d'arret
-            # complet), mais il doit savoir qu'une image/video etait jointe
-            # et que sa description a echoue, plutot que de traiter le
-            # message comme s'il n'y avait jamais eu de piece jointe. Voir
-            # bloc juste en dessous.
-            description_echec = True
-            logging.error(f"ERREUR GEMINI (image): {e}")
-            yield {"type": "statut_termine", "texte": "Lecture de l'image a échoué"}
+                    response = client_google.models.generate_content_stream(
+                        model=GOOGLE_MODEL,
+                        contents=gemini_messages,
+                        config=types.GenerateContentConfig(
+                            system_instruction=instruction_description_gemini
+                        )
+                    )
+                    for chunk in response:
+                        if chunk.text:
+                            description_accumulee.append(chunk.text)
+                    description_generee = "".join(description_accumulee)
+                    logging.info(f"Description GEMINI (image) générée : {len(description_generee)} caractères")
+                    yield {"type": "statut_termine", "texte": "Lecture de l'image effectuée"}
+            except Exception as e:
+                # ETAPE 3 (11/09/2026, demande Bourama) : la description echoue
+                # -- on continue quand meme vers le grand modele (pas d'arret
+                # complet), mais il doit savoir qu'une image/video etait jointe
+                # et que sa description a echoue, plutot que de traiter le
+                # message comme s'il n'y avait jamais eu de piece jointe. Voir
+                # bloc juste en dessous.
+                description_echec = True
+                logging.error(f"ERREUR GEMINI (image): {e}")
+                yield {"type": "statut_termine", "texte": "Lecture de l'image a échoué"}
 
         # ETAPE 2 (11/09/2026) : la description remplace/complete
         # message_pour_modele (en gardant la question d'origine de
@@ -1879,6 +1889,11 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # Identité de l'assistant (16/10/2026) : ce chemin a été ajouté le 15/10 sans le
             # bloc d'identité, DeepSeek choisi dans le sélecteur se disait donc Classinus.
             messages_agent[0] = message_systeme(messages_base[0]["content"], modele_force)
+            if parties_images:
+                # Copie pour ce tour seulement : messages_base et l'historique restent du texte.
+                messages_agent[-1] = {"role": "user", "content": [
+                    {"type": "text", "text": messages_base[-1]["content"]}, *parties_images,
+                ]}
             reponse_accumulee = []
             # 05/12/2026 : le mode de réponse utilisé reste avec la réponse (même écriture, aucune requête en plus).
             meta_assistant = {"longueur_reponse": longueur_reponse}
@@ -1889,7 +1904,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                                 modele=modele_force, reasoning_effort=effort_reflexion, conversation_id=conversation_id,
                                 catalogue_complet=catalogue_complet, table_routage_complet=table_routage_complet,
                                 user_id=user_id, arret=arret_tour, erreur_si_vide=True,
-                                recherche_imposee=recherche_imposee),
+                                recherche_imposee=recherche_imposee, compte_connecte=bool(user_id)),
                     reponse_accumulee,
                     meta_assistant,
                     fichiers_generes_accumules,
@@ -2031,7 +2046,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     _agent_groq(client_deepseek, messages_agent, outils_mcp, table_routage, agent_nom=agent_nom,
                                 modele=DEEPSEEK_PRIMARY, reasoning_effort=effort_reflexion, conversation_id=conversation_id,
                                 catalogue_complet=catalogue_complet, table_routage_complet=table_routage_complet,
-                                user_id=user_id, arret=arret_tour, recherche_imposee=recherche_imposee),
+                                user_id=user_id, arret=arret_tour, recherche_imposee=recherche_imposee,
+                                compte_connecte=bool(user_id)),
                     reponse_accumulee,
                     meta_assistant,
                     fichiers_generes_accumules,
@@ -2061,7 +2077,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                             reasoning_effort=MODELES_AVEC_REASONING_EFFORT.get(GROQ_PRIMARY),
                             conversation_id=conversation_id,
                             catalogue_complet=catalogue_complet, table_routage_complet=table_routage_complet,
-                            user_id=user_id, arret=arret_tour, recherche_imposee=recherche_imposee),
+                            user_id=user_id, arret=arret_tour, recherche_imposee=recherche_imposee,
+                            compte_connecte=bool(user_id)),
                 reponse_accumulee,
                 meta_assistant,
                 fichiers_generes_accumules,
@@ -2108,6 +2125,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                         conversation_id=conversation_id,
                         catalogue_complet=catalogue_complet, table_routage_complet=table_routage_complet,
                         user_id=user_id, arret=arret_tour, recherche_imposee=recherche_imposee,
+                        compte_connecte=bool(user_id),
                     ),
                     reponse_accumulee,
                     meta_assistant,
