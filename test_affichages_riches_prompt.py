@@ -1,4 +1,4 @@
-"""Les cinq blocs d'affichage ajoutés le 04/12/2026 (météo, recette, itinéraire, produits, étapes).
+"""Les blocs d'affichage ajoutés le 04/12/2026 (météo, produits, étapes ; recette et itinéraire retirés des consignes le 16/12/2026).
 
 Le modèle ne peut les utiliser que si ses consignes les décrivent, avec les mêmes noms de champs que
 ceux que le frontend lit (lib/affichagesRiches.ts, dépôt classinus-frontend). Le client Thonny, qui ne
@@ -12,13 +12,15 @@ from unittest.mock import patch
 import construction_system_prompt as csp
 from profils_agents import INSTRUCTIONS_FORMATS_AFFICHAGE
 
-BLOCS = ("meteo", "recette", "itineraire", "produits", "etapes", "skills")
+BLOCS = ("meteo", "produits", "etapes", "skills")
+
+# Retirés des consignes le 16/12/2026 (libérer du prompt système) : le frontend sait toujours les afficher,
+# pour ne pas casser les messages déjà générés. Le modèle ne doit plus les écrire.
+BLOCS_RETIRES = ("recette", "itineraire")
 
 # Champs obligatoires lus par le frontend pour chaque bloc : s'ils changent là-bas, ce test le dit ici.
 CHAMPS_ATTENDUS = {
     "meteo": ('"lieu"', '"actuel"', '"jours"', '"temperature"', '"condition"'),
-    "recette": ('"titre"', '"ingredients"', '"etapes"', '"quantite"', '"unite"', '"portions"'),
-    "itineraire": ('"jours"', '"etapes"', '"nom"', '"heure"', '"libelle"'),
     "produits": ('"produits"', '"nom"', '"prix"', '"attributs"', '"label"', '"valeur"', '"avantages"', '"inconvenients"'),
     "etapes": ('"etapes"', '"titre"', '"description"'),
     "skills": ('"skills"', '"source"', '"nom"', '"description"', '"id"', '"depot"', '"dossier"', '"etoiles"'),
@@ -54,15 +56,16 @@ def test_les_consignes_ajoutees_n_ont_pas_de_double_tiret():
 def test_les_chiffres_et_adresses_ne_viennent_jamais_de_la_memoire_du_modele():
     assert "jamais de ta mémoire" in _ligne_du_bloc("meteo")
     assert "jamais de ta mémoire" in _ligne_du_bloc("produits")
-    assert "jamais inventée" in _ligne_du_bloc("itineraire")
 
 
 def test_un_comparatif_demande_deux_produits_au_moins():
     assert "au moins deux produits" in _ligne_du_bloc("produits")
 
 
-def test_la_recette_demande_une_quantite_en_nombre():
-    assert "en nombre" in _ligne_du_bloc("recette")
+def test_recette_et_itineraire_ne_sont_plus_dans_les_consignes():
+    for nom in BLOCS_RETIRES:
+        assert not _ligne_du_bloc(nom)
+        assert "```%s```" % nom not in INSTRUCTIONS_FORMATS_AFFICHAGE
 
 
 def test_les_exemples_json_des_consignes_restent_lisibles():

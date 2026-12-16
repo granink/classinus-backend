@@ -76,13 +76,13 @@ Les outils sont enregistrés et filtrés par les modules de registre et d’auto
 En plus des outils, le modèle peut répondre avec des blocs d'affichage que le frontend rend sous forme de cartes. Ce sont des formats de sortie, pas des outils : rien n'est exécuté côté serveur. Leurs consignes sont dans `INSTRUCTIONS_FORMATS_AFFICHAGE` (`core/profils_agents.py`) et couvertes par `test_affichages_riches_prompt.py`.
 
 - `meteo` : météo d'un lieu, conditions actuelles et prévisions par jour.
-- `recette` : recette dont l'utilisateur peut changer le nombre de portions.
-- `itineraire` : programme de visite ou de voyage, jour par jour.
 - `produits` : comparatif côte à côte de deux à quatre produits.
 - `etapes` : marche à suivre numérotée.
 - `suivi` : deux à quatre questions de suite affichées sous la réponse comme des suggestions cliquables (voir plus bas).
 
 Les chiffres, prix et liens de ces blocs doivent venir d'un outil ou d'une recherche, jamais de la mémoire du modèle.
+
+Les blocs `recette` et `itineraire` ne sont plus décrits au modèle (retirés le 16/12/2026 pour libérer du prompt système), mais le frontend sait toujours les afficher, pour que les messages déjà générés restent lisibles.
 
 ### Questions de suite (`suivi`)
 

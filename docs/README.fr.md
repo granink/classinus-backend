@@ -17,6 +17,7 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 
 - [API Classinus](./API.fr.md)
 - [Architecture du backend](./ARCHITECTURE.fr.md)
+- [Affichages riches : consignes données au modèle](./AFFICHAGES_RICHES.fr.md)
 - [Cartographie technique](./CARTOGRAPHIE_TECHNIQUE.fr.md)
 - [Guide de développement](./DEVELOPPEMENT.fr.md)
 - [Vue d'ensemble du déploiement](./DEPLOIEMENT.fr.md)
