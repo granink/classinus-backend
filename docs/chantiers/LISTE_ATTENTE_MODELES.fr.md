@@ -48,7 +48,7 @@ Les erreurs passent par des codes stables (`LISTE_ATTENTE_*` dans `core/erreurs.
 
 Ajouté le 17 novembre 2026 à la demande de Bourama. Le mot « Bientôt » n'existe plus dans le sélecteur : un modèle à crédit montre un **verrou**, et les modèles frontière (groupe 1) portent en plus un badge **Max**.
 
-- `modeles_llm.groupe` (1 à 5) : 1 Élite, 2 Puissant, 3 Avancé, 4 Standard, 5 Basique (très bon marché et hors crédit). Depuis le 16 décembre 2026 c'est la seule classification d'un modèle : les colonnes `palier` et `niveau` n'existent plus. Voir [le classement des modèles par groupe](CLASSEMENT_MODELES_PAR_GROUPE.fr.md).
+- `modeles_llm.groupe` (1 à 5) : 1 Élite, 2 Puissant, 3 Avancé, 4 Standard, 5 Basique (hors crédit). Depuis le 16 décembre 2026 c'est la seule classification d'un modèle : les colonnes `palier` et `niveau` n'existent plus. Voir [le classement des modèles par groupe](CLASSEMENT_MODELES_PAR_GROUPE.fr.md).
 - Les textes de cette page remplissent les noms de modèles par un repère `{modeles:groupe_<n>}` (par exemple `{modeles:groupe_1}`), rempli par `core/liste_attente.py` avec les vrais modèles du groupe.
 - Les deux listes de modèles (`modeles_disponibles_pour_agent`, `modeles_reserve_abonnement_pour_agent`) envoient `groupe` et `libelles_badge` (le badge par langue, lu dans les textes `badge_groupe_<n>`).
 - Le texte de la clé `reserve_abonnement` (renommée depuis `bientot` le 7 décembre 2026) est seulement l'info-bulle et le nom accessible du verrou. Il vit uniquement dans Supabase, en français et en anglais : plus aucune copie dans le code du backend ni du frontend.

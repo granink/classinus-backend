@@ -31,7 +31,7 @@ Table `abonnements` : `cle`, `ordre`, `groupe_max`, `actif`. `groupe_max` est le
 | Max | 1, 2, 3, 4, 5 |
 | Ultra | 1, 2, 3, 4, 5 |
 
-C'est ce que dit la page Abonnements : Élite à partir de Max, haut de gamme dès Pro. Une personne sans abonnement, un visiteur ou un abonnement inconnu ont le plus bas (Free). Le palier d'une personne est donc la clé d'un abonnement (`deblocages_paliers.palier`, voir [le déblocage de palier](DEBLOCAGE_PALIERS.fr.md)).
+C'est ce que dit la page Abonnements : Élite à partir de Max, Puissant dès Pro. Une personne sans abonnement, un visiteur ou un abonnement inconnu ont le plus bas (Free). Le palier d'une personne est donc la clé d'un abonnement (`deblocages_paliers.palier`, voir [le déblocage de palier](DEBLOCAGE_PALIERS.fr.md)).
 
 ## Sans toucher au code
 
@@ -57,6 +57,7 @@ Les noms de modèles se remplissent avec un repère `{modeles:groupe_<n>}` (par 
 1. `migrations/2026_12_16_abonnements_et_groupes.sql` : ajoute la table `abonnements`, l'unicité par fournisseur et groupe, et le nom Free. Sans danger pour l'ancien serveur.
 2. `migrations/2026_12_16_textes_reperes_par_groupe.sql` : passe les repères des textes aux groupes. **Après** le déploiement du nouveau serveur.
 3. `migrations/2026_12_16_retrait_palier_niveau_modeles.sql` : retire les colonnes `palier` et `niveau` de `modeles_llm`. Quand les étapes 1 et 2 sont vérifiées.
+4. `migrations/2026_12_17_textes_mots_du_panneau.sql` : la page Abonnements nomme les groupes avec les mots du panneau (Élite, Puissant, Avancé, Standard, Basique).
 
 La base Staging n'est pas touchée par ces migrations : les lancer aussi sur elle quand `main` y est fusionné.
 

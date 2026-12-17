@@ -31,7 +31,7 @@ Table `abonnements`: `cle`, `ordre`, `groupe_max`, `actif`. `groupe_max` is the 
 | Max | 1, 2, 3, 4, 5 |
 | Ultra | 1, 2, 3, 4, 5 |
 
-This is what the Plans page says: Elite from Max, high end from Pro. A person with no plan, a visitor or an unknown plan gets the lowest (Free). A person's tier is therefore the key of a plan (`deblocages_paliers.palier`, see [plan unlock](DEBLOCAGE_PALIERS.md)).
+This is what the Plans page says: Elite from Max, Powerful from Pro. A person with no plan, a visitor or an unknown plan gets the lowest (Free). A person's tier is therefore the key of a plan (`deblocages_paliers.palier`, see [plan unlock](DEBLOCAGE_PALIERS.md)).
 
 ## Without touching the code
 
@@ -57,6 +57,7 @@ Model names are filled with a marker `{modeles:groupe_<n>}` (for example `{model
 1. `migrations/2026_12_16_abonnements_et_groupes.sql`: adds the `abonnements` table, uniqueness per provider and group, and the Free name. Safe for the old server.
 2. `migrations/2026_12_16_textes_reperes_par_groupe.sql`: moves the text markers to groups. **After** the new server is deployed.
 3. `migrations/2026_12_16_retrait_palier_niveau_modeles.sql`: removes the `palier` and `niveau` columns from `modeles_llm`. Once steps 1 and 2 are checked.
+4. `migrations/2026_12_17_textes_mots_du_panneau.sql`: the Plans page names the groups with the panel's words (Elite, Powerful, Advanced, Standard, Basic).
 
 The Staging database is not touched by these migrations: run them on it too when `main` is merged there.
 
