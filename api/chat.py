@@ -797,7 +797,7 @@ def envoyer_message(
     if payload.recherche_approfondie and payload.reprise is None:
         # Quota du mois verifie et compte AVANT de lancer le tour : aucun appel au modele si la limite est atteinte.
         try:
-            recherche_approfondie.consommer(user_id, email_utilisateur)
+            recherche_approfondie.consommer(user_id)
         except recherche_approfondie.ErreurRechercheApprofondie as erreur:
             raise erreur_api(erreur.statut_http, erreur.code, **erreur.parametres) from None
     if user_id and acces_chat_bloque_pour_mineur(user_id):

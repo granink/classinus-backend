@@ -34,46 +34,87 @@ class TestFiltre(unittest.TestCase):
         self.assertEqual(len(outils), 3)
 
 
+def _faux_supabase(illimite=False, limite=2, abonnement_present=True, rpc=1):
+    """Faux client : profiles -> drapeau illimite, abonnements -> limite, rpc -> total."""
+    faux = mock.Mock()
+
+    def table(nom):
+        t = mock.Mock()
+        if nom == "profiles":
+            donnees = [{"recherche_approfondie_illimitee": illimite}]
+        elif nom == "abonnements":
+            donnees = [{"recherches_approfondies_par_mois": limite}] if abonnement_present else []
+        else:
+            donnees = [{"nombre": 0}]
+        t.select.return_value.eq.return_value.limit.return_value.execute.return_value.data = donnees
+        t.select.return_value.eq.return_value.eq.return_value.limit.return_value.execute.return_value.data = donnees
+        return t
+
+    faux.table.side_effect = table
+    faux.rpc.return_value.execute.return_value.data = rpc
+    return faux
+
+
 class TestQuota(unittest.TestCase):
-    def test_email_illimite(self):
-        self.assertIsNone(ra.limite_mensuelle("u", "Petitboura26@gmail.com"))
+    def _avec(self, faux, palier="free"):
+        return mock.patch.object(ra, "supabase", faux), mock.patch.object(ra, "_palier_de", return_value=palier)
 
-    def test_free_limite_a_deux(self):
-        with mock.patch.object(ra, "_palier_de", return_value="free"):
-            self.assertEqual(ra.limite_mensuelle("u", "autre@x.com"), 2)
+    def test_personne_illimitee_en_base(self):
+        a, b = self._avec(_faux_supabase(illimite=True))
+        with a, b:
+            self.assertIsNone(ra.limite_mensuelle("u"))
 
-    def test_pro_pas_de_limite_pour_l_instant(self):
-        with mock.patch.object(ra, "_palier_de", return_value="pro"):
-            self.assertIsNone(ra.limite_mensuelle("u", "autre@x.com"))
+    def test_limite_lue_dans_la_table_abonnements(self):
+        a, b = self._avec(_faux_supabase(limite=2))
+        with a, b:
+            self.assertEqual(ra.limite_mensuelle("u"), 2)
+
+    def test_abonnement_sans_limite_est_illimite(self):
+        a, b = self._avec(_faux_supabase(limite=None), "pro")
+        with a, b:
+            self.assertIsNone(ra.limite_mensuelle("u"))
 
     def test_limite_atteinte_refuse(self):
-        faux = mock.Mock()
-        faux.rpc.return_value.execute.return_value.data = -1
-        with mock.patch.object(ra, "supabase", faux), mock.patch.object(ra, "_palier_de", return_value="free"):
+        a, b = self._avec(_faux_supabase(rpc=-1))
+        with a, b:
             with self.assertRaises(ra.ErreurRechercheApprofondie) as c:
-                ra.consommer("u", "autre@x.com")
+                ra.consommer("u")
         self.assertEqual(c.exception.code, "RECHERCHE_APPROFONDIE_LIMITE_ATTEINTE")
         self.assertEqual(c.exception.statut_http, 429)
 
     def test_sous_la_limite_passe(self):
-        faux = mock.Mock()
-        faux.rpc.return_value.execute.return_value.data = 1
-        with mock.patch.object(ra, "supabase", faux), mock.patch.object(ra, "_palier_de", return_value="free"):
-            ra.consommer("u", "autre@x.com")
+        a, b = self._avec(_faux_supabase(rpc=1))
+        with a, b:
+            ra.consommer("u")
+
+    def test_illimite_ne_compte_pas(self):
+        faux = _faux_supabase(illimite=True)
+        a, b = self._avec(faux)
+        with a, b:
+            ra.consommer("u")
+        faux.rpc.assert_not_called()
+
+    def test_abonnement_introuvable_refuse_et_grise(self):
+        a, b = self._avec(_faux_supabase(abonnement_present=False))
+        with a, b:
+            with self.assertRaises(ra.ErreurRechercheApprofondie) as c:
+                ra.consommer("u")
+            self.assertEqual(c.exception.code, "RECHERCHE_APPROFONDIE_INDISPONIBLE")
+            self.assertFalse(ra.statut("u")["disponible"])
 
     def test_base_en_panne_refuse_et_grise(self):
         faux = mock.Mock()
         faux.rpc.side_effect = RuntimeError("panne")
         faux.table.side_effect = RuntimeError("panne")
-        with mock.patch.object(ra, "supabase", faux), mock.patch.object(ra, "_palier_de", return_value="free"):
-            with self.assertRaises(ra.ErreurRechercheApprofondie) as c:
-                ra.consommer("u", "autre@x.com")
-            self.assertEqual(c.exception.code, "RECHERCHE_APPROFONDIE_INDISPONIBLE")
-            self.assertFalse(ra.statut("u", "autre@x.com")["disponible"])
+        a, b = self._avec(faux)
+        with a, b:
+            with self.assertRaises(ra.ErreurRechercheApprofondie):
+                ra.consommer("u")
+            self.assertFalse(ra.statut("u")["disponible"])
 
     def test_visiteur_refuse(self):
         with self.assertRaises(ra.ErreurRechercheApprofondie):
-            ra.consommer(None, None)
+            ra.consommer(None)
 
 
 class TestGarde(unittest.TestCase):

@@ -17,5 +17,4 @@ router_recherche_approfondie = APIRouter(prefix="/api/recherche-approfondie", ta
 @limiteur.limit("60/minute")
 def statut_recherche_approfondie(request: Request, utilisateur=Depends(utilisateur_optionnel)):
     user_id = utilisateur.id if utilisateur else None
-    email = getattr(utilisateur, "email", None)
-    return recherche_approfondie.statut(user_id, email)
+    return recherche_approfondie.statut(user_id)

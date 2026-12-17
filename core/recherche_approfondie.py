@@ -6,20 +6,17 @@ REGLES :
 - Quand la personne clique, le modele est force de l'utiliser, quelle que soit la demande, et une seule fois dans
   ce message (garde dans core/execution_outils.py).
 - Quota par mois, compte par personne dans usages_recherche_approfondie (voir migrations/2026_12_17_*). Le mois
-  commence le 1er (UTC). Les limites par abonnement et les adresses e-mail illimitees viennent de l'environnement :
-  RECHERCHE_APPROFONDIE_LIMITES (ex. "free=2") et RECHERCHE_APPROFONDIE_ILLIMITE_DEBUT_EMAIL (ex. "petitboura26").
-  Un abonnement absent de la liste n'a pas de limite (Pro : laisse tel quel pour l'instant).
+  commence le 1er (UTC). Rien n'est ecrit en dur ici : la limite de chaque abonnement est dans
+abonnements.recherches_approfondies_par_mois (vide = illimite) et une personne illimitee a
+  profiles.recherche_approfondie_illimitee = true (voir migrations/2026_12_17_recherche_approfondie_limites_en_base.sql).
 """
 import logging
-import os
 from datetime import datetime, timezone
 
 from api.auth import supabase
 
 OUTIL_RECHERCHE_APPROFONDIE = "tavily_research"
 TABLE = "usages_recherche_approfondie"
-LIMITES_PAR_DEFAUT = "free=2"
-DEBUTS_EMAIL_ILLIMITES_PAR_DEFAUT = "petitboura26"
 
 
 class ErreurRechercheApprofondie(Exception):
@@ -32,34 +29,17 @@ class ErreurRechercheApprofondie(Exception):
         self.parametres = parametres
 
 
-def _limites_par_abonnement() -> dict:
-    limites = {}
-    for element in os.environ.get("RECHERCHE_APPROFONDIE_LIMITES", LIMITES_PAR_DEFAUT).split(","):
-        cle, _, valeur = element.partition("=")
-        cle = cle.strip().lower()
-        try:
-            if cle:
-                limites[cle] = int(valeur.strip())
-        except ValueError:
-            logging.warning("RECHERCHE_APPROFONDIE_LIMITES : valeur ignoree pour '%s'.", cle)
-    return limites
-
-
-def _debuts_email_illimites() -> list:
-    brut = os.environ.get("RECHERCHE_APPROFONDIE_ILLIMITE_DEBUT_EMAIL", DEBUTS_EMAIL_ILLIMITES_PAR_DEFAUT)
-    return [d.strip().lower() for d in brut.split(",") if d.strip()]
-
-
 def _mois_courant() -> str:
     """Premier jour du mois courant (UTC), au format AAAA-MM-01."""
     return datetime.now(timezone.utc).strftime("%Y-%m-01")
 
 
-def _est_illimite_par_email(email) -> bool:
-    if not email:
-        return False
-    adresse = str(email).strip().lower()
-    return any(adresse.startswith(debut) for debut in _debuts_email_illimites())
+def _est_illimite(user_id) -> bool:
+    """Vrai si la personne a profiles.recherche_approfondie_illimitee. Une erreur de lecture remonte : on ne
+    donne jamais plus que ce qu'on sait."""
+    reponse = supabase.table("profiles").select("recherche_approfondie_illimitee").eq("user_id", user_id).limit(1).execute()
+    lignes = reponse.data or []
+    return bool(lignes and lignes[0].get("recherche_approfondie_illimitee"))
 
 
 def _palier_de(user_id):
@@ -74,11 +54,19 @@ def _palier_de(user_id):
     return str(ordre[0]).lower() if ordre else "free"
 
 
-def limite_mensuelle(user_id, email):
-    """Nombre de recherches par mois, ou None quand la personne n'a pas de limite."""
-    if _est_illimite_par_email(email):
+def limite_mensuelle(user_id):
+    """Nombre de recherches par mois, ou None quand la personne n'a pas de limite. Leve une erreur si
+    l'abonnement de la personne est introuvable dans la table abonnements."""
+    if _est_illimite(user_id):
         return None
-    return _limites_par_abonnement().get(_palier_de(user_id))
+    reponse = (
+        supabase.table("abonnements").select("recherches_approfondies_par_mois").eq("cle", _palier_de(user_id)).limit(1).execute()
+    )
+    lignes = reponse.data or []
+    if not lignes:
+        raise LookupError("abonnement introuvable")
+    limite = lignes[0].get("recherches_approfondies_par_mois")
+    return None if limite is None else int(limite)
 
 
 def _lire_utilise(user_id) -> int:
@@ -89,13 +77,13 @@ def _lire_utilise(user_id) -> int:
     return int(lignes[0]["nombre"]) if lignes else 0
 
 
-def statut(user_id, email) -> dict:
+def statut(user_id) -> dict:
     """Etat pour le bouton : {disponible, illimite, limite, utilise, restant}. Jamais d'erreur : si la base ne
     repond pas, le bouton est grise (on ne donne jamais plus que ce qu'on sait)."""
     if not user_id:
         return {"disponible": False, "illimite": False, "limite": 0, "utilise": 0, "restant": 0, "raison": "connexion"}
     try:
-        limite = limite_mensuelle(user_id, email)
+        limite = limite_mensuelle(user_id)
         if limite is None:
             return {"disponible": True, "illimite": True, "limite": None, "utilise": 0, "restant": None}
         utilise = _lire_utilise(user_id)
@@ -109,12 +97,12 @@ def statut(user_id, email) -> dict:
         return {"disponible": False, "illimite": False, "limite": 0, "utilise": 0, "restant": 0, "raison": "indisponible"}
 
 
-def consommer(user_id, email) -> None:
+def consommer(user_id) -> None:
     """Compte une recherche pour ce mois, ou leve ErreurRechercheApprofondie. A appeler avant de lancer le tour."""
     if not user_id:
         raise ErreurRechercheApprofondie("RECHERCHE_APPROFONDIE_CONNEXION_REQUISE", 401)
     try:
-        limite = limite_mensuelle(user_id, email)
+        limite = limite_mensuelle(user_id)
         if limite is None:
             return
         reponse = supabase.rpc(
