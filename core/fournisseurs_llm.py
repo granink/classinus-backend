@@ -715,6 +715,13 @@ def _specialites_en_liste(valeur):
     return [identifiant.strip() for identifiant in valeur if isinstance(identifiant, str) and identifiant.strip()]
 
 
+def _rangs_en_dict(valeur):
+    """Rang du modele dans chaque specialite (colonne rangs_specialites, 1 = le plus fort) ; vide si absent ou illisible."""
+    if not isinstance(valeur, dict):
+        return {}
+    return {cle: rang for cle, rang in valeur.items() if isinstance(rang, int)}
+
+
 def _lire_config_modeles_supabase():
     """
     Lit les trois tables de configuration. Renvoie None si Supabase n'est pas
@@ -791,6 +798,9 @@ def _lire_config_modeles_supabase():
         specialites = _specialites_en_liste(ligne.get("specialites"))
         if specialites:
             entree_modele["specialites"] = specialites
+        rangs = _rangs_en_dict(ligne.get("rangs_specialites"))
+        if rangs:
+            entree_modele["rangs_specialites"] = rangs
         modeles.setdefault(ligne["distributeur"], {})[ligne["palier"]] = entree_modele
         niveau = ligne["niveau"]
         niveaux[ligne["palier"]] = min(niveau, niveaux.get(ligne["palier"], niveau))
@@ -1087,6 +1097,7 @@ def modeles_disponibles_pour_agent(distributeur_debloque, palier_debloque, email
                 "groupe": info.get("groupe"),
                 "libelles_badge": libelles_badge(info.get("groupe")),
                 "specialites": list(info.get("specialites") or []),
+                "rangs_specialites": dict(info.get("rangs_specialites") or {}),
                 "efforts": efforts,
                 "libelles_efforts": libelles_efforts(efforts),
                 # Titre de la ligne d'efforts du panneau (texte effort_titre), par langue.
@@ -1149,6 +1160,7 @@ def modeles_reserve_abonnement_pour_agent(distributeur_debloque, palier_debloque
                 "groupe": info.get("groupe"),
                 "libelles_badge": libelles_badge(info.get("groupe")),
                 "specialites": list(info.get("specialites") or []),
+                "rangs_specialites": dict(info.get("rangs_specialites") or {}),
                 "libelles_reserve_abonnement": dict(libelles),
                 # Ancien nom du champ, gardé pour les applications installees avant le 07/12/2026 (Android, iPhone,
                 # Windows) qui ne se mettent a jour qu'avec leur propre version. A retirer quand elles ont disparu.
@@ -1187,6 +1199,7 @@ def _modeles_verrouilles_par_palier(distributeur_debloque, email, ids_deja_liste
             "groupe": m["groupe"],
             "libelles_badge": m["libelles_badge"],
             "specialites": list(m.get("specialites") or []),
+            "rangs_specialites": dict(m.get("rangs_specialites") or {}),
             "libelles_reserve_abonnement": dict(libelles),
             # Ancien nom du champ, voir plus haut.
             "libelles_bientot": dict(libelles),
