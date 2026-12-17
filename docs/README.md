@@ -61,6 +61,8 @@ Central entry point for all Classinus backend documentation. English is the defa
 
 These are not general project guides. Their locations are required by the skill synchronizer or keep warnings next to the disabled code they protect. Do not move them into this documentation folder.
 
+- [Animations skill](../skills_plateforme/animations/SKILL.md)
+- [Widgets skill](../skills_plateforme/widgets/SKILL.md)
 - [Interface design skill](../skills_plateforme/conception-interface/SKILL.md)
 - [Skill creation skill](../skills_plateforme/creation-skills/SKILL.md)
 - [Excel document skill](../skills_plateforme/documents-excel/SKILL.md)

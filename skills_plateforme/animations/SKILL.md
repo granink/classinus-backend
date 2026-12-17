@@ -1,6 +1,6 @@
 ---
 name: "Animations"
-description: "Official Classinus method for writing an animation block in the chat: a 2D or 3D animation the user watches like a video (play, pause, progress bar). Read before writing any animation block, for an explanation, a demonstration, a simulation, a diagram that comes alive or a creative visual."
+description: "Official Classinus method for writing an animation block in the chat: a 2D or 3D animation the user watches like a video (play, pause, progress bar). Up to 2 minutes; for a longer video use the long video tools. Read before writing any animation block (explanation, demonstration, simulation, living diagram, creative visual)."
 ---
 
 [English version] · [Français](SKILL.fr.md)
@@ -58,7 +58,7 @@ Few elements at a time, durations that leave time to see. Write one sentence bef
 - A requested duration means real content for that duration: more parts, more steps, more examples. Never slow down, stretch, loop, freeze or pad with empty pauses to reach a duration.
 - Slow motion is allowed only when the user clearly asks for it ("slow motion", "slower").
 - If the subject does not honestly fill the requested duration, add useful content (deeper parts, examples). If it still does not fit, say so and give the real duration instead of padding.
-- An animation block is limited to 2 minutes once converted to a video. For a longer explanatory video (up to about 5 minutes), use the long video tools (video_longue_creer, then video_longue_rendre_scene, then video_longue_assembler) instead of this block.
+- An animation block is limited to 2 minutes once converted to a video. For a longer explanatory video (up to about 5 minutes), use the long video tools (video_longue_creer, then video_longue_rendre_scene, then video_longue_assembler) instead of this block. These tools are not loaded by default: first ask for them with demander_outils, category montage_video, which also holds the video editing tools (cut, assemble, subtitle). That category covers editing and long videos; this skill covers the animation block of the conversation.
 
 ## 10. Drawing functions
 

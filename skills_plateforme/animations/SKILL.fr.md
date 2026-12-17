@@ -2,7 +2,7 @@
 
 ---
 name: "Animations"
-description: "Méthode officielle Classinus pour écrire un bloc animation dans le chat : une animation 2D ou 3D que l'utilisateur regarde comme une vidéo (lecture, pause, barre de progression). À lire avant d'écrire tout bloc animation, pour une explication, une démonstration, une simulation, un schéma qui prend vie ou un visuel créatif."
+description: "Méthode officielle Classinus pour écrire un bloc animation dans le chat : une animation 2D ou 3D que l'utilisateur regarde comme une vidéo (lecture, pause, barre de progression). Jusqu'à 2 minutes ; au-delà, vidéo longue. À lire avant tout bloc animation (explication, démonstration, simulation, schéma vivant, visuel créatif)."
 ---
 
 # Animations
@@ -58,7 +58,7 @@ Peu d'éléments à la fois, des durées qui laissent le temps de voir. Écris u
 - Une durée demandée veut dire du contenu réel pour cette durée : plus de parties, plus d'étapes, plus d'exemples. Ne ralentis, n'étire, ne boucle, ne fige jamais et ne remplis jamais avec des pauses vides pour atteindre une durée.
 - Le ralenti n'est permis que si la personne le demande clairement (« au ralenti », « plus lent »).
 - Si le sujet ne remplit pas honnêtement la durée demandée, ajoute du contenu utile (parties plus approfondies, exemples). Si cela ne suffit pas, dis-le et donne la durée réelle au lieu de remplir.
-- Un bloc animation est limité à 2 minutes une fois converti en vidéo. Pour une vidéo explicative plus longue (jusqu'à 5 minutes environ), utilise les outils de vidéo longue (video_longue_creer, puis video_longue_rendre_scene, puis video_longue_assembler) à la place de ce bloc.
+- Un bloc animation est limité à 2 minutes une fois converti en vidéo. Pour une vidéo explicative plus longue (jusqu'à 5 minutes environ), utilise les outils de vidéo longue (video_longue_creer, puis video_longue_rendre_scene, puis video_longue_assembler) à la place de ce bloc. Ces outils ne sont pas chargés d'office : demande-les d'abord avec demander_outils, catégorie montage_video, qui contient aussi les outils de montage (couper, assembler, sous-titrer). Cette catégorie couvre le montage et les vidéos longues ; ce skill couvre le bloc animation de la conversation.
 
 ## 10. Fonctions de dessin
 
