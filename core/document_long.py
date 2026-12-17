@@ -401,6 +401,18 @@ def avancer(etat: dict, duree_secondes: float = None) -> dict:
     return etat
 
 
+_RE_AVANCEMENT = re.compile(r"^Avancement : (\d+) (section|chapitre)\(s\) sur (\d+) ")
+
+
+def texte_statut(resultat: str):
+    """Ligne d'avancement montrée à l'écran après un appel de l'outil. None si ce n'est pas un avancement."""
+    trouve = _RE_AVANCEMENT.match(resultat or "")
+    if not trouve:
+        return None
+    finis, unite, total = trouve.groups()
+    return f"Long document : {unite} {finis} sur {total}"
+
+
 def resume_avancement(etat: dict) -> str:
     chapitres = etat["chapitres"]
     finis = sum(1 for c in chapitres if c["fini"])

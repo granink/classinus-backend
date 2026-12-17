@@ -8,6 +8,7 @@ import logging
 import re
 import concurrent.futures
 import requests
+from core import document_long
 from core.sources_conversation import CompteurSources
 from core.mcp_tools import appeler_outil
 from registre_outils import OUTILS_SENSIBLES, est_outil_sensible_serveur_personnel
@@ -716,6 +717,10 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
                 # et l'envoi au modele, pour qu'un HTML de widget ne soit jamais coupe ni envoye au LLM.
                 resultat, ressources_ui = separer_ressources_ui(resultat)
                 nom_tl, _, texte_fini_tl, marque_tl = _champs_timeline(appel)
+                # Long document : la personne voit où en est la rédaction à chaque appel.
+                avancement = document_long.texte_statut(resultat) if appel["name"] == "generer_document_long" else None
+                if avancement:
+                    texte_fini_tl, marque_tl = avancement, {}
                 yield {"type": "statut_termine", "texte": texte_fini_tl, "id_appel": appel["id"], **marque_tl}
                 # Généralisé (26/07, demande Bourama) : pour N'IMPORTE QUEL
                 # outil, présent ou futur -- pas de liste à maintenir, voir

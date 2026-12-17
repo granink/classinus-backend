@@ -512,3 +512,15 @@ class TestPresentationLongue(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StatutAvancementTest(unittest.TestCase):
+    def test_statut_francais_et_anglais(self):
+        from core import document_long
+        from core.libelles_outils_anglais import traduire_libelle_outil
+
+        texte = document_long.texte_statut("Avancement : 4 chapitre(s) sur 12 rédigé(s), environ 9000 mots.\nRappelle")
+        self.assertEqual(texte, "Long document : chapitre 4 sur 12")
+        self.assertEqual(traduire_libelle_outil(texte), "Long document: chapter 4 of 12")
+        self.assertEqual(traduire_libelle_outil("Rédaction d'un long document"), "Write a long document")
+        self.assertIsNone(document_long.texte_statut("Document généré : https://exemple"))

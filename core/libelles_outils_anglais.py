@@ -10,6 +10,7 @@ from typing import Any
 LIBELLES_OUTILS_EN: dict[str, str] = {
     "Génération d'un PDF/texte": "Generate a PDF or text document",
     "Génération d'un Word": "Generate a Word document",
+    "Rédaction d'un long document": "Write a long document",
     "Génération d'un Excel": "Generate an Excel spreadsheet",
     "Génération d'un PowerPoint": "Generate a PowerPoint presentation",
     "Génération d'un document LaTeX": "Generate a LaTeX document",
@@ -253,6 +254,12 @@ def traduire_libelle_outil(texte: Any) -> Any:
     exact = STATUTS_EN.get(texte) or LIBELLES_OUTILS_EN.get(texte)
     if exact:
         return exact
+
+    avancement = re.fullmatch(r"Long document : (chapitre|section) (\d+) sur (\d+)", texte)
+    if avancement:
+        unite, finis, total = avancement.groups()
+        unite_en = "chapter" if unite == "chapitre" else "section"
+        return f"Long document: {unite_en} {finis} of {total}"
 
     suffixes = (
         (" a échoué", " failed"),
