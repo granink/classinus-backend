@@ -11,6 +11,7 @@ import uuid
 
 import requests
 
+from core.higgsfield_interrupteur import higgsfield_actif
 from core.higgsfield_requetes import ErreurHiggsfield
 
 BASE_URL = "https://api.higgsfield.ai"
@@ -108,6 +109,8 @@ def _post(chemin: str, corps=None, avec_idempotence: bool = False):
 
 
 def lancer_generation(adresse_modele: str, corps: dict) -> dict:
+    if not higgsfield_actif():
+        raise ErreurHiggsfield("Higgsfield est désactivé pour le moment.")
     reponse = _post(adresse_modele, corps, avec_idempotence=True)
     _verifier(reponse, "lancement")
     donnees = reponse.json()

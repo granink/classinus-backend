@@ -35,9 +35,26 @@ Le timeout (120s) reprend la valeur par défaut de postgrest-py
 ignorer ce défaut par la lib, il faut donc le reposer nous-mêmes pour ne
 rien changer d'autre au comportement existant.
 """
+import logging
+
 import httpx
 
 TIMEOUT_SUPABASE = 120.0
+
+
+def _reveiller_les_taches(reponse) -> None:
+    """Une écriture réussie réveille la tâche de fond concernée (voir core/reveils.py)."""
+    if reponse.status_code >= 300:
+        return
+    try:
+        try:
+            from core.reveils import observer_ecriture
+        except ImportError:
+            from reveils import observer_ecriture
+        requete = reponse.request
+        observer_ecriture(requete.method, requete.url.path, requete.content)
+    except Exception as e:
+        logging.error(f"ERREUR réveil des tâches de fond : {e}")
 
 
 def nouveau_client_http_supabase():
@@ -48,6 +65,7 @@ def nouveau_client_http_supabase():
     """
     return httpx.Client(
         http2=False,
+        event_hooks={"response": [_reveiller_les_taches]},
         timeout=TIMEOUT_SUPABASE,
         follow_redirects=True,
         limits=httpx.Limits(max_keepalive_connections=10, keepalive_expiry=20.0),

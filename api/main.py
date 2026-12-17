@@ -40,6 +40,8 @@ from api.permissions_outils import router as permissions_outils_router
 from api.widgets_outils import router as widgets_outils_router
 from api.higgsfield import router as higgsfield_router
 from core import higgsfield_suivi
+from core import reveils
+from core.higgsfield_interrupteur import higgsfield_actif
 from core.fonctions_desactivees import est_desactivee, refuser_si_desactive
 from core.synchro_skills_demarrage import synchroniser_au_demarrage
 from api.bibliotheque_utilisateur import router as bibliotheque_utilisateur_router
@@ -112,12 +114,12 @@ from api.apercu_lien import router as apercu_lien_router
 from api.rendu_animation import router as rendu_animation_router  # 07/10/2026
 from core.rendu_animation_travaux import nettoyer_anciens_fichiers
 from core.serveur_mcp_generation import mcp_generation
-from core.outils_execution_code import mcp_execution_code, mettre_en_pause_sandboxes_inactifs
+from core.outils_execution_code import mcp_execution_code, mettre_en_pause_sandboxes_inactifs, des_sandboxes_ouverts
 from core.outils_navigateur import mcp_navigateur
 from core.serveur_mcp_video import mcp_video as mcp_video_editor
 from core.serveur_mcp_netlify import mcp_netlify
 from core.notifications_push import traiter_rappels_echus, un_canal_push_disponible
-from core.minuteurs import traiter_minuteurs_a_notifier
+from core.minuteurs import secondes_avant_prochain_minuteur, traiter_minuteurs_a_notifier
 from core.proactivite import verifier_relances_proactives
 from core.audit_hebdomadaire_corrections import verifier_audits_hebdomadaires
 from core.file_attente_vectorisation import (
@@ -190,11 +192,16 @@ async def _boucle_suivi_higgsfield():
     # notification faites ici, app fermée ou non. L'état vit en base (higgsfield_generations),
     # donc un redémarrage reprend simplement les générations encore "en_cours".
     while True:
+        examinees = 0
         try:
-            await asyncio.to_thread(higgsfield_suivi.traiter_en_cours)
+            if await asyncio.to_thread(higgsfield_actif):
+                examinees = await asyncio.to_thread(higgsfield_suivi.traiter_en_cours)
         except Exception as e:
             logging.error(f"ERREUR boucle suivi Higgsfield : {e}")
-        await asyncio.sleep(5)
+        if examinees:
+            await asyncio.sleep(5)
+        else:
+            await reveils.attendre("higgsfield")
 
 
 async def _boucle_planificateur_minuteurs():
@@ -211,7 +218,12 @@ async def _boucle_planificateur_minuteurs():
                 logging.info(f"Planificateur minuteurs : {notifies} notification(s) envoyée(s).")
         except Exception as e:
             logging.error(f"ERREUR boucle planificateur minuteurs : {e}")
-        await asyncio.sleep(30)
+        try:
+            delai = await asyncio.to_thread(secondes_avant_prochain_minuteur)
+        except Exception as e:
+            logging.error(f"ERREUR prochain minuteur : {e}")
+            delai = 30
+        await reveils.attendre("minuteurs", min(delai, reveils.FILET_SECONDES) if delai is not None else reveils.FILET_SECONDES)
 
 
 async def _boucle_planificateur_proactivite():
@@ -267,7 +279,10 @@ async def _boucle_vectorisation():
         except Exception as e:
             logging.error(f"ERREUR boucle vectorisation : {e}")
             traites = 0
-        await asyncio.sleep(2 if traites > 0 else 20)
+        if traites > 0:
+            await asyncio.sleep(2)
+        else:
+            await reveils.attendre("vectorisation")
 
 
 async def _boucle_vectorisation_dossiers_designes():
@@ -283,7 +298,10 @@ async def _boucle_vectorisation_dossiers_designes():
         except Exception as e:
             logging.error(f"ERREUR boucle vectorisation dossiers désignés : {e}")
             traites = 0
-        await asyncio.sleep(2 if traites > 0 else 20)
+        if traites > 0:
+            await asyncio.sleep(2)
+        else:
+            await reveils.attendre("vectorisation_dossiers")
 
 
 async def _boucle_reessai_echecs_dossiers_designes():
@@ -301,7 +319,7 @@ async def _boucle_reessai_echecs_dossiers_designes():
                 logging.info(f"Réessai auto à froid (dossiers désignés) : {relances} fichier(s) remis en file.")
         except Exception as e:
             logging.error(f"ERREUR boucle réessai à froid dossiers désignés : {e}")
-        await asyncio.sleep(5 * 60)
+        await asyncio.sleep(reveils.FILET_SECONDES)
 
 
 async def _boucle_extraction_texte_dossiers_designes():
@@ -318,7 +336,10 @@ async def _boucle_extraction_texte_dossiers_designes():
         except Exception as e:
             logging.error(f"ERREUR boucle extraction texte dossiers désignés : {e}")
             traites = 0
-        await asyncio.sleep(2 if traites > 0 else 20)
+        if traites > 0:
+            await asyncio.sleep(2)
+        else:
+            await reveils.attendre("extraction_dossiers")
 
 
 async def _boucle_reessai_echecs_extraction_dossiers_designes():
@@ -330,7 +351,7 @@ async def _boucle_reessai_echecs_extraction_dossiers_designes():
                 logging.info(f"Réessai auto à froid (extraction texte dossiers désignés) : {relances} fichier(s) remis en file.")
         except Exception as e:
             logging.error(f"ERREUR boucle réessai à froid extraction dossiers désignés : {e}")
-        await asyncio.sleep(5 * 60)
+        await asyncio.sleep(reveils.FILET_SECONDES)
 
 
 async def _boucle_description_skills():
@@ -347,7 +368,10 @@ async def _boucle_description_skills():
         except Exception as e:
             logging.error(f"ERREUR boucle description skills : {e}")
             traites = 0
-        await asyncio.sleep(2 if traites > 0 else 20)
+        if traites > 0:
+            await asyncio.sleep(2)
+        else:
+            await reveils.attendre("description_skills")
 
 
 async def _boucle_reessai_echecs_description():
@@ -360,7 +384,7 @@ async def _boucle_reessai_echecs_description():
                 logging.info(f"Réessai auto à froid (description skills) : {relances} skill(s) remis en file.")
         except Exception as e:
             logging.error(f"ERREUR boucle réessai à froid description skills : {e}")
-        await asyncio.sleep(5 * 60)
+        await asyncio.sleep(reveils.FILET_SECONDES)
 
 
 async def _boucle_extraction_texte_publique():
@@ -377,7 +401,10 @@ async def _boucle_extraction_texte_publique():
         except Exception as e:
             logging.error(f"ERREUR boucle extraction texte publique : {e}")
             traites = 0
-        await asyncio.sleep(2 if traites > 0 else 20)
+        if traites > 0:
+            await asyncio.sleep(2)
+        else:
+            await reveils.attendre("extraction_publique")
 
 
 async def _boucle_reessai_echecs_extraction_publique():
@@ -389,7 +416,7 @@ async def _boucle_reessai_echecs_extraction_publique():
                 logging.info(f"Réessai auto à froid (extraction texte publique) : {relances} fichier(s) remis en file.")
         except Exception as e:
             logging.error(f"ERREUR boucle réessai à froid extraction publique : {e}")
-        await asyncio.sleep(5 * 60)
+        await asyncio.sleep(reveils.FILET_SECONDES)
 
 
 async def _boucle_reessai_echecs():
@@ -409,7 +436,7 @@ async def _boucle_reessai_echecs():
                 logging.info(f"Réessai auto à froid : {relances} fichier(s) remis en file.")
         except Exception as e:
             logging.error(f"ERREUR boucle réessai à froid : {e}")
-        await asyncio.sleep(5 * 60)
+        await asyncio.sleep(reveils.FILET_SECONDES)
 
 
 
@@ -426,7 +453,10 @@ async def _boucle_vectorisation_documents_agent():
         except Exception as e:
             logging.error(f"ERREUR boucle vectorisation documents agent : {e}")
             traites = 0
-        await asyncio.sleep(2 if traites > 0 else 20)
+        if traites > 0:
+            await asyncio.sleep(2)
+        else:
+            await reveils.attendre("documents_agent")
 
 
 async def _boucle_pause_sandboxes_execution_code():
@@ -436,7 +466,15 @@ async def _boucle_pause_sandboxes_execution_code():
             await to_thread.run_sync(mettre_en_pause_sandboxes_inactifs)
         except Exception as e:
             logging.error("ERREUR boucle pause sandbox E2B: %s", type(e).__name__)
-        await asyncio.sleep(30)
+        try:
+            actifs = await to_thread.run_sync(des_sandboxes_ouverts)
+        except Exception as e:
+            logging.error("ERREUR lecture des sandboxes ouverts: %s", type(e).__name__)
+            actifs = True
+        if actifs:
+            await asyncio.sleep(30)
+        else:
+            await reveils.attendre("sandboxes")
 
 
 async def _lifespan(app: FastAPI):

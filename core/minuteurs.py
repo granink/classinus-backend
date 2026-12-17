@@ -301,6 +301,23 @@ def terminer_minuteur(user_id: str, minuteur_id: str) -> tuple[bool, dict]:
     return False, ligne
 
 
+def secondes_avant_prochain_minuteur():
+    """Secondes avant que le prochain minuteur soit à notifier. None : aucun minuteur en cours."""
+    res = (
+        supabase.table("minuteurs")
+        .select("fin_prevue")
+        .eq("statut", "en_cours")
+        .eq("notification_envoyee", False)
+        .order("fin_prevue")
+        .limit(1)
+        .execute()
+    )
+    if not res.data:
+        return None
+    fin = datetime.fromisoformat(res.data[0]["fin_prevue"].replace("Z", "+00:00"))
+    return max(0.0, (fin - _maintenant()).total_seconds() + DELAI_AVANT_NOTIFICATION_SECONDES + 1)
+
+
 def traiter_minuteurs_a_notifier() -> int:
     """Appele par le planificateur (api/main.py) : previent l'etudiant par
     notification quand un minuteur est fini et que personne ne l'a pris
