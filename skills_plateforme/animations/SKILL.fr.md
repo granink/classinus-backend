@@ -53,7 +53,14 @@ La police de la conversation est appliquée par défaut au texte de la scène : 
 
 Peu d'éléments à la fois, des durées qui laissent le temps de voir. Écris une phrase avant le bloc pour annoncer ce qu'on va voir.
 
-## 9. Fonctions de dessin
+## 9. Durée et vidéos longues
+
+- Une durée demandée veut dire du contenu réel pour cette durée : plus de parties, plus d'étapes, plus d'exemples. Ne ralentis, n'étire, ne boucle, ne fige jamais et ne remplis jamais avec des pauses vides pour atteindre une durée.
+- Le ralenti n'est permis que si la personne le demande clairement (« au ralenti », « plus lent »).
+- Si le sujet ne remplit pas honnêtement la durée demandée, ajoute du contenu utile (parties plus approfondies, exemples). Si cela ne suffit pas, dis-le et donne la durée réelle au lieu de remplir.
+- Un bloc animation est limité à 2 minutes une fois converti en vidéo. Pour une vidéo explicative plus longue (jusqu'à 5 minutes environ), utilise les outils de vidéo longue (video_longue_creer, puis video_longue_rendre_scene, puis video_longue_assembler) à la place de ce bloc.
+
+## 10. Fonctions de dessin
 
 Lis seulement le fichier dont tu as besoin, avec gerer_skill (action "consulter", le chemin du fichier) :
 

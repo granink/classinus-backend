@@ -769,6 +769,10 @@ def video_longue_creer(
     À utiliser quand la personne veut une vraie vidéo explicative de plus de 2 minutes (cours, démonstration,
     explication pas à pas), jusqu'à 5 minutes par défaut. Pour une courte animation, utilise le bloc animation.
 
+    Durée : une durée demandée = du contenu réel pour cette durée (plus de scènes, plus d'explications). Ne ralentis,
+    n'étire, ne boucle ni ne remplis jamais avec des pauses vides pour l'atteindre, sauf demande explicite de
+    ralenti. Si le sujet ne la remplit pas honnêtement, dis la durée réelle.
+
     titre: titre de la vidéo.
     scenes: liste ordonnée, une entrée par scène : {"titre": "...", "legende": "...", "duree_prevue_s": 20}.
     La légende est la phrase affichée en sous-titre pendant la scène (220 caractères au plus). Prévois des scènes

@@ -53,7 +53,14 @@ Write formulas with unicode symbols (², √, ×, π), never LaTeX.
 
 Few elements at a time, durations that leave time to see. Write one sentence before the block to announce what we are about to see.
 
-## 9. Drawing functions
+## 9. Duration and long videos
+
+- A requested duration means real content for that duration: more parts, more steps, more examples. Never slow down, stretch, loop, freeze or pad with empty pauses to reach a duration.
+- Slow motion is allowed only when the user clearly asks for it ("slow motion", "slower").
+- If the subject does not honestly fill the requested duration, add useful content (deeper parts, examples). If it still does not fit, say so and give the real duration instead of padding.
+- An animation block is limited to 2 minutes once converted to a video. For a longer explanatory video (up to about 5 minutes), use the long video tools (video_longue_creer, then video_longue_rendre_scene, then video_longue_assembler) instead of this block.
+
+## 10. Drawing functions
 
 Read only the file you need, with gerer_skill (action "consulter", the chemin of the file):
 
