@@ -24,6 +24,8 @@ def config_de_test():
         fournisseur["reserve_abonnement"] = False
     # Fable (groupe 1 de Claude) exige ultra.
     config["modeles"]["claude"][1]["abonnement_min"] = "ultra"
+    config["textes"]["badge_groupe_1"] = {"fr": "Max", "en": "Max"}
+    config["textes"]["badge_abonnement_ultra"] = {"fr": "Ultra", "en": "Ultra"}
     return config
 
 
@@ -59,6 +61,12 @@ class AbonnementMinimumParModele(unittest.TestCase):
     def test_fable_pas_verrouille_pour_ultra(self):
         verrouilles = fournisseurs_llm.modeles_reserve_abonnement_pour_agent("claude", "ultra", CLES_OK, avec_verrous_palier=True)
         self.assertNotIn("claude-fable-5-2", self.ids(verrouilles))
+
+    def test_badge_de_fable_est_ultra_les_autres_elite_gardent_max(self):
+        verrouilles = fournisseurs_llm.modeles_reserve_abonnement_pour_agent("claude", "pro", CLES_OK, avec_verrous_palier=True)
+        badges = {m["modele_id"]: m["libelles_badge"].get("fr") for m in verrouilles}
+        self.assertEqual(badges["claude-fable-5-2"], "Ultra")
+        self.assertEqual(badges["gpt-6.3-astra"], "Max")
 
     def test_abonnement_inconnu_ne_donne_pas_fable(self):
         disponibles = fournisseurs_llm.modeles_disponibles_pour_agent("claude", "inconnu", CLES_OK)

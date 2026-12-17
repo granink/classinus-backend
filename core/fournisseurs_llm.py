@@ -848,6 +848,16 @@ def libelles_badge(groupe):
     return dict(_config_modeles()["textes"].get(f"badge_groupe_{groupe}") or {})
 
 
+def libelles_badge_modele(groupe, abonnement_min=None):
+    """Badge d'un modele (17/12/2026) : celui de l'abonnement qu'il exige (textes badge_abonnement_<cle>, par exemple
+    Ultra pour Claude Fable 5.2), sinon celui de son groupe (libelles_badge, Max pour les modeles Elite)."""
+    if abonnement_min:
+        texte = _config_modeles()["textes"].get(f"badge_abonnement_{abonnement_min}")
+        if texte:
+            return dict(texte)
+    return libelles_badge(groupe)
+
+
 def _premier_texte_par_langue(libelles):
     """Texte d'un ensemble de libelles par langue : le francais, sinon l'anglais, sinon le premier ; vide sans texte."""
     if not libelles:
@@ -1038,7 +1048,7 @@ def modeles_disponibles_pour_agent(distributeur_debloque, palier_debloque, email
                 "distributeur": distributeur,
                 "nom_distributeur": config["fournisseurs"][distributeur].get("nom_affiche"),
                 "groupe": groupe,
-                "libelles_badge": libelles_badge(groupe),
+                "libelles_badge": libelles_badge_modele(groupe, info.get("abonnement_min")),
                 "specialites": list(info.get("specialites") or []),
                 "rangs_specialites": dict(info.get("rangs_specialites") or {}),
                 "efforts": efforts,
@@ -1100,7 +1110,7 @@ def modeles_reserve_abonnement_pour_agent(distributeur_debloque, palier_debloque
                 "distributeur": distributeur,
                 "nom_distributeur": config["fournisseurs"][distributeur].get("nom_affiche"),
                 "groupe": groupe,
-                "libelles_badge": libelles_badge(groupe),
+                "libelles_badge": libelles_badge_modele(groupe, info.get("abonnement_min")),
                 "specialites": list(info.get("specialites") or []),
                 "rangs_specialites": dict(info.get("rangs_specialites") or {}),
                 "libelles_reserve_abonnement": dict(libelles),

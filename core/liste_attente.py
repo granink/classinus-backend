@@ -219,7 +219,7 @@ def lister_modeles_publics() -> list[dict]:
                 modeles.append({
                     "label": info["label"],
                     "groupe": groupe,
-                    "badge": fournisseurs_llm.libelles_badge(groupe),
+                    "badge": fournisseurs_llm.libelles_badge_modele(groupe, info.get("abonnement_min")),
                 })
             if modeles:
                 nom = config["fournisseurs"][distributeur].get("nom_affiche") or distributeur
