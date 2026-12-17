@@ -179,6 +179,27 @@ def _nettoyer(texte: str, titre_chapitre: str) -> tuple:
     return texte, fini
 
 
+# Ligne d'encadré que certains modèles décorent (citation, gras) : "> **:::info**" doit redevenir ":::info".
+_RE_ENCADRE_DECORE = re.compile(r"^[ \t>*]*(:::[^*\n]*?)[ \t*]*$")
+
+
+def _normaliser_encadres(texte: str) -> str:
+    """Retire citation et gras autour des lignes ":::" et du contenu cité de l'encadré."""
+    sortie, ouvert, cite = [], False, False
+    for ligne in texte.split("\n"):
+        trouve = _RE_ENCADRE_DECORE.match(ligne)
+        if trouve:
+            marque = trouve.group(1).rstrip()
+            cite = marque != ":::" and ligne.lstrip().startswith(">")
+            ouvert = marque != ":::"
+            sortie.append(marque)
+        elif ouvert and cite:
+            sortie.append(re.sub(r"^[ \t]*>[ \t]?", "", ligne))
+        else:
+            sortie.append(ligne)
+    return "\n".join(sortie)
+
+
 def _avancer_chapitre(etat: dict, indice: int) -> None:
     """Un appel au modèle d'écriture pour le chapitre `indice`, et mise à jour de son texte."""
     chapitre = etat["chapitres"][indice]
@@ -187,6 +208,7 @@ def _avancer_chapitre(etat: dict, indice: int) -> None:
         modele=etat.get("modele") or "", effort=etat.get("effort"),
     )
     morceau, fini = _nettoyer(brut, chapitre["titre"])
+    morceau = _normaliser_encadres(morceau)
     chapitre["reponses"] += 1
     if morceau:
         chapitre["texte"] = (chapitre["texte"] + "\n\n" + morceau).strip()

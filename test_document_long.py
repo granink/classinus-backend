@@ -524,3 +524,15 @@ class StatutAvancementTest(unittest.TestCase):
         self.assertEqual(traduire_libelle_outil(texte), "Long document: chapter 4 of 12")
         self.assertEqual(traduire_libelle_outil("Rédaction d'un long document"), "Write a long document")
         self.assertIsNone(document_long.texte_statut("Document généré : https://exemple"))
+
+
+class EncadresDecoresTest(unittest.TestCase):
+    def test_encadre_cite_et_gras(self):
+        from core import document_long
+
+        recu = "> **:::info**  \n> Rapide.  \n> :::\n\n> Une vraie citation"
+        self.assertEqual(
+            document_long._normaliser_encadres(recu), ":::info\nRapide.  \n:::\n\n> Une vraie citation"
+        )
+        propre = ":::astuce\n- un point\n:::"
+        self.assertEqual(document_long._normaliser_encadres(propre), propre)
