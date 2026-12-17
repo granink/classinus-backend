@@ -40,6 +40,7 @@ Put the entry point in `index.html` at the root and use relative paths.
 - Source code to download (one or several files): `generer_code` with `nom_projet` and `fichiers`, a dictionary `{path: content}`. One file is returned directly, several become a zip.
 - Static site as a zip to host elsewhere: `generer_site_zip`, same parameters.
 - Online link: the `publier_page` action of `gerer_execution_code`, on the `.html` page written in the workspace, only if available. If it is not, say so and offer the zip.
+- Publishing: `publier_page` opens the page on a phone and on a computer and returns the screenshot with the defects found. Fix every defect, then call `publier_page` again before giving the link.
 
 You cannot see the rendered page unless you really opened it, so re-read your code for broken paths, unclosed tags and missing alt text, and say you did not view it.
 

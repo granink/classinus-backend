@@ -1185,7 +1185,12 @@ def _lecteurs_workspace(sandbox, configuration: dict):
     """Lecteurs du workspace (texte et octets, chemins relatifs, None si absent), pour la publication d'une page et
     sa republication automatique (06/12/2026)."""
     timeout_fichier = max(1, int(configuration.get("file_operation_reserve_seconds", 10)))
-    limite_lecture = max(1024, int(configuration.get("max_download_bytes", 5000000)))
+    # Les images lourdes sont réduites à la publication : il faut pouvoir les lire en entier (17/12/2026).
+    try:
+        lecture_images = int(os.environ.get("PUBLICATION_IMAGE_LECTURE_MAX") or 15_000_000)
+    except ValueError:
+        lecture_images = 15_000_000
+    limite_lecture = max(1024, int(configuration.get("max_download_bytes", 5000000)), lecture_images)
 
     def lire_octets_relatif(chemin):
         try:
@@ -1283,10 +1288,26 @@ def _pousser_ou_publier(sandbox, configuration: dict, action: str, user_id: str,
 
     try:
         from core.outils_generation_commun import _supabase_memoire
-        return publication.publier(
-            _supabase_memoire, user_id, _chemin_relatif_sur(path), lire_texte_relatif, lire_octets_relatif,
+        from core import controle_page_site as controle
+
+        relatif = _chemin_relatif_sur(path)
+        rapport = None
+        if relatif.lower().endswith((".html", ".htm")):
+            code = publication.assembler_site_ajuste(relatif, lire_texte_relatif, lire_octets_relatif)[0]
+            rapport = controle.controler(sandbox, _lancer_commande, code, relatif)
+        if rapport and controle.retenir(sandbox, relatif, rapport):
+            return controle.enveloppe(
+                "Page PAS encore publiée : le contrôle sur téléphone et ordinateur a trouvé des défauts. Corrige les "
+                "fichiers puis rappelle publier_page. Ne dis pas à la personne que le site est en ligne.", rapport)
+        texte = publication.publier(
+            _supabase_memoire, user_id, relatif, lire_texte_relatif, lire_octets_relatif,
             title, share_id, conversation_id=conversation_id,
         )
+        if not rapport:
+            return texte + ("\nContrôle visuel impossible cette fois : dis à la personne que tu n'as pas vu la page.")
+        return controle.enveloppe(
+            texte + "\nAvant de donner le lien, regarde le contrôle ci-dessous. S'il y a un défaut, corrige les "
+            "fichiers puis rappelle publier_page avec share_id = le partage_id (même adresse) pour le revoir.", rapport)
     except publication.ErreurPublication as e:
         return f"Erreur : {e}"
     except ErreurPartageVisuel as e:
@@ -1520,6 +1541,9 @@ def gerer_execution_code(
                 conversation_id,
             ),
         )
+        from core import captures_modele
+        if resultat.startswith('{"' + captures_modele.MARQUE):
+            return resultat  # Comme voir_image : tronquer couperait l'image.
         return _tronquer(resultat, max(1000, int(configuration.get("max_output_chars", 20000))))
 
     def _travail(sandbox, config):
@@ -1527,6 +1551,9 @@ def gerer_execution_code(
             sandbox, action, language, code, command, path, content, config, fichier_importe,
             pattern, old_text, new_text, start_line, end_line, replace_all, glob, job_id,
         )
+        if action == "write_file" and path.lower().endswith((".html", ".htm")) and retour.startswith("Fichier écrit"):
+            from core import controle_page_site
+            retour += controle_page_site.methode_a_joindre(sandbox)
         if action in _ACTIONS_QUI_MODIFIENT:
             retour += _republier_sites_publies(sandbox, config, user_id, conversation_id)
         return retour
