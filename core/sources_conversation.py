@@ -70,6 +70,8 @@ class CompteurSources(list):
         registre = registre or RegistreSources()
         super().__init__([registre.maximum()])
         self.registre = registre
+        # Recherche approfondie (17/12/2026) : une seule par message, voir core/execution_outils.py.
+        self.recherches_approfondies = 0
 
     def numeroter(self, sources):
         """Pose `numero` sur chaque source (en place) et rend la liste des numéros."""

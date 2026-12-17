@@ -469,6 +469,13 @@ def cle_autorisation_appel(appel):
 
 # Texte renvoyé à l'IA quand la personne a bloqué l'outil (24/11/2026). Il existe en français et en
 # anglais : l'IA répond dans la langue de la conversation. Aucun tiret double ni tiret long.
+OUTIL_RECHERCHE_APPROFONDIE = "tavily_research"
+TEXTE_RECHERCHE_APPROFONDIE_DEJA_LANCEE = (
+    "La recherche approfondie a déjà été lancée dans ce message et ne peut pas l'être une deuxième fois. "
+    "Appuie ta réponse sur son résultat ; si des informations manquent, dis-le à la personne et propose-lui "
+    "de relancer une recherche approfondie."
+)
+
 TEXTE_OUTIL_BLOQUE = (
     "Outil bloqué : l'utilisateur a bloqué « {nom} » dans les réglages de l'application. "
     "N'essaie pas de le relancer ni de contourner ce blocage. Dis-lui que cet outil est bloqué et qu'il "
@@ -512,12 +519,12 @@ def etat_permission_appel(appel, autorisations):
         return None
 
 
-def _refuser_appel_bloque(appel, messages_agent):
+def _refuser_appel_bloque(appel, messages_agent, texte_resultat=None, libelle_fin="bloqué"):
     """Refuse un appel d'outil bloqué par la personne, sans l'exécuter, avec les mêmes évènements que
     pour un outil exécuté (la ligne de la chronologie se ferme proprement) et un résultat que l'IA lit."""
     nom_lisible = _nom_lisible_appel(appel)
     nom_tl, texte_cours_tl, _, marque_tl = _champs_timeline(appel)
-    resultat = TEXTE_OUTIL_BLOQUE.format(nom=nom_lisible)
+    resultat = texte_resultat or TEXTE_OUTIL_BLOQUE.format(nom=nom_lisible)
     yield {
         "type": "statut",
         "texte": texte_cours_tl,
@@ -528,7 +535,7 @@ def _refuser_appel_bloque(appel, messages_agent):
         "action": _action_appel(appel),
         **_champs_domaines_appel(appel),
     }
-    yield {"type": "statut_termine", "texte": f"{nom_lisible} bloqué", "id_appel": appel["id"]}
+    yield {"type": "statut_termine", "texte": f"{nom_lisible} {libelle_fin}", "id_appel": appel["id"]}
     yield {
         "type": "outil_resultat",
         "nom_outil": appel["name"],
@@ -617,6 +624,20 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
                 yield from _refuser_appel_bloque(appel, messages_agent)
             else:
                 restants.append(appel)
+        appels = restants
+        if not appels:
+            return
+    # Recherche approfondie (17/12/2026, demande de Boumi) : une seule par message, meme si le modele insiste.
+    # Le modele ne la lance jamais seul : sans le bouton, l'outil n'est meme pas dans son catalogue.
+    if any(appel.get("name") == OUTIL_RECHERCHE_APPROFONDIE for appel in appels):
+        restants = []
+        for appel in appels:
+            if appel.get("name") == OUTIL_RECHERCHE_APPROFONDIE:
+                if getattr(compteur_sources, "recherches_approfondies", 0) >= 1:
+                    yield from _refuser_appel_bloque(appel, messages_agent, TEXTE_RECHERCHE_APPROFONDIE_DEJA_LANCEE, "déjà lancée")
+                    continue
+                compteur_sources.recherches_approfondies = getattr(compteur_sources, "recherches_approfondies", 0) + 1
+            restants.append(appel)
         appels = restants
         if not appels:
             return

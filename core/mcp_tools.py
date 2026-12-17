@@ -721,7 +721,7 @@ def _outils_ressources_application(nom_serveur, url, headers, prefixe, table_rou
         return []
 
 
-def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, conversation_id=None, origine=None, contexte_video=False, client=None):
+def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, conversation_id=None, origine=None, contexte_video=False, client=None, recherche_approfondie=None):
     """
     Se connecte a chaque serveur MCP du registre actif cote plateforme et
     retourne :
@@ -927,7 +927,11 @@ def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, 
     outils_pour_llm, table_routage = filtrer_catalogue_par_client(outils_pour_llm, table_routage, client)
     # Parties masquees (28/11/2026) : leurs outils ne sont proposes a personne, sur aucun appareil.
     # 02/12/2026 : le mode pédagogique de l'utilisateur rouvre le bureau, les codes et les modes du chat pour lui seul.
-    return fonctions_desactivees.filtrer_catalogue(outils_pour_llm, table_routage, user_id)
+    outils_pour_llm, table_routage = fonctions_desactivees.filtrer_catalogue(outils_pour_llm, table_routage, user_id)
+    # Recherche approfondie (17/12/2026) : le modele ne la lance jamais seul. Elle n'existe pour lui que quand la
+    # personne a clique sur le bouton (True). None : appel qui n'est pas un message du chat, rien n'est retire.
+    from core.recherche_approfondie import filtrer_catalogue_recherche_approfondie
+    return filtrer_catalogue_recherche_approfondie(outils_pour_llm, table_routage, recherche_approfondie)
 
 
 # Marqueurs internes des outils de lecture, par genre d'élément joint au message (voir core/contexte_ajoute.py).

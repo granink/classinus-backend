@@ -98,6 +98,7 @@ from api.avatar_napster import router as avatar_napster_router  # 16/11/2026, av
 from api.minuteurs import router_minuteurs
 from api.liste_attente import router_liste_attente  # 16/11/2026, liste d'attente des modèles Bientôt
 from api.deblocage_paliers import router_deblocage_paliers  # 25/11/2026, déblocage de palier par personne
+from api.recherche_approfondie import router_recherche_approfondie  # 17/12/2026, état du bouton Recherche approfondie
 from api.deblocage_modeles import router_deblocage_modeles  # 26/11/2026, déblocage d'un modèle (tous ou liste d'adresses)
 from api.articles_blog_admin import router_articles_blog_admin  # 03/12/2026, écriture des articles du blog par l'admin
 from api.pages_site_admin import router_pages_site_admin  # 08/12/2026, textes et images des pages publiques
@@ -1087,6 +1088,7 @@ app.include_router(avatar_napster_router)  # 16/11/2026, avatar Napster du mode 
 app.include_router(router_minuteurs)
 app.include_router(router_liste_attente)
 app.include_router(router_deblocage_paliers)
+app.include_router(router_recherche_approfondie)
 app.include_router(router_deblocage_modeles)
 app.include_router(router_articles_blog_admin)
 app.include_router(router_pages_site_admin)

@@ -786,7 +786,8 @@ def _catalogue_pour_demander_outils(user_id, agent_id, outils_mcp, conversation_
     """
     if not outils_mcp or not any(o["function"]["name"] == NOM_OUTIL_DEMANDER_OUTILS for o in outils_mcp):
         return None, None
-    return lister_outils_autorises_pour_agent(get_secret, user_id, agent_id, conversation_id)
+    # Recherche approfondie (17/12/2026) : jamais reintroduite ici, elle n'existe que pour un message du bouton.
+    return lister_outils_autorises_pour_agent(get_secret, user_id, agent_id, conversation_id, recherche_approfondie=False)
 
 
 def _router_outils(message_utilisateur, outils_disponibles, historique=None):

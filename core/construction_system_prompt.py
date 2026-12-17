@@ -251,7 +251,7 @@ def separer_partie_variable(system_prompt):
     return tete, queue
 
 
-def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longueur_reponse="neutre", fuseau_horaire=None, recherche_forcee=False, outil_force=None, sans_enseignant=False, mes_programmes=None, notions_pertinentes=None, signalements_pertinents=None, code_actif=False, persona_pedagogique=None, guide_actif=None, mode_source=None, actions_ecran=None, reponses_qcm_recentes=None, etat_editeur=None, configuration_etudiant=None, sommaire_memoire=None, client=None, libelles_client=None, origine=None, langue_interface="fr", skills_catalogue=None, bloc_connexions=None):
+def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longueur_reponse="neutre", fuseau_horaire=None, recherche_forcee=False, outil_force=None, sans_enseignant=False, mes_programmes=None, notions_pertinentes=None, signalements_pertinents=None, code_actif=False, persona_pedagogique=None, guide_actif=None, mode_source=None, actions_ecran=None, reponses_qcm_recentes=None, etat_editeur=None, configuration_etudiant=None, sommaire_memoire=None, client=None, libelles_client=None, origine=None, langue_interface="fr", skills_catalogue=None, bloc_connexions=None, recherche_approfondie=False):
     # Restauré le 14/08 (voir commentaire des constantes plus haut) : la
     # page Notion de l'agent (get_system_prompt) ne doit plus contenir QUE
     # la personnalité/le comportement propre à l'agent -- les 3 blocs fixes
@@ -759,6 +759,11 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
             "appuie ta réponse dessus. S'ils sont absents ou à côté du sujet, lance toi-même "
             "tavily_search avec une meilleure requête avant de répondre."
         )
+
+    if recherche_approfondie:
+        # Bouton « Recherche approfondie » (17/12/2026) : le modèle lance lui-même tavily_research, une seule fois.
+        from core.recherche_approfondie import CONSIGNE_RECHERCHE_APPROFONDIE
+        system_final += CONSIGNE_RECHERCHE_APPROFONDIE
 
     # Contexte système "date/heure actuelle" (2026-07-20) : sans ça, le
     # modèle ne sait pas qu'on est en 2026 et peut situer les événements

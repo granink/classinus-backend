@@ -36,6 +36,7 @@ from core.canal_agent_applicatif import (
 )
 from core.plafond_outils_tour import retirer_plafond_tour
 from core import tours_detaches
+from core import recherche_approfondie
 from core.persistance_tours import PersistanceTour, dernier_tour_persiste, lire_tour_persiste
 from core.limitation_debit import limiteur
 from core.plafonds_reglables import (
@@ -247,6 +248,9 @@ class EnvoyerMessagePayload(BaseModel):
     # Bouton « Forcer une recherche web » : le serveur lance la recherche avant la réponse du
     # modèle pour CE message, voir core/recherche_imposee.py.
     recherche_forcee: Optional[bool] = None
+    # Bouton « Recherche approfondie » du menu + (17/12/2026) : le modele est force de lancer tavily_research
+    # une fois pour CE message. Compte dans le quota du mois, voir core/recherche_approfondie.py.
+    recherche_approfondie: Optional[bool] = None
     # Bouton "Outils" (2026-07-25, étendu à la MULTI-sélection le 26/07 --
     # voir core/mcp_tools.py:lister_tous_les_outils) : liste des outils
     # sélectionnés manuellement côté frontend (BarreDeSaisie.tsx), zéro,
@@ -457,6 +461,7 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
                 images_base64=payload.images_base64,
                 zips_en_attente=payload.zips_en_attente,
                 recherche_forcee=payload.recherche_forcee,
+                recherche_approfondie=bool(payload.recherche_approfondie),
                 outil_force=payload.outil_force,
                 ignorer_suggestion_outils=payload.ignorer_suggestion_outils or False,
                 modele_force=modele_force_tour,
@@ -789,6 +794,12 @@ def envoyer_message(
         contexte.duree_secondes = duree_reelle
         contexte.source_path = source.relative_to(racine).as_posix()
 
+    if payload.recherche_approfondie and payload.reprise is None:
+        # Quota du mois verifie et compte AVANT de lancer le tour : aucun appel au modele si la limite est atteinte.
+        try:
+            recherche_approfondie.consommer(user_id, email_utilisateur)
+        except recherche_approfondie.ErreurRechercheApprofondie as erreur:
+            raise erreur_api(erreur.statut_http, erreur.code, **erreur.parametres) from None
     if user_id and acces_chat_bloque_pour_mineur(user_id):
         return StreamingResponse(
             _evenement_bloque(
