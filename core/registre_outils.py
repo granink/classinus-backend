@@ -1314,6 +1314,11 @@ REGISTRE_AFFICHAGE_OUTILS = {
     "video_executer_outil": {"label": "Montage vidéo", "icone": "Film", "onglet": None},
     # 26/10/2026 : copie un fichier joint (vidéo, audio, image) dans l'espace de montage.
     "video_importer_fichier_conversation": {"label": "Import d'un fichier joint pour le montage", "icone": "Paperclip", "onglet": None},
+    # 17/12/2026 : vidéos longues explicatives en Manim, scène par scène (core/video_longue.py).
+    "video_longue_creer": {"label": "Storyboard de la vidéo longue", "icone": "ListVideo", "onglet": None},
+    "video_longue_rendre_scene": {"label": "Rendu d'une scène de la vidéo longue", "icone": "Clapperboard", "onglet": None},
+    "video_longue_assembler": {"label": "Assemblage de la vidéo longue", "icone": "Film", "onglet": None},
+    "video_longue_etat": {"label": "État de la vidéo longue", "icone": "ListChecks", "onglet": None},
 
     # 28/10/2026 : outils du serveur diagnostic Class-Tech (onglet None :
     # pas de bouton menu, affichés quand ils s'exécutent dans le fil).
@@ -1546,7 +1551,8 @@ CATEGORIES_OUTILS = {
     # Montage vidéo (24/10/2026, demande Bourama) : disponible sans vidéo jointe, via
     # demander_outils comme les autres catégories. Distinct de recherche_web
     # (rechercher_video, lire_video = vidéos du web) et de higgsfield (génération IA).
-    "montage_video": ["video_lister_outils", "video_executer_outil", "video_importer_fichier_conversation"],
+    "montage_video": ["video_lister_outils", "video_executer_outil", "video_importer_fichier_conversation",
+                      "video_longue_creer", "video_longue_rendre_scene", "video_longue_assembler", "video_longue_etat"],
     # rechercher_image range ici (avec Tavily), pas dans generation_documents :
     # onglet="rechercher" dans REGISTRE_AFFICHAGE_OUTILS ci-dessus, c'est une
     # recherche d'image EXISTANTE sur le web, pas une creation (voir
@@ -1842,7 +1848,7 @@ INDEX_CATEGORIES_OUTILS = (
     "execution_code (lancer du code et des commandes, gérer, modifier et chercher dans des fichiers dans un espace de travail, cloner un dépôt GitHub public avec git pour le lire, traiter une image ou une photo envoyée par la personne : recadrer, redimensionner, convertir), "
     "navigateur (ouvrir un site web dans un vrai navigateur, le parcourir, cliquer, remplir un formulaire, "
     "prendre une capture d'écran d'une page ; pas pour chercher une information sur le web), "
-    "montage_video (créer ou modifier une vidéo : couper, assembler, sous-titrer, effets, animations ; "
+    "montage_video (créer ou modifier une vidéo : couper, assembler, sous-titrer, effets, animations ; aussi les vidéos explicatives longues de plusieurs minutes, jusqu'à 5 minutes, dessinées scène par scène avec Manim ; "
     "pas pour chercher une vidéo sur le web), "
     "recherche_web (web, actualité, images et vidéos ; pas le premier réflexe "
     "pour trouver un livre ou un PDF), bibliotheque (documents/dossiers "
@@ -1925,7 +1931,8 @@ GROUPES_OUTILS = {
         "rechercher_document_externe", "lire_document_externe", "lire_document_internet_archive",
     ],
     "video": ["rechercher_video", "lire_video"],
-    "montage_video": ["video_lister_outils", "video_executer_outil", "video_importer_fichier_conversation"],
+    "montage_video": ["video_lister_outils", "video_executer_outil", "video_importer_fichier_conversation",
+                      "video_longue_creer", "video_longue_rendre_scene", "video_longue_assembler", "video_longue_etat"],
     "conversations_passees": ["lister_conversations_historique", "lire_conversation_historique"],
     "bibliotheque": [
         "gerer_document_bibliotheque", "gerer_dossier_bibliotheque", "gerer_fichier_conversation",

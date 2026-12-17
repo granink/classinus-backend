@@ -18,6 +18,7 @@ Central entry point for all Classinus backend documentation. English is the defa
 - [Classinus API](./API.md)
 - [Backend architecture](./ARCHITECTURE.md)
 - [Rich displays: instructions given to the model](./AFFICHAGES_RICHES.md)
+- [Long explainer videos with Manim](./VIDEO_LONGUE.md)
 - [Technical code map](./CARTOGRAPHIE_TECHNIQUE.md)
 - [Development guide](./DEVELOPPEMENT.md)
 - [Deployment overview](./DEPLOIEMENT.md)
