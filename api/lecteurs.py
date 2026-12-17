@@ -1,14 +1,27 @@
 """
 Route des lecteurs de fichiers de Classinus (05/12/2026) : conversion des anciens
-fichiers Office (.doc, .xls, .ppt) en fichiers modernes que le lecteur sait dessiner.
-Voir core/conversion_office.py.
+fichiers Office (.doc, .xls, .ppt), OpenDocument et RTF en fichiers que le lecteur
+sait dessiner (core/conversion_office.py), et depuis le 17/12/2026 des vidéos et livres
+DjVu illisibles par le navigateur (core/conversion_medias.py) et des fichiers LaTeX en
+PDF (core/compilation_latex.py).
 """
 
-from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
+import asyncio
+
+from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile
 
 from api.auth import utilisateur_courant
+from core.compilation_latex import compilation_disponible, compiler
+from core.conversion_medias import (
+    TAILLE_MAX_DJVU,
+    TAILLE_MAX_VIDEO,
+    ConversionMediaErreur,
+    convertir_djvu,
+    convertir_video,
+)
 from core.conversion_office import TAILLE_MAX_OCTETS, ConversionOfficeErreur, convertir
 from core.erreurs import erreur_api
+from core.limitation_debit import limiteur
 
 router = APIRouter(prefix="/api/lecteurs", tags=["lecteurs"])
 
@@ -35,3 +48,54 @@ async def convertir_office(
     except ConversionOfficeErreur as e:
         raise erreur_api(CODES_STATUT.get(e.code, 422), e.code)
     return Response(content=resultat, media_type=type_mime, headers={"Cache-Control": "no-store"})
+
+
+CODES_STATUT_MEDIA = {
+    "FICHIER_VIDE": 400,
+    "CONVERSION_MEDIA_FORMAT_INCONNU": 400,
+    "CONVERSION_MEDIA_TROP_LOURD": 413,
+    "CONVERSION_MEDIA_ECHEC": 422,
+    "CONVERSION_MEDIA_INDISPONIBLE": 503,
+}
+TAILLE_MAX_LATEX = 1024 * 1024
+_LIMITE = "20/minute"
+
+
+async def _convertir_media(fichier: UploadFile, maximum: int, conversion, type_mime: str) -> Response:
+    contenu = await fichier.read(maximum + 1)
+    try:
+        resultat = await conversion(contenu)
+    except ConversionMediaErreur as e:
+        raise erreur_api(CODES_STATUT_MEDIA.get(e.code, 422), e.code)
+    return Response(content=resultat, media_type=type_mime, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/convertir-video")
+@limiteur.limit(_LIMITE)
+async def route_convertir_video(request: Request, fichier: UploadFile = File(...), utilisateur=Depends(utilisateur_courant)):
+    """Reçoit une vidéo .mkv, .mov ou .3gp, renvoie le .mp4 équivalent."""
+    return await _convertir_media(fichier, TAILLE_MAX_VIDEO, convertir_video, "video/mp4")
+
+
+@router.post("/convertir-djvu")
+@limiteur.limit(_LIMITE)
+async def route_convertir_djvu(request: Request, fichier: UploadFile = File(...), utilisateur=Depends(utilisateur_courant)):
+    """Reçoit un livre DjVu, renvoie son PDF."""
+    return await _convertir_media(fichier, TAILLE_MAX_DJVU, convertir_djvu, "application/pdf")
+
+
+@router.post("/compiler-latex")
+@limiteur.limit(_LIMITE)
+async def route_compiler_latex(request: Request, fichier: UploadFile = File(...), utilisateur=Depends(utilisateur_courant)):
+    """Reçoit un fichier .tex, renvoie le PDF compilé."""
+    contenu = await fichier.read(TAILLE_MAX_LATEX + 1)
+    if not contenu:
+        raise erreur_api(400, "FICHIER_VIDE")
+    if len(contenu) > TAILLE_MAX_LATEX:
+        raise erreur_api(413, "CONVERSION_MEDIA_TROP_LOURD")
+    if not compilation_disponible():
+        raise erreur_api(503, "CONVERSION_MEDIA_INDISPONIBLE")
+    resultat = await asyncio.to_thread(compiler, contenu.decode("utf-8", errors="replace"))
+    if not resultat["ok"]:
+        raise erreur_api(422, "CONVERSION_MEDIA_ECHEC")
+    return Response(content=resultat["pdf"], media_type="application/pdf", headers={"Cache-Control": "no-store"})

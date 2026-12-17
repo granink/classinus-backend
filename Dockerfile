@@ -21,6 +21,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libreoffice-writer \
     libreoffice-calc \
     libreoffice-impress \
+    djvulibre-bin \
     texlive-latex-base \
     texlive-latex-recommended \
     texlive-latex-extra \
@@ -41,6 +42,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # libreoffice-writer, -calc et -impress (05/12/2026) : conversion des anciens fichiers .doc, .xls et .ppt en
 # fichiers modernes pour les lecteurs de Classinus (core/conversion_office.py). Sans eux, la route répond
 # « indisponible » et le frontend garde l'ancien aperçu : rien ne casse.
+# djvulibre-bin (17/12/2026) : aperçu des livres DjVu (core/conversion_medias.py).
 
 COPY requirements.txt constraints.txt ./
 RUN pip install --no-cache-dir -r requirements.txt -c constraints.txt
