@@ -14,6 +14,7 @@ import logging
 import re
 
 from core.higgsfield_mcp_partage import appeler_outil_marketing_interne
+from core.higgsfield_interrupteur import higgsfield_actif
 from core.higgsfield_requetes import ErreurHiggsfield
 
 PREFIXE_SUIVI = "mcp:"
@@ -158,6 +159,8 @@ def importer_image(url_https: str) -> str:
 
 def creer(arguments: dict) -> str:
     """Lance la generation. Renvoie l'identifiant du job (sans prefixe)."""
+    if not higgsfield_actif():
+        raise ErreurHiggsfield("Higgsfield est désactivé pour le moment.")
     resultat = _appeler("marketing_studio_v2_create", arguments)
     # Le format exact de la reponse n'est pas documente : on cherche le job, et on journalise la
     # reponse brute (sans jeton) pour pouvoir l'ajuster si besoin.
