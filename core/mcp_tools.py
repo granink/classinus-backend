@@ -51,6 +51,7 @@ from client_http_supabase import nouveau_client_http_supabase
 
 from registre_outils import SERVEURS_MCP
 from core.cache_arriere_plan import CacheArrierePlan
+from core.consignes_description_tavily import complement_description_tavily
 from core.ressources_ui import adresse_widget_declaree, collecter_ressources_ui, extensions_client_ui, joindre_ressources_ui
 from core import fonctions_desactivees
 from libelles_activite_ia import PARAMETRE_LIBELLE_OUTIL, schema_avec_libelle
@@ -843,6 +844,8 @@ def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, 
                         from core.outils_execution_code import complement_description_domaines
                         complement_domaines = complement_description_domaines(user_id, conversation_id)
                     description_outil += complement_domaines
+                # 17/12/2026 : consignes d'usage de Tavily, sorties du prompt système (core/consignes_description_tavily.py).
+                description_outil += complement_description_tavily(outil.name)
                 outils_pour_llm.append({
                     "type": "function",
                     "function": {
