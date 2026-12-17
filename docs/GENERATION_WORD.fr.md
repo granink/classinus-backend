@@ -73,12 +73,12 @@ Le lecteur de Classinus (`docx-preview`) n'affiche ni `<m:limUpp>` ni `<m:acc>`.
 ## Longs documents, mise en page et plus rien en code brut (17/12/2026)
 
 ### `generer_document_long` (core/document_long.py)
-Pour des documents de 20 à 300 pages (Word, PDF ou Markdown). L'IA du chat ne fournit que le plan (chapitres avec pages visées et courte consigne). Le serveur ensuite :
+Pour des documents de 20 à 300 pages (Word, PDF ou Markdown), et pour de longues présentations de 30 à 300 diapositives (`format: "powerpoint"` : un chapitre est une section, `pages` est son nombre de diapositives, une page de titre de section est ajoutée automatiquement, les diapositives s'écrivent `## Titre` puis des puces courtes, et le nombre réel de diapositives du fichier .pptx est relu). L'IA du chat ne fournit que le plan (chapitres avec pages visées et courte consigne). Le serveur ensuite :
 1. fait rédiger chaque chapitre par un modèle d'écriture, par réponses d'environ 1300 mots au plus, jusqu'à la longueur visée (une fin annoncée trop tôt ne clôt pas un chapitre qui n'a pas 75 % de sa cible) ;
 2. assemble le fichier (saut de page entre les chapitres) et **compte les pages réelles** (conversion LibreOffice pour Word, le moteur de rendu pour le PDF) ;
 3. si le fichier a moins de 92 % des pages voulues, rouvre chaque chapitre avec des mots en plus et recommence (2 fois au plus), puis livre en indiquant le nombre de pages réel.
 
-Un appel travaille environ 200 secondes (`duree_appel_secondes`, au moins une étape) et rend l'avancement. L'état (plan, texte écrit) est gardé dans le stockage sous `documents-longs/<id>.json`, lisible seulement avec le bon `user_id` ; l'IA rappelle l'outil avec `reprise_id`. Le modèle d'écriture se règle avec la variable d'environnement `CLASSINUS_MODELE_DOCUMENT_LONG` (identifiant d'un modèle du catalogue) ; sans elle, le modèle Groq principal est utilisé. Limites : 40 chapitres, 25 pages par chapitre, 300 pages.
+Un appel travaille environ 200 secondes (`duree_appel_secondes`, au moins une étape) et rend l'avancement. L'état (plan, texte écrit) est gardé dans le stockage sous `documents-longs/<id>.json`, lisible seulement avec le bon `user_id` ; l'IA rappelle l'outil avec `reprise_id`. Le modèle d'écriture est celui que la personne a choisi dans le sélecteur, avec l'effort choisi (`core/modele_du_tour.py` le note en mémoire par conversation à l'arrivée d'un message ; l'outil le recopie dans l'état sauvegardé, donc tous les appels d'un même document l'utilisent). Si aucun modèle n'a été choisi, la variable d'environnement `CLASSINUS_MODELE_DOCUMENT_LONG` sert de secours (identifiant d'un modèle du catalogue), puis le modèle Groq principal. Limites : 40 chapitres, 25 pages par chapitre, 300 pages.
 
 ### Comptage des pages dans les outils normaux
 `generer_document_word` et `generer_document` acceptent `pages_demandees` : au dernier appel le serveur compte les pages réelles et dit à l'IA combien il en manque.

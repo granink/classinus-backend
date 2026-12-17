@@ -35,6 +35,10 @@ Un texte qui commence par `+`, `-` ou `@` n'est jamais traité comme une formule
 
 ## Gros classeurs
 
+Les données qu'une règle ou un calcul produit (des milliers de lignes fictives, une série, une table calculée) ne se tapent jamais dans des appels d'outil : l'IA reçoit la consigne (description de l'outil et compétence Excel, 17/12/2026) d'écrire un petit programme openpyxl dans le bac à sable qui génère les lignes et écrit les totaux en vraies formules. Le fichier passe ensuite par le recalcul décrit plus bas (`completer_resultats`) quand son lien est publié.
+
+Données saisies :
+
 Un seul appel est limité par la longueur de la réponse du modèle : beaucoup de lignes s'écrivent donc en plusieurs appels.
 
 1. Premier appel : titre, couleurs, formats, graphiques et premières lignes, avec `suite_a_venir=true`. Les données sont gardées dans le stockage à côté du fichier (`documents/<identifiant>_classeur.json`), aucun aperçu PDF n'est converti et rien n'est ajouté à la bibliothèque.

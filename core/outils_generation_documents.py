@@ -32,6 +32,7 @@ from core.generation_donnees import exporter_donnees as _exporter_donnees
 from core.calcul_symbolique import calculer_symbolique as _calculer_symbolique, ErreurCalculSymbolique
 
 from core import document_long as _document_long
+from core import modele_du_tour as _modele_du_tour
 from core.zip_edition import modifier_zip as _modifier_zip
 from core.outils_generation_commun import mcp_generation, Context, _sauvegarder_generation_bibliotheque
 
@@ -302,22 +303,26 @@ generer_document_word = mcp_generation.tool()(generer_document_word)
 
 
 _DOC_LONG = (
-    "Crée un LONG document (20 à 300 pages) en Word, PDF ou Markdown. Utilise cet outil dès que l'utilisateur "
+    "Crée un LONG document (20 à 300 pages) en Word, PDF ou Markdown, ou une LONGUE présentation PowerPoint (30 à 300 diapositives). Utilise cet outil dès que l'utilisateur "
     "demande plus de 15 pages, ou un nombre de pages précis, ou un livre, un cours complet, un rapport, un mémoire. "
     "Pour un document court, garde generer_document_word, generer_document ou la suite en plusieurs appels.\n\n"
     "Toi, tu ne rédiges PAS le document : tu ne fournis que le PLAN. Le serveur fait rédiger les chapitres un par un "
     "par un modèle d'écriture, compte les pages réelles du fichier, complète s'il en manque, puis assemble le fichier.\n"
-    "format : \"word\", \"pdf\" ou \"markdown\".\n"
+    "format : \"word\", \"pdf\", \"markdown\" ou \"powerpoint\".\n"
     "plan : la liste des chapitres, chacun {\"titre\", \"pages\" (pages voulues pour ce chapitre, 1 à 25), "
     "\"consigne\" (ce que le chapitre doit couvrir, en une à trois phrases)}. Le total des pages du plan est le nombre "
     "de pages visé : fais-le correspondre à la demande (100 pages = par exemple 12 chapitres d'environ 8 pages). "
-    "Chaque chapitre commence sur une nouvelle page. Pas de chapitre « Sommaire » ni « Page de garde » : ils sont "
+    "Chaque chapitre commence sur une nouvelle page. En PowerPoint, un chapitre est une section et \"pages\" est son "
+    "nombre de diapositives (un titre de section est ajouté automatiquement ; 100 diapositives = par exemple "
+    "10 sections de 9 à 10 diapositives). Pas de chapitre « Sommaire » ni « Page de garde » : ils sont "
     "ajoutés par les options.\n"
     "brief : les consignes générales pour tout le document (public, niveau, ton, vocabulaire, contraintes).\n"
     "pages_totales : seulement si le nombre de pages demandé diffère de la somme du plan.\n"
     "Options de mise en forme (Word et PDF) : couleurs ({\"principale\", \"accent\", \"texte\"} en hexadécimal, à choisir "
     "selon le sujet), police et police_titres ({polices}), page_de_garde avec sous_titre, auteur et date, sommaire "
-    "(true par défaut), langue (fr ou en), orientation, marges_cm, taille_police_pt, interligne.\n\n"
+    "(true par défaut), langue (fr ou en), orientation, marges_cm, taille_police_pt, interligne. En PowerPoint : "
+    "couleurs ({\"fond\", \"texte\", \"principale\", \"accent\", \"couverture\"}), decor (bande, cercles, filet, angle, "
+    "pastilles ou double), sous_titre, sommaire.\n\n"
     "Un appel travaille environ 3 minutes puis rend la main avec l'avancement (par exemple « 4 chapitres sur 12 »). "
     "Tant que la réponse dit de continuer, rappelle IMMÉDIATEMENT generer_document_long avec reprise_id (la valeur "
     "donnée) et rien d'autre ; ne réponds pas à l'utilisateur avant la livraison, sauf une courte phrase "
@@ -346,6 +351,7 @@ def generer_document_long(
     interligne: float = 0,
     pages_totales: int = 0,
     reprise_id: str = "",
+    decor: str = "",
     ctx: Context = None,
 ) -> str:
     try:
@@ -361,10 +367,17 @@ def generer_document_long(
                     "couleurs": couleurs or {}, "police": police, "police_titres": police_titres,
                     "page_de_garde": page_de_garde, "sous_titre": sous_titre, "auteur": auteur, "date": date,
                     "sommaire": sommaire, "langue": langue, "orientation": orientation, "marges_cm": marges_cm,
-                    "taille_police_pt": taille_police_pt, "interligne": interligne,
+                    "taille_police_pt": taille_police_pt, "interligne": interligne, "decor": decor,
                 }
+                try:
+                    conversation_id = ctx.request_context.request.query_params.get("conversation_id") or ""
+                except Exception:
+                    conversation_id = ""
+                # Le modèle que la personne a choisi dans le sélecteur écrit le document.
+                modele, effort = _modele_du_tour.lire(user_id, conversation_id)
                 etat = _document_long.creer_etat(
-                    titre, format, plan, brief, options, langue, user_id, pages_cible=pages_totales
+                    titre, format, plan, brief, options, langue, user_id, pages_cible=pages_totales,
+                    modele=modele or "", effort=effort,
                 )
         except ValueError as e:
             return f"Erreur : {e}"
@@ -378,6 +391,9 @@ def generer_document_long(
             "word": (f"{etat['titre']}.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
             "pdf": (f"{etat['titre']}.pdf", "application/pdf"),
             "markdown": (f"{etat['titre']}.md", "text/markdown"),
+            "powerpoint": (
+                f"{etat['titre']}.pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            ),
         }[etat["format"]]
         _sauvegarder_generation_bibliotheque(ctx, etat["url"], nom, mime)
         texte = f"Document généré : {etat['url']}"
@@ -386,12 +402,13 @@ def generer_document_long(
         for avertissement in etat.get("avertissements") or []:
             texte += f"\nAttention : {avertissement}"
         voulues = etat["pages_cible"]
+        unite = _document_long.PARAMETRES["unite"][etat["format"]]
         if etat["pages"]:
-            texte += f"\nPages comptées dans le fichier : {etat['pages']} (visé : {voulues})."
+            texte += f"\nComptées dans le fichier : {etat['pages']} {unite}(s) (visé : {voulues})."
             if etat["pages"] < voulues * _document_long.PARAMETRES["part_pages_acceptee"]:
                 texte += " Le nombre visé n'est pas atteint : dis-le à l'utilisateur plutôt que d'annoncer le contraire."
         else:
-            texte += f"\nNombre de pages estimé : {_document_long._pages_estimees(etat)} (visé : {voulues}), non compté dans le fichier."
+            texte += f"\nNombre de {unite}s estimé : {_document_long._pages_estimees(etat)} (visé : {voulues}), non compté dans le fichier."
         return texte
     except Exception as e:
         logging.error(f"ERREUR outil generation (document long) : {e}")
@@ -442,6 +459,10 @@ _DOC_EXCEL = (
     "feuille). Le titre, les couleurs, la police, les formats et les "
     "graphiques du début sont gardés, et les graphiques couvrent toutes les lignes. Mets suite_a_venir=false "
     "uniquement au dernier appel : c'est lui qui livre le classeur final et son aperçu.\n\n"
+    "Données qu'une règle ou un calcul produit (des milliers de lignes fictives, une série, une table calculée) : "
+    "ne les tape JAMAIS ligne par ligne. Passe par la compétence Documents Excel et écris un petit programme "
+    "(openpyxl, dans le bac à sable gerer_execution_code) qui génère les lignes et écrit les totaux en vraies "
+    "formules.\n\n"
     "Si une ligne \"Attention\" suit l'URL, une valeur a été corrigée ou refusée : vérifie-la ou signale-le. "
     "Pour modifier un classeur existant ou obtenir un réglage que cet outil n'a pas, passe par la compétence "
     "Documents Excel."

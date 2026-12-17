@@ -13,7 +13,9 @@ Use this skill when the user wants an Excel workbook created or modified. For a 
 
 This is the normal way to create a new workbook. No sandbox and no installation are needed. Choose colors and a font that suit the content, no theme is imposed. It handles several sheets, live formulas (written in English with commas; French function names such as SOMME are converted), column formats (`montant`, `pourcentage`, `date`...), a totals row, assumption cells, automatic column widths, frozen headers with filters, charts (columns, bars, line, pie) in the workbook colors, and printing fitted to one page width. Numbers must be real numbers and dates real dates, never text. The formulas are recalculated before delivery: when the answer reports a formula in error, fix it and call the tool again before giving the file. For more than about 300 rows, call it first with the title, colors, formats, charts and the first rows (`suite_a_venir=true`), then again with `suite_du_classeur` set to the returned URL and only the new rows, as many times as needed, and set `suite_a_venir=false` only on the last call. If a line "Attention" follows the URL, a value was corrected or refused: check it or tell the user.
 
-Use the sandbox (the sections below) only for something the tool cannot do: modifying an existing workbook, conditional formatting, dropdown lists, merged cells, or a layout it does not offer.
+Data produced by a rule or a calculation (thousands of made-up rows, a series, a computed table) is never typed row by row: write a short Python program in the sandbox (sections below) that generates the rows and writes the totals as real formulas, with `Workbook(write_only=True)` beyond a few tens of thousands of rows. Typing hundreds of rows into tool calls is slow, costly and error-prone.
+
+Use the sandbox (the sections below) for what the tool cannot do, and for generated data: modifying an existing workbook, conditional formatting, dropdown lists, merged cells, or a layout it does not offer.
 
 ## 2. Prepare the sandbox (for what the tool cannot do)
 

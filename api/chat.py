@@ -48,6 +48,7 @@ from erreur_tour import classer_erreur
 from core.libelles_outils_anglais import traduire_libelle_outil
 from fournisseurs_llm import distributeur_pour_modele_id
 from core.outils_page_bambara import effort_reflexion_page
+from core import modele_du_tour
 
 logging.basicConfig(level=logging.INFO)
 
@@ -438,6 +439,8 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
         else:
             chrono_avant_chat = ChronoEtapes("avant_chat")
             modele_force_tour = _resoudre_modele_force(payload.agent_id, payload.modele, email_utilisateur, user_id)
+            # Le long document (outil du chat) écrit avec ce même modèle : simple note en mémoire.
+            modele_du_tour.noter(user_id, payload.conversation_id, modele_force_tour, payload.effort_reflexion)
             chrono_avant_chat.marquer("modele_force")
             chrono_avant_chat.ecrire()
             generateur = chat_generateur(

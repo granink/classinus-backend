@@ -1,4 +1,4 @@
-"""Mode « long document » (17/12/2026) : Word, PDF et Markdown de plusieurs dizaines de pages.
+"""Mode « long document » (17/12/2026) : Word, PDF, Markdown et PowerPoint de plusieurs dizaines de pages.
 
 Pourquoi : l'IA du chat écrit un document en morceaux d'environ 3 pages, avec au plus 50 actions par message,
 et personne ne comptait les pages. Un document de 100 pages ne passait pas. Ici l'IA du chat ne prépare que le
@@ -10,8 +10,9 @@ l'avancement ("chapitre 4 sur 12"). L'état (plan, texte déjà écrit) est gard
 documents-longs/<id>.json : l'IA rappelle l'outil avec reprise_id jusqu'à la livraison. Rien ne se perd si un
 appel est interrompu, et le contexte de l'IA du chat ne grossit pas (elle ne voit que l'avancement).
 
-Modèle d'écriture : variable d'environnement CLASSINUS_MODELE_DOCUMENT_LONG (identifiant d'un modèle du
-catalogue). Sans elle : le modèle Groq principal (GROQ_PRIMARY).
+Modèle d'écriture : celui que la personne a choisi dans le sélecteur du chat (noté par conversation dans
+core/modele_du_tour.py) et gardé dans l'état du document, avec son effort. À défaut (aucun modèle choisi) :
+la variable d'environnement CLASSINUS_MODELE_DOCUMENT_LONG, puis le modèle Groq principal (GROQ_PRIMARY).
 """
 import json
 import logging
@@ -26,11 +27,13 @@ from core.generation_documents import BUCKET
 
 PARAMETRES = {
     "dossier": "documents-longs",
-    "formats": ["word", "pdf", "markdown"],
+    "formats": ["word", "pdf", "markdown", "powerpoint"],
     "chapitres_max": 40,
     "pages_chapitre_max": 25,
     "pages_total_max": 300,
-    "mots_par_page": {"word": 450, "pdf": 380, "markdown": 450},
+    "mots_par_page": {"word": 450, "pdf": 380, "markdown": 450, "powerpoint": 60},
+    "unite": {"word": "page", "pdf": "page", "markdown": "page", "powerpoint": "diapositive"},
+    "titre_sommaire": {"fr": "Sommaire", "en": "Contents"},
     "duree_appel_secondes": 200,
     "mots_max_par_reponse": 1300,
     "reponses_max_par_chapitre": 12,
@@ -50,13 +53,20 @@ _RE_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 
 # --- Rédaction -------------------------------------------------------------------------------------------
 
-def ecrire_texte(systeme: str, consigne: str) -> str:
-    """Un appel au modèle d'écriture. Renvoie le texte (markdown). Point d'entrée remplaçable dans les tests."""
-    modele = os.environ.get("CLASSINUS_MODELE_DOCUMENT_LONG", "").strip()
+def ecrire_texte(systeme: str, consigne: str, modele: str = "", effort: str = None) -> str:
+    """Un appel au modèle d'écriture. Renvoie le texte (markdown). Point d'entrée remplaçable dans les tests.
+
+    `modele` : le modèle choisi par la personne. Vide : réglage de secours du serveur, puis Groq.
+    """
+    modele = (modele or os.environ.get("CLASSINUS_MODELE_DOCUMENT_LONG", "")).strip()
     if modele:
+        from core.efforts_modeles import effort_valide_pour_modele
         from core.fournisseurs_llm import generer_reponse_premium
 
-        morceaux = generer_reponse_premium(modele, systeme, [{"role": "user", "content": consigne}])
+        morceaux = generer_reponse_premium(
+            modele, systeme, [{"role": "user", "content": consigne}],
+            effort=effort_valide_pour_modele(modele, effort),
+        )
         return "".join(m for m in morceaux if isinstance(m, str)).strip()
     from groq import Groq
 
@@ -72,7 +82,27 @@ def ecrire_texte(systeme: str, consigne: str) -> str:
     return (reponse.choices[0].message.content or "").strip()
 
 
-def _systeme(langue: str) -> str:
+def _systeme_diapositives(langue: str) -> str:
+    fin = PARAMETRES["marqueur_fin"]
+    return (
+        "Tu es un concepteur de présentations professionnel. Tu écris UNE section d'une longue présentation, "
+        "par morceaux successifs.\n"
+        f"Langue : {langue}. Écris uniquement le contenu des diapositives, sans phrase d'introduction ni commentaire.\n"
+        "Format : markdown. CHAQUE diapositive commence par une ligne ## Titre court de la diapositive, suivie de 3 à "
+        "6 puces courtes (une idée par puce, moins de 20 mots chacune) avec - en début de ligne. Variantes "
+        "possibles : un tableau (| a | b | puis |---|---|), une formule en LaTeX ($x^2$ ou $$...$$ seule sur sa "
+        "ligne), une citation (> texte). Pas de paragraphes longs, pas de HTML. Une diapositive ne dépasse pas "
+        "environ 60 mots. Ne répète pas le titre de la section (il devient une page de section automatiquement).\n"
+        "Fond : chaque diapositive apporte une information nouvelle (chiffres, exemples, étapes), sans remplissage ni "
+        "répétition des diapositives déjà écrites ; pas de diapositive de conclusion générale ni de merci.\n"
+        f"Quand la section est complète, termine ta réponse par la ligne {fin}. Tant qu'il manque des diapositives pour "
+        "atteindre le nombre demandé, n'écris pas cette ligne."
+    )
+
+
+def _systeme(langue: str, format_: str = "word") -> str:
+    if format_ == "powerpoint":
+        return _systeme_diapositives(langue)
     fin = PARAMETRES["marqueur_fin"]
     return (
         "Tu es un rédacteur professionnel. Tu écris UN chapitre d'un long document, par morceaux successifs.\n"
@@ -98,17 +128,19 @@ def _consigne_chapitre(etat: dict, indice: int) -> str:
     chapitre = chapitres[indice]
     cible = chapitre["mots_cible"]
     restants = max(cible - _mots(chapitre["texte"]), 0)
+    diapos = etat["format"] == "powerpoint"
+    abrege = "diapo." if diapos else "p."
     plan = "\n".join(
-        f"{n + 1}. {c['titre']} (~{c['pages']} p.)" + (" <- CHAPITRE EN COURS" if n == indice else "")
+        f"{n + 1}. {c['titre']} (~{c['pages']} {abrege})" + ((" <- SECTION EN COURS" if diapos else " <- CHAPITRE EN COURS") if n == indice else "")
         for n, c in enumerate(chapitres)
     )
     morceaux = [f"DOCUMENT : {etat['titre']}"]
     if etat.get("brief"):
         morceaux.append(f"CONSIGNES GÉNÉRALES : {etat['brief']}")
     morceaux.append(f"PLAN :\n{plan}")
-    morceaux.append(f"CHAPITRE À ÉCRIRE : {chapitre['titre']}")
+    morceaux.append(f"{'SECTION' if diapos else 'CHAPITRE'} À ÉCRIRE : {chapitre['titre']}")
     if chapitre.get("consigne"):
-        morceaux.append(f"CONSIGNE DU CHAPITRE : {chapitre['consigne']}")
+        morceaux.append(f"CONSIGNE {'DE LA SECTION' if diapos else 'DU CHAPITRE'} : {chapitre['consigne']}")
     if indice > 0 and chapitres[indice - 1]["texte"]:
         fin_precedent = chapitres[indice - 1]["texte"][-PARAMETRES["contexte_precedent_caracteres"]:]
         morceaux.append(f"FIN DU CHAPITRE PRÉCÉDENT (pour le fil, ne le répète pas) :\n{fin_precedent}")
@@ -121,10 +153,17 @@ def _consigne_chapitre(etat: dict, indice: int) -> str:
     else:
         morceaux.append("Commence le chapitre.")
     longueur = min(restants, PARAMETRES["mots_max_par_reponse"])
-    morceaux.append(
-        f"LONGUEUR : le chapitre doit faire environ {cible} mots au total ; il en reste environ {restants} à écrire. "
-        f"Dans cette réponse, écris environ {longueur} mots."
-    )
+    if diapos:
+        morceaux.append(
+            f"LONGUEUR : la section doit compter environ {chapitre['pages']} diapositives (environ {cible} mots au total) ; "
+            f"il reste environ {restants} mots à écrire. Dans cette réponse, écris environ {longueur} mots, "
+            "chaque diapositive commençant par ## ."
+        )
+    else:
+        morceaux.append(
+            f"LONGUEUR : le chapitre doit faire environ {cible} mots au total ; il en reste environ {restants} à écrire. "
+            f"Dans cette réponse, écris environ {longueur} mots."
+        )
     return "\n\n".join(morceaux)
 
 
@@ -143,7 +182,10 @@ def _nettoyer(texte: str, titre_chapitre: str) -> tuple:
 def _avancer_chapitre(etat: dict, indice: int) -> None:
     """Un appel au modèle d'écriture pour le chapitre `indice`, et mise à jour de son texte."""
     chapitre = etat["chapitres"][indice]
-    brut = ecrire_texte(_systeme(etat["langue"]), _consigne_chapitre(etat, indice))
+    brut = ecrire_texte(
+        _systeme(etat["langue"], etat["format"]), _consigne_chapitre(etat, indice),
+        modele=etat.get("modele") or "", effort=etat.get("effort"),
+    )
     morceau, fini = _nettoyer(brut, chapitre["titre"])
     chapitre["reponses"] += 1
     if morceau:
@@ -181,9 +223,10 @@ def charger_etat(identifiant: str, user_id: str) -> dict:
     return etat
 
 
-def creer_etat(titre: str, format_: str, plan: list, brief: str, options: dict, langue: str, user_id: str, pages_cible: int = 0) -> dict:
+def creer_etat(titre: str, format_: str, plan: list, brief: str, options: dict, langue: str, user_id: str, pages_cible: int = 0,
+                modele: str = "", effort: str = None) -> dict:
     """Valide le plan et crée l'état. ValueError (message pour l'IA) si le plan est inutilisable."""
-    format_ = {"docx": "word", "md": "markdown", "txt": "markdown"}.get(str(format_).strip().lower(), str(format_).strip().lower())
+    format_ = {"docx": "word", "md": "markdown", "txt": "markdown", "pptx": "powerpoint", "presentation": "powerpoint", "diaporama": "powerpoint"}.get(str(format_).strip().lower(), str(format_).strip().lower())
     if format_ not in PARAMETRES["formats"]:
         raise ValueError(f"format doit être l'un de : {', '.join(PARAMETRES['formats'])}.")
     if not str(titre or "").strip():
@@ -214,7 +257,7 @@ def creer_etat(titre: str, format_: str, plan: list, brief: str, options: dict, 
         "id": str(uuid.uuid4()), "user_id": user_id or "", "titre": str(titre).strip(), "format": format_,
         "brief": str(brief or "").strip(), "options": options, "langue": langue or "fr", "chapitres": chapitres,
         "pages_cible": int(pages_cible or 0) or total, "phase": "redaction", "extensions": 0, "url": "", "pages": None,
-        "avertissements": [],
+        "avertissements": [], "modele": str(modele or ""), "effort": effort or None,
     }
 
 
@@ -226,12 +269,65 @@ def assembler_markdown(etat: dict) -> str:
     return separateur.join(parties)
 
 
+def diapositives_depuis_etat(etat: dict) -> list:
+    """Diapositives d'une présentation : une page de section par chapitre, puis une diapositive par ligne ## ."""
+    diapositives = []
+    for chapitre in etat["chapitres"]:
+        diapositives.append({"titre": chapitre["titre"]})
+        morceaux = re.split(r"(?m)^##\s+(?!#)", chapitre["texte"].strip())
+        introduction = morceaux[0].strip()
+        if introduction:
+            diapositives.append({"titre": chapitre["titre"], "contenu": introduction})
+        for morceau in morceaux[1:]:
+            titre, _, contenu = morceau.partition("\n")
+            titre = titre.strip().strip("#").strip()
+            if titre or contenu.strip():
+                diapositives.append({"titre": titre or chapitre["titre"], "contenu": contenu.strip()})
+    return diapositives
+
+
 def _mots_total(etat: dict) -> int:
     return sum(_mots(c["texte"]) for c in etat["chapitres"])
 
 
+def _compter_diapositives(url: str):
+    """Nombre réel de diapositives du fichier (couverture et sommaire compris), None si illisible."""
+    try:
+        import io
+
+        from pptx import Presentation
+
+        from core.generation_pptx_riche import lire_presentation
+
+        return len(Presentation(io.BytesIO(lire_presentation(url))).slides)
+    except Exception as e:
+        logging.warning(f"Comptage des diapositives impossible : {e}")
+        return None
+
+
+def _livrer_presentation(etat: dict) -> None:
+    from core.generation_documents import generer_pptx
+
+    options = etat["options"] or {}
+    couleurs = options.get("couleurs") or {}
+    sommaire = options.get("sommaire", True)
+    resultat = generer_pptx(
+        etat["titre"], diapositives_depuis_etat(etat), options.get("sous_titre") or "", couleurs,
+        options.get("decor") or "", options.get("police_titres") or "",
+        PARAMETRES["titre_sommaire"].get(etat["langue"], PARAMETRES["titre_sommaire"]["fr"]) if sommaire else "",
+        police_corps=options.get("police") or "",
+    )
+    etat["url"] = resultat["url"]
+    etat["url_apercu"] = resultat.get("url_apercu")
+    etat["avertissements"] = list(resultat.get("avertissements") or [])
+    etat["pages"] = _compter_diapositives(resultat["url"])
+
+
 def _livrer(etat: dict) -> None:
     """Fabrique le fichier, compte ses pages réelles et range url et pages dans l'état."""
+    if etat["format"] == "powerpoint":
+        _livrer_presentation(etat)
+        return
     from core.generation_documents import generer_docx
     from core.generation_pdf_riche import generer_pdf_riche
 
@@ -309,7 +405,10 @@ def resume_avancement(etat: dict) -> str:
     chapitres = etat["chapitres"]
     finis = sum(1 for c in chapitres if c["fini"])
     mots = _mots_total(etat)
-    ligne = f"Avancement : {finis} chapitre(s) sur {len(chapitres)} rédigé(s), environ {mots} mots."
+    if etat["format"] == "powerpoint":
+        ligne = f"Avancement : {finis} section(s) sur {len(chapitres)} rédigée(s), environ {mots} mots."
+    else:
+        ligne = f"Avancement : {finis} chapitre(s) sur {len(chapitres)} rédigé(s), environ {mots} mots."
     if etat["extensions"]:
-        ligne += f" Complément en cours (tour {etat['extensions']}) : le fichier avait moins de pages que voulu."
+        ligne += f" Complément en cours (tour {etat['extensions']}) : le fichier avait moins de {PARAMETRES['unite'][etat['format']]}s que voulu."
     return ligne

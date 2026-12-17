@@ -35,6 +35,10 @@ Texts starting with `+`, `-` or `@` are never treated as formulas.
 
 ## Large workbooks
 
+Data produced by a rule or a calculation (thousands of made-up rows, a series, a computed table) is never typed into tool calls: the AI is told (tool description and the Excel skill, 17/12/2026) to write a short openpyxl program in the code sandbox that generates the rows and writes the totals as real formulas. The file then goes through the recalculation described below (`completer_resultats`) when its link is published.
+
+Typed data:
+
 A single tool call is limited by the model's reply length, so many rows are written over several calls:
 
 1. First call: title, colours, formats, charts and the first rows, with `suite_a_venir=true`. The data is kept in storage next to the file (`documents/<identifier>_classeur.json`), no PDF preview is converted and nothing is added to the library.

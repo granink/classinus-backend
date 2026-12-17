@@ -189,7 +189,7 @@ def _ecrivain(mots_par_reponse=300, fin_apres=None):
     """Faux modele : renvoie `mots_par_reponse` mots, avec une formule, et la ligne de fin au bon moment."""
     appels = []
 
-    def ecrire(systeme, consigne):
+    def ecrire(systeme, consigne, **_k):
         appels.append(consigne)
         texte = "## Section\n\n" + " ".join(["mot"] * mots_par_reponse) + " $E=mc^2$."
         if fin_apres and len(appels) % fin_apres == 0:
@@ -382,6 +382,132 @@ class OutilTest(unittest.TestCase):
         libelle = ligne.split('"label": "', 1)[1].split('"', 1)[0]
         self.assertLessEqual(len(libelle), 28)
         self.assertIn('"generer_document_word", "generer_document_long"', source)
+
+
+class TestModeleChoisiParLaPersonne(unittest.TestCase):
+    """Le long document s'ecrit avec le modele que la personne a choisi dans le chat (17/12/2026)."""
+
+    def test_modele_note_puis_lu_par_conversation(self):
+        from core import modele_du_tour as m
+        m.noter("u1", "c1", "claude-sonnet-5-5", "high")
+        self.assertEqual(m.lire("u1", "c1"), ("claude-sonnet-5-5", "high"))
+        self.assertEqual(m.lire("u1", "autre"), (None, None))
+        self.assertEqual(m.lire("u2", "c1"), (None, None))
+
+    def test_pas_de_modele_efface_la_note(self):
+        from core import modele_du_tour as m
+        m.noter("u1", "c2", "gpt-x")
+        m.noter("u1", "c2", None)
+        self.assertEqual(m.lire("u1", "c2"), (None, None))
+
+    def test_la_note_expire(self):
+        from core import modele_du_tour as m
+        m.noter("u1", "c3", "gpt-x")
+        with patch.dict(m.PARAMETRES, {"duree_secondes": -1}):
+            self.assertEqual(m.lire("u1", "c3"), (None, None))
+
+    def test_le_modele_est_garde_dans_l_etat_et_transmis_a_chaque_chapitre(self):
+        etat = dl.creer_etat("L", "markdown", [{"titre": "A", "pages": 1}], "", {}, "fr", "u",
+                             modele="claude-sonnet-5-5", effort="low")
+        self.assertEqual(etat["modele"], "claude-sonnet-5-5")
+        recus = []
+
+        def ecrire(systeme, consigne, modele="", effort=None):
+            recus.append((modele, effort))
+            return "## S\n\n" + " ".join(["mot"] * 600) + "\n" + dl.PARAMETRES["marqueur_fin"]
+
+        with patch.object(dl, "ecrire_texte", ecrire), patch.object(dl, "_sauver", lambda e: None), \
+                patch.object(dl, "_livrer", lambda e: e.update(url="http://x", pages=None)):
+            dl.avancer(etat)
+        self.assertTrue(recus)
+        self.assertTrue(all(r == ("claude-sonnet-5-5", "low") for r in recus))
+
+    def test_ecrire_texte_utilise_le_modele_choisi_avant_le_reglage_du_serveur(self):
+        appels = []
+
+        def faux_premium(modele, systeme, messages, effort=None):
+            appels.append((modele, effort))
+            yield "texte"
+
+        faux_fournisseurs = MagicMock(generer_reponse_premium=faux_premium)
+        with patch.dict(sys.modules, {"core.fournisseurs_llm": faux_fournisseurs}), \
+                patch.dict(os.environ, {"CLASSINUS_MODELE_DOCUMENT_LONG": "modele-de-secours"}):
+            self.assertEqual(dl.ecrire_texte("s", "c", modele="claude-sonnet-5-5"), "texte")
+            self.assertEqual(dl.ecrire_texte("s", "c"), "texte")
+        self.assertEqual(appels[0][0], "claude-sonnet-5-5")
+        self.assertEqual(appels[1][0], "modele-de-secours")
+
+    def test_outil_et_chat_branches(self):
+        for nom, attendu in (("core/outils_generation_documents.py", "_modele_du_tour.lire("), ("api/chat.py", "modele_du_tour.noter(")):
+            with open(os.path.join(RACINE, nom), encoding="utf-8") as f:
+                self.assertIn(attendu, f.read())
+
+
+class TestPresentationLongue(unittest.TestCase):
+    """Mode long pour PowerPoint : sections, diapositives comptees dans le vrai fichier (17/12/2026)."""
+
+    def _etat(self):
+        etat = dl.creer_etat("Climat", "pptx", [{"titre": "Causes", "pages": 3}, {"titre": "Effets", "pages": 3}],
+                             "", {"couleurs": {"principale": "2F6FB3"}, "sommaire": True}, "fr", "u")
+        etat["chapitres"][0]["texte"] = "## Gaz\n- CO2\n- Methane\n\n## Industrie\n- Usines $E=mc^2$"
+        etat["chapitres"][1]["texte"] = "## Mers\n- Niveau"
+        return etat
+
+    def test_format_pptx_accepte(self):
+        self.assertEqual(self._etat()["format"], "powerpoint")
+
+    def test_une_section_puis_une_diapositive_par_titre(self):
+        diapos = dl.diapositives_depuis_etat(self._etat())
+        self.assertEqual([d["titre"] for d in diapos], ["Causes", "Gaz", "Industrie", "Effets", "Mers"])
+        self.assertNotIn("contenu", diapos[0])
+        self.assertIn("CO2", diapos[1]["contenu"])
+
+    def test_consigne_et_systeme_parlent_de_diapositives(self):
+        etat = self._etat()
+        self.assertIn("diapositive", dl._systeme("fr", "powerpoint"))
+        self.assertIn("diapositives", dl._consigne_chapitre(etat, 0))
+        self.assertNotIn("diapositive", dl._systeme("fr", "word").lower().split("format")[0])
+
+    def test_livraison_compte_les_diapositives_du_fichier(self):
+        etat = self._etat()
+        recu = {}
+
+        def faux_pptx(titre, diapositives, sous_titre="", couleurs=None, decor="", police_titre="",
+                      titre_sommaire="", url_presentation="", police_corps=""):
+            recu.update(titre=titre, n=len(diapositives), sommaire=titre_sommaire, couleurs=couleurs)
+            return {"url": "http://x/p.pptx", "url_apercu": None, "avertissements": []}
+
+        with patch("core.generation_documents.generer_pptx", faux_pptx), \
+                patch.object(dl, "_compter_diapositives", lambda url: 7):
+            dl._livrer(etat)
+        self.assertEqual(recu["n"], 5)
+        self.assertEqual(recu["sommaire"], "Sommaire")
+        self.assertEqual(recu["couleurs"], {"principale": "2F6FB3"})
+        self.assertEqual((etat["url"], etat["pages"]), ("http://x/p.pptx", 7))
+
+    def test_vrai_fichier_pptx_de_bout_en_bout(self):
+        import tempfile
+
+        from pptx import Presentation
+
+        etat = self._etat()
+        with tempfile.TemporaryDirectory() as dossier:
+            chemin = os.path.join(dossier, "essai.pptx")
+
+            def garder(contenu, ext, mime, nom):
+                with open(chemin, "wb") as f:
+                    f.write(contenu)
+                return {"url": "file://x"}
+
+            with patch.object(dl, "_sauver", lambda e: None), patch(
+                "core.generation_documents._uploader_avec_apercu", garder
+            ), patch.object(dl, "_compter_diapositives", lambda url: None):
+                dl._livrer_presentation(etat)
+            # couverture + sommaire + 2 pages de section + 3 diapositives de contenu
+            self.assertGreaterEqual(len(Presentation(chemin).slides), 7)
+
+    def test_resume_parle_de_sections(self):
+        self.assertIn("section(s)", dl.resume_avancement(self._etat()))
 
 
 if __name__ == "__main__":

@@ -73,12 +73,12 @@ The Classinus viewer (`docx-preview`) displays neither `<m:limUpp>` nor `<m:acc>
 ## Long documents, layout and nothing left as raw code (17/12/2026)
 
 ### `generer_document_long` (core/document_long.py)
-For documents of 20 to 300 pages (Word, PDF or Markdown). The chat AI only supplies the plan (chapters with target pages and a short instruction). The server then:
+For documents of 20 to 300 pages (Word, PDF or Markdown), and for long presentations of 30 to 300 slides (`format: "powerpoint"`: a chapter is a section, `pages` is its number of slides, a section title slide is added automatically, the slides are written as `## Title` plus short bullets, and the real slide count of the .pptx file is read back). The chat AI only supplies the plan (chapters with target pages and a short instruction). The server then:
 1. writes each chapter with a writing model, in replies of at most about 1300 words, until the chapter reaches its target length (a premature end marker does not close a chapter that is under 75% of its target);
 2. assembles the file (a page break between chapters) and **counts the real pages** (LibreOffice conversion for Word, the renderer for PDF);
 3. if the file has fewer than 92% of the pages wanted, reopens every chapter with extra words and starts again (at most 2 times), then delivers and states the real page count.
 
-One call works about 200 seconds (`duree_appel_secondes`, at least one step) and returns the progress. State (plan, text written) is saved in storage under `documents-longs/<id>.json`, only readable with the right `user_id`; the AI calls the tool again with `reprise_id`. The writing model is set by the `CLASSINUS_MODELE_DOCUMENT_LONG` environment variable (a model identifier from the catalogue); without it, the main Groq model is used. Limits: 40 chapters, 25 pages per chapter, 300 pages.
+One call works about 200 seconds (`duree_appel_secondes`, at least one step) and returns the progress. State (plan, text written) is saved in storage under `documents-longs/<id>.json`, only readable with the right `user_id`; the AI calls the tool again with `reprise_id`. The writing model is the one the person chose in the model picker, with the chosen effort (`core/modele_du_tour.py` notes it in memory per conversation when a message arrives; the tool copies it into the saved state, so every call of the same document uses it). When no model was chosen, the `CLASSINUS_MODELE_DOCUMENT_LONG` environment variable is the fallback (a model identifier from the catalogue), then the main Groq model. Limits: 40 chapters, 25 pages per chapter, 300 pages.
 
 ### Page count in the normal tools
 `generer_document_word` and `generer_document` accept `pages_demandees`: on the final call the server counts the real pages and tells the AI how many are missing.
