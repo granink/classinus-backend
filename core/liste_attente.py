@@ -109,6 +109,8 @@ def noms_modeles_par_groupe() -> dict[str, list[str]]:
     repere {modeles:groupe_<n>} (par exemple {modeles:groupe_1} pour le groupe Elite) : les listes de noms ne sont
     plus ecrites a la main dans les textes, donc elles ne peuvent plus s'ecarter du classement reel (19/11/2026,
     demande de Bourama). Un modele n'a plus de nom de palier depuis le 16/12/2026 : il n'a que son groupe.
+    Reperes en plus (17/12/2026) : {modeles:groupe_<n>_standard} (le groupe sans les modeles qui exigent un
+    abonnement precis) et {modeles:reserve_<abonnement>} (ceux qui l'exigent, par exemple reserve_ultra).
     """
     try:
         from core import fournisseurs_llm
@@ -123,6 +125,14 @@ def noms_modeles_par_groupe() -> dict[str, list[str]]:
                     continue
                 deja_vus.add(info["id"])
                 par_groupe[f"groupe_{groupe}"].append(info["label"])
+                # Modele qui exige un abonnement precis (17/12/2026, demande de Bourama) : repere
+                # reserve_<abonnement> (par exemple reserve_ultra). Les autres modeles du groupe ont le repere
+                # groupe_<n>_standard, sans ceux-la.
+                abonnement_min = info.get("abonnement_min")
+                if abonnement_min:
+                    par_groupe.setdefault(f"reserve_{abonnement_min}", []).append(info["label"])
+                else:
+                    par_groupe.setdefault(f"groupe_{groupe}_standard", []).append(info["label"])
         return par_groupe
     except Exception as e:
         logging.error(f"ERREUR (lecture des modeles par groupe pour les textes des abonnements) : {e}")

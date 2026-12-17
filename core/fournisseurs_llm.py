@@ -688,6 +688,11 @@ def _lire_config_modeles_supabase():
         if ligne.get("reserve_abonnement", ligne.get("bientot")):
             entree_modele["reserve_abonnement"] = True
         entree_modele["groupe"] = groupe
+        # Abonnement minimum d'un modele (17/12/2026, demande de Bourama) : en plus de son groupe, un modele peut
+        # exiger un abonnement precis (Claude Fable 5.2 : ultra). Colonne absente ou vide : le groupe seul decide.
+        abonnement_min = ligne.get("abonnement_min")
+        if abonnement_min:
+            entree_modele["abonnement_min"] = str(abonnement_min)
         # Specialites du modele (07/12/2026, demande de Bourama) : plusieurs possibles, vides tant que le
         # classement n'est pas fait. Elles alimentent les onglets du panneau des modeles (filtres_modeles).
         specialites = _specialites_en_liste(ligne.get("specialites"))
@@ -780,6 +785,18 @@ def _cles_abonnements_ordonnees(config):
     """Cles des abonnements du plus bas au plus haut, selon la colonne ordre (a egalite, l'ordre de lecture)."""
     abonnements = config["abonnements"]
     return sorted(abonnements, key=lambda cle: (abonnements[cle].get("ordre") is None, abonnements[cle].get("ordre") or 0))
+
+
+def _abonnement_atteint(config, palier, requis):
+    """Vrai si l'abonnement `palier` est au moins aussi haut que `requis` (une cle de la table abonnements).
+    Sans abonnement requis, rien ne bloque. Un abonnement requis inconnu ou inactif bloque : on ne donne jamais
+    plus que ce qu'on sait."""
+    if not requis:
+        return True
+    cles = _cles_abonnements_ordonnees(config)
+    if requis not in cles or palier not in cles:
+        return False
+    return cles.index(palier) >= cles.index(requis)
 
 
 def ordre_des_paliers():
@@ -982,6 +999,11 @@ def modeles_disponibles_pour_agent(distributeur_debloque, palier_debloque, email
             debloque_a_la_main = info["id"] in modeles_a_la_main
             # Groupe plus puissant que l'abonnement de la personne : seul un deblocage a la main l'ouvre.
             if groupe not in groupes_de_base and not debloque_a_la_main:
+                continue
+            # Abonnement minimum du modele (17/12/2026) : un abonnement plus bas ne l'ouvre pas, meme si son groupe
+            # est ouvert. Seul un deblocage a la main le contourne. Il reste visible grise avec le verrou
+            # (_modeles_verrouilles_par_palier) et le serveur le refuse (modele_id_est_autorise).
+            if not debloque_a_la_main and not _abonnement_atteint(config, palier_debloque, info.get("abonnement_min")):
                 continue
             # Modele Bientot un par un (04/11/2026) : ferme a tout le monde, sauf aux adresses de
             # la table acces_anticipe_modeles pour ce fournisseur (ceux qui voient tout) et aux
