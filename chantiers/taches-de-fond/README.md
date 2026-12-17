@@ -3,7 +3,7 @@
 ## Fait
 - core/reveils.py : chaque tâche dort et se réveille quand un travail est écrit (filet de 15 minutes).
 - Minuteurs : réveil à l'heure du prochain minuteur. Espaces d'exécution : surveillance seulement si un est ouvert.
-- Higgsfield : interrupteur `higgsfield_actif` dans parametres_outils (éteint). Mettre 'true' pour rallumer.
+- Higgsfield : interrupteur `higgsfield_actif` dans parametres_outils (éteint). Mettre 1 pour rallumer.
 - Interface : ReveilBackend retiré (inutile sur un serveur qui ne dort pas).
 
 ## Recensé, non modifié
