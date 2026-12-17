@@ -1562,6 +1562,22 @@ def gerer_execution_code(
     return _tronquer(resultat, max(1000, int(configuration.get("max_output_chars", 20000))))
 
 
+def des_sandboxes_ouverts() -> bool:
+    """Vrai tant qu'un espace d'exécution est ouvert : lui seul justifie une surveillance rapprochée."""
+    from core import boites_isolees
+    if not boites_isolees.configuree():
+        return False
+    from api.auth import supabase
+    res = (
+        supabase.table("execution_code_sessions")
+        .select("id")
+        .in_("status", ["active", "starting", "pausing"])
+        .limit(1)
+        .execute()
+    )
+    return bool(res.data)
+
+
 def mettre_en_pause_sandboxes_inactifs() -> int:
     """Met en pause les sandboxes inactifs. Appelé périodiquement par FastAPI."""
     from core import boites_isolees
