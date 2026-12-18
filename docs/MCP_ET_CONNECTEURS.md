@@ -46,7 +46,7 @@ The chat path also keeps a small background helper, `core/taches_fond.py`. Write
 
 Preparing on arrival: the first signed-in request of a series (the app sends about a dozen when it opens) starts, in the background, what the next chat message will read (`core/prechauffage_arrivee.py`, hooked in `api/auth.py`): the person's custom MCP servers and their discovery, and the state of their connections. It never delays the request that triggers it, never runs for the chat request itself, never touches the permanent authorizations, and a person is prepared at most once every 120 seconds (`PRECHAUFFAGE_DELAI_SECONDES`). The connection state is served even when up to 10 minutes old and refreshed in the background; connecting or disconnecting a service clears it at once, and a refresh already running cannot put the old state back.
 
-Tests: `test_decouverte_outils_parallele.py`, `test_mcp_perso_sans_attente.py`.
+Tests: `tests/test_decouverte_outils_parallele.py`, `tests/test_mcp_perso_sans_attente.py`.
 
 ## Custom servers: authorizing non-sensitive tools at once
 
@@ -56,7 +56,7 @@ Every tool of a server added by the user (`custommcp_` prefix) asks for confirma
 - **What is non sensitive.** The server declares the tool read-only (`readOnlyHint: true`), or, when the server says nothing, the tool name starts with a reading verb (`get`, `list`, `search`, `fetch`, `read`, `describe`, `find`, `show`, `view`, `lookup`, `count`, and their French equivalents). `query` and `check` are not in the list. A server that declares `readOnlyHint: false` always wins over the name. A tool unknown to the running process is treated as sensitive. The decision is made at discovery (`_est_non_sensible` in `connexions/mcp_personnalises.py`).
 - **Effect.** `charger_autorisations` adds one marker per authorized active server (`custommcp_auto:<6 characters of the server id>`, never stored in `autorisations_outils_permanentes`). `_est_outil_sensible` skips the confirmation only for a non-sensitive tool of such a server. Sensitive tools keep the per-tool "Always allow" button.
 - **Failure mode.** If the setting cannot be read (outage, column missing), confirmation is asked as before.
-- Tests: `test_mcp_perso_autorisation_non_sensibles.py`.
+- Tests: `tests/test_mcp_perso_autorisation_non_sensibles.py`.
 
 ## Interactive widgets (MCP-UI and MCP Apps)
 
@@ -85,7 +85,7 @@ A widget can call tools (`tools/call`). It never reaches the MCP server itself: 
 - **Errors.** Stable codes `WIDGET_APPEL_REFUSE`, `WIDGET_OUTIL_INTROUVABLE`, `WIDGET_APPEL_ECHEC` (French and English in `core/erreurs.py`).
 - Known limit: only the text of the result is returned, not `structuredContent`.
 
-Tests: `test_ressources_ui.py`, `test_widgets_appel_outil.py`.
+Tests: `tests/test_ressources_ui.py`, `tests/test_widgets_appel_outil.py`.
 
 ## Add an integration
 

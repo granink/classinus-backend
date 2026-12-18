@@ -60,7 +60,7 @@ Avant la livraison, le classeur est recalculé avec LibreOffice (`core/recalcul_
 
 ## Tests
 
-`test_generation_excel_riche.py` couvre les couleurs, les formats, les valeurs invalides, les formules, les graphiques, la suite et l'outil MCP, sans réseau (faux stockage).
+`tests/test_generation_excel_riche.py` couvre les couleurs, les formats, les valeurs invalides, les formules, les graphiques, la suite et l'outil MCP, sans réseau (faux stockage).
 
 ## Résultats des formules dans les fichiers de l'exécuteur de code (15 décembre 2026)
 

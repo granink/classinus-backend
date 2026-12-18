@@ -52,7 +52,7 @@ Do not rename these keys to `images` or `videos`: those names trigger the automa
 
 ## Status
 
-The code and its tests (`test_recherche_image_cascade.py`) were written without network access to the providers. The test responses are fabricated from the providers' documentation. The first real run in production must confirm: the response formats, how many credits one Serper request costs, and whether the images display in the app.
+The code and its tests (`tests/test_recherche_image_cascade.py`) were written without network access to the providers. The test responses are fabricated from the providers' documentation. The first real run in production must confirm: the response formats, how many credits one Serper request costs, and whether the images display in the app.
 
 ## Setup
 

@@ -2,7 +2,7 @@
 
 Pour une explication de plusieurs minutes (cours, démonstration pas à pas), Classinus ne passe pas par le bloc `animation`, limité à 120 secondes en MP4. Le modèle travaille scène par scène sur le serveur de montage, avec Manim. Il n'y a pas de voix de synthèse : tout passe par l'image et les sous-titres.
 
-Code : `core/video_longue.py` (logique) et `core/serveur_mcp_video.py` (outils MCP). Tests : `test_video_longue.py`.
+Code : `core/video_longue.py` (logique) et `core/serveur_mcp_video.py` (outils MCP). Tests : `tests/test_video_longue.py`.
 
 ## Déroulement
 

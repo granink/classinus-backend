@@ -54,7 +54,7 @@ Le skill PDF (`documents-pdf`) suit le même partage : les quatre outils PDF pou
 | `core/outils_travail_documents.py` | Les cinq outils MCP : retrouver le fichier joint, publier le résultat, l'enregistrer dans la bibliothèque. |
 | `core/lecture_document_conversation.py` | Le nouveau mode de lecture `tableaux`. |
 | `migrations/2026_11_21_outils_travail_documents.sql` | Déclare les cinq outils comme disponibles côté plateforme. |
-| `test_travail_documents.py`, `test_outils_travail_documents.py` | Tests avec de vrais fichiers Word, Excel, PowerPoint et PDF. |
+| `tests/test_travail_documents.py`, `tests/test_outils_travail_documents.py` | Tests avec de vrais fichiers Word, Excel, PowerPoint et PDF. |
 
 Branchement : libellé et icône dans `core/registre_outils.py` (`REGISTRE_AFFICHAGE_OUTILS`), libellés anglais dans `core/libelles_outils_anglais.py`, catégories `generation_documents` et `document_joint`, et `core/main.py` donne les outils au modèle dès qu'un document est joint.
 

@@ -49,7 +49,7 @@ Les routes demandent `profiles.role = 'admin'` pour le compte qui appelle. Aucun
 - `api/deblocage_paliers.py` : la couche HTTP.
 - `core/fournisseurs_llm.py` : `ordre_des_paliers()` donne l'ordre des abonnements ; `modeles_reserve_abonnement_pour_agent(..., avec_verrous_palier=True)` ajoute les modèles verrouillés.
 - `migrations/2026_11_25_deblocages_paliers.sql` : la table et le commentaire de la règle sur `agents`.
-- `test_deblocage_paliers.py` : tests sans accès au réseau.
+- `tests/test_deblocage_paliers.py` : tests sans accès au réseau.
 
 ## Accès aux modèles : le palier de la personne
 

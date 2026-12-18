@@ -53,7 +53,7 @@ Les étoiles, les commentaires et les partages passent par les routes communes d
 - **Compteurs.** `etoiles_count`, `commentaires_count`, `partages_count` sur le produit, `likes_count` et `dislikes_count` sur le commentaire. Des déclencheurs de la base les tiennent à jour, suppression de compte comprise ; le code ne les recompte jamais. Supprimer un produit supprime ses étoiles et ses commentaires.
 - **Tris.** `GET /api/produits-publics?tri=` `recent` (défaut), `etoiles`, `visites` ou `commentaires` ; le plus récent départage les égalités.
 - **Signaler un commentaire.** `POST /api/signalements`, type `commentaire_produit`, champ `commentaire_id` ; le serveur rattache lui-même le produit. Le traiter avec `retire` supprime le commentaire, jamais le produit ; le signalement reste avec son motif.
-- **Code.** `core/communaute_produits.py`, tests `test_produits_publics_communaute.py`.
+- **Code.** `core/communaute_produits.py`, tests `tests/test_produits_publics_communaute.py`.
 
 ## Carte du code
 
@@ -63,7 +63,7 @@ Les étoiles, les commentaires et les partages passent par les routes communes d
 - `api/produits_publics.py` : routes. `api/signalements.py` : nouveau type de signalement.
 - `migrations/2026_11_28_produits_publics.sql` : table `produits_publics` et colonne `produit_public_id` des signalements. `migrations/2026_11_29_produits_publics_pays.sql` : colonne `pays`.
 - `migrations/2026_11_30_produits_publics_communaute.sql` : compteurs, type `produit`, table des réactions, `commentaire_id` des signalements, déclencheurs.
-- Tests : `test_produits_publics.py`, `test_produits_publics_communaute.py`.
+- Tests : `tests/test_produits_publics.py`, `tests/test_produits_publics_communaute.py`.
 
 ## Suppression du compte et export
 

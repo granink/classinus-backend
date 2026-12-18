@@ -22,4 +22,4 @@ La numérotation repartait à 1 à chaque message et les sources n'étaient conn
 Avant le 05/12, les numéros se répétaient d'un message à l'autre. Dans ce cas le numéro désigne la source du message le plus récent qui l'a utilisé ; chaque puce retrouve d'abord les sources de son propre message.
 
 ## Tests
-`test_sources_conversation.py`.
+`tests/test_sources_conversation.py`.

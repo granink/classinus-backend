@@ -27,10 +27,10 @@ jobs:
       - name: Compile all backend API and core modules
         run: python -m compileall -q api core
       - name: Test external PDF relay redirect safety
-        run: python -m unittest -v test_relais_pdf_archive
+        run: python -m unittest -v tests.test_relais_pdf_archive
       - name: Test external file relay content validation
-        run: python -m unittest -v test_relais_fichier_externe
+        run: python -m unittest -v tests.test_relais_fichier_externe
       - name: Test chat request size limit and adjustable limits
-        run: python -m unittest -v test_plafond_taille_requete
+        run: python -m unittest -v tests.test_plafond_taille_requete
       - name: Test API localization
-        run: python -m unittest -v test_i18n
+        run: python -m unittest -v tests.test_i18n

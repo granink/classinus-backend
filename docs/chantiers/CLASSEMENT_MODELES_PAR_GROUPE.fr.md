@@ -63,4 +63,4 @@ La base Staging n'est pas touchée par ces migrations : les lancer aussi sur ell
 
 ## Tests
 
-`test_deblocage_paliers.py`, `test_modeles_reserve_abonnement.py`, `test_config_modeles_lectures.py`, `test_liste_attente.py` et les autres tests de modèles couvrent les groupes, les abonnements, la lecture de la table `abonnements` (et son repli si elle manque) et les anciens noms refusés.
+`tests/test_deblocage_paliers.py`, `tests/test_modeles_reserve_abonnement.py`, `tests/test_config_modeles_lectures.py`, `tests/test_liste_attente.py` et les autres tests de modèles couvrent les groupes, les abonnements, la lecture de la table `abonnements` (et son repli si elle manque) et les anciens noms refusés.

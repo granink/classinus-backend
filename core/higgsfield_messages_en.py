@@ -3,7 +3,7 @@
 Les messages de `ErreurHiggsfield` sont écrits en français (l'IA les relaie telle
 quelle). Quand l'interface est en anglais, la personne doit pourtant lire de
 l'anglais : `message_en` traduit chaque message connu. Un message inconnu est
-rendu tel quel, et le test `test_higgsfield_messages_en.py` vérifie que tous
+rendu tel quel, et le test `tests/test_higgsfield_messages_en.py` vérifie que tous
 les messages du module des requêtes sont couverts.
 """
 

@@ -63,4 +63,4 @@ The Staging database is not touched by these migrations: run them on it too when
 
 ## Tests
 
-`test_deblocage_paliers.py`, `test_modeles_reserve_abonnement.py`, `test_config_modeles_lectures.py`, `test_liste_attente.py` and the other model tests cover groups, plans, reading the `abonnements` table (and its fallback when missing) and the refused old names.
+`tests/test_deblocage_paliers.py`, `tests/test_modeles_reserve_abonnement.py`, `tests/test_config_modeles_lectures.py`, `tests/test_liste_attente.py` and the other model tests cover groups, plans, reading the `abonnements` table (and its fallback when missing) and the refused old names.

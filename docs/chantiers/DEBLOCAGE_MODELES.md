@@ -56,7 +56,7 @@ The table holds email addresses. When an account is deleted, the rows of its add
 - `core/deblocage_modeles.py`: writing and reading the table.
 - `api/deblocage_modeles.py`: the HTTP layer.
 - `migrations/2026_11_26_deblocages_modeles.sql`: the table.
-- `test_deblocage_modeles.py`: tests with no network access.
+- `tests/test_deblocage_modeles.py`: tests with no network access.
 
 ## Known limits
 

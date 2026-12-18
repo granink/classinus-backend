@@ -56,7 +56,7 @@ La table contient des adresses e-mail. À la suppression d'un compte, les lignes
 - `core/deblocage_modeles.py` : écriture et lecture de la table.
 - `api/deblocage_modeles.py` : la couche HTTP.
 - `migrations/2026_11_26_deblocages_modeles.sql` : la table.
-- `test_deblocage_modeles.py` : tests sans accès au réseau.
+- `tests/test_deblocage_modeles.py` : tests sans accès au réseau.
 
 ## Limites connues
 

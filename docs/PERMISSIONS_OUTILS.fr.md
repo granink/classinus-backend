@@ -40,4 +40,4 @@ Codes d'erreur (français et anglais dans `core/erreurs.py` et `lib/erreurs.ts`)
 
 ## Tests
 
-`python3 -m pytest test_permissions_outils.py test_permissions_outils_execution.py test_catalogue_permissions.py` (hors ligne).
+`python3 -m pytest tests/test_permissions_outils.py tests/test_permissions_outils_execution.py tests/test_catalogue_permissions.py` (hors ligne).

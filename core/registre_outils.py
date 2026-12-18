@@ -1954,7 +1954,7 @@ GROUPES_OUTILS = {
 # categorie peut figurer dans plusieurs familles (les consignes s'ajoutent).
 # Ajouter une famille = ajouter une ligne ici, aucun code a toucher.
 # Chaque nom de categorie doit exister dans CATEGORIES_OUTILS ou
-# CATEGORIES_OUTILS_PAR_PREFIXE (verifie par test_consignes_outils.py).
+# CATEGORIES_OUTILS_PAR_PREFIXE (verifie par tests/test_consignes_outils.py).
 # ---------------------------------------------------------------------------
 FAMILLES_OUTILS = {
     "depots_et_code": {

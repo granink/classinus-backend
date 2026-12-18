@@ -46,7 +46,7 @@ La voie d’un message garde aussi un petit outil de tâches de fond, `core/tach
 
 Préparation à l’arrivée : la première requête connectée d’une série (l’appli en envoie une douzaine à l’ouverture) lance en arrière-plan ce que le prochain message du chat lira (`core/prechauffage_arrivee.py`, branché dans `api/auth.py`) : les serveurs MCP personnalisés de la personne et leur découverte, et l’état de ses connexions. Elle ne retarde jamais la requête qui la déclenche, ne se lance jamais pour la requête du chat elle-même, ne touche jamais aux autorisations permanentes, et une personne n’est préparée qu’une fois toutes les 120 secondes (`PRECHAUFFAGE_DELAI_SECONDES`). L’état des connexions sert même s’il a jusqu’à 10 minutes et se relit en arrière-plan ; connecter ou déconnecter un service le vide aussitôt, et une relecture déjà en cours ne peut pas remettre l’ancien état.
 
-Tests : `test_decouverte_outils_parallele.py`, `test_mcp_perso_sans_attente.py`.
+Tests : `tests/test_decouverte_outils_parallele.py`, `tests/test_mcp_perso_sans_attente.py`.
 
 ## Serveurs personnalisés : autoriser d’un coup les outils non sensibles
 
@@ -56,7 +56,7 @@ Tous les outils d’un serveur ajouté par l’utilisateur (préfixe `custommcp_
 - **Ce qui est non sensible.** Le serveur déclare l’outil en lecture seule (`readOnlyHint: true`) ou, quand le serveur ne dit rien, le nom de l’outil commence par un verbe de lecture (`get`, `list`, `search`, `fetch`, `read`, `describe`, `find`, `show`, `view`, `lookup`, `count`, et leurs équivalents français). `query` et `check` n’y sont pas. Un serveur qui déclare `readOnlyHint: false` l’emporte toujours sur le nom. Un outil inconnu du processus en cours est traité comme sensible. La décision est prise à la découverte (`_est_non_sensible` dans `connexions/mcp_personnalises.py`).
 - **Effet.** `charger_autorisations` ajoute un repère par serveur actif autorisé (`custommcp_auto:<6 caractères de l’identifiant du serveur>`, jamais enregistré dans `autorisations_outils_permanentes`). `_est_outil_sensible` saute la confirmation seulement pour un outil non sensible d’un tel serveur. Les outils sensibles gardent le bouton « Toujours autoriser » outil par outil.
 - **En cas de panne.** Si le réglage ne peut pas être lu (panne, colonne absente), la confirmation est demandée comme avant.
-- Tests : `test_mcp_perso_autorisation_non_sensibles.py`.
+- Tests : `tests/test_mcp_perso_autorisation_non_sensibles.py`.
 
 ## Widgets interactifs (MCP-UI et MCP Apps)
 
@@ -85,7 +85,7 @@ Un widget peut appeler des outils (`tools/call`). Il ne parle jamais au serveur 
 - **Erreurs.** Codes stables `WIDGET_APPEL_REFUSE`, `WIDGET_OUTIL_INTROUVABLE`, `WIDGET_APPEL_ECHEC` (français et anglais dans `core/erreurs.py`).
 - Limite connue : seul le texte du résultat est renvoyé, pas `structuredContent`.
 
-Tests : `test_ressources_ui.py`, `test_widgets_appel_outil.py`.
+Tests : `tests/test_ressources_ui.py`, `tests/test_widgets_appel_outil.py`.
 
 ## Ajouter une intégration
 

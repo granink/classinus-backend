@@ -40,7 +40,7 @@ The zip was the only attachment still on the old behaviour. As soon as the file 
 | `core/registre_outils.py`, `core/libelles_outils_anglais.py`, `core/main.py` | Label, English label, category and the moment the tools are given. |
 | `skills_plateforme/lecture-fichiers/` | The platform skill that tells the AI which tool reads which file. |
 | `migrations/2026_11_30_outil_lire_zip_conversation.sql` | Declares the tool as available on the platform. |
-| `test_lecture_zip_conversation.py` | Tests with real zips, Word and PDF files, nested archives, the upload route. |
+| `tests/test_lecture_zip_conversation.py` | Tests with real zips, Word and PDF files, nested archives, the upload route. |
 
 No table or column holding user data is added: the archive is a normal chat file of the library, already covered by account deletion and data export.
 

@@ -49,7 +49,7 @@ The routes require `profiles.role = 'admin'` for the calling account. No account
 - `api/deblocage_paliers.py`: the HTTP layer.
 - `core/fournisseurs_llm.py`: `ordre_des_paliers()` gives the plan order (the `abonnements` table); `modeles_reserve_abonnement_pour_agent(..., avec_verrous_palier=True)` adds the locked models.
 - `migrations/2026_11_25_deblocages_paliers.sql`: the table and the rule comment on `agents`.
-- `test_deblocage_paliers.py`: tests with no network access.
+- `tests/test_deblocage_paliers.py`: tests with no network access.
 
 ## Model access: the person's plan
 

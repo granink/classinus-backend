@@ -42,7 +42,7 @@ Errors use stable codes (`LISTE_ATTENTE_*` in `core/erreurs.py`) with a French a
 - `api/liste_attente.py`: the HTTP layer.
 - `migrations/2026_11_16_liste_attente_modeles.sql`: tables, plans and texts.
 - `migrations/2026_11_17_liste_attente_unique.sql`: one row per user, plan names (Pro, Max, Ultra), plan points and the texts rewritten for a single list.
-- `test_liste_attente.py`: tests without network access.
+- `tests/test_liste_attente.py`: tests without network access.
 
 ## Model groups, lock and Max badge
 

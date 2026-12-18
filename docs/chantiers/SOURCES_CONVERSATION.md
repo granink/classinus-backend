@@ -22,4 +22,4 @@ Numbering restarted at 1 in every message and sources were only known to the mes
 Before 05/12, numbers repeated from one message to the next. In that case a number means the source of the most recent message that used it; each chip first looks up the sources of its own message.
 
 ## Tests
-`test_sources_conversation.py`.
+`tests/test_sources_conversation.py`.

@@ -60,7 +60,7 @@ Before delivery the workbook is recalculated with LibreOffice (`core/recalcul_ex
 
 ## Tests
 
-`test_generation_excel_riche.py` covers colours, formats, invalid values, formulas, charts, continuation and the MCP tool, with no network (fake storage).
+`tests/test_generation_excel_riche.py` covers colours, formats, invalid values, formulas, charts, continuation and the MCP tool, with no network (fake storage).
 
 ## Formula results in files from the code runner (15 December 2026)
 

@@ -30,4 +30,4 @@ jobs:
             api/connexions.py \
             api/main.py
       - name: Tester le registre MCP et les confirmations
-        run: python -m unittest -v test_mcp_plateformes.py
+        run: python -m unittest -v tests.test_mcp_plateformes

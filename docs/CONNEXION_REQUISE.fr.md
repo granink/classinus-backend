@@ -22,4 +22,4 @@ Pour un visiteur, les serveurs réservés aux comptes (connecteurs, exécution d
 
 Limites : la note n'apparaît que si le modèle cherche un outil et ne trouve rien. C'est le modèle qui dit la phrase, on lui demande de la reprendre mot pour mot, ce n'est pas garanti.
 
-Tests : `test_session_refusee.py`, `test_connexion_requise_outils.py`.
+Tests : `tests/test_session_refusee.py`, `tests/test_connexion_requise_outils.py`.

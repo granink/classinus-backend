@@ -42,7 +42,7 @@ Les erreurs passent par des codes stables (`LISTE_ATTENTE_*` dans `core/erreurs.
 - `api/liste_attente.py` : la couche HTTP.
 - `migrations/2026_11_16_liste_attente_modeles.sql` : tables, paliers et textes.
 - `migrations/2026_11_17_liste_attente_unique.sql` : une ligne par utilisateur, noms des paliers (Pro, Max, Ultra), points des paliers et textes réécrits pour une liste unique.
-- `test_liste_attente.py` : tests sans accès au réseau.
+- `tests/test_liste_attente.py` : tests sans accès au réseau.
 
 ## Groupes de modèles, verrou et badge Max
 

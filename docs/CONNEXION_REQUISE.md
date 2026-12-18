@@ -22,4 +22,4 @@ For a visitor, the servers reserved for accounts (connectors, code execution) ar
 
 Limits: the note only appears when the model searches for a tool and finds nothing. The model says the sentence, and is asked to repeat it word for word, which is not guaranteed.
 
-Tests: `test_session_refusee.py`, `test_connexion_requise_outils.py`.
+Tests: `tests/test_session_refusee.py`, `tests/test_connexion_requise_outils.py`.
