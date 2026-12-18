@@ -769,3 +769,88 @@ class TexteSeul(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+CONFIG_SEUL = {
+    **CONFIG,
+    "distributeurs": ["claude", "zai", "alibaba", "deepseek"],
+    "fournisseurs": {
+        **CONFIG["fournisseurs"],
+        "alibaba": {"reserve_abonnement": False, "cle_api_requise": True, "variable_cle_api": "VULTR_INFERENCE_API_KEY",
+                    "nom_affiche": "Alibaba", "baseten_actif": False, "vultr_actif": False, "openrouter_actif": True},
+        "deepseek": {"reserve_abonnement": False, "cle_api_requise": True, "variable_cle_api": "DEEPSEEK_API_KEY",
+                     "nom_affiche": "DeepSeek", "baseten_actif": False, "vultr_actif": False, "openrouter_actif": True},
+    },
+    "modeles": {
+        **CONFIG["modeles"],
+        "alibaba": {3: {"id": "qwen-vultr", "label": "Qwen Vultr", "groupe": 3, "vultr": "qwen-chez-vultr", "vultr_seul": True,
+                        "openrouter": "qwen/qwen-test"}},
+        "deepseek": {3: {"id": "deepseek-test", "label": "DeepSeek Test", "groupe": 3, "openrouter": "deepseek/deepseek-test"}},
+    },
+}
+
+
+class SeulEtDeepseek(Base):
+    """Interrupteur OpenRouter sur les modeles Vultr seul et sur DeepSeek (18/12/2026)."""
+
+    def setUp(self):
+        super().setUp()
+        parche = patch.object(fournisseurs_llm, "_config_modeles", return_value=CONFIG_SEUL)
+        parche.start()
+        self.addCleanup(parche.stop)
+        self.charger_catalogue()
+
+    def avec_cles(self, cles):
+        return patch.object(fournisseurs_llm, "get_secret", get_secret_faux(cles))
+
+    def test_modele_vultr_seul_prend_la_route_openrouter_quand_l_interrupteur_est_on(self):
+        with self.avec_cles(CLES):
+            self.assertEqual(fournisseurs_llm.slug_openrouter_route("qwen-vultr"), "qwen/qwen-test")
+            self.assertTrue(clients_outils_llm.modele_a_des_outils("qwen-vultr"))
+
+    def test_modele_vultr_seul_sans_cle_vultr_reste_ferme_si_interrupteur_eteint(self):
+        config = {**CONFIG_SEUL, "fournisseurs": {**CONFIG_SEUL["fournisseurs"],
+                  "alibaba": {**CONFIG_SEUL["fournisseurs"]["alibaba"], "openrouter_actif": False}}}
+        with patch.object(fournisseurs_llm, "_config_modeles", return_value=config), self.avec_cles(CLES):
+            self.assertIsNone(fournisseurs_llm.slug_openrouter_route("qwen-vultr"))
+            self.assertFalse(clients_outils_llm.modele_a_des_outils("qwen-vultr"))
+
+    def test_texte_vultr_seul_passe_par_openrouter_avec_repli_vultr(self):
+        appels = {}
+
+        def faux_openrouter(modele_id, system_prompt, messages, distributeur=None, effort=None, repli=None):
+            appels["repli"] = repli
+            yield "ok"
+
+        with self.avec_cles(CLES), patch.object(fournisseurs_llm, "_stream_openrouter", faux_openrouter), \
+                patch.object(fournisseurs_llm, "distributeur_pour_modele_id", return_value="alibaba"):
+            morceaux = list(fournisseurs_llm.generer_reponse_premium("qwen-vultr", "", [{"role": "user", "content": "x"}]))
+        self.assertEqual(morceaux, ["ok"])
+        self.assertTrue(callable(appels["repli"]))
+
+    def test_texte_vultr_seul_interrupteur_eteint_va_direct_chez_vultr(self):
+        config = {**CONFIG_SEUL, "fournisseurs": {**CONFIG_SEUL["fournisseurs"],
+                  "alibaba": {**CONFIG_SEUL["fournisseurs"]["alibaba"], "openrouter_actif": False}}}
+
+        def faux_vultr(modele_id, system_prompt, messages, distributeur=None, effort=None):
+            yield "vultr"
+
+        with patch.object(fournisseurs_llm, "_config_modeles", return_value=config), self.avec_cles(CLES), \
+                patch.object(fournisseurs_llm, "_stream_vultr", faux_vultr), \
+                patch.object(fournisseurs_llm, "distributeur_pour_modele_id", return_value="alibaba"):
+            morceaux = list(fournisseurs_llm.generer_reponse_premium("qwen-vultr", "", [{"role": "user", "content": "x"}]))
+        self.assertEqual(morceaux, ["vultr"])
+
+    def test_deepseek_enveloppe_par_openrouter_quand_l_interrupteur_est_on(self):
+        origine = object()
+        with self.avec_cles(CLES), patch.object(fournisseurs_llm, "_creer_client_deepseek_origine", return_value=origine):
+            client = fournisseurs_llm.creer_client_deepseek("deepseek-test")
+        self.assertIsInstance(client, ao.ClientOpenRouter)
+
+    def test_deepseek_sans_interrupteur_rend_la_route_d_origine_telle_quelle(self):
+        origine = object()
+        config = {**CONFIG_SEUL, "fournisseurs": {**CONFIG_SEUL["fournisseurs"],
+                  "deepseek": {**CONFIG_SEUL["fournisseurs"]["deepseek"], "openrouter_actif": False}}}
+        with patch.object(fournisseurs_llm, "_config_modeles", return_value=config), self.avec_cles(CLES), \
+                patch.object(fournisseurs_llm, "_creer_client_deepseek_origine", return_value=origine):
+            self.assertIs(fournisseurs_llm.creer_client_deepseek("deepseek-test"), origine)

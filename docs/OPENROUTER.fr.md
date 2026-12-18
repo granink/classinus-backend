@@ -31,3 +31,7 @@ Le serveur relit cette configuration environ chaque minute : pas de redéploieme
 ## Modèle gratuit
 
 Le modèle `openrouter/free` reste un cas à part : le modèle gratuit de conversation est choisi par Classinus (voir `core/modeles_gratuits_openrouter.py`).
+
+## Fournisseurs servis par Vultr, Baseten ou la route propre de DeepSeek
+
+L'interrupteur marche aussi pour les modèles servis seulement par Vultr ou Baseten (Qwen, GLM, NVIDIA, Muse) et pour DeepSeek, outils compris : OpenRouter passe d'abord, et l'appel repart sur Vultr, Baseten ou la route directe si OpenRouter refuse.

@@ -31,3 +31,7 @@ The server rereads this configuration about once a minute: no redeploy.
 ## Free model
 
 `openrouter/free` stays a separate case: Classinus picks the free chat model itself (see `core/modeles_gratuits_openrouter.py`).
+
+## Providers served by Vultr, Baseten or DeepSeek's own route
+
+The switch also works for models served only by Vultr or Baseten (Qwen, GLM, NVIDIA, Muse) and for DeepSeek, including with tools: OpenRouter goes first, and the call falls back to Vultr, Baseten or the direct route if OpenRouter refuses.

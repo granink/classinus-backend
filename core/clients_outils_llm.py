@@ -28,10 +28,10 @@ def modele_a_des_outils(modele_id):
     """
     # Modele servi uniquement par Baseten (Muse Spark Open, 30/10/2026) : sa seule cle est celle de Baseten.
     if fournisseurs_llm.info_baseten_seul(modele_id):
-        return fournisseurs_llm.cle_baseten_disponible()
+        return fournisseurs_llm.cle_baseten_disponible() or bool(fournisseurs_llm.slug_openrouter_route(modele_id))
     # Modele servi uniquement par Vultr (Z.ai, Alibaba, NVIDIA, Muse Glimmer, 04/11/2026) : sa seule cle est celle de Vultr.
     if fournisseurs_llm.info_vultr_seul(modele_id):
-        return fournisseurs_llm.cle_vultr_disponible()
+        return fournisseurs_llm.cle_vultr_disponible() or bool(fournisseurs_llm.slug_openrouter_route(modele_id))
     if fournisseurs_llm.info_openrouter_seul(modele_id):
         return fournisseurs_llm.cle_openrouter_disponible()
     distributeur = distributeur_du_modele(modele_id)
@@ -46,10 +46,10 @@ def client_avec_outils(modele_id):
     """Client avec outils pour un modèle Claude, GPT, Gemini, Grok ou Meta, ou None (DeepSeek : voir core/main.py)."""
     # Modele servi uniquement par Baseten (Muse Spark Open, 30/10/2026) : client Baseten, sans repli direct.
     if fournisseurs_llm.info_baseten_seul(modele_id):
-        return fournisseurs_llm.creer_client_baseten_seul(modele_id)
+        return fournisseurs_llm.envelopper_route_openrouter(modele_id, fournisseurs_llm.creer_client_baseten_seul(modele_id))
     # Modele servi uniquement par Vultr (04/11/2026) : client Vultr, sans route de repli.
     if fournisseurs_llm.info_vultr_seul(modele_id):
-        return fournisseurs_llm.creer_client_vultr_generique(distributeur_du_modele(modele_id), modele_id)
+        return fournisseurs_llm.envelopper_route_openrouter(modele_id, fournisseurs_llm.creer_client_vultr_generique(distributeur_du_modele(modele_id), modele_id))
     if fournisseurs_llm.info_openrouter_seul(modele_id):
         return fournisseurs_llm.creer_client_openrouter_seul(modele_id)
     if distributeur_du_modele(modele_id) not in DISTRIBUTEURS_AVEC_ADAPTATEUR or not modele_a_des_outils(modele_id):
