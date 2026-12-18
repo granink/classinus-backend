@@ -32,6 +32,7 @@ Central entry point for all Classinus backend documentation. English is the defa
 - [Word document generation](./GENERATION_WORD.md)
 - [Excel and LaTeX generation](./GENERATION_EXCEL_LATEX.md)
 - [Excel workbook generation](./GENERATION_EXCEL.md)
+- [Visual check and several versions of documents](./GENERATION_CONTROLE_ET_VERSIONS.md)
 
 ## Operations and project status
 
@@ -67,6 +68,7 @@ These are not general project guides. Their locations are required by the skill 
 - [Interface design skill](../skills_plateforme/conception-interface/SKILL.md)
 - [Skill creation skill](../skills_plateforme/creation-skills/SKILL.md)
 - [Excel document skill](../skills_plateforme/documents-excel/SKILL.md)
+- [Document templates skill](../skills_plateforme/documents-modeles/SKILL.md)
 - [PDF document skill](../skills_plateforme/documents-pdf/SKILL.md)
 - [PowerPoint document skill](../skills_plateforme/documents-powerpoint/SKILL.md)
 - [Word document skill](../skills_plateforme/documents-word/SKILL.md)

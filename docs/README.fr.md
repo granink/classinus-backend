@@ -32,6 +32,7 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 - [Génération de documents Word](./GENERATION_WORD.fr.md)
 - [Génération Excel et LaTeX](./GENERATION_EXCEL_LATEX.fr.md)
 - [Génération de classeurs Excel](./GENERATION_EXCEL.fr.md)
+- [Contrôle visuel et plusieurs versions des documents](./GENERATION_CONTROLE_ET_VERSIONS.fr.md)
 
 ## Exploitation et état du projet
 
@@ -67,6 +68,7 @@ Ce ne sont pas des guides généraux. Leur emplacement est requis par le synchro
 - [Compétence Conception d'interface](../skills_plateforme/conception-interface/SKILL.fr.md)
 - [Compétence Création de skills](../skills_plateforme/creation-skills/SKILL.fr.md)
 - [Compétence Documents Excel](../skills_plateforme/documents-excel/SKILL.fr.md)
+- [Compétence Modèles de documents](../skills_plateforme/documents-modeles/SKILL.fr.md)
 - [Compétence Documents PDF](../skills_plateforme/documents-pdf/SKILL.fr.md)
 - [Compétence Documents PowerPoint](../skills_plateforme/documents-powerpoint/SKILL.fr.md)
 - [Compétence Documents Word](../skills_plateforme/documents-word/SKILL.fr.md)

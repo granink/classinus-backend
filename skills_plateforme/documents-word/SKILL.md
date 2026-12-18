@@ -19,6 +19,8 @@ This is the normal way to create a Word document. No sandbox and no installation
 
 **Nothing stays as raw code.** LaTeX (`$x^2$`, `$$...$$`, `\begin{align}`, `\textbf{}`), HTML (`<br>`, `<sub>`, `<sup>`), task lists (`- [ ]`), footnotes (`[^1]`) and `==highlight==` are converted, in headings, bold text and tables as well. Write formulas in LaTeX between dollar signs, never as plain text.
 
+**Visual check and several versions.** After each build, the server looks at the real rendering of the pages. A line "Attention: Le contrôle visuel du rendu signale ..." means content touches the edge, a page is empty, or the last page holds almost nothing: fix the content and call the tool again, only once; if the same problem comes back, deliver the file and tell the person. When seeing several looks truly helps the person choose (CV, cover letter, brochure, invitation, presentation), pass `autres_versions` with more, clearly different styles (other colors and another font): the server builds the same content with each style and returns one link per version, without you rewriting the text. Never for a quick note, an exam or a utility document, nor for a document written over several calls, and only within the page limit given in the tool description (above it, only one version is made). Present the versions with their links and ask which one the person prefers. For the right structure of a CV, an internship report, an exam or a quote, read the Document Templates skill.
+
 Use the sandbox (section 2) only for something the tool cannot do (a template or a Word file provided by the user, custom headers and footers, free layout).
 
 ## 2. Writing rules, and the sandbox when needed
