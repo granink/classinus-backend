@@ -30,3 +30,12 @@ Les 50 tests passent seuls. Quand on lance toute la suite d'un coup, 5 de ces te
 4. Option Free : une ligne `fournisseurs_llm` `openrouter` avec son logo côté interface, une ligne de modèle avec le slug `openrouter/free`, les textes en français et en anglais, et un message clair (code d'erreur dans `core/erreurs.py`, français et anglais) quand la limite de requêtes du jour est atteinte.
 5. Le sélecteur garde un seul modèle par couple (fournisseur, palier) : un nouveau modèle demande une case libre ou un nouveau fournisseur.
 6. Avant la fusion dans `staging` ou `main` : supprimer ce dossier `chantiers/openrouter/`, puis supprimer la branche après la fusion.
+
+## Etat au 18/12/2026
+
+- Code de l'interrupteur sur main ET staging (meme comportement). Colonnes creees dans les deux bases Supabase (production et staging), interrupteur eteint partout.
+- Noms OpenRouter enregistres (modele_id_openrouter) pour les 28 modeles du selecteur. Verifies sur les pages OpenRouter, sauf 6 deduits par le schema des noms : gpt-6-luna, grok-4.3, grok-build-0.1, glm-5.3, muse-spark-1.3 (confirme ensuite), muse-spark-open. Un nom faux ne casse rien : la requete repart sur la route d'origine.
+- L'interrupteur marche aussi pour les modeles Vultr seul / Baseten seul (Qwen, GLM, NVIDIA, Muse) et pour DeepSeek, outils compris, avec repli sur leur route d'origine.
+- Les 10 modeles en vitrine du frontend (lib/modelesVitrine.ts) ne sont pas encore des vrais modeles : a decider avec Bourama (les creer en "OpenRouter seul").
+- Cles : OPENROUTER_API_KEY et OPENROUTER_API_KEY_1 a _5 sont dans Coolify (classinus-prod). Le code de l'interrupteur lit OPENROUTER_API_KEY.
+

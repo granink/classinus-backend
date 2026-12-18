@@ -368,6 +368,17 @@ def correspondance_vultr(config=None):
 
 def creer_client_deepseek(modele_id):
     """
+    Client DeepSeek avec l'interrupteur OpenRouter (18/12/2026) : si l'interrupteur OpenRouter de DeepSeek
+    est ON et que le modele a son slug OpenRouter, OpenRouter passe d'abord, et repart sur la route
+    d'origine (Vultr, Baseten ou direct, voir _creer_client_deepseek_origine) si OpenRouter refuse.
+    Sinon rend la route d'origine telle quelle, comme avant.
+    """
+    origine = _creer_client_deepseek_origine(modele_id)
+    return envelopper_route_openrouter(modele_id, origine)
+
+
+def _creer_client_deepseek_origine(modele_id):
+    """
     Client DeepSeek. Trois routes, de la plus prioritaire a la moins prioritaire :
     Vultr quand l'interrupteur est ON (colonne vultr_actif, cle VULTR_INFERENCE_API_KEY presente,
     identifiant Vultr connu pour ce modele, Vultr pas mis a l'ecart) ; sinon Baseten quand son
@@ -1556,11 +1567,19 @@ def generer_reponse_premium(modele_id, system_prompt, messages, effort=None):
     distributeur = distributeur_pour_modele_id(modele_id)
     if distributeur is None:
         raise ValueError(f"modele_id inconnu : {modele_id}")
-    if info_baseten_seul(modele_id):
-        yield from _stream_baseten_seul(modele_id, system_prompt, messages, effort=effort)
-        return
-    if info_vultr_seul(modele_id):
-        yield from _stream_vultr(modele_id, system_prompt, messages, distributeur=distributeur, effort=effort)
+    # Modeles servis par Baseten ou Vultr seulement : si l'interrupteur OpenRouter du fournisseur est allume
+    # (18/12/2026), OpenRouter passe d'abord, avec repli sur Baseten ou Vultr si OpenRouter refuse.
+    if info_baseten_seul(modele_id) or info_vultr_seul(modele_id):
+        if info_baseten_seul(modele_id):
+            def _origine_seule():
+                return _stream_baseten_seul(modele_id, system_prompt, messages, effort=effort)
+        else:
+            def _origine_seule():
+                return _stream_vultr(modele_id, system_prompt, messages, distributeur=distributeur, effort=effort)
+        if slug_openrouter_route(modele_id):
+            yield from _stream_openrouter(modele_id, system_prompt, messages, distributeur=distributeur, effort=effort, repli=_origine_seule)
+            return
+        yield from _origine_seule()
         return
     if info_openrouter_seul(modele_id):
         yield from _stream_openrouter(modele_id, system_prompt, messages, distributeur=distributeur, effort=effort)
