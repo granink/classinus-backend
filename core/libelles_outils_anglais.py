@@ -40,6 +40,7 @@ LIBELLES_OUTILS_EN: dict[str, str] = {
     "Génération d'une image": "Generate an image",
     "Génération audio": "Generate audio",
     "Génération d'une vidéo": "Generate a video",
+    "Transformation d'une vidéo": "Transform a video",
     "Génération d'un modèle 3D": "Generate a 3D model",
     "Envoi pour signature": "Send for signature",
     "Statut d'une génération": "Generation status",

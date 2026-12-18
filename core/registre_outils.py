@@ -834,8 +834,13 @@ AUTORISATION_PERMANENTE_INTERDITE = frozenset({
 #
 # `icone` est une chaîne = un nom d'export de lucide-react (vérifié
 # présent dans la version installée, classgpt-frontend/package.json).
-# Exceptions : "notion-logo" et "github-logo", cas spéciaux connus du frontend (logos
-# de marque, pas des exports lucide-react).
+# Exceptions : "notion-logo", "github-logo" et "recherche-approfondie-logo" (globe avec une loupe
+# qui se promène dessus pendant l'exécution, 18/12/2026), cas spéciaux connus du frontend (logos
+# de marque et icône maison, pas des exports lucide-react).
+#
+# RÈGLE (18/12/2026, demande de Bourama) : aucun outil ne doit plus jamais être ajouté sans icône.
+# Un outil absent de ce registre (et dont le nom ne commence par aucun préfixe d'appli) s'affichait avec
+# la clé à molette par défaut. test_icones_outils.py échoue maintenant pour tout outil exposé sans entrée ici.
 #
 # `onglet` correspond aux catégories du menu "Outils" du frontend :
 # "generer" / "rechercher" / "action_app" / "utilitaires".
@@ -929,7 +934,7 @@ REGISTRE_AFFICHAGE_OUTILS = {
     "tavily_extract": {"label": "Extraction d'une page", "icone": "FileSearch", "onglet": "rechercher"},
     "tavily_crawl": {"label": "Exploration d'un site", "icone": "Globe", "onglet": "rechercher"},
     "tavily_map": {"label": "Cartographie d'un site", "icone": "Map", "onglet": "rechercher"},
-    "tavily_research": {"label": "Recherche approfondie", "icone": "BookOpen", "onglet": "rechercher"},
+    "tavily_research": {"label": "Recherche approfondie", "icone": "recherche-approfondie-logo", "onglet": "rechercher"},
     # "chercher_fichier" retiré le 14/09/2026 (outil cassé, jamais de
     # user_id réel, voir core/outils_bibliotheque.py) -- remplacé par
     # gerer_fichier_conversation, onglet=None comme les autres outils
@@ -1290,6 +1295,9 @@ REGISTRE_AFFICHAGE_OUTILS = {
     # le repli si le frontend ne connaît pas cette appli.
     "lancer_video_higgsfield": {"label": "Génération d'une vidéo", "icone": "Clapperboard", "onglet": None, "appli": "higgsfield_mcp"},
     "consulter_video_higgsfield": {"label": "Suivi d'une vidéo", "icone": "Film", "onglet": None, "appli": "higgsfield_mcp"},
+    # 18/12/2026 : Genjutsu (transformer une vidéo avec des images de référence) n'avait pas d'entrée, donc
+    # la clé à molette par défaut.
+    "lancer_genjutsu_higgsfield": {"label": "Transformation d'une vidéo", "icone": "Wand2", "onglet": None, "appli": "higgsfield_mcp"},
     "generer_image_higgsfield": {"label": "Génération d'une image", "icone": "ImagePlus", "onglet": None, "appli": "higgsfield_mcp"},
     "consulter_image_higgsfield": {"label": "Suivi d'une image", "icone": "Image", "onglet": None, "appli": "higgsfield_mcp"},
     "estimer_cout_higgsfield": {"label": "Estimation du coût", "icone": "Coins", "onglet": None, "appli": "higgsfield_mcp"},
