@@ -129,9 +129,17 @@ def filtrer_catalogue_recherche_approfondie(outils_pour_llm, table_routage, rech
 
 
 CONSIGNE_RECHERCHE_APPROFONDIE = (
-    "\n\nCONSIGNE DE RECHERCHE APPROFONDIE : la personne a cliqué sur le bouton « Recherche approfondie » pour ce "
-    "message. Tu DOIS appeler tavily_research, quelle que soit sa demande, UNE SEULE fois, avec une requête précise "
-    "et complète que tu rédiges toi-même à partir de sa demande et de la conversation. Appuie ta réponse sur son "
-    "résultat. N'appelle JAMAIS tavily_research une deuxième fois dans ce message, même si le résultat te semble "
-    "incomplet : dis ce qui manque et propose à la personne de relancer une recherche."
+    "\n\nCONSIGNE OBLIGATOIRE DE RECHERCHE APPROFONDIE : la personne a cliqué sur le bouton « Recherche approfondie » "
+    "pour ce message (la section « [Recherche approfondie demandée] » de son message le confirme). C'est un ordre, "
+    "pas une suggestion. "
+    "1) Ton premier geste, avant toute réponse, est d'appeler tavily_research. Tu le fais quelle que soit la demande, "
+    "même si tu crois connaître la réponse ou si la question te paraît simple. Répondre de mémoire à la place est une "
+    "faute. "
+    "2) Tu rédiges toi-même la requête, précise et complète, à partir de sa demande et de la conversation : c'est ce "
+    "qui rend la recherche pertinente. "
+    "3) Tu l'appelles UNE SEULE fois dans ce message. Tu ne l'appelles jamais une deuxième fois, même si le résultat "
+    "te semble incomplet : dis ce qui manque et propose à la personne de relancer une recherche. "
+    "4) Tu construis toute ta réponse à partir de son résultat. "
+    "5) Si l'appel échoue, dis-le clairement, n'invente aucun résultat et propose de réessayer. "
+    "6) Ne dis jamais que tu n'as pas accès à la recherche approfondie : l'outil est dans ton catalogue pour ce message."
 )
