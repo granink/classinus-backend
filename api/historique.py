@@ -12,7 +12,7 @@ fait uniquement depuis core/main.py, au moment de chaque échange).
 
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -568,6 +568,71 @@ def modifier_fil(
             f"agent_id={agent_id}, cle={cle}) : {e}"
         )
         raise erreur_api(500, "IMPOSSIBLE_DE_MODIFIER_LE_FIL")
+    return {"ok": True}
+
+
+class OrdreEpingles(BaseModel):
+    # Cles des fils epingles, du haut vers le bas de la liste voulue.
+    cles: List[str]
+
+
+@router.put("/{agent_id}/epingles/ordre")
+def ordonner_epingles(
+    agent_id: str,
+    ordre: OrdreEpingles,
+    utilisateur=Depends(utilisateur_courant),
+):
+    """
+    Range les conversations epinglees dans l'ordre voulu (18/12/2026, demande
+    Bourama : pouvoir monter ou descendre une conversation epinglee).
+    L'ordre des epingles suit `epingle_le` (le plus recent en haut) : on
+    reecrit donc ces dates, une par fil, avec un ecart d'une milliseconde.
+    Aucune migration : seuls les fils DEJA epingles sont touches, un fil non
+    epingle present dans la liste est ignore, et un epingle absent de la
+    liste garde sa place relative sous les autres.
+    """
+    if len(ordre.cles) > 1000:
+        raise erreur_api(400, "IMPOSSIBLE_DE_REORDONNER_LES_EPINGLES")
+    for cle in ordre.cles:
+        _verifier_cle_fil(cle)
+    try:
+        actuels = (
+            supabase.table("historique_fils_meta")
+            .select("cle, epingle_le")
+            .eq("user_id", utilisateur.id)
+            .eq("agent_id", agent_id)
+            .not_.is_("epingle_le", "null")
+            .order("epingle_le", desc=True)
+            .execute()
+        ).data or []
+        cles_epinglees = [ligne["cle"] for ligne in actuels]
+        voulues = [c for c in dict.fromkeys(ordre.cles) if c in cles_epinglees]
+        reste = [c for c in cles_epinglees if c not in voulues]
+        classement = voulues + reste
+        if not classement:
+            return {"ok": True}
+        maintenant = datetime.now(timezone.utc)
+        lignes = [
+            {
+                "user_id": utilisateur.id,
+                "agent_id": agent_id,
+                "cle": cle,
+                "epingle_le": (maintenant - timedelta(milliseconds=rang)).isoformat(),
+                "updated_at": maintenant.isoformat(),
+            }
+            for rang, cle in enumerate(classement)
+        ]
+        supabase.table("historique_fils_meta").upsert(
+            lignes, on_conflict="user_id,agent_id,cle"
+        ).execute()
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(
+            f"ERREUR SUPABASE (ordonner_epingles, user_id={utilisateur.id}, "
+            f"agent_id={agent_id}) : {e}"
+        )
+        raise erreur_api(500, "IMPOSSIBLE_DE_REORDONNER_LES_EPINGLES")
     return {"ok": True}
 
 
