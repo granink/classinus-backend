@@ -35,6 +35,7 @@ test_recherche_documents_externes.py
 test_recherche_image_cascade.py
 test_recherche_imposee.py
 test_recherche_sources_supplementaires.py
+test_recherche_video_libre.py
 test_regle_duree_video.py
 test_regle_vision_ecran.py
 test_skills_github.py

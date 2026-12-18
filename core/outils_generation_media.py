@@ -31,6 +31,7 @@ from core.generation_images import generer_image as _generer_image, image_genera
 from core.segmentation_sam import sam_disponible, segmenter_et_detourer as _segmenter_et_detourer
 from core.recherche_image import rechercher_images as _rechercher_images
 from core.recherche_video import rechercher_videos as _rechercher_videos
+from core.recherche_video_libre import rechercher_videos_libres as _rechercher_videos_libres
 
 from core.outils_generation_commun import mcp_generation, Context, _sauvegarder_generation_bibliotheque
 
@@ -403,6 +404,66 @@ def rechercher_video(requete: str, nombre: int = 30, page: int = 1) -> str:
     except Exception as e:
         logging.error(f"ERREUR outil recherche vidéo : {e}")
         return "Erreur : la recherche de vidéos a échoué, réessaie."
+
+
+# Recherche de VIDÉOS LIBRES (fichiers MP4 de banques Pexels, Pixabay, Coverr), 18/12/2026,
+# demande de Bourama : mettre des vidéos pertinentes dans les sites que Classinus crée.
+# Différent de rechercher_video (liens de pages à regarder) : ici on renvoie des fichiers
+# utilisables dans une balise video. Même principe que rechercher_image : clé de retour
+# "videos_libres_trouvees", volontairement différente de "videos" (détectée génériquement par
+# _videos_depuis_json_generique, core/execution_outils.py, qui afficherait tous les résultats).
+# Le modèle choisit ce qui s'affiche. Ne PAS renommer la clé en "videos". Rien n'est enregistré
+# en bibliothèque (ce sont des fichiers trouvés, pas un contenu créé).
+@mcp_generation.tool()
+def rechercher_video_libre(requete: str, nombre: int = 20, page: int = 1, orientation: str = "paysage") -> str:
+    """
+    Recherche des fichiers vidéo libres (banques Pexels, Pixabay, Coverr, interrogées en
+    parallèle) pour les mettre dans un site ou une page. 20 résultats par défaut, jusqu'à 50
+    par page ; page commence à 1. orientation vaut paysage (par défaut), portrait, carre ou
+    toutes. Écris la requête en anglais pour de bien meilleurs résultats ("sunrise over
+    mountains", pas "lever de soleil").
+
+    Pour trouver une vidéo à REGARDER ou à citer (cours, reportage, tutoriel, chaîne YouTube),
+    utilise rechercher_video, pas cet outil.
+
+    Chaque résultat donne titre, fichier (MP4 jusqu'à 1920 pixels de large), fichier_leger
+    (MP4 plus petit, pour le téléphone, parfois absent), image_attente, duree_secondes, credit,
+    source_url, fournisseur et mention. RIEN ne s'affiche automatiquement : lis les titres et
+    garde UNIQUEMENT les vidéos qui correspondent vraiment à la demande, et si aucune ne
+    convient, n'en place aucune et dis-le simplement.
+
+    Dans un site, utilise l'adresse exacte de fichier, ne la recopie jamais de mémoire :
+    <video autoplay muted loop playsinline preload="metadata" poster="image_attente">
+    <source src="fichier_leger" media="(max-width: 768px)"><source src="fichier"></video>
+    (retire la ligne fichier_leger si elle est absente). Une vidéo de fond doit rester
+    silencieuse, courte (idéalement moins de 20 secondes), sans texte important posé dessus
+    sans fond de contraste, et la page doit rester lisible si la vidéo ne charge pas.
+
+    Obligatoire : chaque fournisseur exige un lien visible. Pour chaque fournisseur dont tu
+    utilises une vidéo, écris dans le pied de page du site un lien avec le texte et
+    l'adresse du champ mention (le texte "Videos by Coverr" reste tel quel). Dans une
+    discussion, tu peux aussi donner le lien d'un fichier pour que la personne le lise.
+    """
+    try:
+        nombre = max(1, min(int(nombre), 50))
+        page = max(1, int(page))
+        videos = _rechercher_videos_libres(requete, nombre=nombre, page=page, orientation=orientation)
+        if not videos:
+            return "Aucune vidéo libre trouvée pour cette recherche."
+        return json.dumps(
+            {
+                "videos_libres_trouvees": videos,
+                "page": page,
+                "nombre": nombre,
+                "page_suivante_suggeree": page + 1,
+            },
+            ensure_ascii=False,
+        )
+    except (TypeError, ValueError):
+        return "Erreur : nombre ou page invalide."
+    except Exception as e:
+        logging.error(f"ERREUR outil recherche vidéo libre : {type(e).__name__}")
+        return "Erreur : la recherche de vidéo libre a échoué, réessaie."
 
 
 # Higgsfield API (clé partagée) : vidéo, image, prix, annulation. Les outils sont

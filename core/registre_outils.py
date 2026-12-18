@@ -947,6 +947,9 @@ REGISTRE_AFFICHAGE_OUTILS = {
     "rechercher_image": {"label": "Recherche d'image", "icone": "Images", "onglet": "rechercher"},
     # Ajouté 06/10 : recherche de vidéos YouTube (cartes de vidéos dans le chat).
     "rechercher_video": {"label": "Recherche de vidéo", "icone": "Video", "onglet": "rechercher"},
+    # Ajouté 18/12 : fichiers vidéo libres (Pexels, Pixabay, Coverr) à mettre dans les sites.
+    # Icône Clapperboard : à ajouter dans resoudreIcone du frontend (lib/outils.ts) dans la même livraison.
+    "rechercher_video_libre": {"label": "Recherche de vidéo libre", "icone": "Clapperboard", "onglet": "rechercher"},
     # Ajouté 07/10 : lecture de ce qui est dit dans une vidéo YouTube (sous-titres).
     "lire_video": {"label": "Lecture d'une vidéo", "icone": "FileSearch", "onglet": "rechercher"},
     # Ajouté 09/10/2026 (demande Bourama, lot 1 du chantier Internet Archive) :
@@ -1567,7 +1570,7 @@ CATEGORIES_OUTILS = {
     # generer_image, qui lui reste dans generation_documents).
     "recherche_web": [
         "tavily_search", "tavily_extract", "tavily_crawl", "tavily_map",
-        "tavily_research", "rechercher_image", "rechercher_video", "lire_video",
+        "tavily_research", "rechercher_image", "rechercher_video", "rechercher_video_libre", "lire_video",
     ],
     "bibliotheque": [
         "gerer_document_bibliotheque", "gerer_dossier_bibliotheque",
@@ -1938,7 +1941,7 @@ GROUPES_OUTILS = {
     "documents_externes": [
         "rechercher_document_externe", "lire_document_externe", "lire_document_internet_archive",
     ],
-    "video": ["rechercher_video", "lire_video"],
+    "video": ["rechercher_video", "rechercher_video_libre", "lire_video"],
     "montage_video": ["video_lister_outils", "video_executer_outil", "video_importer_fichier_conversation",
                       "video_longue_creer", "video_longue_rendre_scene", "video_longue_assembler", "video_longue_etat"],
     "conversations_passees": ["lister_conversations_historique", "lire_conversation_historique"],

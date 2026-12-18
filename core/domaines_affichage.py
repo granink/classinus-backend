@@ -29,6 +29,7 @@ from urllib.parse import urlparse
 
 DOMAINES_FIXES = {
     "rechercher_video": ["youtube.com"],
+    "rechercher_video_libre": ["pexels.com", "pixabay.com", "coverr.co"],
     "lire_video": ["youtube.com"],
     "lire_document_internet_archive": ["archive.org"],
 }

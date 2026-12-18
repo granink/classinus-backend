@@ -67,6 +67,7 @@ LIBELLES_OUTILS_EN: dict[str, str] = {
     "Recherche approfondie": "Deep research",
     "Recherche d'image": "Image search",
     "Recherche de vidéo": "Video search",
+    "Recherche de vidéo libre": "Free video search",
     "Lecture d'une vidéo": "Watch a video",
     "Recherche de document": "Document search",
     "Lecture d'un document": "Read a document",
