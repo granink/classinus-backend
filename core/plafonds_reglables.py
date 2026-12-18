@@ -120,9 +120,26 @@ RAPPEL_OUTIL_APERCU = _entier_ou_zero_env("CLASSINUS_CHAT_RAPPEL_OUTIL_APERCU", 
 # modele principal de la cascade (core/reserve_tokens_sortie.py, 02/11/2026). Avant, ces modeles
 # recevaient la reserve minimale pensee pour les limites par minute de Groq, soit 4096 tokens
 # reflexion comprise : un fichier de code un peu long etait coupe en plein milieu. Seuls les tokens
-# reellement generes sont factures, la reserve ne coute rien. 32768 couvre un fichier d'environ mille
-# lignes et reste tres en dessous du maximum de sortie documente pour DeepSeek V4 (384000).
-RESERVE_TOKENS_SORTIE_HORS_GROQ = _entier_positif_env("CLASSINUS_RESERVE_TOKENS_SORTIE_HORS_GROQ", 32768)
+# reellement generes sont factures, la reserve ne coute rien.
+# 18/12/2026 (chantier reflexion-jamais-bloquee, demande de Bourama) : 131072 au lieu de 32768. Chez
+# tous les fournisseurs la reflexion compte dans ce plafond (OpenRouter, OpenAI, Gemini, Z.ai), et un
+# modele a raisonnement avait epuise les 32768 sans ecrire un mot (glm-5.3, 11 275 morceaux de
+# reflexion, tour termine en erreur vide). 131072 est la plus basse des limites de sortie publiees
+# pour les modeles recents ; un modele dont la limite est plus basse refuse l'appel, et la boucle
+# reessaie alors avec la moitie (voir REDUCTIONS_PLAFOND_SORTIE_MAX).
+RESERVE_TOKENS_SORTIE_HORS_GROQ = _entier_positif_env("CLASSINUS_RESERVE_TOKENS_SORTIE_HORS_GROQ", 131072)
+
+# Nombre maximal de fois ou la boucle divise la reserve par deux quand le fournisseur refuse l'appel
+# parce que la reserve depasse sa limite de sortie (erreur 400). 4 divisions mene de 131072 a 8192.
+REDUCTIONS_PLAFOND_SORTIE_MAX = _entier_positif_env("CLASSINUS_REDUCTIONS_PLAFOND_SORTIE_MAX", 4)
+
+# Reflexion coupee avant la reponse (chantier reflexion-jamais-bloquee, 18/12/2026) : quand un modele
+# epuise son plafond de sortie ou que le flux se coupe en pleine reflexion, sans un mot de reponse,
+# la boucle le relance avec la fin de sa propre reflexion pour qu'il la termine et reponde, au lieu
+# d'envoyer une erreur. Nombre maximal de reprises par passage, puis nombre de caracteres de la fin
+# de la reflexion qui lui est redonnee (la reflexion entiere pourrait depasser sa fenetre de contexte).
+REPRISES_REFLEXION_MAX = _entier_positif_env("CLASSINUS_REPRISES_REFLEXION_MAX", 2)
+REPRISE_REFLEXION_CARACTERES = _entier_positif_env("CLASSINUS_REPRISE_REFLEXION_CARACTERES", 40000)
 
 # Taille totale d'une requete vers /api/chat, en Mo. Protege la memoire du serveur : la requete
 # entiere est lue avant toute validation, et le chat est ouvert aux visiteurs non connectes.

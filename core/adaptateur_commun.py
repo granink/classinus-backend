@@ -148,6 +148,20 @@ def noms_des_appels(messages):
     return noms
 
 
+class ReponseVideFournisseur(RuntimeError):
+    """
+    Le fournisseur a fini son flux sans aucun mot ni appel d'outil. `fin` : la raison de fin qu'il
+    a donnee (max_tokens, length, stop...), ou None. C'est une RuntimeError comme avant : tout ce
+    qui l'attrapait continue de fonctionner. La boucle d'agent (core/boucle_agent.py) la reconnait
+    pour reprendre une reflexion coupee au lieu de la laisser devenir une erreur (18/12/2026).
+    """
+
+    def __init__(self, fournisseur, fin):
+        super().__init__(f"Réponse vide de {fournisseur} (fin : {fin})")
+        self.fournisseur = fournisseur
+        self.fin = fin
+
+
 def verifier_reponse_non_vide(a_repondu, fournisseur, fin):
     """
     Une réponse sans aucun mot ni appel d'outil (refus du fournisseur, coupure pendant la
@@ -155,7 +169,7 @@ def verifier_reponse_non_vide(a_repondu, fournisseur, fin):
     chat traite comme les autres (message d'erreur et journal avec la raison de fin).
     """
     if not a_repondu:
-        raise RuntimeError(f"Réponse vide de {fournisseur} (fin : {fin})")
+        raise ReponseVideFournisseur(fournisseur, fin)
 
 
 class Flux:

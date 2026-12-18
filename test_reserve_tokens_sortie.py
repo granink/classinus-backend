@@ -44,8 +44,8 @@ class ReserveTokensSortieTest(unittest.TestCase):
                 self.assertEqual(reserve, RESERVE_TOKENS_SORTIE_HORS_GROQ)
                 self.assertGreater(reserve, RESERVE_TOKENS_PRINCIPAL_GROQ)
 
-    def test_valeur_large_assez_pour_un_gros_fichier_et_sous_le_maximum_deepseek(self):
-        self.assertGreaterEqual(RESERVE_TOKENS_SORTIE_HORS_GROQ, 16384)
+    def test_valeur_large_assez_pour_une_longue_reflexion_et_sous_le_maximum_deepseek(self):
+        self.assertGreaterEqual(RESERVE_TOKENS_SORTIE_HORS_GROQ, 131072)
         # Maximum de sortie documente par DeepSeek (api-docs.deepseek.com) : 384K.
         self.assertLess(RESERVE_TOKENS_SORTIE_HORS_GROQ, 384000)
 
@@ -75,7 +75,8 @@ class ReglageParVariableTest(unittest.TestCase):
         return resultat
 
     def test_defaut(self):
-        self.assertEqual(self._valeur_avec(None), 32768)
+        # 18/12/2026 : 131072 (la reflexion compte dans le plafond, voir core/plafonds_reglables.py).
+        self.assertEqual(self._valeur_avec(None), 131072)
 
     def test_valeur_personnalisee(self):
         self.assertEqual(self._valeur_avec("65536"), 65536)
@@ -83,7 +84,7 @@ class ReglageParVariableTest(unittest.TestCase):
     def test_valeurs_invalides_retombent_sur_le_defaut(self):
         for brut in ("", "abc", "0", "-5"):
             with self.subTest(brut=brut):
-                self.assertEqual(self._valeur_avec(brut), 32768)
+                self.assertEqual(self._valeur_avec(brut), 131072)
 
 
 if __name__ == "__main__":
