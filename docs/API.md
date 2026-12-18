@@ -18,7 +18,7 @@ The public health endpoint is `GET /health`. `GET /health/me` requires user auth
 | Accounts and profiles | `api/auth.py`, `api/profiles.py`, `api/agents.py` |
 | Files and documents | `api/uploads.py`, `api/lecteurs.py` (conversion of old Office files for the readers, `core/conversion_office.py`), `api/fichiers_r2.py`, `api/fichiers_archive.py`, `api/fichiers_externes.py` |
 | Libraries | `api/bibliotheque_utilisateur.py`, `api/bibliotheque_publique.py`, folders, comments, stars, and counters |
-| Memory, behaviors, and skills | `api/memoire_eleve.py`, `api/comportements_etudiants.py`, `api/skills.py` |
+| Memory, behaviors, and skills | `api/memoire_eleve.py`, `api/comportements_etudiants.py`, `api/skills.py`, `api/parcours_demarrage.py` (getting-started path) |
 | Generation and media | `api/generation.py`, `api/higgsfield.py`, `api/rendu_animation.py`, link previews |
 | Connections | `api/connexions.py`, `api/connexions_notion.py`, `api/connexions_github.py` |
 | Real-time and devices | real-time channel, application-agent channel, Gemini Live, and mobile devices |
