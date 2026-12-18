@@ -29,6 +29,8 @@ import os
 import posixpath
 import re
 
+from core import images_sites
+
 TAILLE_IMAGE_MAX_PAR_DEFAUT = 400_000
 PAGES_MAX_PAR_DEFAUT = 30
 
@@ -88,7 +90,8 @@ def _resoudre(dossier_page: str, adresse: str) -> str:
     return chemin
 
 
-def assembler(html: str, chemin_page: str, lire_texte, lire_octets, taille_image_max: int = TAILLE_IMAGE_MAX_PAR_DEFAUT):
+def assembler(html: str, chemin_page: str, lire_texte, lire_octets, taille_image_max: int = TAILLE_IMAGE_MAX_PAR_DEFAUT,
+              heberger=None):
     """Fond les ressources locales dans le HTML. lire_texte(chemin) et lire_octets(chemin) lisent le workspace et
     renvoient None si le fichier n'existe pas. Renvoie (html, fichiers_inclus, manquants)."""
     dossier = posixpath.dirname(chemin_page)
@@ -135,6 +138,15 @@ def assembler(html: str, chemin_page: str, lire_texte, lire_octets, taille_image
             manquants.append(chemin)
             return m.group(0)
         type_mime = mimetypes.guess_type(chemin)[0] or "application/octet-stream"
+        if heberger:
+            # Image déposée à part : réduite seulement si elle est vraiment très lourde.
+            grande, mime_grand = octets, type_mime
+            if len(grande) > images_sites.OCTETS_MAX:
+                grande, mime_grand = reduire_image(octets, images_sites.OCTETS_MAX), "image/webp"
+            adresse_image = heberger(grande, mime_grand) if grande else None
+            if adresse_image:
+                inclus.append(chemin)
+                return f'{m.group(1)}"{adresse_image}"'
         if len(octets) > taille_image_max:
             reduite = reduire_image(octets, taille_image_max)
             if reduite is None:
@@ -176,7 +188,7 @@ def _page_liee(dossier_page: str, adresse: str):
 
 
 def assembler_site(chemin_page: str, lire_texte, lire_octets, taille_image_max: int = TAILLE_IMAGE_MAX_PAR_DEFAUT,
-                   limite_pages: int | None = None):
+                   limite_pages: int | None = None, heberger=None):
     """Assemble la page et toutes les pages .html qu'elle atteint par ses liens (ressources locales fondues dans chacune).
     Renvoie (code, inclus, manquants, nombre_de_pages, ignorees) : `code` est la page principale, suivie d'une balise
     JSON #dj-pages avec les autres pages quand il y en a. Lève ErreurPublication si la page principale n'existe pas."""
@@ -196,7 +208,7 @@ def assembler_site(chemin_page: str, lire_texte, lire_octets, taille_image_max: 
         if len(pages) >= limite:
             ignorees.append(chemin)
             continue
-        code, inc, manq = assembler(html, chemin, lire_texte, lire_octets, taille_image_max)
+        code, inc, manq = assembler(html, chemin, lire_texte, lire_octets, taille_image_max, heberger)
         pages[chemin] = code
         inclus.extend(inc)
         manquants.extend(manq)
@@ -218,7 +230,8 @@ def assembler_site(chemin_page: str, lire_texte, lire_octets, taille_image_max: 
     return principal, inclus, manquants, len(pages), ignorees
 
 
-def assembler_site_ajuste(chemin_page: str, lire_texte, lire_octets, taille_image_max: int = TAILLE_IMAGE_MAX_PAR_DEFAUT):
+def assembler_site_ajuste(chemin_page: str, lire_texte, lire_octets, taille_image_max: int = TAILLE_IMAGE_MAX_PAR_DEFAUT,
+                          heberger=None):
     """assembler_site, avec des images de plus en plus réduites tant que la page dépasse la taille d'un lien."""
     from core.partages_visuels import taille_max_code
 
@@ -229,12 +242,12 @@ def assembler_site_ajuste(chemin_page: str, lire_texte, lire_octets, taille_imag
             lus[chemin] = lire_octets(chemin)
         return lus[chemin]
 
-    resultat = assembler_site(chemin_page, lire_texte, lire_une_fois, taille_image_max)
+    resultat = assembler_site(chemin_page, lire_texte, lire_une_fois, taille_image_max, heberger=heberger)
     for palier in _PALIERS_IMAGE:
         if len(resultat[0]) <= taille_max_code() or "data:image/" not in resultat[0]:
             break
         if palier < taille_image_max:
-            resultat = assembler_site(chemin_page, lire_texte, lire_une_fois, palier)
+            resultat = assembler_site(chemin_page, lire_texte, lire_une_fois, palier, heberger=heberger)
     return resultat
 
 
@@ -247,7 +260,7 @@ def publier(client, user_id: str, chemin_page: str, lire_texte, lire_octets, tit
     if not chemin_page.lower().endswith((".html", ".htm")):
         raise ErreurPublication("Le fichier à publier doit être une page .html du workspace.")
     code, inclus, manquants, nb_pages, ignorees = assembler_site_ajuste(
-        chemin_page, lire_texte, lire_octets, taille_image_max)
+        chemin_page, lire_texte, lire_octets, taille_image_max, images_sites.hebergeur(client, user_id))
     if partage_id.strip():
         resultat = mettre_a_jour_partage(client, user_id, partage_id.strip(), code, titre)
         identifiant, verbe = resultat["id"], "mis à jour (même adresse)"
@@ -285,7 +298,8 @@ def republier_conversation(client, user_id: str, conversation_id: str, lire_text
         if not chemin:
             continue
         try:
-            code, _, _, _, _ = assembler_site_ajuste(chemin, lire_texte, lire_octets, taille_image_max)
+            code, _, _, _, _ = assembler_site_ajuste(
+                chemin, lire_texte, lire_octets, taille_image_max, images_sites.hebergeur(client, user_id))
             resultat = mettre_a_jour_partage(client, user_id, partage["id"], code)
             if not resultat.get("inchange"):
                 mises_a_jour.append(adresse_publique(partage.get("slug") or partage["id"]))

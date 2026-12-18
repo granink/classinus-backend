@@ -555,6 +555,8 @@ MESSAGES_FR: dict[str, str] = {
     "IMPOSSIBLE_DE_MODIFIER_PRODUIT": "Impossible de modifier ce produit pour le moment. Réessaie dans un instant.",
     "IMPOSSIBLE_DE_RETIRER_PRODUIT": "Impossible de retirer ce produit pour le moment. Réessaie dans un instant.",
     # 22/11/2026, partage par lien d'un widget, d'une animation ou d'un dessin svg (core/partages_visuels.py). Codes à garder synchronisés avec lib/erreurs.ts
+    "MESSAGE_SITE_VIDE": "Le message est vide.",
+    "MESSAGE_SITE_PLAFOND": "Ce site ne peut plus recevoir de messages pour le moment.",
     "PARTAGE_VISUEL_INTROUVABLE": "Ce visuel n'existe plus ou son partage a été arrêté.",
     "PARTAGE_VISUEL_TYPE_INVALIDE": "Ce type de contenu ne peut pas être partagé par lien.",
     "PARTAGE_VISUEL_VIDE": "Il n'y a rien à partager.",
@@ -1113,6 +1115,8 @@ MESSAGES_EN: dict[str, str] = {
     "IMPOSSIBLE_DE_PUBLIER_PRODUIT": "Unable to publish this product right now. Try again in a moment.",
     "IMPOSSIBLE_DE_MODIFIER_PRODUIT": "Unable to edit this product right now. Try again in a moment.",
     "IMPOSSIBLE_DE_RETIRER_PRODUIT": "Unable to remove this product right now. Try again in a moment.",
+    "MESSAGE_SITE_VIDE": "The message is empty.",
+    "MESSAGE_SITE_PLAFOND": "This site can't receive more messages right now.",
     "PARTAGE_VISUEL_INTROUVABLE": "This visual no longer exists or its sharing was stopped.",
     "PARTAGE_VISUEL_TYPE_INVALIDE": "This type of content can't be shared by link.",
     "PARTAGE_VISUEL_VIDE": "There is nothing to share.",

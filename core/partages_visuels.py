@@ -278,6 +278,8 @@ def retirer_partage(client, user_id: str, partage_id) -> None:
         )
         from core.brouillons_produits import effacer_brouillon
         effacer_brouillon(client, user_id, identifiant)
+        from core.images_sites import effacer_images_du_lien
+        effacer_images_du_lien(client, user_id, identifiant)
     except ErreurPartageVisuel:
         raise
     except Exception as e:

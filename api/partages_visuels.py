@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 
 from api.auth import utilisateur_courant
+from core.apercu_site import extraire as extraire_apercu
 from core.erreurs import erreur_api
 from core.limitation_debit import limiteur
 from core.outils_generation_commun import _supabase_memoire
@@ -86,6 +87,19 @@ def version(request: Request, response: Response, partage_id: str):
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     response.headers["Cache-Control"] = "no-store"
     return resultat
+
+
+@router.get("/{partage_id}/apercu")
+@limiteur.limit("600/minute")
+def apercu(request: Request, response: Response, partage_id: str):
+    """Public : titre, description et image du lien, pour l'aperçu dans les messageries et réseaux."""
+    try:
+        partage = obtenir_partage_public(_supabase_memoire, partage_id)
+    except ErreurPartageVisuel as e:
+        raise _erreur(e)
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    response.headers["Cache-Control"] = "no-store"
+    return extraire_apercu(partage["code"], partage.get("titre"))
 
 
 @router.delete("/{partage_id}", status_code=204)

@@ -25,7 +25,7 @@ leurs erreurs sont journalisées sans bloquer.
 import logging
 import os
 
-from core import config_skills, stockage_r2, tours_detaches
+from core import config_skills, images_sites, stockage_r2, tours_detaches
 from core.dedoublonnage_stockage import supprimer_stockage_si_dernier_usage
 
 
@@ -51,6 +51,8 @@ _TABLES_SIMPLES = (
     # Deblocages de palier (25/11/2026) : ON DELETE CASCADE existe aussi, cette etape double la securite.
     ("deblocages_paliers", "user_id"),
     # Partage par lien (22/11/2026) : ON DELETE CASCADE existe aussi, cette étape double la sécurité.
+    # Messages reçus par les sites publiés (18/12/2026) : avant les liens dont ils dépendent.
+    ("site_messages", "user_id"),
     ("partages_visuels", "user_id"),
     ("higgsfield_oauth_temp", "user_id"),
     ("platform_mcp_oauth_connections", "user_id"),
@@ -306,6 +308,7 @@ def supprimer_compte_atomique(supabase, user_id: str, email: str | None) -> dict
     _purger_sandboxes_execution_code(supabase, user_id)
     _purger_videos(user_id)
     _purger_images_produits(user_id)
+    images_sites.effacer_images_du_compte(supabase, user_id)
 
     reponse = supabase.rpc(
         "purger_compte_atomique",
