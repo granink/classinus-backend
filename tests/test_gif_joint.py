@@ -77,6 +77,10 @@ sys.modules["core.lecture_document_conversation"] = _faux_lecture_document
 _faux_import_zip = types.ModuleType("core.import_zip")
 _faux_import_zip.est_zip = lambda *args, **kwargs: False
 sys.modules["core.import_zip"] = _faux_import_zip
+_faux_lecture_zip = types.ModuleType("core.lecture_zip_conversation")
+_faux_lecture_zip.infos_zip = lambda *args, **kwargs: {}
+_faux_lecture_zip.resume_zip = lambda *args, **kwargs: ""
+sys.modules["core.lecture_zip_conversation"] = _faux_lecture_zip
 _faux_lecture_media = types.ModuleType("core.lecture_media_conversation")
 _faux_lecture_media.lire_infos = lambda *args, **kwargs: {}
 _faux_lecture_media.resume_infos = lambda *args, **kwargs: ""
@@ -102,6 +106,7 @@ for _nom_faux in (
     "postgrest.exceptions",
     "core.lecture_document_conversation",
     "core.import_zip",
+    "core.lecture_zip_conversation",
     "core.lecture_media_conversation",
     "core.zip_chat",
 ):

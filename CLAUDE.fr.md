@@ -167,3 +167,19 @@ Ordre du responsable du projet du 14 décembre 2026. C'est une règle qu'on ne s
 ## Un jeton refusé reçoit une réponse typée, jamais un plantage
 
 Règle du propriétaire du projet du 15 décembre 2026. Quand Supabase refuse un jeton, la route du chat répond par l'erreur typée `session` (`_evenement_session_refusee` dans `api/chat.py`) pour que le site ferme la session et affiche « Se connecter ». Les clients qui ne demandent pas les erreurs typées gardent le texte simple. Toute nouvelle route qui exige un compte répond 401 avec un message clair, jamais une erreur 500.
+
+## Un test en échec se corrige tout de suite, jamais on ne le laisse traîner
+
+Règle du propriétaire du projet du 18 décembre 2026. Ce jour-là, 15 tests étaient en échec sur `main` : certains en retard sur un changement voulu du code, un qui cachait un vrai bug (le repli Baseten envoyait à DeepSeek le nom de modèle de Baseten), un qui dépendait de la date du jour, un qui contenait une adresse personnelle dans un dépôt public. Ça ne doit plus jamais arriver.
+
+- `tests/echecs_connus.txt` reste vide. Ne jamais y ajouter un test pour faire passer le CI. `tests/test_echecs_connus_vide.py` l'interdit, et le CI tourne aussi chaque lundi pour attraper un test qui vieillit seul.
+- Avant de pousser, lancer `python scripts/lancer_tests.py` en entier. Une tâche avec un test en échec n'est pas terminée, même si l'échec n'est pas dans le fichier modifié.
+- Quand on change un comportement voulu (une clé de réponse, une phrase de prompt, un nom de catégorie, un plafond, un catalogue), chercher dans `tests/` le nom modifié (`grep -rn "nom" tests/`) et mettre à jour les tests dans le même commit.
+- Face à un test rouge, décider qui a tort avant de toucher à quoi que ce soit : lire `git log -S"texte" -- fichier` sur la ligne concernée. Changement voulu, on met le test à jour. Comportement faux, on corrige le code et on garde le test. Ne jamais assouplir un test juste pour le faire passer.
+- Un test ne recopie jamais une table du code (alias, listes de noms) : il importe la vraie fonction ou la vraie constante, sinon il dérive à la prochaine évolution.
+- Un test n'écrit jamais une date figée dont le résultat dépend du jour (purge, expiration, ancienneté) : il calcule ses dates à partir de maintenant.
+- Un test ne fixe jamais un secret en dur : il lit la variable d'environnement (`tests/conftest.py` les définit).
+- Un test ne suppose pas un outil de la machine : si `pdflatex`, `tesseract` ou un paquet manque, il s'ignore avec `skipUnless`, il n'échoue pas.
+- Quand un module du code ajoute un import, vérifier les tests qui remplacent ses dépendances par des faux modules (`sys.modules[...]`) : ajouter le faux manquant et le retirer à la fin comme les autres.
+- Jamais d'adresse e-mail, de numéro ou d'identifiant d'une personne dans ce dépôt public : ni dans le code, ni dans une migration, ni dans un test. Les données propres à une personne se posent depuis l'éditeur SQL de Supabase, et la migration n'en contient qu'un exemple avec une adresse fictive (`prenom.nom@example.com`). `tests/test_audit_confidentialite.py` le vérifie.
+- Dans chaque compte rendu de push, donner le dépôt exact (propriétaire et nom, par exemple `granink/classinus-backend`) et le commit, puis vérifier sur GitHub qu'il est bien sur `main`.

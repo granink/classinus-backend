@@ -177,7 +177,9 @@ def test_source_restauree_sur_une_autre_instance_pour_audio_et_image(monde, medi
         serveur._restaurer_sources_dans_arguments({"input_path": chemins["audio"]}, "u1", "conv-autre")
 
 
-def _ctx(user, conv, secret="test-only-secret"):
+def _ctx(user, conv, secret=None):
+    if secret is None:
+        secret = os.environ["SUPABASE_SECRET"]  # la valeur vient de l'environnement (conftest ou test)
     requete = types.SimpleNamespace(
         headers={"authorization": f"Bearer {secret}"},
         query_params={"user_id": user, "conversation_id": conv},

@@ -207,7 +207,7 @@ class TextesPourLIA(unittest.TestCase):
         self.assertIn("Mon CRM (actif)", texte)
         self.assertIn("Render perso (désactivé", texte)
         self.assertIn("Wiki (injoignable", texte)
-        self.assertIn("serveurs_personnalises", texte)
+        self.assertIn("Chaque serveur a sa propre catégorie, mcp_ suivi de son nom en minuscules", texte)
 
     def test_bloc_du_prompt_annonce_une_connexion_expiree(self):
         etats = dict(TOUS_NON_CONNECTES, railway_mcp=ec.A_RECONNECTER)

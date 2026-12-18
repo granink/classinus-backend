@@ -10,6 +10,7 @@ from unittest.mock import MagicMock, patch
 from e2b import CommandExitException
 
 from core.outils_execution_code import (
+    _action_pour_reservation,
     _chemin_relatif_sur,
     _commande_langage,
     _domaines_autorises,
@@ -601,18 +602,11 @@ class TestSchemaDeLOutil(unittest.TestCase):
             migration = fichier.read()
         # importer_fichier (27/10/2026) est réservé comme une écriture de fichier (write_file) : le code
         # envoie p_action = write_file, la liste blanche SQL n'a donc pas à la contenir non plus.
-        alias_reservation = {
-            "edit_file": "write_file",
-            "search_files": "read_file",
-            "find_files": "read_file",
-            # Commandes longues (02/11/2026) : aucune nouvelle action SQL, ce sont des alias.
-            "run_background": "write_file",
-            "command_stop": "write_file",
-            "command_status": "read_file",
-        }
+        # Les alias viennent du code lui-même (_action_pour_reservation) : une copie ici dérivait
+        # à chaque nouvelle action (pousser_github, publier_page, voir_image).
         for action in actions:
             if action not in ("network", "demander_acces_reseau", "importer_fichier"):
-                self.assertIn(f"'{alias_reservation.get(action, action)}'", migration)
+                self.assertIn(f"'{_action_pour_reservation(action)}'", migration)
         self.assertIn("'github.com'", migration)
 
     def test_les_langages_non_implementes_ne_sont_pas_annonces(self):

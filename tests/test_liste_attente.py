@@ -185,7 +185,29 @@ class TestReperesModeles(unittest.TestCase):
 
         with patch.object(fournisseurs_llm, "_config_modeles", return_value=self.CONFIG):
             par_groupe = liste_attente.noms_modeles_par_groupe()
-        self.assertEqual(par_groupe, {"groupe_5": [], "groupe_4": ["Claude Petit", "GPT Un"], "groupe_1": ["Claude Grand"]})
+        # Sans abonnement exigé, chaque modèle compte aussi dans le repère groupe_<n>_standard (17/12/2026).
+        self.assertEqual(
+            par_groupe,
+            {
+                "groupe_5": [],
+                "groupe_4": ["Claude Petit", "GPT Un"],
+                "groupe_1": ["Claude Grand"],
+                "groupe_4_standard": ["Claude Petit", "GPT Un"],
+                "groupe_1_standard": ["Claude Grand"],
+            },
+        )
+
+    def test_un_modele_qui_exige_un_abonnement_va_dans_reserve_et_pas_dans_standard(self):
+        from core import fournisseurs_llm
+
+        config = {
+            "distributeurs": ["claude"],
+            "groupes": [1],
+            "modeles": {"claude": {1: {"id": "c-grand", "label": "Claude Grand", "abonnement_min": "ultra"}}},
+        }
+        with patch.object(fournisseurs_llm, "_config_modeles", return_value=config):
+            par_groupe = liste_attente.noms_modeles_par_groupe()
+        self.assertEqual(par_groupe, {"groupe_1": ["Claude Grand"], "reserve_ultra": ["Claude Grand"]})
 
     def test_reperes_remplaces_par_les_noms_du_groupe(self):
         par_groupe = {"groupe_4": ["A", "B"], "groupe_1": ["C"]}

@@ -425,7 +425,7 @@ class TestPasserelleVersLExecutionDeCode:
         )
         assert envoyes[0][0] == "execution_code_reserver"
         assert envoyes[0][1]["p_action"] == "write_file"
-        assert "EXECUTION_CODE" in resultat
+        assert "limite quotidienne" in resultat
 
     def test_un_lien_invalide_ne_consomme_aucun_quota(self, execution, monkeypatch):
         code = execution["code"]

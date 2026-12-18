@@ -15,7 +15,7 @@ from core.higgsfield_capacites import (
     OUTILS_MCP_AUTORISES,
     capacite_par_id,
 )
-from core.higgsfield_catalogue import MODELES_IMAGE, MODELES_VIDEO
+from core.higgsfield_catalogue import MODELES_GENJUTSU, MODELES_IMAGE, MODELES_VIDEO
 from core.higgsfield_routeur import choisir_voie
 
 
@@ -53,7 +53,7 @@ class TestRegistre(unittest.TestCase):
                 continue
             for modele in capacite["modeles_api"]:
                 self.assertTrue(
-                    modele in MODELES_VIDEO or modele in MODELES_IMAGE,
+                    modele in MODELES_VIDEO or modele in MODELES_IMAGE or modele in MODELES_GENJUTSU,
                     f"{capacite['id']} reference un modele absent du catalogue : {modele}",
                 )
 

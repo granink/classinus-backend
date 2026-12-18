@@ -1,5 +1,6 @@
 """Compilation LaTeX avant livraison (13/12/2026) : succes, erreurs signalees, fichiers du serveur proteges."""
 
+import subprocess
 import tempfile
 import os, sys, unittest
 
@@ -20,7 +21,20 @@ def _doc(corps):
     return "\\documentclass{article}\\begin{document}" + corps + "\\end{document}"
 
 
-@unittest.skipUnless(compilation_latex.compilation_disponible(), "pdflatex absent")
+def _paquets_tex_presents():
+    """pdflatex seul ne suffit pas : le préambule standard demande babel français et mhchem."""
+    if not compilation_latex.compilation_disponible():
+        return False
+    try:
+        return all(
+            subprocess.run(["kpsewhich", fichier], capture_output=True, text=True, timeout=20).stdout.strip()
+            for fichier in ("frenchb.ldf", "mhchem.sty")
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+@unittest.skipUnless(_paquets_tex_presents(), "pdflatex ou ses paquets (babel français, mhchem) absents")
 class TestCompilation(unittest.TestCase):
     def test_le_preambule_standard_compile(self):
         source = generation_latex._PREAMBULE % ("Été", "Une formule $x^2$ et \\ce{H2O}.")

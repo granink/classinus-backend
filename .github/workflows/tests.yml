@@ -1,8 +1,7 @@
 name: Tests complets
 
 # Lance tous les tests de tests/, un fichier par processus (scripts/lancer_tests.py).
-# Les échecs déjà connus (tests/echecs_connus.txt) sont affichés sans bloquer ;
-# tout autre échec fait échouer le workflow.
+# La liste des échecs connus (tests/echecs_connus.txt) doit rester vide : tout échec fait échouer le workflow.
 
 on:
   push:
@@ -10,6 +9,9 @@ on:
     branches:
       - main
   workflow_dispatch:
+  schedule:
+    # Chaque lundi : un test peut vieillir avec le calendrier (date figée, délai de purge) sans qu'aucun commit ne le touche.
+    - cron: "0 6 * * 1"
 
 permissions:
   contents: read

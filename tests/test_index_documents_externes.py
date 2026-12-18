@@ -32,7 +32,7 @@ def test_description_de_demander_outils_donne_le_reflexe_livres_et_pdf():
 def test_description_de_l_outil_dit_quand_ajouter_le_web():
     # Le texte passe à la ligne au milieu des phrases : on compare sans les retours.
     texte = " ".join(outil.rechercher_document_externe.__doc__.split())
-    for mot in ("premier réflexe", "AVANT la recherche web", "tavily_search", "dis à l'étudiant d'où vient"):
+    for mot in ("premier réflexe", "AVANT la recherche web", "tavily_search", "dis à l'utilisateur d'où vient"):
         assert mot in texte, mot
 
 

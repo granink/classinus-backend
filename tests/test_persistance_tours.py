@@ -7,6 +7,7 @@ des son chargement, ce que ces tests ne veulent pas.
 import sys
 import types
 import unittest
+from datetime import datetime, timedelta, timezone
 
 # Faux client remplace plus bas, avant tout usage reel.
 _faux_module = types.ModuleType("constantes_agent")
@@ -146,11 +147,12 @@ class PersistanceToursTest(unittest.TestCase):
         self.assertIsNotNone(persistance_tours.lire_tour_persiste("tour1", "u1"))
 
     def test_dernier_tour_d_une_conversation(self):
+        # Dates relatives à maintenant : des dates figées passent hors du délai de purge avec le temps.
         self.faux.base[persistance_tours.TABLE_TOURS] = [
             {"id": "vieux", "user_id": "u1", "conversation_id": "c1", "statut": "termine",
-             "resume": {}, "ids_echange": None, "nb_evenements": 1, "cree_le": "2026-10-31T01:00:00+00:00"},
+             "resume": {}, "ids_echange": None, "nb_evenements": 1, "cree_le": (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()},
             {"id": "recent", "user_id": "u1", "conversation_id": "c1", "statut": "interrompu",
-             "resume": {}, "ids_echange": None, "nb_evenements": 3, "cree_le": "2026-10-31T02:00:00+00:00"},
+             "resume": {}, "ids_echange": None, "nb_evenements": 3, "cree_le": (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()},
         ]
         dernier = persistance_tours.dernier_tour_persiste("u1", "c1")
         self.assertEqual(dernier["id"], "recent")

@@ -1,4 +1,5 @@
 """Mode vocal bambara (13/11/2026) : relais vers Soloni et la voix Gemini, consignes à l'IA."""
+import re
 import logging
 import os
 from types import SimpleNamespace
@@ -279,6 +280,9 @@ def test_notes_dans_la_partie_variable_la_partie_stable_ne_change_pas():
     tete_sans, _, queue_sans = sans.partition(csp.MARQUEUR_PARTIE_VARIABLE)
     assert tete_avec == tete_sans
     assert "MODE VOCAL BAMBARA" in queue_avec
+    # La date et l'heure sont ajoutées en fin de prompt : deux prompts construits à une minute d'écart
+    # diffèrent par là. On les retire des deux côtés, le test porte sur les notes et non sur l'horloge.
+    queue_avec, queue_sans = (re.sub(r"\n\nNous sommes le [^\n]*\Z", "", q) for q in (queue_avec, queue_sans))
     assert queue_avec.endswith(queue_sans) or queue_sans in queue_avec
 
 

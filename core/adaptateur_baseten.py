@@ -118,15 +118,15 @@ class ClientBaseten(ClientCompatible):
         modele_id = arguments.get("model")
         slug = self._slug_pour(modele_id)
         if slug is not None:
-            arguments = {**arguments, "model": slug}
+            arguments_baseten = {**arguments, "model": slug}
             # 01/11/2026 : sans modele de repli (Muse Spark Open, servi seulement par Baseten),
             # le delai court de la cascade (10 s) coupait la reponse net quand le premier mot
             # tardait (contexte lourd), puis chaque "Continuer" retombait sur la meme coupure.
             # On donne alors la meme patience qu'aux autres fournisseurs sans repli.
             if self._client_direct is None:
-                arguments["timeout"] = DELAI_APPEL_FOURNISSEUR_SECONDES
+                arguments_baseten["timeout"] = DELAI_APPEL_FOURNISSEUR_SECONDES
             try:
-                reponse = ouvrir_flux_avec_usage(self._client_baseten.chat.completions.create, arguments)
+                reponse = ouvrir_flux_avec_usage(self._client_baseten.chat.completions.create, arguments_baseten)
                 # Log temporaire (staging) : quelle route a repondu. En
                 # warning car le niveau info n'apparait pas dans les logs.
                 logging.warning(f"[ROUTE DEEPSEEK] Baseten a repondu ({modele_id}, slug {slug})")

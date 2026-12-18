@@ -67,7 +67,16 @@ class PlafondsDeNombre(unittest.TestCase):
 
     def test_outils_par_message_50(self):
         self._accepte(historique=[{"role": "assistant", "content": "a", "outils": _outils(50)}])
-        self._refuse(historique=[{"role": "assistant", "content": "a", "outils": _outils(51)}])
+        # Correctif du 31/10/2026 : au-delà de 50, le serveur garde les 50 plus récents au lieu de
+        # refuser tout l'envoi (sinon la conversation reste bloquée à chaque message).
+        from api.chat import EnvoyerMessagePayload
+
+        trop = [{"nomOutil": f"o{i}", "nomLisible": "o", "resultat": "r"} for i in range(51)]
+        charge = EnvoyerMessagePayload(message="a", historique=[{"role": "assistant", "content": "a", "outils": trop}])
+        gardes = charge.historique[0].outils
+        self.assertEqual(len(gardes), 50)
+        self.assertEqual(gardes[-1].nomOutil, trop[-1]["nomOutil"])
+        self.assertEqual(gardes[0].nomOutil, trop[1]["nomOutil"])
 
     def test_images_jointes_30(self):
         self._accepte(image_urls=["u"] * 30)

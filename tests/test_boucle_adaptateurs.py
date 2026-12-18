@@ -46,7 +46,7 @@ class BoucleAvecAdaptateur(unittest.TestCase):
         client = ClientResponses("cle", "openai")
         client._client = NS(responses=NS(create=creer))
 
-        def faux_traiter_appels(appels, messages_agent, table_routage, compteur, arret=None):
+        def faux_traiter_appels(appels, messages_agent, table_routage, compteur, arret=None, autorisations=None):
             for appel in appels:
                 messages_agent.append({"role": "tool", "tool_call_id": appel["id"], "content": "ok"})
             return iter(())

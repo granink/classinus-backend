@@ -121,3 +121,19 @@ the project owner's order from 14 December 2026. It is a rule that is never skip
 ## A refused token gets a typed answer, never a crash
 
 the project owner's rule from 15 December 2026. When Supabase refuses a token, the chat route answers with the typed error `session` (`_evenement_session_refusee` in `api/chat.py`) so the site can close the session and show "Sign in". Clients that do not ask for typed errors keep the plain text. Any new route that needs an account answers 401 with a clear message, never a 500.
+
+## A failing test is fixed immediately, never left lying around
+
+The project owner's rule from 18 December 2026. That day, 15 tests were failing on `main`: some were behind an intended code change, one was hiding a real bug (the Baseten fallback sent Baseten's model name to DeepSeek), one depended on today's date, and one contained a personal address in a public repository. This must never happen again.
+
+- `tests/echecs_connus.txt` stays empty. Never add a test to it to make the CI pass. `tests/test_echecs_connus_vide.py` forbids it, and the CI also runs every Monday to catch a test that ages on its own.
+- Before pushing, run `python scripts/lancer_tests.py` in full. A task with a failing test is not finished, even when the failure is not in the file that was changed.
+- When an intended behavior changes (a response key, a prompt sentence, a category name, a limit, a catalogue), search `tests/` for the changed name (`grep -rn "name" tests/`) and update the tests in the same commit.
+- Facing a red test, decide who is wrong before touching anything: read `git log -S"text" -- file` on the relevant line. Intended change: update the test. Wrong behavior: fix the code and keep the test. Never loosen a test just to make it pass.
+- A test never copies a table from the code (aliases, name lists): it imports the real function or constant, otherwise it drifts at the next change.
+- A test never uses a fixed date whose result depends on the current day (purge, expiry, age): it computes its dates from now.
+- A test never hardcodes a secret: it reads the environment variable (`tests/conftest.py` defines them).
+- A test never assumes a tool on the machine: if `pdflatex`, `tesseract` or a package is missing, it skips with `skipUnless`, it does not fail.
+- When a code module adds an import, check the tests that replace its dependencies with fake modules (`sys.modules[...]`): add the missing fake and remove it at the end like the others.
+- Never put a person's e-mail address, number or identifier in this public repository: not in code, not in a migration, not in a test. Data specific to a person is set from the Supabase SQL editor, and the migration only holds an example with a fictitious address (`prenom.nom@example.com`). `tests/test_audit_confidentialite.py` checks it.
+- In every push report, give the exact repository (owner and name, for example `granink/classinus-backend`) and the commit, then check on GitHub that it is really on `main`.

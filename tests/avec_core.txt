@@ -1,5 +1,6 @@
 test_affichages_riches_prompt.py
 test_avatar_napster.py
+test_boucle_adaptateurs.py
 test_canal_boucles_paralleles.py
 test_catalogue_vultr_sans_attente.py
 test_chrono_etapes.py
