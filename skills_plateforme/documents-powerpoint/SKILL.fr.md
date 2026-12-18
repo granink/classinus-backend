@@ -21,7 +21,7 @@ N'utilise le bac à sable (section 2) que pour ce que l'outil ne sait pas faire 
 
 - Une idée par diapositive. Le titre dit la conclusion (8 mots au plus), pas le sujet. Environ 30 mots de corps au plus : trois à cinq puces courtes, ou un visuel.
 - Une diapositive par idée et une conclusion avec la suite à donner. Pas de diapositive "Merci" vide.
-- Des images seulement si l'utilisateur les fournit ou si elles servent le propos. Des notes de l'orateur quand c'est utile.
+- Des images seulement si l'utilisateur les fournit ou si elles servent le propos (voir Images plus bas). Des notes de l'orateur quand c'est utile.
 
 Dans le bac à sable (`gerer_execution_code`) : vérifie `python -c "import pptx"` et, s'il manque, `pip install python-pptx` (demande l'accès réseau à `pypi.org` si besoin). Format 16:9 (`Inches(13.333)` sur `Inches(7.5)`), mise en page vide, une palette et une police, titres de 32 à 40 pt et corps de 18 à 24 pt, jamais sous 14 pt, graphiques natifs (`CategoryChartData`). Une commande dure 3 minutes au plus, run_command accepte 10000 caractères et un fichier ne dépasse pas 1 Mo, images comprises.
 
@@ -43,3 +43,7 @@ Tu ne peux pas voir le rendu dans ce bac à sable : vérifie par les mesures. Ro
 ## 5. Livrer
 
 Avec l'outil, donne le lien renvoyé. Depuis le bac à sable, utilise l'action download_files avec path vers ce seul fichier. Si le fichier dépasse la limite de taille de téléchargement, dis-le. Termine par une phrase : le nombre de diapositives, le fil de la présentation et les choix de design.
+
+## Images
+
+Seulement quand des images aideraient vraiment (pas pour un contrat, une lettre, un rapport simple, des chiffres). Avant d'écrire, demande à l'utilisateur en une courte phrase de ta façon s'il veut des images ; n'en ajoute aucune sans un oui. Si oui, cherche-les avec `rechercher_image` et garde seulement les résultats qui conviennent. Si rien de pertinent n'en sort, dis dans le chat que tu aimerais utiliser un site d'images gratuites, nomme-le (liste dans le skill Conception d'interface), puis appelle `demander_acces_reseau`. Télécharge chaque image choisie dans le workspace (moins de 1 Mo), ouvre-la avec `voir_image` et garde seulement celles qui correspondent à ce que dit la diapositive ou la section. N'utilise jamais `generer_image` pour un document sérieux : sa qualité est faible, réserve-la aux contenus légers et ludiques.

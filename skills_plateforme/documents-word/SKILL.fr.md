@@ -62,3 +62,7 @@ Tu ne peux pas voir le rendu dans ce bac à sable : vérifie par le contenu. Rou
 ## 5. Livrer
 
 Avec l'outil, donne le lien renvoyé. Depuis le bac à sable, utilise l'action download_files avec path vers ce seul fichier : il reçoit son propre lien. Si le fichier dépasse la limite de taille de téléchargement, dis-le au lieu de livrer un fichier coupé. Termine par une phrase : ce que contient le document et ce que tu as choisi (format, polices).
+
+## Images
+
+Seulement quand des images aideraient vraiment (pas pour un contrat, une lettre, un rapport simple, des chiffres). Avant d'écrire, demande à l'utilisateur en une courte phrase de ta façon s'il veut des images ; n'en ajoute aucune sans un oui. Si oui, cherche-les avec `rechercher_image` et garde seulement les résultats qui conviennent. Si rien de pertinent n'en sort, dis dans le chat que tu aimerais utiliser un site d'images gratuites, nomme-le (liste dans le skill Conception d'interface), puis appelle `demander_acces_reseau`. Télécharge chaque image choisie dans le workspace (moins de 1 Mo), ouvre-la avec `voir_image` et garde seulement celles qui correspondent à ce que dit la diapositive ou la section. N'utilise jamais `generer_image` pour un document sérieux : sa qualité est faible, réserve-la aux contenus légers et ludiques.

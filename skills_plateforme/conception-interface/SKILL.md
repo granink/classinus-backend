@@ -43,7 +43,7 @@ Pick one clear visual direction (editorial, calm, playful, technical, bold...) a
     try { localStorage.setItem("theme", root.dataset.theme); } catch (e) {}
   });
   ```
-- **Images**: never invent image links. Use inline SVG, CSS shapes, or files the user provided.
+- **Images**: add images yourself, without being asked, whenever they improve the page (hero, products, places, people, subjects). Never invent a link. Order: files the user provided, then `rechercher_image` (keep only results that really fit). If nothing relevant comes out, say in your own words in the chat that you would like to fetch images from a free image site and name it, then call `demander_acces_reseau` (it needs the user's confirmation). Free sites: unsplash.com, burst.shopify.com, stocksnap.io, pxhere.com, kaboompics.com, picjumbo.com, lifeofpix.com, negativespace.co, gratisography.com (playful), and commons.wikimedia.org for real places and people; if an image sits on another domain (a CDN), ask for that one too. Download each chosen image into the workspace (`run_command`, under 1 MB each), open it with `voir_image`, keep only those that match, and use relative paths. Keep the credit in the footer when the licence asks for it. `generer_image` is weak: only for light, playful pages, never for serious content.
 - **Dependencies**: prefer plain HTML, CSS and JavaScript. If a library is truly needed, say which and why.
 
 ## 4. Deliver

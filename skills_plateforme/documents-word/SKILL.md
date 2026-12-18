@@ -66,3 +66,7 @@ Proofread the text. Be transparent if you could not visually inspect the page la
 With the tool, give the returned link. From the sandbox, use the `download_files` action with the path to this file only. The file receives its own link. If it exceeds the download size limit, say so instead of providing a truncated file.
 
 Finish with one sentence describing the document content and your choices (format and fonts).
+
+## Images
+
+Only when images would really help (not for a contract, a letter, a plain report, figures). Before writing, ask the user in one short sentence of your own whether they want pictures; do not add any without a yes. If yes, find them with `rechercher_image` and keep only results that really fit. If nothing relevant comes out, say in the chat that you would like to use a free image site, name it (see the Interface design skill for the list), then call `demander_acces_reseau`. Download each chosen image into the workspace (under 1 MB), open it with `voir_image`, and keep only those that match what the slide or section says. Never use `generer_image` for a serious document: its quality is poor, so keep it for light, playful content.

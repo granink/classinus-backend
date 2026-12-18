@@ -50,3 +50,7 @@ Rouvre le fichier produit avec pypdf : nombre de pages, taille des pages, texte 
 Utilise l'action `download_files` avec le chemin de ce seul fichier. S'il dépasse la limite de téléchargement, dis-le au lieu de fournir un fichier tronqué.
 
 Termine par une phrase décrivant le résultat (pages, ce qui a changé) et tes choix.
+
+## Images
+
+Seulement quand des images aideraient vraiment (pas pour un contrat, une lettre, un rapport simple, des chiffres). Avant d'écrire, demande à l'utilisateur en une courte phrase de ta façon s'il veut des images ; n'en ajoute aucune sans un oui. Si oui, cherche-les avec `rechercher_image` et garde seulement les résultats qui conviennent. Si rien de pertinent n'en sort, dis dans le chat que tu aimerais utiliser un site d'images gratuites, nomme-le (liste dans le skill Conception d'interface), puis appelle `demander_acces_reseau`. Télécharge chaque image choisie dans le workspace (moins de 1 Mo), ouvre-la avec `voir_image` et garde seulement celles qui correspondent à ce que dit la diapositive ou la section. N'utilise jamais `generer_image` pour un document sérieux : sa qualité est faible, réserve-la aux contenus légers et ludiques.

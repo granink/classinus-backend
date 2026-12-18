@@ -43,7 +43,7 @@ Choisis une direction visuelle claire (éditoriale, calme, ludique, technique, a
     try { localStorage.setItem("theme", racine.dataset.theme); } catch (e) {}
   });
   ```
-- **Images** : n'invente jamais de lien d'image. Utilise du SVG intégré, des formes CSS, ou des fichiers fournis par l'utilisateur.
+- **Images** : ajoute des images toi-même, sans attendre qu'on te le demande, dès qu'elles améliorent la page (bandeau, produits, lieux, personnes, sujets). N'invente jamais de lien. Ordre : les fichiers fournis par l'utilisateur, puis `rechercher_image` (garde seulement les résultats qui correspondent vraiment). Si rien de pertinent n'en sort, dis-le avec tes propres mots dans le chat : tu aimerais chercher des images sur un site d'images gratuites, que tu nommes, puis appelle `demander_acces_reseau` (il demande la confirmation de l'utilisateur). Sites gratuits : unsplash.com, burst.shopify.com, stocksnap.io, pxhere.com, kaboompics.com, picjumbo.com, lifeofpix.com, negativespace.co, gratisography.com (ludique), et commons.wikimedia.org pour les vrais lieux et personnes ; si une image est sur un autre domaine (un CDN), demande aussi celui-là. Télécharge chaque image choisie dans le workspace (`run_command`, moins de 1 Mo chacune), ouvre-la avec `voir_image`, garde seulement celles qui conviennent, et utilise des chemins relatifs. Mets le crédit en pied de page quand la licence l'exige. `generer_image` est faible : seulement pour des pages légères et ludiques, jamais pour un contenu sérieux.
 - **Dépendances** : préfère du HTML, du CSS et du JavaScript simples. Si une bibliothèque est vraiment nécessaire, dis laquelle et pourquoi.
 
 ## 4. Livrer

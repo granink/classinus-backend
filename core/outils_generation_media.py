@@ -247,6 +247,10 @@ def generer_image(prompt: str, titre: str, ctx: Context = None) -> str:
     Génère une image à partir d'une description textuelle. Renvoie
     l'URL publique de l'image générée.
 
+    Qualité faible : réserve cet outil aux contenus légers et ludiques, jamais
+    à un site, un document ou une présentation sérieux (utilise alors
+    rechercher_image).
+
     `titre` (obligatoire, 14/09/2026, demande Bourama : toute
     génération doit avoir un vrai nom choisi par toi, jamais un simple
     extrait du prompt) : nom court et clair de cette image, sans
