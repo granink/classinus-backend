@@ -124,9 +124,12 @@ RAPPEL_OUTIL_APERCU = _entier_ou_zero_env("CLASSINUS_CHAT_RAPPEL_OUTIL_APERCU", 
 # 18/12/2026 (chantier reflexion-jamais-bloquee, demande de Bourama) : 131072 au lieu de 32768. Chez
 # tous les fournisseurs la reflexion compte dans ce plafond (OpenRouter, OpenAI, Gemini, Z.ai), et un
 # modele a raisonnement avait epuise les 32768 sans ecrire un mot (glm-5.3, 11 275 morceaux de
-# reflexion, tour termine en erreur vide). 131072 est la plus basse des limites de sortie publiees
-# pour les modeles recents ; un modele dont la limite est plus basse refuse l'appel, et la boucle
-# reessaie alors avec la moitie (voir REDUCTIONS_PLAFOND_SORTIE_MAX).
+# reflexion, tour termine en erreur vide). 131072 est une valeur large choisie d'apres deux cas
+# connus : la documentation de Z.ai accepte jusqu'a 131072 pour GLM-5.3, et Muse Spark Open recevait
+# deja cette valeur. Ce n'est PAS la limite reelle de chaque modele (certains acceptent plus,
+# d'autres moins) : un modele dont la limite est plus basse refuse l'appel, et la boucle reessaie
+# alors avec la moitie (voir REDUCTIONS_PLAFOND_SORTIE_MAX). La limite reelle par modele est un
+# chantier a part, a traiter en urgence (docs : chantiers/limite-sortie-par-modele).
 RESERVE_TOKENS_SORTIE_HORS_GROQ = _entier_positif_env("CLASSINUS_RESERVE_TOKENS_SORTIE_HORS_GROQ", 131072)
 
 # Nombre maximal de fois ou la boucle divise la reserve par deux quand le fournisseur refuse l'appel
