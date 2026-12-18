@@ -78,6 +78,22 @@ SLUG_MIN, SLUG_MAX = 3, 60
 _MOTIF_SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 
+# 18/12/2026, demande de Bourama (lot 3) : le nom du lien devient aussi une adresse <nom>.classinus.com. Ces noms
+# servent déjà à Classinus (ou prêteraient à confusion) : aucun site ne peut les prendre.
+NOMS_RESERVES = frozenset({
+    "www", "app", "api", "admin", "staging", "test", "dev", "mail", "email", "smtp", "imap", "ftp", "cdn", "static",
+    "assets", "blog", "docs", "documentation", "help", "aide", "support", "status", "login", "signin", "signup",
+    "auth", "account", "compte", "billing", "pay", "payment", "paiement", "secure", "security", "securite",
+    "classinus", "clovis", "maame", "baobab", "djiguiya", "supabase", "vercel", "railway", "google", "anthropic",
+    "claude", "openai", "chatgpt", "microsoft", "apple", "facebook", "instagram", "whatsapp", "paypal", "stripe",
+    "partage", "decouvrir", "communaute", "produits", "perso", "root", "ns1", "ns2", "mx", "webmail", "autodiscover",
+})
+
+
+def nom_reserve(slug) -> bool:
+    return str(slug or "") in NOMS_RESERVES
+
+
 def slug_du_titre(valeur) -> str:
     base = unicodedata.normalize("NFKD", str(valeur or "")).encode("ascii", "ignore").decode("ascii").lower()
     return re.sub(r"[^a-z0-9]+", "-", base).strip("-")[:SLUG_MAX].strip("-")
@@ -103,7 +119,7 @@ def _donner_slug(client, partage_id: str, titre) -> str | None:
     if len(base) < SLUG_MIN:
         base = "page"
     for essai in range(5):
-        slug = base if essai == 0 and base != "page" else f"{base[:SLUG_MAX - 7]}-{secrets.token_hex(3)}"
+        slug = base if essai == 0 and base != "page" and not nom_reserve(base) else f"{base[:SLUG_MAX - 7]}-{secrets.token_hex(3)}"
         try:
             client.table("partages_visuels").update({"slug": slug}).eq("id", partage_id).execute()
             return slug
@@ -116,7 +132,7 @@ def personnaliser_lien(client, user_id: str, partage_id, slug) -> dict:
     """Change le nom du lien. L'ancien nom cesse de marcher, le lien par identifiant reste."""
     identifiant = _identifiant(partage_id)
     propre = slug_du_titre(slug)
-    if len(propre) < SLUG_MIN:
+    if len(propre) < SLUG_MIN or nom_reserve(propre):
         raise ErreurPartageVisuel("PARTAGE_VISUEL_NOM_INVALIDE")
     try:
         lignes = (client.table("partages_visuels").update({"slug": propre})
@@ -132,6 +148,11 @@ def personnaliser_lien(client, user_id: str, partage_id, slug) -> dict:
 
 
 def adresse_publique(cle: str) -> str:
+    """Adresse à donner : <nom>.classinus.com quand le domaine des sites est réglé (DOMAINE_SITES) et que la clé est un
+    nom de lien valide ; sinon l'adresse /partage/<clé>, qui marche toujours."""
+    domaine = (os.environ.get("DOMAINE_SITES") or "").strip().strip(".").lower()
+    if (domaine and SLUG_MIN <= len(cle) <= SLUG_MAX and _MOTIF_SLUG.match(cle) and not nom_reserve(cle)):
+        return f"https://{cle}.{domaine}"
     base = (os.environ.get("URL_SITE_PUBLIC") or "https://classinus.com").rstrip("/")
     return f"{base}/partage/{cle}"
 
