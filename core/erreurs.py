@@ -339,7 +339,6 @@ MESSAGES_FR: dict[str, str] = {
     "DESTINATAIRE_INTROUVABLE": "Destinataire introuvable.",
     "MESSAGE_VIDE": "Le message ne peut pas être vide.",
     "MEMOIRE_ELEVE_LECTURE_ECHEC": "Impossible de charger ta mémoire pour le moment.",
-    "PARCOURS_PROFIL_ECHEC": "Impossible d'enregistrer tes réponses pour le moment. Réessaie dans un instant.",
     "AUTORISATIONS_OUTILS_LECTURE_ECHEC": "Impossible de charger tes autorisations pour le moment.",
     "AUTORISATIONS_OUTILS_RETRAIT_ECHEC": "Impossible de retirer cette autorisation pour le moment.",
     # Permissions des outils (25/11/2026) : codes gardes synchronises avec lib/erreurs.ts.
@@ -651,7 +650,6 @@ MESSAGES_EN: dict[str, str] = {
     "IMPOSSIBLE_DE_CHARGER_CET_AGENT_POUR": "Could not load this conversation right now.",
     "IMPOSSIBLE_DE_CHARGER_CE_PROFIL_POUR": "Could not load this profile right now.",
     "MEMOIRE_ELEVE_LECTURE_ECHEC": "Could not load your memory right now.",
-    "PARCOURS_PROFIL_ECHEC": "Could not save your answers right now. Please try again in a moment.",
     "AUTORISATIONS_OUTILS_LECTURE_ECHEC": "Could not load your permissions right now.",
     "AUTORISATIONS_OUTILS_RETRAIT_ECHEC": "Could not remove this permission right now.",
     "OUTIL_BLOQUE": "This tool is blocked in your settings. You can turn it back on in Connections by opening the app.",

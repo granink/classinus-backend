@@ -333,8 +333,7 @@ def construire_bloc_sommaire(lignes: list[dict] | None, pour_voix: bool = False)
         intro = (
             "\n\nSOMMAIRE DE LA MÉMOIRE DE CET UTILISATEUR (déjà lu, tu n'as pas besoin de l'outil "
             "memoire_sommaire pour le consulter). Une ligne par fichier : chemin, résumé, date de "
-            "dernière mise à jour. Ce sont seulement des résumés, pas le détail. Si le résumé de vous/Profil "
-            "indique le prénom de l'utilisateur, appelle-le par ce prénom, naturellement et sans en faire trop :\n"
+            "dernière mise à jour. Ce sont seulement des résumés, pas le détail :\n"
         )
     return intro + formater_sommaire(lignes)
 

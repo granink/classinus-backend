@@ -185,29 +185,6 @@ def _agents_administres_de(user_id: str) -> List[AgentDuCreateur]:
     ]
 
 
-ETAPES_PARCOURS_DEMARRAGE = ("prenom", "usages", "style", "regles", "import")
-
-
-class ParcoursDemarrage(BaseModel):
-    """État du parcours de démarrage (17/12/2026, demande Bourama). etat : en_cours, termine, ou reporte
-    (la personne a choisi Plus tard). etape : numéro de l'écran où elle s'est arrêtée. passees : les étapes
-    sautées, pour lui rappeler ce qui reste à remplir."""
-
-    etat: Literal["en_cours", "termine", "reporte"]
-    etape: int = Field(default=0, ge=0, le=20)
-    passees: list[Literal["prenom", "usages", "style", "regles", "import"]] = Field(default_factory=list, max_length=10)
-
-
-def _lire_parcours_demarrage(brut) -> Optional[ParcoursDemarrage]:
-    """Lecture tolérante de la colonne jsonb : une valeur absente ou abîmée vaut None (parcours jamais vu)."""
-    if not isinstance(brut, dict):
-        return None
-    try:
-        return ParcoursDemarrage(**brut)
-    except Exception:
-        return None
-
-
 class MonStatutReponse(BaseModel):
     """
     Détermine ce que "Mon espace" doit afficher (2026-08-05, demande
@@ -267,9 +244,6 @@ class MonStatutReponse(BaseModel):
     # ("concis", "neutre" ou "detaille"), gardé sur le compte pour le retrouver sur n'importe
     # quel appareil. None = jamais choisi (le frontend garde alors "neutre").
     mode_reponse: Optional[Literal["concis", "neutre", "detaille"]] = None
-    # 17/12/2026, demande Bourama : où en est le parcours de démarrage. None = jamais vu, le frontend
-    # le propose alors une fois (voir lib/contexteStatutUtilisateur.tsx).
-    parcours_demarrage: Optional[ParcoursDemarrage] = None
 
 
 @router.get("/moi/statut", response_model=MonStatutReponse)
@@ -280,7 +254,7 @@ def mon_statut(utilisateur=Depends(utilisateur_courant)):
             .select(
                 "est_createur, est_majeur, est_professeur, "
                 "langue_cible_erreurs, traduction_auto_erreurs, modele_prefere, langue_interface, "
-                "mode_pedagogique_actif, mode_reponse, parcours_demarrage"
+                "mode_pedagogique_actif, mode_reponse"
             )
             .eq("user_id", utilisateur.id)
             .maybe_single()
@@ -316,7 +290,6 @@ def mon_statut(utilisateur=Depends(utilisateur_courant)):
         langue_interface=langue_interface,
         mode_pedagogique_actif=bool(donnees.get("mode_pedagogique_actif")),
         mode_reponse=mode_reponse,
-        parcours_demarrage=_lire_parcours_demarrage(donnees.get("parcours_demarrage")),
     )
 
 
@@ -504,8 +477,6 @@ class MettreAJourProfilPayload(BaseModel):
     mode_pedagogique_actif: Optional[bool] = None
     # 05/12/2026, voir MonStatutReponse.mode_reponse. None = champ omis, ne rien changer.
     mode_reponse: Optional[Literal["concis", "neutre", "detaille"]] = None
-    # 17/12/2026, voir MonStatutReponse.parcours_demarrage. None = champ omis, ne rien changer.
-    parcours_demarrage: Optional[ParcoursDemarrage] = None
     # 30/11/2026, page profil publique : contacts facultatifs. None = champ omis, chaîne vide = effacer.
     # Le compte GitHub n'est jamais envoyé ici : il vient de la connexion (api/profils_publics.py).
     lien_linkedin: Optional[str] = Field(default=None, max_length=300)
@@ -592,8 +563,6 @@ def mettre_a_jour_mon_profil(
         ligne["mode_pedagogique_actif"] = payload.mode_pedagogique_actif
     if payload.mode_reponse is not None:
         ligne["mode_reponse"] = payload.mode_reponse
-    if payload.parcours_demarrage is not None:
-        ligne["parcours_demarrage"] = payload.parcours_demarrage.model_dump()
     ligne.update(profils_publics.valider_contacts(payload.lien_linkedin, payload.whatsapp, payload.email_contact))
 
     try:
