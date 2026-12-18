@@ -834,8 +834,8 @@ AUTORISATION_PERMANENTE_INTERDITE = frozenset({
 #
 # `icone` est une chaîne = un nom d'export de lucide-react (vérifié
 # présent dans la version installée, classgpt-frontend/package.json).
-# Exceptions : "notion-logo", "github-logo" et "recherche-approfondie-logo" (globe avec une loupe
-# qui se promène dessus pendant l'exécution, 18/12/2026), cas spéciaux connus du frontend (logos
+# Exceptions : "notion-logo", "github-logo" et "recherche-approfondie-logo" (longue-vue en 3D
+# dont le tube regarde dans tous les sens pendant l'exécution, 18/12/2026), cas spéciaux connus du frontend (logos
 # de marque et icône maison, pas des exports lucide-react).
 #
 # RÈGLE (18/12/2026, demande de Bourama) : aucun outil ne doit plus jamais être ajouté sans icône.
