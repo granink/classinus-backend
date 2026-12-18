@@ -29,7 +29,20 @@ Choisis une direction visuelle claire (éditoriale, calme, ludique, technique, a
 - **Mouvement** : transitions courtes (150 à 300 ms) quand quelque chose s'ouvre, se ferme ou change. Rien n'apparaît ni ne disparaît brutalement. Respecte `prefers-reduced-motion`.
 - **États** : conçois les états de chargement, de vide et d'erreur. Une zone blanche est un bug.
 - **Textes prêts à traduire** : si la page peut être multilingue, garde tous les textes visibles dans un seul objet ou dictionnaire, pas éparpillés dans le code.
-- **Mode sombre** : quand c'est pertinent, change les variables CSS avec `prefers-color-scheme`.
+- **Thèmes clair et sombre** : par défaut, le site fonctionne dans les deux et suit le thème de l'appareil du visiteur. Définis chaque couleur une seule fois avec `light-dark()`, mets `color-scheme: light dark` sur `:root`, et laisse `:root[data-theme="light"]` et `:root[data-theme="dark"]` forcer un seul thème. Ajoute toujours un bouton clair/sombre visible (icône lune ou soleil, avec un `aria-label`) qui pose `data-theme` sur `<html>`, pour que le visiteur choisisse lui-même ; garde le choix dans `localStorage` dans un `try/catch`. Vérifie que le texte, les bordures, les champs, les logos et les images restent lisibles dans les deux thèmes. Garde un seul thème, sans bouton et sans règle `light-dark()` ni `prefers-color-scheme`, quand l'utilisateur a demandé des couleurs précises ou quand le design ne marche que dans un thème (un jeu, une affiche, une invitation). Le contrôle de publication regarde aussi la version sombre et exige le bouton.
+  ```css
+  :root{color-scheme:light dark;--bg:light-dark(#fff,#14110f);--text:light-dark(#1c1a16,#f5f0e6)}
+  :root[data-theme="light"]{color-scheme:light}
+  :root[data-theme="dark"]{color-scheme:dark}
+  ```
+  ```js
+  const racine = document.documentElement;
+  bouton.addEventListener("click", () => {
+    const sombre = racine.dataset.theme ? racine.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    racine.dataset.theme = sombre ? "light" : "dark";
+    try { localStorage.setItem("theme", racine.dataset.theme); } catch (e) {}
+  });
+  ```
 - **Images** : n'invente jamais de lien d'image. Utilise du SVG intégré, des formes CSS, ou des fichiers fournis par l'utilisateur.
 - **Dépendances** : préfère du HTML, du CSS et du JavaScript simples. Si une bibliothèque est vraiment nécessaire, dis laquelle et pourquoi.
 

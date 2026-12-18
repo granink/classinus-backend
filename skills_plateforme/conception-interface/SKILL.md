@@ -29,7 +29,20 @@ Pick one clear visual direction (editorial, calm, playful, technical, bold...) a
 - **Motion**: short transitions (150 to 300 ms) when something opens, closes or changes. Nothing appears or disappears abruptly. Respect `prefers-reduced-motion`.
 - **States**: design loading, empty and error states. A blank area is a bug.
 - **Texts ready to translate**: if the page can be multilingual, keep every visible text in one object or dictionary, not scattered in the markup.
-- **Dark mode**: when relevant, switch the CSS custom properties with `prefers-color-scheme`.
+- **Light and dark themes**: by default the site works in both and follows the visitor's own device theme. Define each color once with `light-dark()`, set `color-scheme: light dark` on `:root`, and let `:root[data-theme="light"]` and `:root[data-theme="dark"]` force one scheme. Always add a visible light/dark button (moon or sun icon, with an `aria-label`) that sets `data-theme` on `<html>`, so the visitor chooses for themselves; keep the choice in `localStorage` inside a `try/catch`. Check that text, borders, form fields, logos and images stay readable in both themes. Keep a single theme, with no button and no `light-dark()` or `prefers-color-scheme` rule, when the user asked for specific colors or when the design only works in one theme (a game, a poster, an invitation). The publication check also looks at the dark version and requires the button.
+  ```css
+  :root{color-scheme:light dark;--bg:light-dark(#fff,#14110f);--text:light-dark(#1c1a16,#f5f0e6)}
+  :root[data-theme="light"]{color-scheme:light}
+  :root[data-theme="dark"]{color-scheme:dark}
+  ```
+  ```js
+  const root = document.documentElement;
+  button.addEventListener("click", () => {
+    const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.dataset.theme = dark ? "light" : "dark";
+    try { localStorage.setItem("theme", root.dataset.theme); } catch (e) {}
+  });
+  ```
 - **Images**: never invent image links. Use inline SVG, CSS shapes, or files the user provided.
 - **Dependencies**: prefer plain HTML, CSS and JavaScript. If a library is truly needed, say which and why.
 
