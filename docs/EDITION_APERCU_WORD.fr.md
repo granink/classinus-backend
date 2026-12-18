@@ -1,0 +1,52 @@
+# Modifier un passage depuis l'aperçu Word
+
+[English version](EDITION_APERCU_WORD.md) · **Version française**
+
+Depuis l'aperçu d'un document Word créé par Classinus, la personne sélectionne un passage et demande de le réécrire (plus court, plus simple, plus formel) ou le corrige à la main. Le code vit dans `core/reecriture_passage.py` (logique) et `api/documents_apercu.py` (routes). Le côté écran est décrit dans `docs/LECTEURS_PROPRES.fr.md` du dépôt frontend.
+
+## Le modèle est celui de la personne
+
+La réécriture est faite par le modèle que la personne a choisi dans le sélecteur de Classinus, avec l'effort qu'elle a réglé, exactement comme pour un message du chat. Le code n'impose jamais un modèle. Le frontend envoie `modele` et `effort` ; `effort_valide_pour_modele` ramène l'effort à une valeur permise par ce modèle. Un identifiant de modèle absent ou inconnu est ignoré et retombe sur le repli de `core/document_long.py:ecrire_texte`, comme dans le chat : ce n'est jamais une erreur pour la personne.
+
+## Deux routes, deux gestes
+
+| Route | Ce qu'elle fait | Enregistre quelque chose ? |
+|---|---|---|
+| `POST /api/documents/reecrire-passage` | Le modèle propose un texte pour `texte` selon `action` (`plus_court`, `plus_simple`, `plus_formel`). | Non |
+| `POST /api/documents/remplacer-passage` | Remplace `avant` par `apres` dans le document `url` et enregistre une nouvelle copie. | Oui, une nouvelle copie |
+
+Les deux demandent un compte connecté (401 typé sinon) et sont limitées en débit (30 et 20 par minute).
+
+## Une copie, jamais un écrasement
+
+Le remplacement ne touche jamais l'ancien fichier. Il crée un nouveau document (`documents/<id>.docx`, aperçu PDF compris, sommaire recalculé) et le range dans la bibliothèque de la personne avec l'origine `ia_generee`. L'ancien lien, dans le chat comme dans la bibliothèque, ouvre toujours l'ancienne version : la personne peut revenir en arrière. Le nom de la copie vient du titre du document.
+
+Seuls les documents Word créés par Classinus (stockés dans `documents/`) sont modifiables : c'est `charger_document_word_precedent` qui le vérifie, comme pour la relecture d'un document par le chat.
+
+## Comment le passage est retrouvé dans le fichier
+
+Le texte sélectionné dans l'aperçu n'a pas toujours les mêmes blancs que le fichier (espaces insécables, retours à la ligne, doubles espaces). La recherche ignore ces différences. Elle porte sur les paragraphes du corps du document, tableaux compris, et sur le texte ordinaire (`w:t`).
+
+Le remplacement ne devine jamais :
+
+| Situation | Code d'erreur | Statut |
+|---|---|---|
+| Passage absent, ou à cheval sur deux paragraphes | `REECRITURE_PASSAGE_INTROUVABLE` | 422 |
+| Passage présent plusieurs fois | `REECRITURE_PASSAGE_AMBIGU` | 409 |
+| Le paragraphe contient une formule (elle serait perdue) | `REECRITURE_PASSAGE_AVEC_FORMULE` | 422 |
+| Document qui n'est pas un Word créé par Classinus | `REECRITURE_DOCUMENT_NON_MODIFIABLE` | 422 |
+| Nouveau texte vide | `REECRITURE_TEXTE_VIDE` | 400 |
+
+La mise en forme est gardée : le nouveau texte prend le style du premier morceau de texte touché, les autres morceaux touchés perdent seulement la partie remplacée.
+
+## Réglage
+
+`CLASSINUS_REECRITURE_PASSAGE_MAX_CARACTERES` (défaut 4000) fixe la taille maximale d'un passage. Au delà : `REECRITURE_PASSAGE_TROP_LONG` (413).
+
+## Codes d'erreur
+
+Tous les codes `REECRITURE_*` sont dans `core/erreurs.py` (français et anglais) et dans `lib/erreurs.ts` du frontend. Les deux côtés doivent rester synchronisés.
+
+## Tests
+
+`tests/test_reecriture_passage.py` (remplacement, mise en forme, erreurs typées, modèle de la personne) et `tests/test_api_documents_apercu.py` (routes, connexion requise).
