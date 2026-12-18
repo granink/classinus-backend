@@ -3,10 +3,8 @@
 REGLES :
 - Le modele ne lance JAMAIS la recherche approfondie (outil tavily_research) tout seul : l'outil n'est dans son
   catalogue que pour un message envoye avec le bouton. Sans le bouton, il n'existe pas pour lui.
-- Quand la personne clique, c'est le SERVEUR qui lance la recherche avant la reponse du modele, quelle que soit la
-  demande (18/12/2026, meme chemin que « Forcer une recherche web », voir core/recherche_imposee.py). Avant, le
-  modele devait la lancer lui-meme et il ne le faisait pas. Une seule fois dans ce message (garde dans
-  core/execution_outils.py).
+- Quand la personne clique, le modele est force de l'utiliser, quelle que soit la demande, et une seule fois dans
+  ce message (garde dans core/execution_outils.py).
 - Quota par mois, compte par personne dans usages_recherche_approfondie (voir migrations/2026_12_17_*). Le mois
   commence le 1er (UTC). Rien n'est ecrit en dur ici : la limite de chaque abonnement est dans
 abonnements.recherches_approfondies_par_mois (vide = illimite) et une personne illimitee a
@@ -132,14 +130,16 @@ def filtrer_catalogue_recherche_approfondie(outils_pour_llm, table_routage, rech
 
 CONSIGNE_RECHERCHE_APPROFONDIE = (
     "\n\nCONSIGNE OBLIGATOIRE DE RECHERCHE APPROFONDIE : la personne a cliqué sur le bouton « Recherche approfondie » "
-    "pour ce message. Le serveur l'a déjà lancée avant ta réponse, et son résultat complet est joint à la fin de son "
-    "message, dans la section « [Résultats de la recherche approfondie demandée par l'utilisateur] ». "
-    "1) Tu DOIS construire toute ta réponse à partir de ce résultat, quelle que soit la demande, sans l'ignorer et "
-    "sans répondre de mémoire à la place. "
-    "2) N'appelle JAMAIS tavily_research toi-même : elle a déjà été lancée et ne peut pas l'être une deuxième fois "
-    "dans ce message. Si le résultat te semble incomplet, dis ce qui manque et propose à la personne de relancer "
-    "une recherche. "
-    "3) Si la section est absente ou vide, la recherche a échoué : dis-le clairement à la personne, n'invente aucun "
-    "résultat et propose de réessayer. "
-    "4) Ne dis jamais que tu n'as pas accès à la recherche approfondie."
+    "pour ce message (la section « [Recherche approfondie demandée] » de son message le confirme). C'est un ordre, "
+    "pas une suggestion. "
+    "1) Ton premier geste, avant toute réponse, est d'appeler tavily_research. Tu le fais quelle que soit la demande, "
+    "même si tu crois connaître la réponse ou si la question te paraît simple. Répondre de mémoire à la place est une "
+    "faute. "
+    "2) Tu rédiges toi-même la requête, précise et complète, à partir de sa demande et de la conversation : c'est ce "
+    "qui rend la recherche pertinente. "
+    "3) Tu l'appelles UNE SEULE fois dans ce message. Tu ne l'appelles jamais une deuxième fois, même si le résultat "
+    "te semble incomplet : dis ce qui manque et propose à la personne de relancer une recherche. "
+    "4) Tu construis toute ta réponse à partir de son résultat. "
+    "5) Si l'appel échoue, dis-le clairement, n'invente aucun résultat et propose de réessayer. "
+    "6) Ne dis jamais que tu n'as pas accès à la recherche approfondie : l'outil est dans ton catalogue pour ce message."
 )

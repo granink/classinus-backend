@@ -92,7 +92,7 @@ from execution_outils import _resultat_pour_affichage, cle_autorisation_appel, _
 from core import captures_modele
 from core.capacites_modeles import parties_images_directes
 from autorisations_outils import enregistrer_autorisation
-from recherche_imposee import DEBUT_RESULTATS, DEBUT_RESULTATS_APPROFONDIE, requete_de_recherche, requete_de_recherche_approfondie
+from recherche_imposee import DEBUT_RESULTATS, requete_de_recherche
 from boucle_agent import _agent_groq, _capturer_reponse, _ajouter_segment_texte, retirer_consigne_de_fin, consigne_de_reprise
 from erreur_tour import evenement_echec
 from correction_liens import CorrecteurLiens, corriger_flux, liens_de_la_conversation
@@ -1864,13 +1864,6 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         requete_de_recherche(_texte_a_enregistrer(message_utilisateur, message_enregistre), historique)
         if recherche_forcee else None
     )
-    # Bouton « Recherche approfondie » (18/12/2026) : même chemin que la recherche web forcée, le serveur lance
-    # tavily_research avant la réponse du modèle au lieu de compter sur lui. Elle prend la place de la
-    # recherche web, qu'elle couvre déjà.
-    if recherche_approfondie:
-        recherche_imposee = requete_de_recherche_approfondie(
-            _texte_a_enregistrer(message_utilisateur, message_enregistre), historique
-        ) or recherche_imposee
 
     if modele_force:
         # Modele premium (Claude/GPT/Gemini/DeepSeek), voir docstring de
@@ -2187,10 +2180,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 http_options=types.HttpOptions(api_version="v1beta"),
             )
             outil_deja_execute = any(
-                m.get("role") == "tool"
-                or DEBUT_RESULTATS in str(m.get("content"))
-                or DEBUT_RESULTATS_APPROFONDIE in str(m.get("content"))
-                for m in messages_agent
+                m.get("role") == "tool" or DEBUT_RESULTATS in str(m.get("content")) for m in messages_agent
             )
             gemini_messages = []
             for m in messages_agent:
