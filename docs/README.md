@@ -52,6 +52,7 @@ Central entry point for all Classinus backend documentation. English is the defa
 - [Optional Docker sandbox provider (Vultr/Coolify)](../boites_service/README.md)
 - [Public skills (publish, search, add, update)](./chantiers/skills-publics/README.md)
 - [Skills found on GitHub (search, preview, add)](./chantiers/skills-github/README.md)
+- [OpenRouter: one switch per provider](./OPENROUTER.md)
 
 ## Project history and archived work
 

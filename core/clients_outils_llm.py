@@ -32,9 +32,13 @@ def modele_a_des_outils(modele_id):
     # Modele servi uniquement par Vultr (Z.ai, Alibaba, NVIDIA, Muse Glimmer, 04/11/2026) : sa seule cle est celle de Vultr.
     if fournisseurs_llm.info_vultr_seul(modele_id):
         return fournisseurs_llm.cle_vultr_disponible()
+    if fournisseurs_llm.info_openrouter_seul(modele_id):
+        return fournisseurs_llm.cle_openrouter_disponible()
     distributeur = distributeur_du_modele(modele_id)
     if distributeur != "deepseek" and distributeur not in DISTRIBUTEURS_AVEC_ADAPTATEUR:
         return False
+    if distributeur != "deepseek" and fournisseurs_llm.slug_openrouter_route(modele_id):
+        return True
     return bool(fournisseurs_llm.cle_api_du_distributeur(distributeur))
 
 
@@ -46,13 +50,26 @@ def client_avec_outils(modele_id):
     # Modele servi uniquement par Vultr (04/11/2026) : client Vultr, sans route de repli.
     if fournisseurs_llm.info_vultr_seul(modele_id):
         return fournisseurs_llm.creer_client_vultr_generique(distributeur_du_modele(modele_id), modele_id)
+    if fournisseurs_llm.info_openrouter_seul(modele_id):
+        return fournisseurs_llm.creer_client_openrouter_seul(modele_id)
     if distributeur_du_modele(modele_id) not in DISTRIBUTEURS_AVEC_ADAPTATEUR or not modele_a_des_outils(modele_id):
         return None
     distributeur = distributeur_du_modele(modele_id)
-    cle = fournisseurs_llm.cle_api_du_distributeur(distributeur)
     # OpenRouter (11/12/2026) : routeur de modèles gratuits, client compatible OpenAI sans route de repli.
     if distributeur == "openrouter":
         return fournisseurs_llm.creer_client_openrouter_avec_adaptateur()
+    origine = _client_d_origine(modele_id)
+    if fournisseurs_llm.slug_openrouter_route(modele_id):
+        return fournisseurs_llm.envelopper_route_openrouter(modele_id, origine)
+    return origine
+
+
+def _client_d_origine(modele_id):
+    """Client direct du fournisseur, ou None sans sa cle."""
+    distributeur = distributeur_du_modele(modele_id)
+    cle = fournisseurs_llm.cle_api_du_distributeur(distributeur)
+    if not cle:
+        return None
     # Imports à la demande : un SDK absent ou cassé ne doit gêner que son fournisseur.
     if distributeur == "claude":
         try:
