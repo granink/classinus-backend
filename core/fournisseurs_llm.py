@@ -239,7 +239,8 @@ def creer_client_openrouter_avec_adaptateur():
 
 def cle_openrouter_disponible():
     """True si la cle OpenRouter est posee sur le serveur."""
-    return bool(get_secret("OPENROUTER_API_KEY"))
+    # Le nom de la variable se regle dans Supabase (fournisseurs_llm.variable_cle_api de "openrouter", 18/12/2026 : OPENROUTER_API_KEY_5).
+    return bool(cle_api_du_distributeur("openrouter"))
 
 
 def info_openrouter_seul(modele_id, config=None):
