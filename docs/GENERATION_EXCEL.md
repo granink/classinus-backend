@@ -10,7 +10,7 @@ The `generer_document_excel` tool builds an `.xlsx` file from column names and r
 - Colours and font chosen by the AI for each workbook, with no theme imposed. `couleurs` is required in the tool: `{"principale", "accent", "texte"}`. Header text and cell text are adjusted so they stay readable. With no colour, a hue is derived from the title. Chart series use the same palette.
 - Column formats (`formats`, a list or `{column: format}`): `texte`, `entier`, `decimal`, `montant`, `pourcentage`, `date`, `heure`, `date_heure`. In a column with a number or date format, texts such as `12,5`, `15%`, `1 200,50 €` or `13/12/2026` are converted to real numbers and dates. Columns with no format keep their texts as they are (an identifier such as `007` is never turned into a number).
 - Live formulas: a value starting with `=`. The AI may write French function names (`SOMME`, `SI`) and `;` separators: they are converted to the English names and commas that the file format requires.
-- Charts (`graphiques`): `colonnes`, `barres`, `ligne` or `camembert`, with `categories` and `valeurs` given by column name or number. They are placed below the data (to the right beyond 40 rows).
+- Charts (`graphiques`): `colonnes`, `barres`, `ligne`, `camembert`, `nuage` (scatter plot) or `aire` (area), with `categories` and `valeurs` given by column name or number. They are placed below the data (to the right beyond 40 rows). A scatter plot needs numbers in `categories` (the horizontal axis) and draws points only. Several area series are stacked unless `empile` is `false`. Aliases such as `nuage_de_points`, `scatter` and `area` are accepted.
 - Automatic layout: coloured frozen header, filters, alternating row shading, column widths fitted to the content, and printing fitted to one page width (landscape when there are 7 columns or more, header repeated).
 
 All visual settings are in `PARAMETRES` of `core/generation_excel_riche.py`.
@@ -58,9 +58,19 @@ Inside each sheet object the AI can also give:
 
 Before delivery the workbook is recalculated with LibreOffice (`core/recalcul_excel.py`). Formula errors are returned as `Attention` lines so the AI corrects them and calls the tool again, and the computed values are returned as `Valeurs calculées`. Partial parts of a large workbook are not recalculated. See also [Excel and LaTeX generation](GENERATION_EXCEL_LATEX.md).
 
+## Defined names, comments and sheet protection (20 December 2026)
+
+Three more keys go inside each sheet object, next to `totaux` and `cellules`:
+
+- `noms`: `{"TauxTVA": "H1"}` gives a workbook name to a cell, a range (`"B2:B9"`) or every data row of a column (give its header; the totals row is left out). Formulas then read `=B2*TauxTVA` or `=SUM(Ventes)`. A name has no space and must not look like a cell address (`A1`, `TVA2026`) or an R1C1 reference; names are unique in the workbook whatever their case, and the first one wins. A cell address always wins over a column header with the same text.
+- `commentaires`: `{"B1": "Excluding tax"}` attaches a note to a cell (1000 characters at most, 100 notes per sheet).
+- `protection`: `true` locks the whole sheet, or `{"cellules_modifiables": ["H1", "B2:B9"], "colonnes_modifiables": ["Status"]}` leaves those cells free. There is no password, so the protection prevents a slip, it does not hide anything. Filtering, sorting and column widths stay allowed. Assumption cells (`cellules`) are locked like the others: list them in `cellules_modifiables`.
+
+In a workbook built over several calls, names and comments are merged and free cells are added up; a sheet that was protected stays protected.
+
 ## Tests
 
-`tests/test_generation_excel_riche.py` covers colours, formats, invalid values, formulas, charts, continuation and the MCP tool, with no network (fake storage).
+`tests/test_generation_excel_riche.py` covers colours, formats, invalid values, formulas, charts (including scatter and area), defined names, comments, protection, continuation and the MCP tool, with no network (fake storage).
 
 ## Formula results in files from the code runner (15 December 2026)
 

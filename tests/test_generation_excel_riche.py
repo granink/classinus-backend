@@ -6,6 +6,7 @@ Sans appel reseau : faux stockage.
 
 import io
 import os
+import shutil
 import sys
 import unittest
 from datetime import date, datetime
@@ -300,7 +301,9 @@ class TestGraphiques(unittest.TestCase):
 
     def test_chaque_type(self):
         for type_graphique in g.PARAMETRES["types_graphique"]:
-            wb, avert = self._avec({"type": type_graphique, "titre": "Mon graphique", "categories": "Mois", "valeurs": ["Ventes"]})
+            # Un nuage de points a besoin de nombres en abscisse : il prend la colonne Couts, les autres les mois
+            categories, valeurs = ("Couts", ["Ventes"]) if type_graphique == "nuage" else ("Mois", ["Ventes"])
+            wb, avert = self._avec({"type": type_graphique, "titre": "Mon graphique", "categories": categories, "valeurs": valeurs})
             self.assertEqual(len(wb.active._charts), 1, type_graphique)
             self.assertEqual(avert, [], type_graphique)
 
@@ -368,6 +371,238 @@ class TestGraphiques(unittest.TestCase):
         self.assertEqual(len(wb.active._charts), 2)
         lignes = {c.anchor._from.row for c in wb.active._charts}
         self.assertEqual(len(lignes), 2)
+
+
+class TestNuageEtAire(unittest.TestCase):
+    DONNEES = [[100, 500, "Jan"], [200, 900, "Fev"], [300, 1300, "Mar"]]
+    EN_TETES = ["Pub", "Ventes", "Mois"]
+
+    def _avec(self, graphique):
+        return _classeur("T", self.EN_TETES, self.DONNEES, graphiques=[graphique])
+
+    def test_nuage_de_points_trace_des_points_sans_ligne(self):
+        import zipfile
+        plan = g.preparer_classeur("T", self.EN_TETES, self.DONNEES, graphiques=[{"type": "nuage", "categories": "Pub", "valeurs": ["Ventes"]}])
+        octets = g.construire_classeur(plan)
+        with zipfile.ZipFile(io.BytesIO(octets)) as z:
+            graphique = z.read([n for n in z.namelist() if n.startswith("xl/charts/chart")][0]).decode()
+        self.assertIn("<scatterChart>", graphique)
+        self.assertIn('<marker><symbol val="circle"/>', graphique)
+        # La ligne qui relierait les points est supprimée
+        self.assertRegex(graphique, r"<spPr><a:ln[^>]*><a:noFill/>")
+
+    def test_nuage_de_points_sous_ses_autres_ecritures(self):
+        for ecriture in ("nuage", "nuage de points", "Nuage_de_points", "scatter", "points"):
+            wb, avert = self._avec({"type": ecriture, "categories": "Pub", "valeurs": ["Ventes"]})
+            self.assertEqual(len(wb.active._charts), 1, ecriture)
+            self.assertEqual(avert, [], ecriture)
+
+    def test_nuage_de_points_a_une_courbe_par_colonne(self):
+        wb, _ = _classeur("T", ["Pub", "A", "B"], [[1, 2, 3], [2, 3, 5], [3, 5, 8]],
+                          graphiques=[{"type": "nuage", "categories": "Pub", "valeurs": ["A", "B"]}])
+        self.assertEqual(len(wb.active._charts[0].series), 2)
+
+    def test_nuage_de_points_refuse_des_abscisses_en_texte(self):
+        wb, avert = self._avec({"type": "nuage", "categories": "Mois", "valeurs": ["Ventes"]})
+        self.assertEqual(len(wb.active._charts), 0)
+        self.assertTrue(any("nuage de points" in a and "Mois" in a for a in avert))
+
+    def test_nuage_de_points_accepte_des_nombres_ecrits_en_texte_si_la_colonne_a_un_format(self):
+        wb, avert = _classeur("T", ["Pub", "Ventes"], [["1 000", 5], ["2 000", 9]], formats=["entier", "entier"],
+                              graphiques=[{"type": "nuage", "categories": "Pub", "valeurs": ["Ventes"]}])
+        self.assertEqual(len(wb.active._charts), 1)
+        self.assertEqual(avert, [])
+
+    def test_aire_empilee_quand_il_y_a_plusieurs_series(self):
+        wb, _ = self._avec({"type": "aire", "categories": "Mois", "valeurs": ["Pub", "Ventes"]})
+        graphique = wb.active._charts[0]
+        self.assertEqual(type(graphique).__name__, "AreaChart")
+        self.assertEqual(graphique.grouping, "stacked")
+
+    def test_aire_simple_pour_une_seule_serie_et_superposee_sur_demande(self):
+        simple, _ = self._avec({"type": "aire", "categories": "Mois", "valeurs": ["Ventes"]})
+        self.assertEqual(simple.active._charts[0].grouping, "standard")
+        superposee, _ = self._avec({"type": "aire", "categories": "Mois", "valeurs": ["Pub", "Ventes"], "empile": False})
+        self.assertEqual(superposee.active._charts[0].grouping, "standard")
+        for ecriture in ("aires", "area"):
+            wb, avert = self._avec({"type": ecriture, "categories": "Mois", "valeurs": ["Ventes"]})
+            self.assertEqual((len(wb.active._charts), avert), (1, []), ecriture)
+
+    def test_couleurs_du_classeur_dans_les_aires_et_les_points(self):
+        import zipfile
+        for type_graphique in ("aire", "nuage"):
+            categories = "Pub" if type_graphique == "nuage" else "Mois"
+            plan = g.preparer_classeur("T", self.EN_TETES, self.DONNEES, options={"couleurs": {"principale": "0B5C7A", "accent": "E07A1F"}},
+                                       graphiques=[{"type": type_graphique, "categories": categories, "valeurs": ["Ventes"]}])
+            with zipfile.ZipFile(io.BytesIO(g.construire_classeur(plan))) as z:
+                graphique = z.read([n for n in z.namelist() if n.startswith("xl/charts/chart")][0]).decode().upper()
+            self.assertIn("0B5C7A", graphique, type_graphique)
+
+
+class TestNomsCommentairesProtection(unittest.TestCase):
+    EN_TETES = ["Produit", "Prix", "Statut"]
+    LIGNES = [["A", 10, "A faire"], ["B", 20, "En cours"], ["C", 30, "Termine"]]
+
+    def _feuille(self, **cles):
+        return _classeur("T", feuilles=[{"nom": "Suivi", "en_tetes": self.EN_TETES, "lignes": self.LIGNES, **cles}])
+
+    def test_nom_defini_pour_une_cellule_une_plage_et_une_colonne(self):
+        wb, avert = self._feuille(cellules={"G1": "Taux", "H1": 0.18}, noms={"TauxTVA": "H1", "Debut": "A1:B2", "Prix": "Prix"})
+        self.assertEqual(avert, [])
+        noms = {nom: d.attr_text for nom, d in wb.defined_names.items()}
+        self.assertEqual(noms["TauxTVA"], "'Suivi'!$H$1")
+        self.assertEqual(noms["Debut"], "'Suivi'!$A$1:$B$2")
+        self.assertEqual(noms["Prix"], "'Suivi'!$B$2:$B$4")
+
+    def test_nom_de_colonne_exclut_la_ligne_de_totaux(self):
+        wb, _ = self._feuille(totaux={"Prix": "somme"}, noms={"Prix_ligne": "Prix"})
+        self.assertEqual(wb.defined_names["Prix_ligne"].attr_text, "'Suivi'!$B$2:$B$4")
+
+    def test_nom_avec_apostrophe_dans_le_nom_de_feuille(self):
+        wb, _ = _classeur("T", feuilles=[{"nom": "L'an 1", "en_tetes": ["a"], "lignes": [[1]], "noms": {"Un": "A2"}}])
+        self.assertEqual(wb.defined_names["Un"].attr_text, "'L''an 1'!$A$2")
+
+    def test_noms_refuses_signales(self):
+        refuses = ["A1", "TVA2026", "XFD1048576", "R1C1", "R", "C", "Mon nom", "1taux", "taux%", ""]
+        wb, avert = self._feuille(noms={nom: "B2" for nom in refuses})
+        self.assertEqual(len(wb.defined_names), 0)
+        self.assertEqual(len([a for a in avert if "nom défini" in a]), len([n for n in refuses if n]) + (1 if "" in refuses else 0))
+
+    def test_noms_valides_qui_ressemblent_a_des_adresses(self):
+        # Quatre lettres ou plus avant le chiffre ne sont pas une adresse de cellule (la dernière colonne est XFD)
+        wb, avert = self._feuille(noms={"TAUX2026": "B2", "XFE1": "B3", "taux_tva": "B4", "Prix.HT": "B2", "Éco": "B2"})
+        self.assertEqual(avert, [])
+        self.assertEqual(len(wb.defined_names), 5)
+
+    def test_nom_en_double_garde_le_premier(self):
+        wb, avert = _classeur("T", feuilles=[
+            {"nom": "A", "en_tetes": ["x"], "lignes": [[1]], "noms": {"Taux": "A2"}},
+            {"nom": "B", "en_tetes": ["x"], "lignes": [[2]], "noms": {"taux": "A2"}},
+        ])
+        self.assertEqual(wb.defined_names["Taux"].attr_text, "'A'!$A$2")
+        self.assertEqual(len(wb.defined_names), 1)
+        self.assertTrue(any("déjà utilisé" in a for a in avert))
+
+    def test_cible_introuvable_signalee(self):
+        wb, avert = self._feuille(noms={"Rien": "Colonne inconnue", "Vide": ""})
+        self.assertEqual(len(wb.defined_names), 0)
+        self.assertEqual(len([a for a in avert if "introuvable" in a]), 2)
+
+    @unittest.skipUnless(shutil.which("soffice") or shutil.which("libreoffice"), "LibreOffice absent")
+    def test_une_formule_avec_un_nom_defini_se_calcule(self):
+        from core.recalcul_excel import verifier_formules
+        plan = g.preparer_classeur("T", feuilles=[{
+            "nom": "Ventes", "en_tetes": ["Prix", "TTC"], "lignes": [[100, "=A2*TauxTVA"], [200, "=A3*TauxTVA"]],
+            "cellules": {"D1": "Taux", "E1": 1.2}, "noms": {"TauxTVA": "E1", "Prix": "Prix"},
+        }])
+        resultat = verifier_formules(g.construire_classeur(plan))
+        self.assertEqual(resultat["erreurs"], [])
+        self.assertIn("Ventes!B2 = 120", resultat["valeurs"])
+        self.assertIn("Ventes!B3 = 240", resultat["valeurs"])
+
+    def test_commentaires_sur_cellules_et_en_tetes(self):
+        wb, avert = self._feuille(commentaires={"B1": "Prix hors taxes", "c3": {"texte": "A verifier"}, "$A$2": "Premier produit"})
+        ws = wb["Suivi"]
+        self.assertEqual(avert, [])
+        self.assertEqual(ws["B1"].comment.text, "Prix hors taxes")
+        self.assertEqual(ws["C3"].comment.text, "A verifier")
+        self.assertEqual(ws["A2"].comment.text, "Premier produit")
+        self.assertEqual(ws["B1"].comment.author, g.PARAMETRES["auteur"])
+
+    def test_commentaire_invalide_ou_vide_et_trop_long(self):
+        wb, avert = self._feuille(commentaires={"zz": "x", "B2": "   ", "B3": "a" * 1500})
+        ws = wb["Suivi"]
+        self.assertIsNone(ws["B2"].comment)
+        self.assertEqual(len(ws["B3"].comment.text), g.PARAMETRES["commentaire_longueur_max"])
+        self.assertTrue(any("adresse de commentaire invalide" in a for a in avert))
+        self.assertTrue(any("coupé" in a for a in avert))
+
+    def test_commentaires_plafonnes_par_feuille(self):
+        maximum = g.PARAMETRES["commentaires_max_par_feuille"]
+        lignes = [[i, i, "x"] for i in range(maximum + 20)]
+        wb, avert = _classeur("T", feuilles=[{
+            "nom": "S", "en_tetes": self.EN_TETES, "lignes": lignes,
+            "commentaires": {f"A{i}": "note" for i in range(2, maximum + 22)},
+        }])
+        self.assertEqual(len([c for ligne in wb["S"].iter_rows() for c in ligne if c.comment]), maximum)
+        self.assertTrue(any("commentaires sont gardés" in a for a in avert))
+
+    def test_protection_verrouille_tout_sauf_ce_qui_est_libre(self):
+        wb, avert = self._feuille(cellules={"H1": 0.18}, protection={"cellules_modifiables": ["H1", "$C2:C3"], "colonnes_modifiables": ["Statut"]})
+        ws = wb["Suivi"]
+        self.assertEqual(avert, [])
+        self.assertTrue(ws.protection.sheet)
+        self.assertIsNone(ws.protection.password)
+        libres = {c.coordinate for ligne in ws.iter_rows() for c in ligne if not c.protection.locked}
+        self.assertEqual(libres, {"H1", "C2", "C3", "C4"})
+        # Le filtre, le tri et la largeur des colonnes restent permis
+        self.assertFalse(ws.protection.autoFilter)
+        self.assertFalse(ws.protection.sort)
+        self.assertFalse(ws.protection.formatColumns)
+
+    def test_protection_vrai_verrouille_toute_la_feuille(self):
+        wb, _ = self._feuille(protection=True)
+        ws = wb["Suivi"]
+        self.assertTrue(ws.protection.sheet)
+        self.assertTrue(all(c.protection.locked for ligne in ws.iter_rows() for c in ligne))
+
+    def test_sans_protection_la_feuille_reste_libre(self):
+        for valeur in (None, False, {"actif": False, "cellules_modifiables": ["A2"]}):
+            wb, avert = self._feuille(protection=valeur)
+            self.assertFalse(wb["Suivi"].protection.sheet, valeur)
+            self.assertEqual(avert, [], valeur)
+
+    def test_protection_mal_ecrite_ou_colonne_inconnue_signalee(self):
+        wb, avert = self._feuille(protection={"cellules_modifiables": ["pas une cellule"], "colonnes_modifiables": ["Zzz"]})
+        self.assertTrue(wb["Suivi"].protection.sheet)
+        self.assertTrue(any("invalides" in a for a in avert))
+        self.assertTrue(any("introuvable" in a for a in avert))
+        _, avert = self._feuille(protection="oui")
+        self.assertTrue(any("protection attendue" in a for a in avert))
+
+    def test_protection_limite_le_nombre_de_cellules_libres(self):
+        wb, avert = self._feuille(protection={"cellules_modifiables": ["A1:ZZ2000"]})
+        self.assertTrue(any("trop de cellules" in a for a in avert))
+        self.assertTrue(wb["Suivi"]["A1"].protection.locked)
+
+    def test_suite_fusionne_noms_commentaires_et_protection(self):
+        premier = g.preparer_classeur("C", feuilles=[{
+            "nom": "S", "en_tetes": ["a", "b"], "lignes": [[1, 2]], "cellules": {"D1": 1},
+            "noms": {"Un": "D1"}, "commentaires": {"A1": "debut"}, "protection": {"cellules_modifiables": ["D1"]},
+        }])
+        suite = g.preparer_classeur("C", feuilles=[{
+            "nom": "S", "en_tetes": ["a", "b"], "lignes": [[3, 4]], "noms": {"Deux": "a"},
+            "commentaires": {"B1": "suite"}, "protection": {"colonnes_modifiables": ["b"]},
+        }], precedent=premier)
+        wb = load_workbook(io.BytesIO(g.construire_classeur(suite)))
+        ws = wb["S"]
+        self.assertEqual({n: d.attr_text for n, d in wb.defined_names.items()}, {"Un": "'S'!$D$1", "Deux": "'S'!$A$2:$A$3"})
+        self.assertEqual((ws["A1"].comment.text, ws["B1"].comment.text), ("debut", "suite"))
+        self.assertTrue(ws.protection.sheet)
+        self.assertEqual({c.coordinate for ligne in ws.iter_rows() for c in ligne if not c.protection.locked}, {"D1", "B2", "B3"})
+
+    def test_suite_sans_nouvelle_protection_garde_l_ancienne(self):
+        premier = g.preparer_classeur("C", feuilles=[{"nom": "S", "en_tetes": ["a"], "lignes": [[1]], "protection": True}])
+        suite = g.preparer_classeur("C", feuilles=[{"nom": "S", "en_tetes": ["a"], "lignes": [[2]]}], precedent=premier)
+        self.assertTrue(load_workbook(io.BytesIO(g.construire_classeur(suite)))["S"].protection.sheet)
+
+    def test_plan_ancien_sans_les_nouvelles_cles_se_construit(self):
+        ancien = g.preparer_classeur("C", feuilles=[{"nom": "S", "en_tetes": ["a"], "lignes": [[1]]}])
+        for feuille in ancien["feuilles"]:
+            for cle in ("noms", "commentaires", "protection"):
+                feuille.pop(cle)
+        wb = load_workbook(io.BytesIO(g.construire_classeur(ancien)))
+        self.assertFalse(wb["S"].protection.sheet)
+
+    def test_plan_serialisable_pour_la_suite(self):
+        plan = g.preparer_classeur("C", feuilles=[{
+            "nom": "S", "en_tetes": ["a"], "lignes": [[1]], "noms": {"Un": "A2"}, "commentaires": {"A1": "x"},
+            "protection": {"cellules_modifiables": ["A2"]},
+            "graphiques": [{"type": "aire", "categories": "a", "valeurs": ["a"], "empile": True}],
+        }])
+        relu = g.lire_source(g.serialiser_source(plan))
+        self.assertEqual(relu["feuilles"][0]["noms"], {"Un": "A2"})
+        self.assertEqual(relu["feuilles"][0]["protection"]["cellules"], ["A2"])
 
 
 class TestSuiteEnPlusieursAppels(unittest.TestCase):

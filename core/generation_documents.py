@@ -317,7 +317,7 @@ def generer_xlsx(
     core/generation_excel_riche.py.
 
     Données : `en_tetes` + `lignes` (une feuille) ou `feuilles` (liste de {nom, en_tetes, lignes, formats,
-    graphiques}). `options` : couleurs ({principale, accent, texte}), police.
+    graphiques, totaux, cellules, noms, commentaires, protection}). `options` : couleurs ({principale, accent, texte}), police.
     `classeur_precedent` (voir charger_classeur_precedent) : on ajoute les données à un classeur déjà généré.
     `garder_source=True` : garde les données à côté du fichier (partie intermédiaire d'un classeur long) et saute
     la conversion PDF d'aperçu.

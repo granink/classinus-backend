@@ -10,7 +10,7 @@ L'outil `generer_document_excel` produit un fichier `.xlsx` à partir de noms de
 - Couleurs et police choisies par l'IA pour chaque classeur, aucun thème imposé. `couleurs` est obligatoire dans l'outil : `{"principale", "accent", "texte"}`. Le texte des en-têtes et des cellules est ajusté pour rester lisible. Sans couleur, une teinte est tirée du titre. Les séries des graphiques reprennent la même palette.
 - Formats de colonnes (`formats`, une liste ou `{colonne: format}`) : `texte`, `entier`, `decimal`, `montant`, `pourcentage`, `date`, `heure`, `date_heure`. Dans une colonne qui a un format de nombre ou de date, les textes comme `12,5`, `15%`, `1 200,50 €` ou `13/12/2026` deviennent de vrais nombres et de vraies dates. Une colonne sans format garde ses textes tels quels (un identifiant comme `007` n'est jamais changé en nombre).
 - Formules vivantes : une valeur qui commence par `=`. L'IA peut écrire des noms de fonctions français (`SOMME`, `SI`) et le séparateur `;` : ils sont convertis en noms anglais et en virgules, comme le format de fichier l'exige.
-- Graphiques (`graphiques`) : `colonnes`, `barres`, `ligne` ou `camembert`, avec `categories` et `valeurs` désignées par nom ou numéro de colonne. Ils sont placés sous les données (à droite au delà de 40 lignes).
+- Graphiques (`graphiques`) : `colonnes`, `barres`, `ligne`, `camembert`, `nuage` (nuage de points) ou `aire`, avec `categories` et `valeurs` désignées par nom ou numéro de colonne. Ils sont placés sous les données (à droite au delà de 40 lignes). Un nuage de points demande des nombres dans `categories` (l'axe horizontal) et ne trace que des points. Plusieurs séries d'aires sont empilées sauf si `empile` vaut `false`. Les écritures `nuage_de_points`, `scatter` et `area` sont acceptées.
 - Mise en page automatique : en-tête coloré et figé, filtres, lignes alternées, largeurs de colonnes adaptées au contenu, impression ajustée à la largeur d'une page (paysage dès 7 colonnes, en-tête répété).
 
 Tous les réglages visuels sont dans `PARAMETRES` de `core/generation_excel_riche.py`.
@@ -58,9 +58,19 @@ Dans chaque objet de feuille, l'IA peut aussi donner :
 
 Avant la livraison, le classeur est recalculé avec LibreOffice (`core/recalcul_excel.py`). Les erreurs de formule reviennent en lignes `Attention` pour que l'IA les corrige et rappelle l'outil, et les valeurs calculées reviennent en `Valeurs calculées`. Les parties intermédiaires d'un classeur long ne sont pas recalculées. Voir aussi [Génération Excel et LaTeX](GENERATION_EXCEL_LATEX.fr.md).
 
+## Noms définis, commentaires et protection de feuille (20 décembre 2026)
+
+Trois clés de plus se mettent dans chaque objet de feuille, à côté de `totaux` et `cellules` :
+
+- `noms` : `{"TauxTVA": "H1"}` donne un nom du classeur à une cellule, à une plage (`"B2:B9"`) ou à toutes les lignes de données d'une colonne (donne son en-tête ; la ligne de totaux est exclue). Les formules s'écrivent alors `=B2*TauxTVA` ou `=SUM(Ventes)`. Un nom n'a pas d'espace et ne ressemble ni à une adresse de cellule (`A1`, `TVA2026`) ni à une référence R1C1 ; il est unique dans le classeur quelle que soit la casse, le premier est gardé. Une adresse de cellule l'emporte sur un en-tête de colonne qui s'écrit pareil.
+- `commentaires` : `{"B1": "Hors taxes"}` accroche une note à une cellule (1000 caractères au plus, 100 notes par feuille).
+- `protection` : `true` verrouille toute la feuille, ou `{"cellules_modifiables": ["H1", "B2:B9"], "colonnes_modifiables": ["Statut"]}` laisse ces cellules libres. Il n'y a pas de mot de passe : la protection évite une fausse manipulation, elle ne cache rien. Le filtre, le tri et la largeur des colonnes restent permis. Les cellules d'hypothèses (`cellules`) sont verrouillées comme les autres : il faut les citer dans `cellules_modifiables`.
+
+Dans un classeur construit en plusieurs appels, les noms et les commentaires sont fusionnés, les cellules libres s'additionnent, et une feuille protégée le reste.
+
 ## Tests
 
-`tests/test_generation_excel_riche.py` couvre les couleurs, les formats, les valeurs invalides, les formules, les graphiques, la suite et l'outil MCP, sans réseau (faux stockage).
+`tests/test_generation_excel_riche.py` couvre les couleurs, les formats, les valeurs invalides, les formules, les graphiques (dont nuage de points et aires), les noms définis, les commentaires, la protection, la suite et l'outil MCP, sans réseau (faux stockage).
 
 ## Résultats des formules dans les fichiers de l'exécuteur de code (15 décembre 2026)
 
