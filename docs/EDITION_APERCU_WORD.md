@@ -1,8 +1,8 @@
-# Editing a passage from the Word preview
+# Editing a passage from the Word or PowerPoint preview
 
 **English version** · [Version française](EDITION_APERCU_WORD.fr.md)
 
-From the preview of a Word document created by Classinus, the person selects a passage and asks to rewrite it (shorter, simpler, more formal), writes what they want to change themselves (free instruction) or fixes it by hand. The code lives in `core/reecriture_passage.py` (logic) and `api/documents_apercu.py` (routes). The screen side is described in `docs/LECTEURS_PROPRES.md` of the frontend repository.
+From the preview of a Word document or a PowerPoint presentation created by Classinus, the person selects a passage and asks to rewrite it (shorter, simpler, more formal), writes what they want to change themselves (free instruction) or fixes it by hand. The code lives in `core/reecriture_passage.py` (logic) and `api/documents_apercu.py` (routes). The screen side is described in `docs/LECTEURS_PROPRES.md` of the frontend repository.
 
 ## The model is the person's model
 
@@ -30,7 +30,7 @@ With `action` set to `libre`, the person writes what they want to change themsel
 
 The replacement never touches the old file. It creates a new document (`documents/<id>.docx`, PDF preview included, table of contents refreshed) and files it in the person's library with the origin `ia_generee`. The old link, in the chat and in the library, still opens the old version: the person can always go back. The copy's name comes from the document title.
 
-Only Word documents created by Classinus (stored in `documents/`) can be edited: `charger_document_word_precedent` checks it, as for the chat re-reading a document.
+Only Word and PowerPoint documents created by Classinus (stored in `documents/`) can be edited: `charger_document_word_precedent` (Word) or `charger_presentation_precedente` (PowerPoint) checks it, as for the chat re-reading a document. The type is chosen from the address extension (`.docx` or `.pptx`).
 
 ## How the passage is found in the file
 
@@ -47,6 +47,10 @@ The replacement never guesses:
 | Empty new text | `REECRITURE_TEXTE_VIDE` | 400 |
 
 Formatting is kept: the new text takes the style of the first text run touched, the other runs touched only lose the replaced part.
+
+## PowerPoint presentations (19 December 2026)
+
+Same gesture as for Word, on the slides (`remplacer_passage_pptx`). The search covers every paragraph (`a:p`) of every slide: titles, text boxes, shapes, groups, table cells. A line break inside a paragraph (`a:br`) counts as a space. The passage must fit in a single paragraph of one slide and be unique in the whole presentation, otherwise `REECRITURE_PASSAGE_INTROUVABLE` or `REECRITURE_PASSAGE_AMBIGU`, as for Word. The new text takes the style of the first piece touched. Formulas in a presentation are images, never selectable text, so there is no formula check. The copy is saved as `documents/<id>.pptx` with its preview, named after the presentation title (otherwise the title of the first slide, otherwise `presentation`).
 
 ## Setting
 

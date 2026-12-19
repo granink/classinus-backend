@@ -158,6 +158,25 @@ def charger_document_word_precedent(url: str) -> bytes:
         raise ValueError("Le document précédent est introuvable : recommence le document depuis le début.")
 
 
+def charger_presentation_precedente(url: str) -> bytes:
+    """
+    Relit une présentation PowerPoint générée plus tôt par Classinus (documents/<identifiant>.pptx dans notre
+    stockage), pour en modifier un passage. Comme pour Word, seuls les liens de NOS fichiers sont acceptés :
+    jamais une adresse quelconque, donc aucun téléchargement vers un site extérieur.
+    Lève ValueError si le lien n'est pas valide ou si le fichier est introuvable.
+    """
+    prefixe = stockage_r2.from_(BUCKET).get_public_url("documents/")
+    url = (url or "").strip()
+    reste = url[len(prefixe):] if url.startswith(prefixe) else ""
+    chemin = "documents/" + reste.split("?")[0].split("#")[0]
+    if not re.fullmatch(r"documents/[0-9a-fA-F-]{36}\.pptx", chemin):
+        raise ValueError("Ce lien n'est pas celui d'une présentation PowerPoint créée par Classinus.")
+    try:
+        return stockage_r2.from_(BUCKET).download(chemin)
+    except Exception:
+        raise ValueError("La présentation est introuvable.")
+
+
 def _renseigner_sommaire(contenu: bytes) -> bytes:
     """Remplit les numéros de page du sommaire d'après la pagination réelle (conversion locale, core/pagination_word.py).
     Best-effort : sans conversion possible, le document reste valide, numéros vides que Word recalcule."""

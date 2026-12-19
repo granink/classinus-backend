@@ -1,8 +1,8 @@
-# Modifier un passage depuis l'aperçu Word
+# Modifier un passage depuis l'aperçu Word ou PowerPoint
 
 [English version](EDITION_APERCU_WORD.md) · **Version française**
 
-Depuis l'aperçu d'un document Word créé par Classinus, la personne sélectionne un passage et demande de le réécrire (plus court, plus simple, plus formel), écrit elle-même ce qu'elle veut changer (consigne libre) ou le corrige à la main. Le code vit dans `core/reecriture_passage.py` (logique) et `api/documents_apercu.py` (routes). Le côté écran est décrit dans `docs/LECTEURS_PROPRES.fr.md` du dépôt frontend.
+Depuis l'aperçu d'un document Word ou d'une présentation PowerPoint créés par Classinus, la personne sélectionne un passage et demande de le réécrire (plus court, plus simple, plus formel), écrit elle-même ce qu'elle veut changer (consigne libre) ou le corrige à la main. Le code vit dans `core/reecriture_passage.py` (logique) et `api/documents_apercu.py` (routes). Le côté écran est décrit dans `docs/LECTEURS_PROPRES.fr.md` du dépôt frontend.
 
 ## Le modèle est celui de la personne
 
@@ -30,7 +30,7 @@ Avec `action` égale à `libre`, la personne écrit elle-même ce qu'elle veut c
 
 Le remplacement ne touche jamais l'ancien fichier. Il crée un nouveau document (`documents/<id>.docx`, aperçu PDF compris, sommaire recalculé) et le range dans la bibliothèque de la personne avec l'origine `ia_generee`. L'ancien lien, dans le chat comme dans la bibliothèque, ouvre toujours l'ancienne version : la personne peut revenir en arrière. Le nom de la copie vient du titre du document.
 
-Seuls les documents Word créés par Classinus (stockés dans `documents/`) sont modifiables : c'est `charger_document_word_precedent` qui le vérifie, comme pour la relecture d'un document par le chat.
+Seuls les documents Word et PowerPoint créés par Classinus (stockés dans `documents/`) sont modifiables : c'est `charger_document_word_precedent` (Word) ou `charger_presentation_precedente` (PowerPoint) qui le vérifie, comme pour la relecture d'un document par le chat. Le type est choisi d'après l'extension de l'adresse (`.docx` ou `.pptx`).
 
 ## Comment le passage est retrouvé dans le fichier
 
@@ -47,6 +47,10 @@ Le remplacement ne devine jamais :
 | Nouveau texte vide | `REECRITURE_TEXTE_VIDE` | 400 |
 
 La mise en forme est gardée : le nouveau texte prend le style du premier morceau de texte touché, les autres morceaux touchés perdent seulement la partie remplacée.
+
+## Présentations PowerPoint (19 décembre 2026)
+
+Même geste que pour Word, sur les diapositives (`remplacer_passage_pptx`). La recherche porte sur tous les paragraphes (`a:p`) de toutes les diapositives : titres, zones de texte, formes, groupes, cases de tableau. Un retour à la ligne dans un paragraphe (`a:br`) compte pour un espace. Le passage doit tenir dans un seul paragraphe d'une diapositive et être unique dans toute la présentation, sinon `REECRITURE_PASSAGE_INTROUVABLE` ou `REECRITURE_PASSAGE_AMBIGU`, comme pour Word. Le nouveau texte prend le style du premier morceau touché. Les formules d'une présentation sont des images : jamais du texte sélectionnable, donc pas de contrôle de formule. La copie est enregistrée en `documents/<id>.pptx` avec son aperçu, sous le titre de la présentation (sinon le titre de la première diapositive, sinon `presentation`).
 
 ## Réglage
 

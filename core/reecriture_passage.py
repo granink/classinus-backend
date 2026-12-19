@@ -1,13 +1,14 @@
 """
 Réécriture d'un passage d'un document Word depuis l'aperçu (18/12/2026, demande de Bourama,
-chantier generation-documents, étape 2).
+chantier generation-documents, étape 2). Étendue aux présentations PowerPoint le 19/12/2026 (demande de
+Bourama : le lecteur PowerPoint doit permettre de sélectionner et modifier comme le lecteur Word).
 
 Deux gestes, séparés :
 - proposer_reecriture : le modèle CHOISI PAR LA PERSONNE réécrit le passage (plus court, plus simple, plus
   formel, ou selon une consigne libre que la personne écrit elle-même : action "libre"). Rien n'est
   enregistré : la personne voit le résultat puis accepte ou annule.
-- creer_version_modifiee : remplace le passage dans le fichier Word et enregistre une NOUVELLE copie du
-  document. L'ancien fichier reste intact, la personne peut toujours revenir dessus.
+- creer_version_modifiee : remplace le passage dans le fichier Word ou PowerPoint et enregistre une NOUVELLE
+  copie du document. L'ancien fichier reste intact, la personne peut toujours revenir dessus.
 
 Le modèle qui réécrit est toujours celui du sélecteur de la personne (même règle que le chat) : jamais un
 modèle imposé par le code. Un identifiant inconnu ou absent retombe sur le même repli que la rédaction des
@@ -27,6 +28,8 @@ import unicodedata
 
 from docx import Document
 from docx.oxml.ns import qn
+from pptx import Presentation
+from pptx.oxml.ns import qn as qn_dml
 
 ACTION_LIBRE = "libre"
 ACTIONS = ("plus_court", "plus_simple", "plus_formel", ACTION_LIBRE)
@@ -291,6 +294,107 @@ def passage_contient_formule(contenu: bytes, avant: str) -> bool:
     return False
 
 
+# Remplacement dans une présentation PowerPoint
+
+def _ensemble_diapositive(paragraphe):
+    """(texte complet, [(élément a:t, position de début)]) d'un paragraphe de diapositive. Un retour à la ligne
+    (a:br) compte pour un espace dans le texte complet, comme dans ce que la personne sélectionne à l'écran."""
+    texte = ""
+    debuts = []
+    for element in paragraphe.iter(qn_dml("a:t"), qn_dml("a:br")):
+        if element.tag == qn_dml("a:br"):
+            texte += " "
+            continue
+        debuts.append((element, len(texte)))
+        texte += element.text or ""
+    return texte, debuts
+
+
+def _paragraphes_diapositives(presentation):
+    """Tous les paragraphes de toutes les diapositives : zones de texte, formes, tableaux, groupes."""
+    for diapositive in presentation.slides:
+        yield from diapositive._element.iter(qn_dml("a:p"))
+
+
+def remplacer_passage_pptx(contenu: bytes, avant: str, apres: str) -> bytes:
+    """Remplace `avant` par `apres` dans la présentation PowerPoint `contenu`. Renvoie les octets du nouveau fichier.
+    Même règles que pour Word : un passage introuvable, présent plusieurs fois, ou un nouveau texte vide lève
+    ReecritureErreur. Le nouveau texte prend le style du premier morceau touché."""
+    avant_norm, _ = _normaliser(avant or "")
+    apres = _RE_ESPACES.sub(" ", (apres or "")).strip()
+    if not avant_norm:
+        raise ReecritureErreur("REECRITURE_PASSAGE_VIDE", 400)
+    if not apres:
+        raise ReecritureErreur("REECRITURE_TEXTE_VIDE", 400)
+    if len(avant_norm) > longueur_max_passage() or len(apres) > longueur_max_passage() * 3:
+        raise ReecritureErreur("REECRITURE_PASSAGE_TROP_LONG", 413)
+
+    try:
+        presentation = Presentation(io.BytesIO(contenu))
+    except Exception as e:
+        logging.error(f"ERREUR lecture du PowerPoint pour remplacement de passage : {e}")
+        raise ReecritureErreur("REECRITURE_DOCUMENT_ILLISIBLE", 422)
+
+    trouvailles = []  # (paragraphe, début, fin) dans le texte d'ORIGINE du paragraphe
+    for p in _paragraphes_diapositives(presentation):
+        texte, debuts = _ensemble_diapositive(p)
+        if not debuts:
+            continue
+        norm, positions = _normaliser(texte)
+        depart = 0
+        while True:
+            i = norm.find(avant_norm, depart)
+            if i < 0:
+                break
+            fin_norm = i + len(avant_norm) - 1
+            trouvailles.append((p, positions[i], positions[fin_norm] + 1))
+            depart = i + 1
+
+    if not trouvailles:
+        raise ReecritureErreur("REECRITURE_PASSAGE_INTROUVABLE", 422)
+    if len(trouvailles) > 1:
+        raise ReecritureErreur("REECRITURE_PASSAGE_AMBIGU", 409)
+
+    paragraphe, debut, fin = trouvailles[0]
+    _, debuts = _ensemble_diapositive(paragraphe)
+    premier = True
+    for element, position in debuts:
+        texte_element = element.text or ""
+        a, b = position, position + len(texte_element)
+        if b <= debut or a >= fin:
+            continue
+        local_debut = max(debut, a) - a
+        local_fin = min(fin, b) - a
+        if premier:
+            element.text = texte_element[:local_debut] + apres + texte_element[local_fin:]
+            premier = False
+        else:
+            element.text = texte_element[:local_debut] + texte_element[local_fin:]
+
+    sortie = io.BytesIO()
+    presentation.save(sortie)
+    return sortie.getvalue()
+
+
+def _nom_de_la_presentation(contenu: bytes) -> str:
+    """Nom du fichier de la copie : le titre de la présentation, sinon le titre de la première diapositive."""
+    titre = ""
+    try:
+        presentation = Presentation(io.BytesIO(contenu))
+        titre = (presentation.core_properties.title or "").strip()
+        if not titre:
+            for diapositive in presentation.slides:
+                forme = diapositive.shapes.title
+                if forme is not None and forme.has_text_frame and forme.text_frame.text.strip():
+                    titre = forme.text_frame.text.strip()
+                break
+    except Exception:
+        titre = ""
+    titre = re.sub(r"[\\/:*?\"<>|\x00-\x1f]", " ", titre)
+    titre = _RE_ESPACES.sub(" ", titre).strip()[:80]
+    return f"{titre or 'presentation'}.pptx"
+
+
 def _nom_du_document(contenu: bytes) -> str:
     """Nom du fichier de la copie : le titre du document, nettoyé, sinon 'document'."""
     titre = ""
@@ -310,34 +414,44 @@ def _nom_du_document(contenu: bytes) -> str:
 # Nouvelle version enregistrée
 
 def creer_version_modifiee(url: str, avant: str, apres: str, user_id: str | None = None) -> dict:
-    """Remplace le passage dans le document Word `url` (un de NOS documents générés) et enregistre une nouvelle
-    copie. Renvoie {"url", "url_apercu", "nom"}. L'ancien fichier n'est jamais touché."""
+    """Remplace le passage dans le document `url` (un de NOS documents générés, Word ou PowerPoint) et enregistre
+    une nouvelle copie. Renvoie {"url", "url_apercu", "nom"}. L'ancien fichier n'est jamais touché."""
     from core.generation_documents import (
         MIME_DOCX,
+        MIME_PPTX,
         _renseigner_sommaire,
         _uploader_avec_apercu,
         charger_document_word_precedent,
+        charger_presentation_precedente,
     )
 
+    presentation = _est_une_presentation(url)
     try:
-        contenu = charger_document_word_precedent(url)
+        contenu = charger_presentation_precedente(url) if presentation else charger_document_word_precedent(url)
     except ValueError:
         raise ReecritureErreur("REECRITURE_DOCUMENT_NON_MODIFIABLE", 422)
 
-    # Pas de remplacement qui ferait disparaître une formule sans le dire.
-    try:
-        if passage_contient_formule(contenu, avant):
-            raise ReecritureErreur("REECRITURE_PASSAGE_AVEC_FORMULE", 422)
-    except ReecritureErreur:
-        raise
-    except Exception:
-        raise ReecritureErreur("REECRITURE_DOCUMENT_ILLISIBLE", 422)
+    if presentation:
+        # Les formules d'une présentation sont des images : jamais du texte sélectionnable, rien à protéger.
+        nouveau = remplacer_passage_pptx(contenu, avant, apres)
+        nom = _nom_de_la_presentation(contenu)
+        extension, type_mime = "pptx", MIME_PPTX
+    else:
+        # Pas de remplacement qui ferait disparaître une formule sans le dire.
+        try:
+            if passage_contient_formule(contenu, avant):
+                raise ReecritureErreur("REECRITURE_PASSAGE_AVEC_FORMULE", 422)
+        except ReecritureErreur:
+            raise
+        except Exception:
+            raise ReecritureErreur("REECRITURE_DOCUMENT_ILLISIBLE", 422)
 
-    nouveau = remplacer_passage(contenu, avant, apres)
-    nouveau = _renseigner_sommaire(nouveau)
-    nom = _nom_du_document(contenu)
+        nouveau = remplacer_passage(contenu, avant, apres)
+        nouveau = _renseigner_sommaire(nouveau)
+        nom = _nom_du_document(contenu)
+        extension, type_mime = "docx", MIME_DOCX
     try:
-        resultat = _uploader_avec_apercu(nouveau, "docx", MIME_DOCX, nom, avec_apercu=True)
+        resultat = _uploader_avec_apercu(nouveau, extension, type_mime, nom, avec_apercu=True)
     except Exception as e:
         logging.error(f"ERREUR enregistrement de la nouvelle version du document : {e}")
         raise ReecritureErreur("REECRITURE_ENREGISTREMENT_ECHEC", 503)
@@ -349,7 +463,7 @@ def creer_version_modifiee(url: str, avant: str, apres: str, user_id: str | None
             enregistrer_fichier(
                 contenu=nouveau,
                 nom_fichier=nom,
-                type_mime=MIME_DOCX,
+                type_mime=type_mime,
                 niveau="utilisateur",
                 uploade_par=user_id,
                 user_id=user_id,
@@ -361,3 +475,8 @@ def creer_version_modifiee(url: str, avant: str, apres: str, user_id: str | None
             logging.error(f"ERREUR sauvegarde bibliothèque (nouvelle version de document) : {e}")
 
     return {"url": resultat["url"], "url_apercu": resultat.get("url_apercu"), "nom": nom}
+
+
+def _est_une_presentation(url: str) -> bool:
+    """Vrai si l'adresse est celle d'un fichier PowerPoint (.pptx), avant tout paramètre ou ancre."""
+    return (url or "").strip().split("?")[0].split("#")[0].lower().endswith(".pptx")
