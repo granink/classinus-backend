@@ -342,15 +342,26 @@ class TestBranchement(unittest.TestCase):
         api = (RACINE / "api" / "partages_visuels.py").read_text(encoding="utf-8")
         # Créer et arrêter demandent un compte ; ouvrir n'en demande aucun.
         morceaux = re.split(r"\n@router\.", api)
-        par_route = {m.split("(", 1)[0]: m for m in morceaux[1:]}
-        self.assertIn("utilisateur_courant", par_route["post"])
-        self.assertIn("utilisateur_courant", par_route["delete"])
-        self.assertNotIn("utilisateur_courant", par_route["get"])
-        self.assertIn("noindex", par_route["get"])
-        self.assertIn("no-store", par_route["get"])
+        # Une route se reconnaît par sa méthode ET son chemin : plusieurs routes GET existent.
+        par_route = {m.split("\n", 1)[0].rstrip(":").split(", status_code")[0].rstrip(")") + ")": m for m in morceaux[1:]}
+        self.assertIn("utilisateur_courant", par_route['post("")'])
+        self.assertIn("utilisateur_courant", par_route['delete("/{partage_id}")'])
+        ouverture = par_route['get("/{partage_id}")']
+        self.assertNotIn("utilisateur_courant", ouverture)
+        self.assertIn("noindex", ouverture)
+        self.assertIn("no-store", ouverture)
+        # L'image d'aperçu d'un fichier est lue par les messageries : publique, non indexée, mise en cache courte voulue.
+        image = par_route['get("/{partage_id}/image")']
+        self.assertNotIn("utilisateur_courant", image)
+        self.assertIn("noindex", image)
+        self.assertIn("max-age", image)
 
     def test_types_partageables_sont_ceux_de_la_base(self):
-        sql = (RACINE / "migrations" / "2026_11_22_partages_visuels.sql").read_text(encoding="utf-8")
+        # La contrainte de type a été étendue par des migrations successives : la dernière qui la pose fait foi.
+        migrations = sorted((RACINE / "migrations").glob("*.sql"))
+        derniere = [m for m in migrations if "partages_visuels_type_check" in m.read_text(encoding="utf-8")
+                    or m.name == "2026_11_22_partages_visuels.sql"][-1]
+        sql = derniere.read_text(encoding="utf-8")
         dans_sql = set(re.findall(r"'(\w+)'", re.search(r"type in \(([^)]*)\)", sql).group(1)))
         self.assertEqual(dans_sql, set(TYPES_PARTAGEABLES))
 
