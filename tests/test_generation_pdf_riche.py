@@ -174,7 +174,7 @@ class TestPdfEtSecurite(unittest.TestCase):
             resultat = g.generer_pdf_riche("Long", texte, {"couleurs": {"principale": "0B5C7A"}, "sommaire": True, "page_de_garde": True})
         pdf = next(v for k, v in fichiers.items() if k.endswith(".pdf"))
         self.assertTrue(pdf.startswith(b"%PDF"))
-        from pypdf import PdfReader
+        from PyPDF2 import PdfReader  # même bibliothèque que la production (requirements.txt)
 
         self.assertGreater(len(PdfReader(io.BytesIO(pdf)).pages), 15)
         texte_pdf = _texte_pdf(pdf)
