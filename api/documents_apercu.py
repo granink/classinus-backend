@@ -2,8 +2,8 @@
 Routes de modification d'un document Word depuis l'aperçu (18/12/2026, demande de Bourama, chantier
 generation-documents, étape 2). La logique est dans core/reecriture_passage.py.
 
-- POST /api/documents/reecrire-passage : le modèle CHOISI PAR LA PERSONNE propose une réécriture. Rien n'est
-  enregistré.
+- POST /api/documents/reecrire-passage : le modèle CHOISI PAR LA PERSONNE propose une réécriture (action
+  prédéfinie, ou action "libre" avec la consigne que la personne a écrite). Rien n'est enregistré.
 - POST /api/documents/remplacer-passage : remplace le passage dans le document et enregistre une nouvelle
   copie. L'ancien fichier reste intact.
 
@@ -37,6 +37,8 @@ class ReecrirePassagePayload(BaseModel):
     # Modèle et effort choisis par la personne avec les boutons du chat (mêmes valeurs que pour un message).
     modele: str | None = None
     effort: str | None = None
+    # Seulement pour action "libre" : ce que la personne a écrit pour dire ce qu'elle veut changer.
+    consigne: str | None = None
 
 
 class ReecrirePassageReponse(BaseModel):
@@ -58,11 +60,18 @@ class RemplacerPassageReponse(BaseModel):
 @router.post("/reecrire-passage", response_model=ReecrirePassageReponse)
 @limiteur.limit(_LIMITE_REECRITURE)
 async def reecrire_passage(request: Request, payload: ReecrirePassagePayload, utilisateur=Depends(utilisateur_courant)):
-    """Propose une réécriture du passage (plus court, plus simple, plus formel) avec le modèle de la personne."""
+    """Propose une réécriture du passage (plus court, plus simple, plus formel, ou selon la consigne libre de la
+    personne) avec le modèle de la personne."""
     langue = _langue(request)
     try:
         texte = await asyncio.to_thread(
-            proposer_reecriture, payload.texte, payload.action, payload.modele or "", payload.effort, langue
+            proposer_reecriture,
+            payload.texte,
+            payload.action,
+            payload.modele or "",
+            payload.effort,
+            langue,
+            payload.consigne,
         )
     except ReecritureErreur as e:
         raise erreur_api(e.statut, e.code)

@@ -4,7 +4,8 @@ chantier generation-documents, étape 2).
 
 Deux gestes, séparés :
 - proposer_reecriture : le modèle CHOISI PAR LA PERSONNE réécrit le passage (plus court, plus simple, plus
-  formel). Rien n'est enregistré : la personne voit le résultat puis accepte ou annule.
+  formel, ou selon une consigne libre que la personne écrit elle-même : action "libre"). Rien n'est
+  enregistré : la personne voit le résultat puis accepte ou annule.
 - creer_version_modifiee : remplace le passage dans le fichier Word et enregistre une NOUVELLE copie du
   document. L'ancien fichier reste intact, la personne peut toujours revenir dessus.
 
@@ -27,7 +28,8 @@ import unicodedata
 from docx import Document
 from docx.oxml.ns import qn
 
-ACTIONS = ("plus_court", "plus_simple", "plus_formel")
+ACTION_LIBRE = "libre"
+ACTIONS = ("plus_court", "plus_simple", "plus_formel", ACTION_LIBRE)
 
 _CONSIGNES = {
     "plus_court": (
@@ -70,8 +72,29 @@ def longueur_max_passage() -> int:
 
 # Réécriture par le modèle
 
-def _systeme(langue_interface: str) -> str:
+def longueur_max_consigne() -> int:
+    """Taille maximale de la consigne libre, en caractères. Réglable sans toucher au code (variable d'environnement)."""
+    try:
+        valeur = int(os.environ.get("CLASSINUS_REECRITURE_CONSIGNE_MAX_CARACTERES", "1000"))
+    except ValueError:
+        valeur = 1000
+    return max(50, valeur)
+
+
+def _systeme(langue_interface: str, libre: bool = False) -> str:
     langue = _NOMS_LANGUES.get(langue_interface, "français")
+    if libre:
+        # Consigne libre : la personne peut demander d'ajouter ou de changer du contenu, donc on n'interdit pas
+        # tout ajout, seulement les faits que sa demande ne contient pas.
+        return (
+            "Tu es un relecteur et rédacteur professionnel. On te donne UN passage d'un document et une demande "
+            "écrite par la personne qui veut le modifier. Applique exactement cette demande au passage.\n"
+            "Réponds uniquement avec le passage modifié, sans phrase d'introduction, sans commentaire, sans "
+            "guillemets autour, sans titre, sans markdown, en un seul paragraphe.\n"
+            "Garde la langue du passage d'origine, sauf si la demande en réclame une autre (si tu hésites, réponds "
+            "en " + langue + "). Garde ce que la demande ne touche pas : noms propres, chiffres, dates et termes "
+            "techniques exacts. N'invente aucun fait que le passage ou la demande ne contient pas."
+        )
     return (
         "Tu es un relecteur et rédacteur professionnel. On te donne UN passage d'un document et une consigne.\n"
         "Réponds uniquement avec le passage réécrit, sans phrase d'introduction, sans commentaire, sans "
@@ -90,8 +113,16 @@ def nettoyer_sortie(texte: str) -> str:
     return _RE_ESPACES.sub(" ", texte).strip()
 
 
-def proposer_reecriture(texte: str, action: str, modele: str = "", effort: str | None = None, langue_interface: str = "fr") -> str:
-    """Renvoie le passage réécrit par le modèle choisi par la personne. Lève ReecritureErreur."""
+def proposer_reecriture(
+    texte: str,
+    action: str,
+    modele: str = "",
+    effort: str | None = None,
+    langue_interface: str = "fr",
+    consigne_libre: str | None = None,
+) -> str:
+    """Renvoie le passage réécrit par le modèle choisi par la personne. Lève ReecritureErreur.
+    Avec l'action "libre", `consigne_libre` est ce que la personne a écrit pour dire ce qu'elle veut changer."""
     texte = (texte or "").strip()
     if not texte:
         raise ReecritureErreur("REECRITURE_PASSAGE_VIDE", 400)
@@ -99,6 +130,13 @@ def proposer_reecriture(texte: str, action: str, modele: str = "", effort: str |
         raise ReecritureErreur("REECRITURE_PASSAGE_TROP_LONG", 413)
     if action not in ACTIONS:
         raise ReecritureErreur("REECRITURE_ACTION_INCONNUE", 400)
+    libre = action == ACTION_LIBRE
+    consigne_libre = _RE_ESPACES.sub(" ", consigne_libre or "").strip()
+    if libre:
+        if not consigne_libre:
+            raise ReecritureErreur("REECRITURE_CONSIGNE_VIDE", 400)
+        if len(consigne_libre) > longueur_max_consigne():
+            raise ReecritureErreur("REECRITURE_CONSIGNE_TROP_LONGUE", 413)
 
     from core.document_long import ecrire_texte
     from core.fournisseurs_llm import distributeur_pour_modele_id
@@ -113,9 +151,12 @@ def proposer_reecriture(texte: str, action: str, modele: str = "", effort: str |
 
         effort = effort_valide_pour_modele(modele, effort)
 
-    consigne = f"{_CONSIGNES[action]}\n\nPassage :\n{texte}"
+    if libre:
+        consigne = f"Demande de la personne :\n{consigne_libre}\n\nPassage :\n{texte}"
+    else:
+        consigne = f"{_CONSIGNES[action]}\n\nPassage :\n{texte}"
     try:
-        resultat = nettoyer_sortie(ecrire_texte(_systeme(langue_interface), consigne, modele=modele, effort=effort))
+        resultat = nettoyer_sortie(ecrire_texte(_systeme(langue_interface, libre), consigne, modele=modele, effort=effort))
     except Exception as e:
         logging.error(f"ERREUR réécriture de passage ({action}, modèle '{modele}') : {e}")
         raise ReecritureErreur("REECRITURE_MODELE_INDISPONIBLE", 503)

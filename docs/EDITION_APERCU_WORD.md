@@ -2,7 +2,7 @@
 
 **English version** · [Version française](EDITION_APERCU_WORD.fr.md)
 
-From the preview of a Word document created by Classinus, the person selects a passage and asks to rewrite it (shorter, simpler, more formal) or fixes it by hand. The code lives in `core/reecriture_passage.py` (logic) and `api/documents_apercu.py` (routes). The screen side is described in `docs/LECTEURS_PROPRES.md` of the frontend repository.
+From the preview of a Word document created by Classinus, the person selects a passage and asks to rewrite it (shorter, simpler, more formal), writes what they want to change themselves (free instruction) or fixes it by hand. The code lives in `core/reecriture_passage.py` (logic) and `api/documents_apercu.py` (routes). The screen side is described in `docs/LECTEURS_PROPRES.md` of the frontend repository.
 
 ## The model is the person's model
 
@@ -12,10 +12,19 @@ The rewrite is done by the model the person picked in the Classinus selector, wi
 
 | Route | What it does | Saves anything? |
 |---|---|---|
-| `POST /api/documents/reecrire-passage` | The model proposes a text for `texte` according to `action` (`plus_court`, `plus_simple`, `plus_formel`). | No |
+| `POST /api/documents/reecrire-passage` | The model proposes a text for `texte` according to `action` (`plus_court`, `plus_simple`, `plus_formel`, or `libre` with the `consigne` field). | No |
 | `POST /api/documents/remplacer-passage` | Replaces `avant` with `apres` in the document `url` and saves a new copy. | Yes, a new copy |
 
 Both require a signed-in account (typed 401 otherwise) and are rate limited (30 and 20 per minute).
+
+## Free instruction
+
+With `action` set to `libre`, the person writes what they want to change themselves (for example "add a numeric example" or "rephrase for middle school students"). The `consigne` field holds their text. The model receives the request and the passage, applies exactly that request, and answers with the modified passage as a single paragraph. Whitespace in the instruction is cleaned up. For the three preset actions, `consigne` is ignored.
+
+| Situation | Error code | Status |
+|---|---|---|
+| `libre` without an instruction (empty or only whitespace) | `REECRITURE_CONSIGNE_VIDE` | 400 |
+| Instruction longer than the limit | `REECRITURE_CONSIGNE_TROP_LONGUE` | 413 |
 
 ## A copy, never an overwrite
 
@@ -42,6 +51,8 @@ Formatting is kept: the new text takes the style of the first text run touched, 
 ## Setting
 
 `CLASSINUS_REECRITURE_PASSAGE_MAX_CARACTERES` (default 4000) sets the maximum size of a passage. Beyond it: `REECRITURE_PASSAGE_TROP_LONG` (413).
+
+`CLASSINUS_REECRITURE_CONSIGNE_MAX_CARACTERES` (default 1000) sets the maximum size of the free instruction. Beyond it: `REECRITURE_CONSIGNE_TROP_LONGUE` (413).
 
 ## Error codes
 

@@ -2,7 +2,7 @@
 
 [English version](EDITION_APERCU_WORD.md) · **Version française**
 
-Depuis l'aperçu d'un document Word créé par Classinus, la personne sélectionne un passage et demande de le réécrire (plus court, plus simple, plus formel) ou le corrige à la main. Le code vit dans `core/reecriture_passage.py` (logique) et `api/documents_apercu.py` (routes). Le côté écran est décrit dans `docs/LECTEURS_PROPRES.fr.md` du dépôt frontend.
+Depuis l'aperçu d'un document Word créé par Classinus, la personne sélectionne un passage et demande de le réécrire (plus court, plus simple, plus formel), écrit elle-même ce qu'elle veut changer (consigne libre) ou le corrige à la main. Le code vit dans `core/reecriture_passage.py` (logique) et `api/documents_apercu.py` (routes). Le côté écran est décrit dans `docs/LECTEURS_PROPRES.fr.md` du dépôt frontend.
 
 ## Le modèle est celui de la personne
 
@@ -12,10 +12,19 @@ La réécriture est faite par le modèle que la personne a choisi dans le sélec
 
 | Route | Ce qu'elle fait | Enregistre quelque chose ? |
 |---|---|---|
-| `POST /api/documents/reecrire-passage` | Le modèle propose un texte pour `texte` selon `action` (`plus_court`, `plus_simple`, `plus_formel`). | Non |
+| `POST /api/documents/reecrire-passage` | Le modèle propose un texte pour `texte` selon `action` (`plus_court`, `plus_simple`, `plus_formel`, ou `libre` avec le champ `consigne`). | Non |
 | `POST /api/documents/remplacer-passage` | Remplace `avant` par `apres` dans le document `url` et enregistre une nouvelle copie. | Oui, une nouvelle copie |
 
 Les deux demandent un compte connecté (401 typé sinon) et sont limitées en débit (30 et 20 par minute).
+
+## Consigne libre
+
+Avec `action` égale à `libre`, la personne écrit elle-même ce qu'elle veut changer (par exemple « ajoute un exemple chiffré » ou « reformule pour des élèves de collège »). Le champ `consigne` contient son texte. Le modèle reçoit la demande et le passage, applique exactement la demande, et répond avec le passage modifié en un seul paragraphe. Les blancs de la consigne sont nettoyés. Pour les trois actions prédéfinies, `consigne` est ignoré.
+
+| Situation | Code d'erreur | Statut |
+|---|---|---|
+| `libre` sans consigne (vide ou seulement des blancs) | `REECRITURE_CONSIGNE_VIDE` | 400 |
+| Consigne plus longue que la limite | `REECRITURE_CONSIGNE_TROP_LONGUE` | 413 |
 
 ## Une copie, jamais un écrasement
 
@@ -42,6 +51,8 @@ La mise en forme est gardée : le nouveau texte prend le style du premier morcea
 ## Réglage
 
 `CLASSINUS_REECRITURE_PASSAGE_MAX_CARACTERES` (défaut 4000) fixe la taille maximale d'un passage. Au delà : `REECRITURE_PASSAGE_TROP_LONG` (413).
+
+`CLASSINUS_REECRITURE_CONSIGNE_MAX_CARACTERES` (défaut 1000) fixe la taille maximale de la consigne libre. Au delà : `REECRITURE_CONSIGNE_TROP_LONGUE` (413).
 
 ## Codes d'erreur
 

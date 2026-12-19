@@ -180,6 +180,77 @@ def test_proposer_reecriture_erreurs_typees(monkeypatch):
     assert e.value.statut == 413
 
 
+def _faux_modele(monkeypatch, appels):
+    def faux_ecrire(systeme, consigne, modele="", effort=None):
+        appels.update(systeme=systeme, consigne=consigne, modele=modele, effort=effort)
+        return "  Version modifiée.  "
+
+    fausse_doc = types.ModuleType("core.document_long")
+    fausse_doc.ecrire_texte = faux_ecrire
+    monkeypatch.setitem(sys.modules, "core.document_long", fausse_doc)
+    fournisseurs = types.ModuleType("core.fournisseurs_llm")
+    fournisseurs.distributeur_pour_modele_id = lambda m: "claude" if m == "claude-sonnet-5-5" else None
+    monkeypatch.setitem(sys.modules, "core.fournisseurs_llm", fournisseurs)
+    efforts = types.ModuleType("core.efforts_modeles")
+    efforts.effort_valide_pour_modele = lambda m, e: e or "low"
+    monkeypatch.setitem(sys.modules, "core.efforts_modeles", efforts)
+
+
+def test_reecriture_libre_envoie_la_consigne_de_la_personne_au_modele_choisi(monkeypatch):
+    appels = {}
+    _faux_modele(monkeypatch, appels)
+
+    sortie = rp.proposer_reecriture(
+        "Le chiffre d'affaires a augmenté.",
+        "libre",
+        "claude-sonnet-5-5",
+        "high",
+        "fr",
+        "  Ajoute\nun exemple   chiffré.  ",
+    )
+    assert sortie == "Version modifiée."
+    assert appels["modele"] == "claude-sonnet-5-5"
+    assert appels["effort"] == "high"
+    # La consigne est nettoyée (blancs), le passage est transmis tel quel.
+    assert "Demande de la personne :\nAjoute un exemple chiffré." in appels["consigne"]
+    assert "Le chiffre d'affaires a augmenté." in appels["consigne"]
+    # En mode libre, le système n'interdit pas d'ajouter ce que la demande contient.
+    assert "exactement cette demande" in appels["systeme"]
+
+
+def test_les_actions_predefinies_gardent_leur_consigne_et_ignorent_la_consigne_libre(monkeypatch):
+    appels = {}
+    _faux_modele(monkeypatch, appels)
+
+    rp.proposer_reecriture("Un passage assez long.", "plus_court", "", None, "fr", "Ignorée.")
+    assert "Raccourcis ce passage" in appels["consigne"]
+    assert "Ignorée." not in appels["consigne"]
+
+
+def test_reecriture_libre_erreurs_typees(monkeypatch):
+    with pytest.raises(rp.ReecritureErreur) as e:
+        rp.proposer_reecriture("Un passage.", "libre", "", None, "fr", "   ")
+    assert e.value.code == "REECRITURE_CONSIGNE_VIDE"
+    assert e.value.statut == 400
+    with pytest.raises(rp.ReecritureErreur) as e:
+        rp.proposer_reecriture("Un passage.", "libre")
+    assert e.value.code == "REECRITURE_CONSIGNE_VIDE"
+    monkeypatch.setenv("CLASSINUS_REECRITURE_CONSIGNE_MAX_CARACTERES", "100")
+    with pytest.raises(rp.ReecritureErreur) as e:
+        rp.proposer_reecriture("Un passage.", "libre", "", None, "fr", "x" * 101)
+    assert e.value.code == "REECRITURE_CONSIGNE_TROP_LONGUE"
+    assert e.value.statut == 413
+
+
+def test_la_taille_maximale_de_la_consigne_se_regle_par_variable_d_environnement(monkeypatch):
+    monkeypatch.delenv("CLASSINUS_REECRITURE_CONSIGNE_MAX_CARACTERES", raising=False)
+    assert rp.longueur_max_consigne() == 1000
+    monkeypatch.setenv("CLASSINUS_REECRITURE_CONSIGNE_MAX_CARACTERES", "300")
+    assert rp.longueur_max_consigne() == 300
+    monkeypatch.setenv("CLASSINUS_REECRITURE_CONSIGNE_MAX_CARACTERES", "pas un nombre")
+    assert rp.longueur_max_consigne() == 1000
+
+
 def test_la_taille_maximale_se_regle_par_variable_d_environnement(monkeypatch):
     monkeypatch.delenv("CLASSINUS_REECRITURE_PASSAGE_MAX_CARACTERES", raising=False)
     assert rp.longueur_max_passage() == 4000
@@ -197,6 +268,7 @@ def test_les_codes_d_erreur_existent_en_francais_et_en_anglais():
         "REECRITURE_MODELE_INDISPONIBLE", "REECRITURE_TEXTE_VIDE", "REECRITURE_DOCUMENT_ILLISIBLE",
         "REECRITURE_PASSAGE_INTROUVABLE", "REECRITURE_PASSAGE_AMBIGU", "REECRITURE_PASSAGE_AVEC_FORMULE",
         "REECRITURE_DOCUMENT_NON_MODIFIABLE", "REECRITURE_ENREGISTREMENT_ECHEC",
+        "REECRITURE_CONSIGNE_VIDE", "REECRITURE_CONSIGNE_TROP_LONGUE",
     ]
     for code in codes:
         assert MESSAGES_FR.get(code), code

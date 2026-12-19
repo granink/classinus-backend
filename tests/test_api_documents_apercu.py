@@ -39,8 +39,8 @@ def test_sans_compte_la_reponse_est_un_401_type():
 def test_reecriture_transmet_le_modele_et_l_effort_choisis(monkeypatch):
     recu = {}
 
-    def faux(texte, action, modele, effort, langue):
-        recu.update(texte=texte, action=action, modele=modele, effort=effort, langue=langue)
+    def faux(texte, action, modele, effort, langue, consigne):
+        recu.update(texte=texte, action=action, modele=modele, effort=effort, langue=langue, consigne=consigne)
         return "Texte réécrit."
 
     monkeypatch.setattr(documents_apercu, "proposer_reecriture", faux)
@@ -51,7 +51,30 @@ def test_reecriture_transmet_le_modele_et_l_effort_choisis(monkeypatch):
     )
     assert reponse.status_code == 200
     assert reponse.json() == {"texte": "Texte réécrit."}
-    assert recu == {"texte": "Un passage.", "action": "plus_formel", "modele": "gpt-6-luna", "effort": "medium", "langue": "en"}
+    assert recu == {
+        "texte": "Un passage.",
+        "action": "plus_formel",
+        "modele": "gpt-6-luna",
+        "effort": "medium",
+        "langue": "en",
+        "consigne": None,
+    }
+
+
+def test_reecriture_libre_transmet_la_consigne_ecrite_par_la_personne(monkeypatch):
+    recu = {}
+
+    def faux(texte, action, modele, effort, langue, consigne):
+        recu.update(action=action, consigne=consigne)
+        return "Texte modifié."
+
+    monkeypatch.setattr(documents_apercu, "proposer_reecriture", faux)
+    reponse = _client().post(
+        "/api/documents/reecrire-passage",
+        json={"texte": "Un passage.", "action": "libre", "consigne": "Ajoute un exemple chiffré."},
+    )
+    assert reponse.status_code == 200
+    assert recu == {"action": "libre", "consigne": "Ajoute un exemple chiffré."}
 
 
 def test_erreur_de_reecriture_devient_une_erreur_typee(monkeypatch):
