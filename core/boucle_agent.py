@@ -14,6 +14,7 @@ from libelles_activite_ia import PARAMETRE_LIBELLE_OUTIL, arguments_sans_libelle
 # Meme chemin d'import que api/ et core/outils_action_agent.py : un seul module, donc un seul etat partage.
 from core.canal_agent_applicatif import retirer_messages_etudiant
 from core.plafond_outils_tour import plafond_tour
+from core.images_historique import images_a_garder
 from constantes_agent import GROQ_PRIMARY, GROQ_FALLBACKS, MODELES_AVEC_REASONING_EFFORT, DELAI_MAX_PAR_APPEL
 try:
     from reserve_tokens_sortie import reserve_tokens_sortie
@@ -1613,16 +1614,15 @@ def _relayer_evenements(generateur, accumulateur, meta, fichiers_generes_accumul
             # galerie survive à la réouverture d'une conversation (sans
             # ça, elle ne serait visible qu'en direct pendant le
             # streaming -- voir docstring de cette fonction).
-            # 19/12/2026 : une capture du site (data:image) pese plusieurs centaines de Ko. L'ecrire
-            # dans meta.outils ET dans les segments doublait le poids du message (jusqu'a 2,5 Mo) et
-            # ralentissait la reouverture de la conversation sur telephone. L'ecran affiche la galerie
-            # depuis les segments ; meta.outils n'est lu que pour les anciens messages sans segments
-            # et la reinjection au modele ne lit jamais les images. La galerie est donc gardee une
-            # seule fois, dans le segment, et dans meta.outils seulement s'il n'y a pas de segment.
-            if meta.get("segments") and meta["segments"][-1]["type"] == "outil":
-                meta["segments"][-1]["images"] = event["images"]
-            else:
-                meta["outils"][-1]["images"] = event["images"]
+            # 19/12/2026 : les captures intégrées (data:image) ne sont plus gardées dans le
+            # message enregistré. Elles s'affichent en direct, mais plusieurs captures dans un
+            # tour dépassaient 5 Mo et la base refusait la réécriture du message, ce qui
+            # faisait perdre la suite de la conversation. Voir core/images_historique.py.
+            images_gardees = images_a_garder(event["images"])
+            if images_gardees:
+                meta["outils"][-1]["images"] = images_gardees
+                if meta.get("segments") and meta["segments"][-1]["type"] == "outil":
+                    meta["segments"][-1]["images"] = images_gardees
         elif meta is not None and event["type"] == "videos" and meta.get("outils"):
             # Même principe que "images" juste au-dessus : les cartes de
             # vidéos doivent survivre à la réouverture d'une conversation.
