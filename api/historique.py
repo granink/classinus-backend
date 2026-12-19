@@ -10,7 +10,9 @@ ne fait qu'AFFICHER l'historique ; il n'écrit jamais dedans (l'écriture se
 fait uniquement depuis core/main.py, au moment de chaque échange).
 """
 
+import json
 import logging
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
@@ -207,7 +209,55 @@ def obtenir_historique_agent(agent_id: str, utilisateur=Depends(utilisateur_cour
 # titre généré par IA, décision de Bourama : trop coûteux pour ce que ça
 # apporte), lignes sans conversation_id (NULL, d'avant cette fonctionnalité)
 # regroupées sous un fil "legacy" plutôt qu'ignorées.
-LONGUEUR_MAX_TITRE = 42
+# 4 premiers mots dans les barres latérales (19/12/2026, demande de Bourama) : 80 caractères laissent la place
+# à quatre mots même longs ; le frontend retire de toute façon le « … » final.
+LONGUEUR_MAX_TITRE = 80
+
+# Blocs que le navigateur écrit à la fin du message enregistré (texte collé, contexte ajouté, modèle choisi,
+# recherche approfondie, fichiers joints). Ils ne doivent jamais servir de titre (19/12/2026, demande de
+# Bourama : des titres « Texte collé joint » ou « Contexte ajouté par l'utilisateur » s'affichaient).
+_RE_DEBUT_BLOC_MESSAGE = re.compile(
+    r"(?:^|\n\n)\[(?P<balise>Texte collé joint|Contexte ajouté par l'utilisateur|Modèle choisi pour cette question"
+    r"|Recherche approfondie demandée)\]\n"
+    r"|(?:^|\n\n)\[(?:Image jointe|Audio joint|Vidéo jointe|Document joint|Archive jointe) : (?P<fichier>[^\]\n]+?)(?:\]| -- |$)"
+)
+
+
+def titre_depuis_message(contenu: Optional[str]) -> str:
+    """Titre d'un fil : ce que la personne a écrit, sans les blocs ajoutés à la fin du message.
+
+    Quand elle n'a rien écrit (texte collé seul, contexte seul, fichier seul), on prend le début du texte collé,
+    le nom du premier élément de contexte ou le nom du fichier. Renvoie "" s'il n'y a rien d'utilisable.
+    """
+    contenu = contenu or ""
+    debut = _RE_DEBUT_BLOC_MESSAGE.search(contenu)
+    if debut is None:
+        return " ".join(contenu.split())
+    ecrit = " ".join(contenu[: debut.start()].split())
+    if ecrit:
+        return ecrit
+    if debut.group("fichier"):
+        nom = debut.group("fichier").strip()
+        if nom.startswith("http"):
+            nom = nom.split("?")[0].rstrip("/").split("/")[-1]
+        return nom
+    balise = debut.group("balise")
+    reste = contenu[debut.end():]
+    if balise == "Texte collé joint":
+        # Le texte collé s'arrête au prochain bloc ajouté.
+        suite = _RE_DEBUT_BLOC_MESSAGE.search(reste)
+        return " ".join((reste[: suite.start()] if suite else reste).split())
+    if balise == "Contexte ajouté par l'utilisateur":
+        for ligne in reste.split("\n"):
+            if not ligne.startswith("- {"):
+                continue
+            try:
+                nom = str(json.loads(ligne[2:]).get("nom") or "").strip()
+            except (ValueError, AttributeError):
+                continue
+            if nom:
+                return nom
+    return ""
 
 
 class FilConversation(BaseModel):
@@ -258,7 +308,7 @@ def lister_fils_conversation(agent_id: str, utilisateur=Depends(utilisateur_cour
         if cle == "legacy":
             titre = "Avant l'historique par conversation"
         else:
-            titre = (fil["premier_message_user"] or "Conversation sans titre").strip()
+            titre = titre_depuis_message(fil["premier_message_user"]) or "Conversation sans titre"
             if len(titre) > LONGUEUR_MAX_TITRE:
                 titre = titre[:LONGUEUR_MAX_TITRE].rstrip() + "…"
         resultat.append(
@@ -422,7 +472,7 @@ def _fil_page_depuis_ligne(ligne: dict) -> FilPage:
         if cle == "legacy":
             titre = "Avant l'historique par conversation"
         else:
-            titre = (ligne.get("premier_message") or "Conversation sans titre").strip()
+            titre = titre_depuis_message(ligne.get("premier_message")) or "Conversation sans titre"
             if len(titre) > LONGUEUR_MAX_TITRE:
                 titre = titre[:LONGUEUR_MAX_TITRE].rstrip() + "…"
     return FilPage(
