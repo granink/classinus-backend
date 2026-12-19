@@ -54,6 +54,8 @@ Choisis la méthode la plus simple qui convient :
 
 openpyxl n'évalue pas les formules et il n'y a pas de tableur dans ce bac à sable : tu ne peux pas voir les résultats. Vérifie donc par la structure : rouvre le fichier, liste les feuilles, les dimensions, et contrôle que chaque formule pointe vers des plages qui existent et qui sont bien remplies. Évite les erreurs classiques : division par zéro non protégée (`=IF(B2=0,0,A2/B2)`), plage décalée, référence à une feuille renommée. Dis honnêtement à l'utilisateur que les valeurs se calculent à l'ouverture dans Excel.
 
+Si le classeur contient des graphiques ou des images, regarde le résultat avec `gerer_execution_code`, `action: "voir_image"`, `url_fichier` égal au lien du classeur (ou `path`), `page` pour la page imprimée : vérifie qu'un graphique ou une image est entier, lisible et pas caché derrière des cellules, et corrige avant de livrer.
+
 ## 6. Livrer
 
 Utilise l'action download_files avec path vers ce seul fichier. Si le fichier dépasse la limite de taille de téléchargement, dis-le. Termine par une phrase : les feuilles, ce que contient chacune et les hypothèses que tu as posées.

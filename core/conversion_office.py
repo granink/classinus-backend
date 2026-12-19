@@ -23,7 +23,9 @@ import os
 import re
 import resource
 import shutil
+import subprocess
 import tempfile
+import threading
 import zipfile
 
 from core.bac_a_sable import enfermer
@@ -286,3 +288,94 @@ async def convertir(contenu: bytes, nom_fichier: str) -> tuple[bytes, str]:
     finally:
         shutil.rmtree(dossier, ignore_errors=True)
         verrou.release()
+
+
+# Rendu d'un document Office en PDF, pour que l'IA puisse REGARDER le résultat d'un document généré
+# (19/12/2026, demande de Bourama). Même LibreOffice, mêmes protections que convertir(), mais synchrone :
+# l'action voir_image tourne dans un fil de travail, sans boucle asyncio.
+_verrou_pdf = threading.Lock()
+EXTENSIONS_RENDU = (".docx", ".pptx", ".xlsx", ".doc", ".ppt", ".xls", ".odt", ".odp", ".ods", ".rtf")
+
+
+def est_document_office(contenu: bytes, nom_fichier: str = "") -> str | None:
+    """Renvoie l'extension (avec le point) à donner au fichier pour LibreOffice, ou None si ce n'est pas un
+    document Office. Un .docx, .xlsx ou .pptx est reconnu à ses dossiers internes, pas à son nom."""
+    if contenu.startswith(SIGNATURE_RTF):
+        return ".rtf"
+    ouvert = _type_opendocument(contenu)
+    if ouvert:
+        return ouvert[1]
+    if contenu.startswith(SIGNATURE_OLE):
+        extension = os.path.splitext(nom_fichier or "")[1].lower()
+        if extension in EXTENSIONS_RENDU:
+            return extension
+        for format_office, nom_flux in MARQUES_OLE:
+            if nom_flux.encode("utf-16-le") in contenu:
+                return CIBLES[format_office][2]
+        return None
+    if not contenu.startswith(b"PK"):
+        return None
+    try:
+        with zipfile.ZipFile(io.BytesIO(contenu)) as archive:
+            noms = archive.namelist()
+    except zipfile.BadZipFile:
+        return None
+    for dossier, extension in (("word/", ".docx"), ("ppt/", ".pptx"), ("xl/", ".xlsx")):
+        if any(nom.startswith(dossier) for nom in noms):
+            return extension
+    return None
+
+
+def convertir_vers_pdf(contenu: bytes, extension: str) -> bytes:
+    """PDF d'un document Office. Lève ConversionOfficeErreur (code d'API) si le rendu est impossible."""
+    if not contenu:
+        raise ConversionOfficeErreur("FICHIER_VIDE")
+    if len(contenu) > TAILLE_MAX_OCTETS:
+        raise ConversionOfficeErreur("CONVERSION_OFFICE_TROP_LOURD")
+    executable = _executable()
+    if executable is None:
+        raise ConversionOfficeErreur("CONVERSION_OFFICE_INDISPONIBLE")
+    if contenu.startswith(SIGNATURE_RTF) or contenu.startswith(SIGNATURE_OLE):
+        contenu = _sans_champs_externes(contenu)
+    elif _type_opendocument(contenu):
+        contenu = _sans_liens_sortants(contenu)
+    if not _verrou_pdf.acquire(timeout=ATTENTE_MAX_SECONDES):
+        raise ConversionOfficeErreur("CONVERSION_OFFICE_INDISPONIBLE")
+    dossier = tempfile.mkdtemp(prefix="rendu-office-")
+    try:
+        chemin_entree = os.path.join(dossier, "entree" + extension)
+        dossier_sortie = os.path.join(dossier, "sortie")
+        os.makedirs(dossier_sortie)
+        with open(chemin_entree, "wb") as f:
+            f.write(contenu)
+        os.makedirs(os.path.join(dossier, "profil", "user"))
+        with open(os.path.join(dossier, "profil", "user", "registrymodifications.xcu"), "w", encoding="utf-8") as f:
+            f.write(_PROFIL_SANS_LIENS)
+        try:
+            termine = subprocess.run(
+                [
+                    executable, "--headless", "--norestore", "--nolockcheck", "--nodefault", "--nofirststartwizard",
+                    f"-env:UserInstallation=file://{dossier}/profil",
+                    "--convert-to", "pdf", "--outdir", dossier_sortie, chemin_entree,
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=DUREE_MAX_SECONDES,
+                env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": dossier, "TMPDIR": dossier, "LANG": "C.UTF-8"},
+                preexec_fn=lambda: (_limiter_ressources(), enfermer(dossier)),
+            )
+        except subprocess.TimeoutExpired:
+            logging.warning("Rendu Office en PDF : délai dépassé (%s).", extension)
+            raise ConversionOfficeErreur("CONVERSION_OFFICE_ECHEC")
+        chemin_sortie = os.path.join(dossier_sortie, "entree.pdf")
+        if termine.returncode != 0 or not os.path.exists(chemin_sortie):
+            logging.warning("Rendu Office en PDF : échec (%s, code %s).", extension, termine.returncode)
+            raise ConversionOfficeErreur("CONVERSION_OFFICE_ECHEC")
+        with open(chemin_sortie, "rb") as f:
+            pdf = f.read()
+        if b"%PDF-" not in pdf[:1024]:
+            raise ConversionOfficeErreur("CONVERSION_OFFICE_ECHEC")
+        return pdf
+    finally:
+        shutil.rmtree(dossier, ignore_errors=True)
+        _verrou_pdf.release()

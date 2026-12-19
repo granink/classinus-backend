@@ -38,7 +38,7 @@ Choisis la méthode la plus simple qui convient :
 
 ## 4. Vérifier avant de livrer (bac à sable seulement)
 
-Tu ne peux pas voir le rendu dans ce bac à sable : vérifie par les mesures. Rouvre le fichier et, pour chaque diapositive, contrôle que chaque forme reste dans les limites de la diapositive (`left + width <= slide_width`, `top + height <= slide_height`), compte les mots, et signale celles qui dépassent 40 mots ou dont une forme déborde. Relis le texte pour les fautes. Dis honnêtement à l'utilisateur que tu n'as pas pu contrôler le rendu à l'œil si c'est le cas.
+Regarde le rendu avec `voir_image` (voir Regarder le résultat avant de livrer), et vérifie aussi par les mesures. Rouvre le fichier et, pour chaque diapositive, contrôle que chaque forme reste dans les limites de la diapositive (`left + width <= slide_width`, `top + height <= slide_height`), compte les mots, et signale celles qui dépassent 40 mots ou dont une forme déborde. Relis le texte pour les fautes. Dis honnêtement à l'utilisateur que tu n'as pas pu contrôler le rendu à l'œil si c'est le cas.
 
 ## 5. Livrer
 
@@ -47,3 +47,7 @@ Avec l'outil, donne le lien renvoyé. Depuis le bac à sable, utilise l'action d
 ## Images
 
 Seulement quand des images aideraient vraiment (pas pour un contrat, une lettre, un rapport simple, des chiffres). Avant d'écrire, demande à l'utilisateur en une courte phrase de ta façon s'il veut des images ; n'en ajoute aucune sans un oui. Si oui, cherche-les avec `rechercher_image` et garde seulement les résultats qui conviennent. Si rien de pertinent n'en sort, dis dans le chat que tu aimerais utiliser un site d'images gratuites, nomme-le (liste dans le skill Conception d'interface), puis appelle `demander_acces_reseau`. Télécharge chaque image choisie dans le workspace (moins de 1 Mo), ouvre-la avec `voir_image` et garde seulement celles qui correspondent à ce que dit la diapositive ou la section. N'utilise jamais `generer_image` pour un document sérieux : sa qualité est faible, réserve-la aux contenus légers et ludiques.
+
+## Regarder le résultat avant de livrer
+
+Tu ne vois pas les pixels toi-même : une image peut être coupée, trop petite ou mal placée sans que tu le saches. Après avoir généré le fichier, et dès qu'il contient des images, appelle `gerer_execution_code` avec `action: "voir_image"` et `url_fichier` égal au lien renvoyé par l'outil de génération (ou `path` pour un fichier construit dans le bac à sable). `page` choisit la page ou la diapositive (à partir de 1). La réponse est le rendu réel avec une analyse écrite qui dit, pour l'image de cette page, si elle est entière ou coupée sur un bord et quelle part de la page elle occupe. Regarde chaque page ou diapositive qui a une image (au moins la première de chaque type, et toujours celles que la personne verra d'abord). Corrige ce qui ne va pas, regénère, puis regarde de nouveau : une image coupée sur un bord demande `cadrage: "entiere"` ou une autre `position` ; une image sous environ un quart de la largeur de la page ou de la surface de la diapositive est trop petite, donc augmente `taille`, ou retire l'image si elle ne se lit pas à cette taille. Ne dis jamais que le document est prêt avant d'avoir regardé ses images.

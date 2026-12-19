@@ -38,9 +38,9 @@ Choose the simplest method that fits:
 
 ## 4. Verify before delivery (sandbox only)
 
-You cannot inspect the visual rendering in this sandbox, so verify dimensions instead. Reopen the output and, for every slide, check that each shape remains inside the slide bounds (`left + width <= slide_width`, `top + height <= slide_height)). Count words and flag slides that exceed 40 words or contain an overflowing shape.
+The visual rendering is checked with `voir_image` (see Look at the result before delivering). For the sandbox file, also verify dimensions. Reopen the output and, for every slide, check that each shape remains inside the slide bounds (`left + width <= slide_width`, `top + height <= slide_height)). Count words and flag slides that exceed 40 words or contain an overflowing shape.
 
-Proofread the text. Be transparent if you could not visually inspect the rendered slides.
+Proofread the text. Be transparent if you could not look at the rendered slides.
 
 ## 5. Deliver
 
@@ -51,3 +51,7 @@ Finish with one sentence stating the number of slides, presentation storyline, a
 ## Images
 
 Only when images would really help (not for a contract, a letter, a plain report, figures). Before writing, ask the user in one short sentence of your own whether they want pictures; do not add any without a yes. If yes, find them with `rechercher_image` and keep only results that really fit. If nothing relevant comes out, say in the chat that you would like to use a free image site, name it (see the Interface design skill for the list), then call `demander_acces_reseau`. Download each chosen image into the workspace (under 1 MB), open it with `voir_image`, and keep only those that match what the slide or section says. Never use `generer_image` for a serious document: its quality is poor, so keep it for light, playful content.
+
+## Look at the result before delivering
+
+You do not see pixels yourself, so an image can be cut off, too small or badly placed without you knowing. After generating the file, and whenever it contains images, call `gerer_execution_code` with `action: "voir_image"` and `url_fichier` set to the link returned by the generation tool (or `path` for a file built in the sandbox). `page` picks the page or slide (from 1). The answer is the real rendering plus a written analysis that tells, for the image on that page, whether it is whole or cut at an edge and how much of the page it takes. Look at every page or slide that has an image (at least the first one of each kind, and always the ones the user will notice). Fix what is wrong, then generate again and look again: an image cut at an edge needs `cadrage: "entiere"` or a different `position`; an image under about a quarter of the page width or slide area is too small, so raise `taille`, or drop the image if it cannot be read at that size. Never say the document is ready before you have looked at its images.

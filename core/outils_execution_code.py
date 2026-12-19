@@ -1228,11 +1228,20 @@ def _republier_sites_publies(sandbox, configuration: dict, user_id: str, convers
     return "\n\nSite publié mis à jour automatiquement au même lien : " + " ; ".join(adresses)
 
 
-def _voir_image(sandbox, configuration: dict, path: str, question: str, page: int = 1) -> str:
+def _voir_image(sandbox, configuration: dict, path: str, question: str, page: int = 1, url_fichier: str = "") -> str:
     """Action voir_image (14/12/2026) : lit l'image du workspace, la réduit et renvoie l'enveloppe d'analyse
     (core/voir_image_workspace.py). Les erreurs sont des phrases pour le modèle, jamais une exception."""
     from core import voir_image_workspace as _vi
 
+    if str(url_fichier or "").strip():
+        # Document généré (Word, Excel, PowerPoint, PDF) : rendu de la page demandée, sans passer par le workspace.
+        try:
+            octets_document = _vi.retrouver_document_genere(url_fichier)
+            if len(octets_document) > _vi.octets_max():
+                return "Ce document est trop lourd pour être affiché."
+            return _vi.voir_image(octets_document, "document généré", question, page)
+        except _vi.ErreurImage as erreur:
+            return str(erreur)
     relatif = _chemin_relatif_sur(path)
     distant = _chemin_distant(path)
     timeout_fichier = max(1, int(configuration.get("file_operation_reserve_seconds", 10)))
@@ -1369,8 +1378,12 @@ def gerer_execution_code(
     voir_image ouvre l'image du workspace donnée par path et renvoie sa taille en pixels et une analyse (ce qu'elle
     montre, la position du sujet principal en pourcentages, le texte lisible), puis l'affiche à la personne :
     utilise-la pour vérifier un résultat visuel (recadrage, graphique, image générée) AVANT de dire que c'est fait,
-    car tu ne vois pas les pixels toi-même; path peut aussi être un PDF, et page (à partir de 1, 1 par défaut) choisit
-    la page affichée; question (optionnel) est ce que tu veux vérifier, par exemple « le visage
+    car tu ne vois pas les pixels toi-même; path peut aussi être un PDF, un Word, un Excel ou un PowerPoint du
+    workspace (rendu tel qu'il s'ouvre); pour un document que tu viens de générer avec generer_document_word,
+    generer_document_powerpoint, generer_document_excel ou generer_document_long, donne son lien dans url_fichier
+    (sans path) : tu vois alors la page ou la diapositive réelle et tu peux contrôler les images (coupées, trop
+    petites, mal placées) avant de livrer; page (à partir de 1, 1 par défaut) choisit la page ou la diapositive
+    affichée; question (optionnel) est ce que tu veux vérifier, par exemple « le visage
     est-il entier et centré ? ». Pour travailler sur un dépôt GitHub public, vérifie d'abord network puis
     utilise run_command avec git clone --depth 1 https://github.com/OWNER/REPO.git dossier : travaille
     ensuite dans ce clone avec find_files, search_files, read_file et edit_file, plutôt que de parcourir
@@ -1433,7 +1446,7 @@ def gerer_execution_code(
         return "Aucune commande fournie."
     if action in ("command_status", "command_stop") and not _id_tache_valide(job_id):
         return "Indique job_id : l'identifiant renvoyé au lancement de la tâche."
-    if action in ("read_file", "write_file", "edit_file", "voir_image"):
+    if action in ("read_file", "write_file", "edit_file") or (action == "voir_image" and not str(url_fichier or "").strip()):
         try:
             _chemin_relatif_sur(path)
         except ValueError as e:
@@ -1528,7 +1541,7 @@ def gerer_execution_code(
     if action == "voir_image":
         resultat = _travailler_dans_workspace(
             user_id, conversation_id, reservation, action,
-            lambda sandbox, config: _voir_image(sandbox, config, path, question, page),
+            lambda sandbox, config: _voir_image(sandbox, config, path, question, page, url_fichier),
         )
         # Pas de troncature ici : elle couperait l'enveloppe JSON et son image. L'image est déjà réduite.
         return resultat

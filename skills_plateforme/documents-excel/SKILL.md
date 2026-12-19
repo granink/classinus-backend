@@ -58,6 +58,8 @@ Verify the workbook structurally: reopen it, list the sheets and their dimension
 
 Be transparent with the user: values will be calculated when the file is opened in Excel.
 
+If the workbook has charts or images, look at the result with `gerer_execution_code`, `action: "voir_image"`, `url_fichier` set to the link of the workbook (or `path`), `page` for the printed page: check that a chart or image is whole, readable and not hidden behind cells, and fix it before delivering.
+
 ## 6. Deliver
 
 Use the `download_files` action with the path to this file only. If the file exceeds the download size limit, say so.

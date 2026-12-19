@@ -137,20 +137,79 @@ def enveloppe(chemin: str, largeur: int, hauteur: int, jpeg: bytes, analyse: str
     )
 
 
+_QUESTION_DOCUMENT = (
+    "Pour chaque image ou photo de cette page : est-elle entière ou coupée sur un bord, quelle part de la "
+    "page en pourcentage occupe-t-elle, et est-elle assez grande pour qu'on distingue son sujet ?"
+)
+_PHRASES_RENDU = {
+    "CONVERSION_OFFICE_INDISPONIBLE": "Le rendu des documents n'est pas disponible pour le moment (ou le serveur est occupé) : réessaie dans un instant.",
+    "CONVERSION_OFFICE_TROP_LOURD": "Ce document est trop lourd pour être rendu en image.",
+    "FICHIER_VIDE": "Ce document est vide : il n'a pas été écrit en entier.",
+}
+
+
+def rendre_document_office(octets: bytes, extension: str) -> bytes:
+    """PDF d'un Word, Excel ou PowerPoint, pour le regarder page par page. ErreurImage avec une phrase pour le modèle."""
+    from core import conversion_office
+
+    try:
+        return conversion_office.convertir_vers_pdf(octets, extension)
+    except conversion_office.ConversionOfficeErreur as erreur:
+        raise ErreurImage(_PHRASES_RENDU.get(
+            str(erreur), "Impossible de rendre ce document en image : vérifie qu'il s'ouvre bien, puis réessaie."))
+
+
+def retrouver_document_genere(url: str) -> bytes:
+    """Octets d'un document généré par Classinus, retrouvé par son lien public (dossier documents du stockage des
+    générations seulement : jamais une adresse quelconque). ErreurImage si le lien n'est pas valable."""
+    from urllib.parse import unquote, urlparse
+
+    from core import stockage_r2
+
+    chemin_url = unquote(urlparse(str(url or "").strip()).path)
+    marque = "/fichiers/r2/"
+    if marque not in chemin_url:
+        raise ErreurImage("Ce lien n'est pas celui d'un document généré par Classinus : donne le lien renvoyé par l'outil de génération.")
+    reste = chemin_url.split(marque, 1)[1]
+    bucket, _, chemin = reste.partition("/")
+    if bucket != "generations" or not chemin.startswith("documents/") or ".." in chemin.split("/"):
+        raise ErreurImage("Ce lien n'est pas celui d'un document généré par Classinus : donne le lien renvoyé par l'outil de génération.")
+    try:
+        return stockage_r2.from_(bucket).download(chemin)
+    except Exception:
+        raise ErreurImage("Impossible de relire ce document : le lien est peut-être incorrect, ou le fichier n'existe plus.")
+
+
 def voir_image(octets: bytes, chemin: str, question: str = "", page: int = 1) -> str:
     """Résultat complet de l'action : enveloppe prête à renvoyer au modèle. ErreurImage si illisible.
-    Pour un PDF, page choisit la page affichée (à partir de 1)."""
+    Pour un PDF, ou un Word, Excel, PowerPoint rendu en PDF, page choisit la page affichée (à partir de 1)."""
     entete = ""
+    nature = "PDF"
+    question = nettoyer_question(question)
+    if not est_pdf(octets):
+        from core import conversion_office
+
+        extension = conversion_office.est_document_office(octets, chemin)
+        if extension:
+            octets = rendre_document_office(octets, extension)
+            nature = {".pptx": "Présentation", ".ppt": "Présentation", ".odp": "Présentation",
+                      ".xlsx": "Classeur", ".xls": "Classeur", ".ods": "Classeur"}.get(extension, "Document")
+            if not question:
+                question = _QUESTION_DOCUMENT
     if est_pdf(octets):
         png, numero, total = rendre_page_pdf(octets, page)
         jpeg, largeur, hauteur = preparer_image(png)
-        entete = f"PDF {chemin} : page {numero} sur {total}, rendue en {largeur}×{hauteur} pixels."
+        unite = "diapositive" if nature == "Présentation" else "page"
+        entete = (
+            f"{nature} {chemin} : {unite} {numero} sur {total}, rendue en {largeur}×{hauteur} pixels. "
+            "C'est le rendu réel du fichier tel qu'il s'ouvre : une image coupée ou trop petite se voit ici."
+        )
     else:
         jpeg, largeur, hauteur = preparer_image(octets)
     from core.description_multimedia import analyser_image_pour_modele
 
     try:
-        analyse = analyser_image_pour_modele(jpeg, "image/jpeg", nettoyer_question(question))
+        analyse = analyser_image_pour_modele(jpeg, "image/jpeg", question)
     except Exception as erreur:
         logging.error("ERREUR analyse image workspace : %s", type(erreur).__name__)
         analyse = None

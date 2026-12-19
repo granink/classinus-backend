@@ -196,3 +196,47 @@ class DescriptionDeLOutil(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RenduDocumentsOffice(unittest.TestCase):
+    """Rendu d'un Word, Excel ou PowerPoint généré (19/12/2026) : l'IA doit pouvoir regarder le résultat."""
+
+    def test_un_docx_est_reconnu_a_ses_dossiers_internes(self):
+        import zipfile
+        from core import conversion_office
+
+        tampon = io.BytesIO()
+        with zipfile.ZipFile(tampon, "w") as z:
+            z.writestr("word/document.xml", "<x/>")
+        self.assertEqual(conversion_office.est_document_office(tampon.getvalue(), "sans_extension"), ".docx")
+        self.assertIsNone(conversion_office.est_document_office(b"PK" + b"0" * 20, "x.zip"))
+        self.assertIsNone(conversion_office.est_document_office(_png(10, 10), "a.png"))
+
+    def test_un_lien_hors_du_dossier_des_documents_generes_est_refuse(self):
+        for lien in ("https://exemple.com/a.docx", "https://x.test/fichiers/r2/generations/prive/a.docx",
+                     "https://x.test/fichiers/r2/generations/documents/../prive/a.docx",
+                     "https://x.test/fichiers/r2/autre/documents/a.docx"):
+            with self.assertRaises(voir_image_workspace.ErreurImage):
+                voir_image_workspace.retrouver_document_genere(lien)
+
+    def test_un_document_office_est_rendu_puis_une_page_est_montree(self):
+        import fitz
+
+        pdf = fitz.open()
+        pdf.new_page(width=400, height=300)
+        pdf.new_page(width=400, height=300)
+        octets_pdf = pdf.tobytes()
+        with patch("core.conversion_office.est_document_office", return_value=".pptx"), \
+                patch("core.voir_image_workspace.rendre_document_office", return_value=octets_pdf), \
+                patch("core.description_multimedia.analyser_image_pour_modele", return_value="image entiere") as analyse:
+            resultat = json.loads(voir_image_workspace.voir_image(b"PKfaux", "doc.pptx", "", 2))
+        self.assertIn("Présentation", resultat["text"])
+        self.assertIn("diapositive 2 sur 2", resultat["text"])
+        self.assertIn("coupée", analyse.call_args[0][2])
+
+    def test_un_rendu_impossible_donne_une_phrase_pour_le_modele(self):
+        from core import conversion_office
+
+        with patch("core.conversion_office.convertir_vers_pdf", side_effect=conversion_office.ConversionOfficeErreur("CONVERSION_OFFICE_ECHEC")):
+            with self.assertRaises(voir_image_workspace.ErreurImage):
+                voir_image_workspace.rendre_document_office(b"PK", ".docx")
