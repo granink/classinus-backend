@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from api.auth import utilisateur_courant
 from core.apercu_site import extraire as extraire_apercu
+from core.apercu_fichier_partage import apercu_fichier, image_du_partage
 from core.erreurs import erreur_api
 from core.limitation_debit import limiteur
 from core.outils_generation_commun import _supabase_memoire
@@ -34,6 +35,7 @@ _STATUT_HTTP = {
     "PARTAGE_VISUEL_INDISPONIBLE": 503,
     "PARTAGE_VISUEL_NOM_INVALIDE": 400,
     "PARTAGE_VISUEL_NOM_PRIS": 409,
+    "PARTAGE_VISUEL_FICHIER_INVALIDE": 400,
 }
 
 # Garde-fou de lecture de la requête : la vraie limite, réglable, est dans core/partages_visuels.py
@@ -99,7 +101,36 @@ def apercu(request: Request, response: Response, partage_id: str):
         raise _erreur(e)
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     response.headers["Cache-Control"] = "no-store"
-    return extraire_apercu(partage["code"], partage.get("titre"))
+    if partage["type"] == "fichier":
+        return {**apercu_fichier(_fichier_du_partage(partage), partage.get("titre")), "type": "fichier"}
+    return {**extraire_apercu(partage["code"], partage.get("titre")), "type": partage["type"]}
+
+
+def _fichier_du_partage(partage: dict) -> dict:
+    import json
+    try:
+        valeur = json.loads(partage["code"])
+    except ValueError:
+        return {}
+    return valeur if isinstance(valeur, dict) else {}
+
+
+@router.get("/{partage_id}/image")
+@limiteur.limit("600/minute")
+def image(request: Request, partage_id: str):
+    """Public : image d'aperçu d'un fichier partagé (première page, type et nom), pour les messageries et réseaux."""
+    try:
+        partage = obtenir_partage_public(_supabase_memoire, partage_id)
+    except ErreurPartageVisuel as e:
+        raise _erreur(e)
+    if partage["type"] != "fichier":
+        raise erreur_api(404, "PARTAGE_VISUEL_INTROUVABLE")
+    contenu = image_du_partage(partage["id"], _fichier_du_partage(partage), partage.get("titre"))
+    return Response(
+        content=contenu,
+        media_type="image/png",
+        headers={"X-Robots-Tag": "noindex, nofollow", "Cache-Control": "public, max-age=300"},
+    )
 
 
 @router.delete("/{partage_id}", status_code=204)

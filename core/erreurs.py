@@ -578,6 +578,7 @@ MESSAGES_FR: dict[str, str] = {
     "PARTAGE_VISUEL_INDISPONIBLE": "Le partage par lien ne répond pas pour le moment, réessaie dans un instant.",
     "PARTAGE_VISUEL_NOM_INVALIDE": "Le nom du lien doit contenir au moins 3 lettres ou chiffres.",
     "PARTAGE_VISUEL_NOM_PRIS": "Ce nom de lien est déjà pris.",
+    "PARTAGE_VISUEL_FICHIER_INVALIDE": "Ce fichier ne peut pas être partagé par lien.",
     "PARTAGE_VISUEL_DOUBLON": "Un autre de tes liens actifs montre déjà exactement ce contenu. Utilise celui-là, ou arrête-le avant de mettre à jour celui-ci.",
 }
 
@@ -1151,6 +1152,7 @@ MESSAGES_EN: dict[str, str] = {
     "PARTAGE_VISUEL_INDISPONIBLE": "Sharing by link is not responding right now, try again in a moment.",
     "PARTAGE_VISUEL_NOM_INVALIDE": "The link name needs at least 3 letters or digits.",
     "PARTAGE_VISUEL_NOM_PRIS": "This link name is already taken.",
+    "PARTAGE_VISUEL_FICHIER_INVALIDE": "This file can't be shared by link.",
     "PARTAGE_VISUEL_DOUBLON": "Another of your active links already shows exactly this content. Use that one, or stop it before updating this one.",
 }
 
