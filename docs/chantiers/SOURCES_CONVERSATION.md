@@ -23,3 +23,10 @@ Before 05/12, numbers repeated from one message to the next. In that case a numb
 
 ## Tests
 `tests/test_sources_conversation.py`.
+
+## Deep research (19/12/2026)
+Bourama's report: deep research (`tavily_research`) did not follow the same source path as the simple web search.
+- Cause, checked on a real saved result: the tool does not return `{"results": [...]}` like `tavily_search`, but `{"content": report, "sources": [{url, title, favicon}], ...}`. The generic detection found no source, so no chip was shown and the model never received the `[[n]]` numbers.
+- Fix (`core/sources_recherche_approfondie.py`, wired in `core/execution_outils.py`): the `sources` list is read like any other source, numbered across the conversation by `CompteurSources`, and sent as the usual `sources` event.
+- The report's own markers (`[1][27]`, the position in Tavily's list) are rewritten to `[[n]]` with the conversation numbers before the model sees the report, so it cites the right sources. Existing `[[n]]`, markdown links `[x](url)` and unknown numbers are left untouched.
+- Tests: `tests/test_sources_recherche_approfondie.py`.

@@ -10,6 +10,7 @@ import concurrent.futures
 import requests
 from core import document_long
 from core.sources_conversation import CompteurSources
+from core import sources_recherche_approfondie
 from core.mcp_tools import appeler_outil
 from registre_outils import OUTILS_SENSIBLES, est_outil_sensible_serveur_personnel
 from core.permissions_outils import AUTORISER, BLOQUER, ECRITURE, LECTURE, groupe_de_outil
@@ -382,6 +383,11 @@ def _extraire_sources(appel, resultat_brut):
     sources = _sources_depuis_json_generique(resultat_brut)
     if sources:
         return sources
+
+    # Recherche approfondie (19/12/2026) : le résultat n'a pas la forme {"results": [...]} mais
+    # {"content": rapport, "sources": [...]}, voir core/sources_recherche_approfondie.py.
+    if appel["name"] == OUTIL_RECHERCHE_APPROFONDIE:
+        return sources_recherche_approfondie.sources_et_positions(resultat_brut)[0]
 
     if appel["name"] == "gerer_depot_github":
         try:
@@ -823,8 +829,18 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
                         f"{n}: {s['titre']}" + (f", {s['reperage']}" if s.get("reperage") else "")
                         for n, s in zip(numeros_sources, sources)
                     )
+                    note_rapport = ""
+                    if appel["name"] == OUTIL_RECHERCHE_APPROFONDIE:
+                        # Les marqueurs [k] du rapport sont réécrits en [[n]] (numéros de la conversation),
+                        # sinon le modèle citerait la position dans la liste de Tavily et non le numéro de la puce.
+                        contenu_pour_modele = sources_recherche_approfondie.marqueurs_vers_numeros(
+                            contenu_pour_modele, resultat, numeros_sources
+                        )
+                        note_rapport = (
+                            "Les marqueurs [[n]] déjà présents dans le rapport renvoient à ces mêmes sources. "
+                        )
                     contenu_pour_modele = (
-                        f"{contenu_pour_modele}\n\n[Sources disponibles. Cite avec [[n]] en suivant les regles de "
+                        f"{contenu_pour_modele}\n\n[Sources disponibles. {note_rapport}Cite avec [[n]] en suivant les regles de "
                         f"<citations_sources> :\n"
                         f"{lignes_sources}\n]"
                     )

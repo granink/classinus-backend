@@ -23,3 +23,10 @@ Avant le 05/12, les numéros se répétaient d'un message à l'autre. Dans ce ca
 
 ## Tests
 `tests/test_sources_conversation.py`.
+
+## Recherche approfondie (19/12/2026)
+Retour de Bourama : la recherche approfondie (`tavily_research`) ne suivait pas le même chemin de sources que la recherche web simple.
+- Cause, vérifiée sur un vrai résultat enregistré : l'outil ne renvoie pas `{"results": [...]}` comme `tavily_search`, mais `{"content": rapport, "sources": [{url, title, favicon}], ...}`. La détection générique ne trouvait aucune source : pas de puce, et le modèle ne recevait pas les numéros `[[n]]`.
+- Correctif (`core/sources_recherche_approfondie.py`, branché dans `core/execution_outils.py`) : la liste `sources` est lue comme n'importe quelle source, numérotée sur toute la conversation par `CompteurSources`, et envoyée dans l'évènement `sources` habituel.
+- Les marqueurs propres au rapport (`[1][27]`, la position dans la liste de Tavily) sont réécrits en `[[n]]` avec les numéros de la conversation avant que le modèle ne lise le rapport, pour qu'il cite les bonnes sources. Les `[[n]]` déjà présents, les liens markdown `[x](url)` et les numéros inconnus ne sont pas touchés.
+- Tests : `tests/test_sources_recherche_approfondie.py`.
