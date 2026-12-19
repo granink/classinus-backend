@@ -24,6 +24,7 @@ import uuid
 import markdown as md_lib
 from weasyprint import HTML, URLFetcher
 
+from core import controle_visuel, versions_documents
 from core import generation_word_riche as _word
 from core.normalisation_document import normaliser_markdown
 from core import stockage_r2
@@ -400,21 +401,10 @@ def charger_source_precedente(url: str) -> dict:
         raise ValueError("Le document précédent est introuvable : recommence le document depuis le début.")
 
 
-def generer_pdf_riche(titre: str, contenu_markdown: str, options: dict = None, source_precedente: dict = None) -> dict:
-    """
-    Produit le PDF, l'envoie dans le stockage et renvoie {"url": ..., "avertissements": [...]}.
-    Avec `source_precedente` (voir charger_source_precedente), le nouveau texte est ajouté à la suite de
-    l'ancien et la mise en forme du début (titre, couleurs, polices, options) est gardée.
-    """
-    options = dict(options or {})
-    if source_precedente:
-        titre = source_precedente["titre"]
-        options = dict(source_precedente["options"])
-        markdown = source_precedente["markdown"] + "\n\n" + contenu_markdown
-    else:
-        markdown = contenu_markdown
-    if len(markdown) > PARAMETRES["source_max_caracteres"]:
-        raise ValueError("Le document est trop long pour être regroupé en un seul PDF.")
+def _rendre_et_stocker(titre: str, markdown: str, options: dict, controler: bool) -> dict:
+    """Rend le PDF d'un texte avec des options, contrôle son rendu si demandé, l'envoie dans le stockage avec son
+    texte source. Renvoie {"url", "avertissements", "pages"}."""
+    options = dict(options)
     options["langue"] = _word._langue_valide(options.get("langue"))
     rendu = {
         "formules": 0, "images": 0, "debut": time.monotonic(), "avertissements": [], "langue": options["langue"],
@@ -423,6 +413,8 @@ def generer_pdf_riche(titre: str, contenu_markdown: str, options: dict = None, s
     document_pdf = HTML(string=page, url_fetcher=CHERCHEUR_FERME).render()
     pdf = document_pdf.write_pdf()
     pages = len(document_pdf.pages)
+    if controler and controle_visuel.actif():
+        rendu["avertissements"] += controle_visuel.analyser_pdf(pdf, "pdf")["avertissements"]
 
     identifiant = str(uuid.uuid4())
     base = f"{PARAMETRES['dossier']}/{identifiant}"
@@ -440,3 +432,42 @@ def generer_pdf_riche(titre: str, contenu_markdown: str, options: dict = None, s
         "avertissements": rendu["avertissements"],
         "pages": pages,
     }
+
+
+def generer_pdf_riche(
+    titre: str, contenu_markdown: str, options: dict = None, source_precedente: dict = None,
+    controler: bool = False, autres_versions: list = None,
+) -> dict:
+    """
+    Produit le PDF, l'envoie dans le stockage et renvoie {"url": ..., "avertissements": [...], "pages": ...}.
+    Avec `source_precedente` (voir charger_source_precedente), le nouveau texte est ajouté à la suite de
+    l'ancien et la mise en forme du début (titre, couleurs, polices, options) est gardée.
+    `controler=True` ajoute aux avertissements ce que le contrôle visuel du rendu a trouvé (core/controle_visuel.py).
+    `autres_versions` : styles supplémentaires (core/versions_documents.py) ; le résultat porte alors "versions"
+    (une entrée {"url", "pages", "avertissements"} par version fabriquée), sauf pour un document écrit en
+    plusieurs appels ou qui dépasse le maximum de pages.
+    """
+    options = dict(options or {})
+    if source_precedente:
+        titre = source_precedente["titre"]
+        options = dict(source_precedente["options"])
+        markdown = source_precedente["markdown"] + "\n\n" + contenu_markdown
+    else:
+        markdown = contenu_markdown
+    if len(markdown) > PARAMETRES["source_max_caracteres"]:
+        raise ValueError("Le document est trop long pour être regroupé en un seul PDF.")
+    resultat = _rendre_et_stocker(titre, markdown, options, controler)
+    resultat["versions"] = []
+    styles = [] if source_precedente else versions_documents.styles_valides(autres_versions, "pdf")
+    if styles:
+        motif = versions_documents.motif_de_refus(resultat["pages"], "pdf")
+        if motif:
+            resultat["avertissements"].append(motif)
+        else:
+            for style in styles:
+                try:
+                    resultat["versions"].append(_rendre_et_stocker(titre, markdown, {**options, **style}, controler))
+                except Exception as erreur:
+                    logging.error(f"ERREUR version supplémentaire PDF : {erreur}")
+                    resultat["avertissements"].append("Une des autres versions n'a pas pu être fabriquée.")
+    return resultat

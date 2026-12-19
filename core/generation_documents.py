@@ -14,6 +14,7 @@ utilisation (voir README_GENERATION.md) : un bucket public nommé
 """
 
 import html
+import io
 import logging
 import re
 import uuid
@@ -25,6 +26,7 @@ from api.auth import supabase
 from core import stockage_r2
 from core.conversion_pdf import conversion_disponible, convertir_en_pdf
 from core.recalcul_excel import verifier_formules
+from core import controle_visuel, versions_documents
 
 BUCKET = "generations"
 
@@ -168,6 +170,25 @@ def _renseigner_sommaire(contenu: bytes) -> bytes:
     return renseigner_numeros_sommaire(contenu, pages) if pages else contenu
 
 
+def _version_word(titre: str, contenu_markdown: str, options: dict, style: dict, controler: bool) -> dict:
+    """Une autre version du même document Word : même contenu, style différent. Sans aperçu PDF d'envoi
+    (le quota de conversion externe est gardé pour le document principal). Renvoie {"url", "pages", "avertissements"}."""
+    from core.generation_word_riche import construire_document_word
+
+    avertissements = []
+    contenu = construire_document_word(
+        titre, contenu_markdown, avertissements=avertissements, **{**(options or {}), **style}
+    )
+    contenu = _renseigner_sommaire(contenu)
+    pages = None
+    analyse = controle_visuel.analyser_fichier(contenu, "word") if controler else None
+    if analyse:
+        pages = analyse["pages"]
+        avertissements += analyse["avertissements"]
+    resultat = _uploader_avec_apercu(contenu, "docx", MIME_DOCX, f"{titre}.docx", avec_apercu=False)
+    return {"url": resultat["url"], "pages": pages, "avertissements": avertissements}
+
+
 def generer_docx(
     titre: str,
     contenu_markdown: str,
@@ -175,6 +196,8 @@ def generer_docx(
     document_existant: bytes = None,
     avec_apercu: bool = True,
     compter_pages: bool = False,
+    controler: bool = False,
+    autres_versions: list = None,
 ) -> dict:
     """
     Génère un document Word à partir de markdown : titres, gras, italique, souligné, barré, liens, listes
@@ -187,6 +210,10 @@ def generer_docx(
     plusieurs appels). `avec_apercu=False` saute la conversion PDF (parties intermédiaires).
     `compter_pages=True` ajoute au résultat "pages" : le nombre de pages réel du fichier (None si le comptage
     n'est pas possible), d'après une conversion locale.
+    `controler=True` ajoute aux avertissements ce que le contrôle visuel du rendu a trouvé (voir
+    core/controle_visuel.py). La même conversion sert au contrôle et au comptage des pages.
+    `autres_versions` : styles supplémentaires (voir core/versions_documents.py) ; le résultat porte alors une liste
+    "versions" (une entrée par version fabriquée) si le document respecte le maximum de pages.
     Le résultat porte une liste "avertissements" (images introuvables, couleur invalide...).
     """
     from core.generation_word_riche import construire_document_word
@@ -197,15 +224,32 @@ def generer_docx(
     )
     if avec_apercu:
         contenu = _renseigner_sommaire(contenu)
+    styles = versions_documents.styles_valides(autres_versions, "word") if avec_apercu else []
+    avec_controle = bool(controler and avec_apercu and controle_visuel.actif())
     pages = None
-    if compter_pages:
-        from core.pagination_word import pages_du_document
-
-        liste_pages = pages_du_document(contenu)
-        pages = len(liste_pages) if liste_pages else None
+    if avec_apercu and (avec_controle or styles or compter_pages):
+        # Une seule conversion locale sert au contrôle visuel, au maximum de pages des versions et au comptage.
+        analyse = controle_visuel.analyser_fichier(contenu, "word")
+        if analyse:
+            pages = analyse["pages"]
+            if avec_controle:
+                avertissements += analyse["avertissements"]
     resultat = _uploader_avec_apercu(contenu, "docx", MIME_DOCX, f"{titre}.docx", avec_apercu=avec_apercu)
+    versions = []
+    if styles:
+        motif = versions_documents.motif_de_refus(pages, "word")
+        if motif:
+            avertissements.append(motif)
+        else:
+            for style in styles:
+                try:
+                    versions.append(_version_word(titre, contenu_markdown, options, style, avec_controle))
+                except Exception as e:
+                    logging.error(f"ERREUR version supplémentaire Word : {e}")
+                    avertissements.append("Une des autres versions n'a pas pu être fabriquée.")
     resultat["avertissements"] = avertissements
     resultat["pages"] = pages
+    resultat["versions"] = versions
     return resultat
 
 
@@ -293,16 +337,34 @@ def generer_xlsx(
     return resultat
 
 
+def _nombre_de_diapositives(contenu: bytes):
+    """Nombre de diapositives d'un .pptx, ou None si le fichier n'est pas lisible."""
+    try:
+        from pptx import Presentation
+
+        return len(Presentation(io.BytesIO(contenu)).slides)
+    except Exception as e:
+        logging.warning(f"Comptage des diapositives impossible : {e}")
+        return None
+
+
 def generer_pptx(
     titre: str, diapositives: list, sous_titre: str = "", couleurs: dict = None,
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
-    police_corps: str = "",
+    police_corps: str = "", partie_intermediaire: bool = False, autres_versions: list = None,
+    controler: bool = False,
 ) -> dict:
     """
     Génère une présentation PowerPoint 16:9, ou ajoute des diapositives à la présentation
     située à `url_presentation`. Les réglages et les clés reconnues pour chaque diapositive sont
     décrits dans core/generation_pptx_riche.py.
-    Renvoie {"url", "url_apercu", "avertissements"} ; avertissements liste ce qui n'a pas pu être ajouté.
+    `partie_intermediaire=True` : une suite sera ajoutée ensuite, donc ni aperçu PDF, ni contrôle visuel, ni
+    autres versions pour cette partie.
+    `controler=True` ajoute aux avertissements ce que le contrôle visuel du rendu a trouvé (core/controle_visuel.py).
+    `autres_versions` : styles supplémentaires (voir core/versions_documents.py), seulement pour une présentation
+    écrite en un seul appel et qui respecte le maximum de diapositives.
+    Renvoie {"url", "url_apercu", "avertissements", "versions"} ; avertissements liste ce qui n'a pas pu être
+    ajouté et ce que le contrôle visuel a trouvé.
     """
     from core.generation_pptx_riche import construire_presentation, lire_presentation
 
@@ -311,6 +373,54 @@ def generer_pptx(
         titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, base,
         police_corps=police_corps,
     )
-    resultat = _uploader_avec_apercu(contenu, "pptx", MIME_PPTX, f"{titre}.pptx")
+    styles = (
+        versions_documents.styles_valides(autres_versions, "powerpoint")
+        if not partie_intermediaire and not url_presentation else []
+    )
+    avec_controle = bool(controler and not partie_intermediaire and controle_visuel.actif())
+    if avec_controle:
+        analyse = controle_visuel.analyser_fichier(contenu, "powerpoint")
+        if analyse:
+            avertissements += analyse["avertissements"]
+    if partie_intermediaire:
+        resultat = _uploader_avec_apercu(contenu, "pptx", MIME_PPTX, f"{titre}.pptx", avec_apercu=False)
+    else:
+        resultat = _uploader_avec_apercu(contenu, "pptx", MIME_PPTX, f"{titre}.pptx")
+    versions = []
+    if styles:
+        motif = versions_documents.motif_de_refus(_nombre_de_diapositives(contenu), "powerpoint")
+        if motif:
+            avertissements.append(motif)
+        else:
+            reglages = {
+                "couleurs": couleurs, "decor": decor, "police_titre": police_titre, "police_corps": police_corps,
+            }
+            for style in styles:
+                try:
+                    versions.append(_version_pptx(titre, diapositives, sous_titre, titre_sommaire, reglages, style, avec_controle))
+                except Exception as e:
+                    logging.error(f"ERREUR version supplémentaire PowerPoint : {e}")
+                    avertissements.append("Une des autres versions n'a pas pu être fabriquée.")
     resultat["avertissements"] = avertissements
+    resultat["versions"] = versions
     return resultat
+
+
+def _version_pptx(
+    titre: str, diapositives: list, sous_titre: str, titre_sommaire: str, reglages: dict, style: dict, controler: bool,
+) -> dict:
+    """Une autre version de la même présentation : mêmes diapositives, style différent. Sans aperçu PDF d'envoi.
+    Renvoie {"url", "avertissements"}."""
+    from core.generation_pptx_riche import construire_presentation
+
+    choix = {**reglages, **style}
+    contenu, avertissements = construire_presentation(
+        titre, diapositives, sous_titre, choix.get("couleurs"), choix.get("decor") or "",
+        choix.get("police_titre") or "", titre_sommaire, None, police_corps=choix.get("police_corps") or "",
+    )
+    if controler:
+        analyse = controle_visuel.analyser_fichier(contenu, "powerpoint")
+        if analyse:
+            avertissements += analyse["avertissements"]
+    resultat = _uploader_avec_apercu(contenu, "pptx", MIME_PPTX, f"{titre}.pptx", avec_apercu=False)
+    return {"url": resultat["url"], "avertissements": avertissements}

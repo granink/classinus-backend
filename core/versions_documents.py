@@ -1,0 +1,100 @@
+"""Plusieurs versions au choix d'un même document (Word, PDF, PowerPoint).
+
+Le modèle donne, en plus du style principal, jusqu'à deux autres styles (couleurs et polices qu'il choisit
+lui-même, aucun thème n'est imposé). Le serveur fabrique alors le même contenu avec chaque style, sans que le
+modèle réécrive le texte : c'est rapide et ça ne coûte pas de jetons en plus.
+
+Garde-fous, parce que chaque version coûte du temps de fabrication (conversion, contrôle, envoi) :
+- un maximum de versions, de pages et de diapositives, réglable par variables d'environnement ;
+- jamais pour un document écrit en plusieurs appels (le style du début est gardé pour la suite) ;
+- si le nombre de pages n'a pas pu être vérifié, aucune autre version n'est faite.
+
+Réglages (variables d'environnement, lues à chaque appel) :
+    DOCUMENTS_VERSIONS_MAX             nombre total de versions, la première comprise (3)
+    DOCUMENTS_VERSIONS_PAGES_MAX       pages au plus pour un Word ou un PDF (8)
+    DOCUMENTS_VERSIONS_DIAPOS_MAX      diapositives au plus pour une présentation (15)
+"""
+import os
+
+PARAMETRES = {
+    "versions_max_defaut": 3,
+    "pages_max_defaut": 8,
+    "diapositives_max_defaut": 15,
+    # Réglages de style que le modèle peut changer d'une version à l'autre, par genre de document.
+    "cles_style": {
+        "word": ("couleurs", "police", "police_titres"),
+        "pdf": ("couleurs", "police", "police_titres"),
+        "powerpoint": ("couleurs", "decor", "police_titre", "police_corps"),
+    },
+}
+
+
+def _entier_env(nom: str, defaut: int) -> int:
+    try:
+        valeur = int(os.environ.get(nom, ""))
+    except ValueError:
+        return defaut
+    return valeur if valeur > 0 else defaut
+
+
+def versions_max() -> int:
+    return _entier_env("DOCUMENTS_VERSIONS_MAX", PARAMETRES["versions_max_defaut"])
+
+
+def plafond(genre: str) -> int:
+    """Pages (Word, PDF) ou diapositives (PowerPoint) au plus pour proposer plusieurs versions."""
+    if genre == "powerpoint":
+        return _entier_env("DOCUMENTS_VERSIONS_DIAPOS_MAX", PARAMETRES["diapositives_max_defaut"])
+    return _entier_env("DOCUMENTS_VERSIONS_PAGES_MAX", PARAMETRES["pages_max_defaut"])
+
+
+def _couleurs_valides(valeur) -> dict:
+    if not isinstance(valeur, dict):
+        return {}
+    return {str(k): str(v) for k, v in valeur.items() if isinstance(v, (str, int)) and str(v).strip()}
+
+
+def styles_valides(autres_versions, genre: str) -> list:
+    """Les styles à fabriquer : au plus (versions_max - 1), chacun réduit aux réglages connus du genre.
+
+    Une entrée qui n'est pas un dictionnaire, ou qui ne change rien, est ignorée."""
+    if not isinstance(autres_versions, (list, tuple)) or genre not in PARAMETRES["cles_style"]:
+        return []
+    cles = PARAMETRES["cles_style"][genre]
+    styles = []
+    for brut in autres_versions:
+        if not isinstance(brut, dict):
+            continue
+        style = {}
+        for cle in cles:
+            valeur = brut.get(cle)
+            if cle == "couleurs":
+                valeur = _couleurs_valides(valeur)
+            elif isinstance(valeur, str):
+                valeur = valeur.strip()
+            else:
+                valeur = ""
+            if valeur:
+                style[cle] = valeur
+        if style:
+            styles.append(style)
+    return styles[: max(versions_max() - 1, 0)]
+
+
+def motif_de_refus(nombre, genre: str):
+    """Phrase pour le modèle si les autres versions ne doivent pas être faites, sinon None.
+
+    `nombre` : pages du document (Word, PDF) ou diapositives (PowerPoint), None si on n'a pas pu le compter."""
+    unite = "diapositive(s)" if genre == "powerpoint" else "page(s)"
+    if not nombre:
+        return (
+            f"Les autres versions n'ont pas été faites : le nombre de {unite} du document n'a pas pu être "
+            "vérifié. Donne seulement le fichier ci-dessus."
+        )
+    maximum = plafond(genre)
+    if nombre > maximum:
+        return (
+            f"Les autres versions n'ont pas été faites : le document compte {nombre} {unite} et le maximum pour "
+            f"proposer plusieurs versions est {maximum}. Donne seulement le fichier ci-dessus."
+        )
+    return None

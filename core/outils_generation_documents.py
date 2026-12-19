@@ -32,6 +32,7 @@ from core.generation_donnees import exporter_donnees as _exporter_donnees
 from core.calcul_symbolique import calculer_symbolique as _calculer_symbolique, ErreurCalculSymbolique
 
 from core import document_long as _document_long
+from core import versions_documents as _versions_documents
 from core import modele_du_tour as _modele_du_tour
 from core.zip_edition import modifier_zip as _modifier_zip
 from core.outils_generation_commun import mcp_generation, Context, _sauvegarder_generation_bibliotheque
@@ -56,6 +57,66 @@ def _phrase_pages(pages, pages_demandees, outil: str) -> str:
     elif voulues > 0:
         texte += f" Demandé : {voulues}, le compte y est."
     return texte
+
+
+_BLOC_CONTROLE = (
+    "\n\nContrôle visuel : après la fabrication, le serveur regarde le rendu réel des pages. Si une ligne "
+    "« Attention : Le contrôle visuel du rendu signale ... » suit le lien, corrige ce qu'elle décrit et rappelle "
+    "l'outil, une seule fois : si le même problème revient, livre le fichier et dis-le à la personne."
+)
+
+_BLOC_VERSIONS = (
+    "\n\nPlusieurs versions : autres_versions = liste d'au plus {autres} styles supplémentaires, par exemple "
+    "[{\"couleurs\": {\"principale\": \"...\", \"accent\": \"...\", \"texte\": \"...\"}, {reglages}}]. "
+    "Le serveur fabrique le même contenu avec chaque style et renvoie un lien par version. À utiliser seulement "
+    "quand voir plusieurs apparences aide la personne à choisir (CV, lettre de motivation, plaquette, "
+    "présentation, document à imprimer ou à envoyer), jamais pour une note rapide, un examen, un document "
+    "utilitaire, ni pour un document écrit en plusieurs appels. Choisis des styles vraiment différents (autres "
+    "couleurs et autre police). Maximum {plafond} {unite} : au delà, seule la première version est faite."
+)
+
+
+def _blocs_qualite(genre: str) -> str:
+    """Texte ajouté à la description d'un outil : contrôle visuel et plusieurs versions (valeurs du moment)."""
+    reglages = (
+        "\"decor\": \"...\", \"police_titre\": \"...\", \"police_corps\": \"...\"" if genre == "powerpoint"
+        else "\"police\": \"...\", \"police_titres\": \"...\""
+    )
+    valeurs = {
+        "{autres}": str(max(_versions_documents.versions_max() - 1, 0)),
+        "{reglages}": reglages,
+        "{plafond}": str(_versions_documents.plafond(genre)),
+        "{unite}": "diapositives" if genre == "powerpoint" else "pages",
+    }
+    versions = _BLOC_VERSIONS
+    for cle, valeur in valeurs.items():
+        versions = versions.replace(cle, valeur)
+    return _BLOC_CONTROLE + versions
+
+
+def _phrase_versions(versions, avertissements_principaux=None) -> str:
+    """Lignes ajoutées à la réponse quand des versions supplémentaires ont été fabriquées."""
+    if not versions:
+        return ""
+    deja = set(avertissements_principaux or [])
+    texte = ""
+    for numero, version in enumerate(versions, 2):
+        texte += f"\nVersion {numero} : {version['url']}"
+        for avertissement in version.get("avertissements") or []:
+            if avertissement not in deja:
+                texte += f"\nAttention (version {numero}) : {avertissement}"
+    return texte + (
+        "\nLe premier lien est la version 1. Présente les versions à la personne, chacune avec son lien, et "
+        "demande-lui laquelle elle préfère, sans en imposer une."
+    )
+
+
+def _ranger_versions(ctx, resultat: dict, titre: str, extension: str, type_mime: str) -> str:
+    """Range chaque version dans la bibliothèque. Renvoie le nom à donner au fichier principal."""
+    versions = resultat.get("versions") or []
+    for numero, version in enumerate(versions, 2):
+        _sauvegarder_generation_bibliotheque(ctx, version["url"], f"{titre} (v{numero}).{extension}", type_mime)
+    return f"{titre} (v1).{extension}" if versions else f"{titre}.{extension}"
 
 
 _DOC_PDF = (
@@ -117,6 +178,7 @@ def generer_document(
     taille_police_pt: float = 0,
     interligne: float = 0,
     pages_demandees: int = 0,
+    autres_versions: list | None = None,
 ) -> str:
     try:
         source_precedente = None
@@ -142,7 +204,10 @@ def generer_document(
             "interligne": interligne,
         }
         try:
-            resultat = _generer_pdf_riche(titre, contenu_markdown, options, source_precedente)
+            resultat = _generer_pdf_riche(
+                titre, contenu_markdown, options, source_precedente, controler=not suite_a_venir,
+                autres_versions=None if (suite or suite_a_venir) else autres_versions,
+            )
         except ValueError as e:
             return f"Erreur : {e}"
         avertissements = "".join(f"\nAttention : {a}" for a in resultat.get("avertissements") or [])
@@ -154,17 +219,22 @@ def generer_document(
                 "ensuite, false pour la dernière partie)." + avertissements
             )
         titre_final = source_precedente["titre"] if source_precedente else titre
-        _sauvegarder_generation_bibliotheque(ctx, resultat["url"], f"{titre_final}.pdf", "application/pdf")
-        return (
+        nom_principal = _ranger_versions(ctx, resultat, titre_final, "pdf", "application/pdf")
+        _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, "application/pdf")
+        texte = (
             f"Document généré : {resultat['url']}" + avertissements
             + _phrase_pages(resultat.get("pages"), pages_demandees, "generer_document")
+            + _phrase_versions(resultat.get("versions"), resultat.get("avertissements"))
         )
+        if autres_versions and (suite or suite_a_venir):
+            texte += "\nAttention : plusieurs versions sont impossibles pour un document écrit en plusieurs appels."
+        return texte
     except Exception as e:
         logging.error(f"ERREUR outil generation : {e}")
         return "Erreur : la génération du document a échoué, réessaie."
 
 
-generer_document.__doc__ = _DOC_PDF.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"]))
+generer_document.__doc__ = _DOC_PDF.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"])) + _blocs_qualite("pdf")
 generer_document = mcp_generation.tool()(generer_document)
 
 
@@ -225,7 +295,7 @@ _DOC_WORD = (
 
 
 def _description_word() -> str:
-    return _DOC_WORD.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"]))
+    return _DOC_WORD.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"])) + _blocs_qualite("word")
 
 
 def generer_document_word(
@@ -248,6 +318,7 @@ def generer_document_word(
     taille_police_pt: float = 0,
     interligne: float = 0,
     pages_demandees: int = 0,
+    autres_versions: list | None = None,
 ) -> str:
     try:
         document_existant = None
@@ -275,6 +346,7 @@ def generer_document_word(
         resultat = _generer_docx(
             titre, contenu_markdown, options=options, document_existant=document_existant,
             avec_apercu=not suite_a_venir, compter_pages=bool(pages_demandees) and not suite_a_venir,
+            controler=not suite_a_venir, autres_versions=None if (suite or suite_a_venir) else autres_versions,
         )
         if suite_a_venir:
             texte = (
@@ -286,13 +358,15 @@ def generer_document_word(
             for avertissement in resultat.get("avertissements") or []:
                 texte += f"\nAttention : {avertissement}"
             return texte
-        _sauvegarder_generation_bibliotheque(
-            ctx, resultat["url"], f"{titre}.docx",
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        )
-        return _formater_resultat_document(resultat) + _phrase_pages(
+        mime_docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        nom_principal = _ranger_versions(ctx, resultat, titre, "docx", mime_docx)
+        _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, mime_docx)
+        texte = _formater_resultat_document(resultat) + _phrase_pages(
             resultat.get("pages"), pages_demandees, "generer_document_word"
-        )
+        ) + _phrase_versions(resultat.get("versions"), resultat.get("avertissements"))
+        if autres_versions and (suite or suite_a_venir):
+            texte += "\nAttention : plusieurs versions sont impossibles pour un document écrit en plusieurs appels."
+        return texte
     except Exception as e:
         logging.error(f"ERREUR outil generation : {e}")
         return "Erreur : la génération du document Word a échoué, réessaie."
@@ -531,11 +605,10 @@ generer_document_excel.__doc__ = _description_excel()
 generer_document_excel = mcp_generation.tool()(generer_document_excel)
 
 
-@mcp_generation.tool()
 def generer_document_powerpoint(
     titre: str, diapositives: list, couleurs: dict, ctx: Context, sous_titre: str = "",
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
-    police_corps: str = "",
+    police_corps: str = "", partie_intermediaire: bool = False, autres_versions: list | None = None,
 ) -> str:
     """
     Génère une présentation PowerPoint (.pptx) 16:9 avec une page de couverture automatique
@@ -571,8 +644,10 @@ def generer_document_powerpoint(
     présentation.
 
     Longue présentation : ne te limite pas. Appelle une première fois avec les premières
-    diapositives (10 à 15), puis rappelle avec `url_presentation` égal à l'URL renvoyée et les
-    diapositives suivantes (avec `couleurs` vide : {}), autant de fois que nécessaire ; seul le dernier fichier est à donner.
+    diapositives (10 à 15) et `partie_intermediaire` à true, puis rappelle avec `url_presentation` égal
+    à l'URL renvoyée et les diapositives suivantes (avec `couleurs` vide : {}), autant de fois que
+    nécessaire ; `partie_intermediaire` à true tant qu'une suite doit venir, à false (ou absent) pour le
+    dernier appel. Seul le dernier fichier est à donner.
 
     Ce qui ne tient pas sur une diapositive continue automatiquement sur la suivante. Renvoie
     l'URL publique du fichier, et si possible un aperçu PDF prêt à afficher directement dans la
@@ -582,16 +657,30 @@ def generer_document_powerpoint(
     try:
         resultat = _generer_pptx(
             titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, url_presentation,
-            police_corps=police_corps,
+            police_corps=police_corps, partie_intermediaire=partie_intermediaire, controler=True,
+            autres_versions=None if (url_presentation or partie_intermediaire) else autres_versions,
         )
-        _sauvegarder_generation_bibliotheque(
-            ctx, resultat["url"], f"{titre}.pptx",
-            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        mime_pptx = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        if partie_intermediaire:
+            return _formater_resultat_document(resultat) + (
+                "\nPartie enregistrée : rappelle generer_document_powerpoint avec url_presentation égal à ce lien "
+                "et les diapositives suivantes (partie_intermediaire=true s'il en reste ensuite)."
+            )
+        nom_principal = _ranger_versions(ctx, resultat, titre, "pptx", mime_pptx)
+        _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, mime_pptx)
+        texte = _formater_resultat_document(resultat) + _phrase_versions(
+            resultat.get("versions"), resultat.get("avertissements")
         )
-        return _formater_resultat_document(resultat)
+        if autres_versions and (url_presentation or partie_intermediaire):
+            texte += "\nAttention : plusieurs versions sont impossibles pour une présentation écrite en plusieurs appels."
+        return texte
     except Exception as e:
         logging.error(f"ERREUR outil generation : {e}")
         return "Erreur : la génération de la présentation PowerPoint a échoué, réessaie."
+
+
+generer_document_powerpoint.__doc__ = generer_document_powerpoint.__doc__ + _blocs_qualite("powerpoint")
+generer_document_powerpoint = mcp_generation.tool()(generer_document_powerpoint)
 
 
 @mcp_generation.tool()
