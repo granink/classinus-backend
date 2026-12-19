@@ -138,3 +138,14 @@ The project owner's rule from 18 December 2026. That day, 15 tests were failing 
 - When a code module adds an import, check the tests that replace its dependencies with fake modules (`sys.modules[...]`): add the missing fake and remove it at the end like the others.
 - Never put a person's e-mail address, number or identifier in this public repository: not in code, not in a migration, not in a test. Data specific to a person is set from the Supabase SQL editor, and the migration only holds an example with a fictitious address (`prenom.nom@example.com`). `tests/test_audit_confidentialite.py` checks it.
 - In every push report, give the exact repository (owner and name, for example `granink/classinus-backend`) and the commit, then check on GitHub that it is really on `main`.
+
+## A bug is fixed, a feature is never removed to get rid of it
+
+Order of the project owner, 19 December 2026. Standing rule, not a question: never ask whether to remove a feature to fix a problem.
+
+- When a feature causes a bug, a slowdown or a failure, find the real cause and fix it. Never remove, hide, disable or weaken the feature, or the data it shows, to make the problem go away. A bug means the feature was built badly, so the work is to build it well.
+- Forbidden "fixes": no longer saving data a person used to see (images, files, history, galleries), switching a feature off, shrinking what it does, or replacing it with a poorer version, unless the project owner gives that exact order.
+- Example, 19 December 2026: screenshots made the saved chat message too heavy, and the first fix stopped saving them, so every image from the workspace disappeared when a conversation was reopened. The right fix was to store each image in R2 and keep only its address in the message (`core/images_historique.py` in the backend).
+- If a fix truly cannot keep the feature, stop, tell the project owner exactly what would be lost, and wait for his decision. Never decide it alone.
+- A feature removed this way earlier is a defect to repair, not a decision to respect.
+- In a report, never say a problem is solved when something a person used to see or do is gone.

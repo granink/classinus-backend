@@ -552,6 +552,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 meta_assistant,
                 fichiers_generes_accumules,
                 correcteur=_correcteur_liens(user_id, conversation_id),
+                user_id=user_id,
             )
             # Correctif 31/10/2026 (bouton Continuer) : la continuation était seulement
             # diffusée en direct, jamais sauvegardée -- au rechargement elle disparaissait et
@@ -720,6 +721,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 meta_assistant,
                 fichiers_generes_accumules,
                 correcteur=_correcteur_liens(user_id, conversation_id),
+                user_id=user_id,
             )
             # Correctif 15/11/2026 (messages perdus, signale par Bourama) : la suite de la
             # reponse apres un clic sur Confirmer ou Refuser etait seulement diffusee en
@@ -1909,6 +1911,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     meta_assistant,
                     fichiers_generes_accumules,
                     correcteur=_correcteur_liens(user_id, conversation_id),
+                user_id=user_id,
                 )
                 ids_historique = _sauvegarder_echange(
                     user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre),
@@ -2052,6 +2055,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     meta_assistant,
                     fichiers_generes_accumules,
                     correcteur=_correcteur_liens(user_id, conversation_id),
+                user_id=user_id,
                 )
                 ids_historique = _sauvegarder_echange(user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre), "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules), conversation_id, modele=DEEPSEEK_PRIMARY, meta_utilisateur=meta_utilisateur, meta_assistant=meta_assistant, parent_id=parent_id, sauvegarder_message_utilisateur=not regenerer, question_id=question_id)
                 if ids_historique:
@@ -2083,6 +2087,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 meta_assistant,
                 fichiers_generes_accumules,
                 correcteur=_correcteur_liens(user_id, conversation_id),
+                user_id=user_id,
             )
             ids_historique = _sauvegarder_echange(user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre), "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules), conversation_id, modele=GROQ_PRIMARY, meta_utilisateur=meta_utilisateur, meta_assistant=meta_assistant, parent_id=parent_id, sauvegarder_message_utilisateur=not regenerer, question_id=question_id)
             if ids_historique:
@@ -2131,6 +2136,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     meta_assistant,
                     fichiers_generes_accumules,
                     correcteur=_correcteur_liens(user_id, conversation_id),
+                user_id=user_id,
                 )
                 ids_historique = _sauvegarder_echange(user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre), "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules), conversation_id, modele=model, meta_utilisateur=meta_utilisateur, meta_assistant=meta_assistant, parent_id=parent_id, sauvegarder_message_utilisateur=not regenerer, question_id=question_id)
                 # Signale au frontend quand la reponse vient d'un modele de

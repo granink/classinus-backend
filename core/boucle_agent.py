@@ -14,7 +14,7 @@ from libelles_activite_ia import PARAMETRE_LIBELLE_OUTIL, arguments_sans_libelle
 # Meme chemin d'import que api/ et core/outils_action_agent.py : un seul module, donc un seul etat partage.
 from core.canal_agent_applicatif import retirer_messages_etudiant
 from core.plafond_outils_tour import plafond_tour
-from core.images_historique import images_a_garder
+from core.images_historique import DepotCaptures, images_a_garder
 from constantes_agent import GROQ_PRIMARY, GROQ_FALLBACKS, MODELES_AVEC_REASONING_EFFORT, DELAI_MAX_PAR_APPEL
 try:
     from reserve_tokens_sortie import reserve_tokens_sortie
@@ -1489,7 +1489,7 @@ def _ajouter_segment_texte(meta, type_segment, texte):
         segments.append({"type": type_segment, "texte": texte})
 
 
-def _capturer_reponse(generateur, accumulateur, meta=None, fichiers_generes_accumules=None, correcteur=None):
+def _capturer_reponse(generateur, accumulateur, meta=None, fichiers_generes_accumules=None, correcteur=None, user_id=None):
     """
     Relaie tous les evenements d'un generateur tel quel, en accumulant au
     passage le texte des evenements "reponse" dans `accumulateur` (une
@@ -1538,14 +1538,21 @@ def _capturer_reponse(generateur, accumulateur, meta=None, fichiers_generes_accu
     # Duree de chaque serie d'outils (06/12/2026, demande Bourama) : notee dans le premier segment de
     # la serie, pour que le compteur de temps survive a la reouverture d'une conversation.
     suivi_duree = SuiviDureeSerie(meta) if meta is not None else None
+    # Captures intégrées (data:image) : déposées dans R2 en arrière-plan, le message n'en garde que l'adresse
+    # (core/images_historique.py). On n'en attend la fin qu'ici, juste avant l'enregistrement du message.
+    depot = DepotCaptures(user_id) if meta is not None else None
     try:
-        yield from _relayer_evenements(generateur, accumulateur, meta, fichiers_generes_accumules, suivi_duree)
+        yield from _relayer_evenements(generateur, accumulateur, meta, fichiers_generes_accumules, suivi_duree, depot)
     finally:
         if suivi_duree is not None:
             suivi_duree.terminer()
+        if depot is not None:
+            retirees = depot.terminer(meta)
+            if retirees:
+                logging.warning("CAPTURES : %s image(s) non gardées dans le message (dépôt R2 impossible)", retirees)
 
 
-def _relayer_evenements(generateur, accumulateur, meta, fichiers_generes_accumules, suivi_duree):
+def _relayer_evenements(generateur, accumulateur, meta, fichiers_generes_accumules, suivi_duree, depot=None):
     """Corps de _capturer_reponse : relaie chaque evenement en capturant ce qui doit etre persiste."""
     for event in generateur:
         if suivi_duree is not None:
@@ -1614,11 +1621,11 @@ def _relayer_evenements(generateur, accumulateur, meta, fichiers_generes_accumul
             # galerie survive à la réouverture d'une conversation (sans
             # ça, elle ne serait visible qu'en direct pendant le
             # streaming -- voir docstring de cette fonction).
-            # 19/12/2026 : les captures intégrées (data:image) ne sont plus gardées dans le
-            # message enregistré. Elles s'affichent en direct, mais plusieurs captures dans un
-            # tour dépassaient 5 Mo et la base refusait la réécriture du message, ce qui
-            # faisait perdre la suite de la conversation. Voir core/images_historique.py.
-            images_gardees = images_a_garder(event["images"])
+            # 19/12/2026 : une capture intégrée (data:image) pèse plusieurs centaines de Ko, et plusieurs
+            # dans un tour dépassaient 5 Mo, ce que la base refusait. Elle est donc déposée dans R2 et le
+            # message n'en garde que l'adresse : la galerie revient à la réouverture, sans alourdir le
+            # message. Voir core/images_historique.py.
+            images_gardees = depot.preparer(event["images"]) if depot is not None else images_a_garder(event["images"])
             if images_gardees:
                 meta["outils"][-1]["images"] = images_gardees
                 if meta.get("segments") and meta["segments"][-1]["type"] == "outil":
