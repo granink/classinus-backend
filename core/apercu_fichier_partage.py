@@ -1,6 +1,6 @@
 """Aperçu d'un fichier partagé par lien : titre, description et image (19/12/2026, demande de Bourama).
 
-L'image (1200 x 630, format des aperçus de messageries et réseaux) montre le type du fichier et son nom. Elle est
+L'image (1200 x 630, format des aperçus de messageries et réseaux) montre la première page et l'icône du type. Elle est
 dessinée à la demande, rien n'est stocké : elle suit toujours le nom du partage.
 """
 import io
@@ -15,17 +15,6 @@ LIBELLES = {
     "mp3": "Audio", "wav": "Audio", "mp4": "Vidéo", "webm": "Vidéo", "py": "Python", "js": "JavaScript",
     "ts": "TypeScript", "html": "HTML", "css": "CSS", "tex": "LaTeX",
 }
-COULEURS = {
-    "PDF": (220, 60, 50), "Word": (45, 100, 210), "Excel": (30, 140, 80), "PowerPoint": (215, 90, 40),
-    "Image": (140, 80, 200), "Audio": (200, 70, 130), "Vidéo": (200, 70, 130),
-}
-COULEUR_PAR_DEFAUT = (90, 100, 120)
-_POLICES = (
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
-    "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
-)
-
 
 def libelle_type(extension: str | None) -> str:
     ext = str(extension or "").lower()
@@ -36,41 +25,6 @@ def apercu_fichier(fichier: dict, titre: str | None) -> dict:
     """Titre et description de l'aperçu. L'image est ajoutée par le frontend (adresse /image du partage)."""
     nom = (titre or fichier.get("nom") or "")[:120] or None
     return {"titre": nom, "description": f"{libelle_type(fichier.get('extension'))} · Classinus", "image": None}
-
-
-def _police(taille: int):
-    from PIL import ImageFont
-    for chemin in _POLICES:
-        if os.path.exists(chemin):
-            try:
-                return ImageFont.truetype(chemin, taille)
-            except OSError:
-                continue
-    try:
-        return ImageFont.load_default(size=taille)
-    except TypeError:
-        return ImageFont.load_default()
-
-
-def _lignes(dessin, texte: str, police, largeur_max: int, maximum: int) -> list[str]:
-    mots = texte.split()
-    lignes, courante = [], ""
-    for mot in mots:
-        essai = f"{courante} {mot}".strip()
-        if dessin.textlength(essai, font=police) <= largeur_max:
-            courante = essai
-            continue
-        if courante:
-            lignes.append(courante)
-        courante = mot
-        while dessin.textlength(courante, font=police) > largeur_max and len(courante) > 1:
-            courante = courante[:-1]
-    if courante:
-        lignes.append(courante)
-    if len(lignes) > maximum:
-        lignes = lignes[:maximum]
-        lignes[-1] = lignes[-1].rstrip(". ")[:-1] + "…" if len(lignes[-1]) > 1 else "…"
-    return lignes
 
 
 TAILLE_MAX_PREMIERE_PAGE = 20 * 1024 * 1024
@@ -123,48 +77,69 @@ def premiere_page(fichier: dict):
         return None
 
 
+LARGEUR_IMAGE, HAUTEUR_IMAGE = 1200, 630
+DOSSIER_ICONES = os.path.join(os.path.dirname(__file__), "assets", "icones_types")
+# Icône du type de fichier (les mêmes logos que le bouton « Ouvrir avec » du lecteur, components/icons/IconesOffice.tsx).
+ICONE_PAR_LIBELLE = {"PDF": "pdf", "Word": "word", "Excel": "excel", "PowerPoint": "powerpoint"}
+
+
+def _icone_du_type(libelle: str, taille: int):
+    """Icône du type de fichier (Word, Excel, PowerPoint, PDF, ou document neutre), ou None si le fichier manque."""
+    from PIL import Image
+    chemin = os.path.join(DOSSIER_ICONES, ICONE_PAR_LIBELLE.get(libelle, "fichier") + ".png")
+    try:
+        return Image.open(chemin).convert("RGBA").resize((taille, taille), Image.LANCZOS)
+    except Exception as e:
+        logging.warning("APERCU FICHIER : icône du type introuvable (%s) : %s", chemin, e)
+        return None
+
+
+def _page_plein_cadre(page, haut: bool):
+    """La page remplit tout le cadre (recadrée, jamais déformée). Un document (plus haut que large) est montré
+    depuis son haut ; une image est centrée."""
+    from PIL import Image
+    echelle = max(LARGEUR_IMAGE / page.width, HAUTEUR_IMAGE / page.height)
+    largeur, hauteur = max(LARGEUR_IMAGE, round(page.width * echelle)), max(HAUTEUR_IMAGE, round(page.height * echelle))
+    redimensionnee = page.resize((largeur, hauteur), Image.LANCZOS)
+    gauche = (largeur - LARGEUR_IMAGE) // 2
+    haut_y = 0 if haut else (hauteur - HAUTEUR_IMAGE) // 2
+    return redimensionnee.crop((gauche, haut_y, gauche + LARGEUR_IMAGE, haut_y + HAUTEUR_IMAGE))
+
+
 def image_fichier(fichier: dict, titre: str | None, page=None) -> bytes:
-    """Image d'aperçu 1200 x 630 : la première page à gauche (quand on l'a), le badge du type, le nom et Classinus."""
-    from PIL import Image, ImageDraw
+    """Image d'aperçu 1200 x 630 (19/12/2026, demande de Bourama) : la première page en plein cadre et, en bas à
+    gauche, l'icône du type du fichier en petit. Ni titre, ni badge de texte, ni nom de Classinus dans l'image.
+    Sans première page (type sans aperçu ou lecture impossible) : fond uni et l'icône du type au centre."""
+    from PIL import Image, ImageFilter
     libelle = libelle_type(fichier.get("extension"))
-    couleur = COULEURS.get(libelle, COULEUR_PAR_DEFAUT)
-    nom = (titre or fichier.get("nom") or "Fichier")[:120]
+    extension = str(fichier.get("extension") or "").lower()
 
-    image = Image.new("RGB", (1200, 630), (18, 18, 22))
-    d = ImageDraw.Draw(image)
-    d.rounded_rectangle((60, 60, 1140, 570), radius=36, fill=(30, 30, 38), outline=(60, 60, 72), width=2)
-
-    gauche = 110
-    if page is not None:
-        # La page tient dans un cadre de 380 x 450, coupée par le bas si elle est plus haute que large.
-        cadre_l, cadre_h = 380, 450
-        echelle = cadre_l / page.width
-        hauteur = max(1, int(page.height * echelle))
-        vignette = page.resize((cadre_l, hauteur), Image.LANCZOS).crop((0, 0, cadre_l, min(hauteur, cadre_h)))
-        cadre_h = vignette.height
-        y0 = 60 + (510 - cadre_h) // 2
-        d.rounded_rectangle((gauche - 4, y0 - 4, gauche + cadre_l + 4, y0 + cadre_h + 4), radius=10, fill=(70, 70, 84))
-        image.paste(vignette, (gauche, y0))
-        gauche = gauche + cadre_l + 60
-
-    largeur_texte = 1140 - 50 - gauche
-    d.rounded_rectangle((gauche, 110, gauche + 300, 110 + 110), radius=24, fill=couleur)
-    police_type = _police(56)
-    largeur = d.textlength(libelle.upper(), font=police_type)
-    d.text((gauche + (300 - largeur) / 2, 110 + 55), libelle.upper(), font=police_type, fill=(255, 255, 255), anchor="lm")
-    police_nom = _police(54 if page is None else 46)
-    y = 262
-    for ligne in _lignes(d, nom, police_nom, largeur_texte, 3):
-        d.text((gauche, y), ligne, font=police_nom, fill=(245, 245, 248))
-        y += 72 if page is None else 62
-    d.text((gauche, 536), "Classinus", font=_police(32), fill=(150, 150, 165), anchor="ls")
+    if page is None:
+        image = Image.new("RGB", (LARGEUR_IMAGE, HAUTEUR_IMAGE), (24, 24, 30))
+        icone = _icone_du_type(libelle, 220)
+        if icone is not None:
+            image.paste(icone, ((LARGEUR_IMAGE - 220) // 2, (HAUTEUR_IMAGE - 220) // 2), icone)
+    else:
+        image = _page_plein_cadre(page, haut=extension not in EXTENSIONS_IMAGE)
+        # Une image partagée est déjà son propre aperçu : pas d'icône dessus.
+        icone = None if extension in EXTENSIONS_IMAGE else _icone_du_type(libelle, 76)
+        if icone is not None:
+            marge = 32
+            x, y = marge, HAUTEUR_IMAGE - marge - 76
+            ombre = Image.new("RGBA", image.size, (0, 0, 0, 0))
+            ombre.paste((0, 0, 0, 110), (x, y + 4, x + 76, y + 80))
+            image = Image.alpha_composite(image.convert("RGBA"), ombre.filter(ImageFilter.GaussianBlur(7)))
+            image.alpha_composite(icone, (x, y))
+            image = image.convert("RGB")
     sortie = io.BytesIO()
     image.save(sortie, format="PNG", optimize=True)
     return sortie.getvalue()
 
 
 def _chemin_apercu(partage_id: str) -> str:
-    return f"{partage_id}.png"
+    # « v2 » : les images dessinées avant le 19/12/2026 (badge, titre et nom de Classinus) sont ignorées et
+    # redessinées à la demande, sans rien supprimer dans le stockage.
+    return f"{partage_id}.v2.png"
 
 
 def image_du_partage(partage_id: str, fichier: dict, titre: str | None) -> bytes:
