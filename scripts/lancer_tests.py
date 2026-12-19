@@ -84,6 +84,13 @@ def main():
         print(f"\n{len(connus_en_echec)} échecs connus (non bloquants) :")
         for nom in connus_en_echec:
             print(f"  {nom}")
+    if nouveaux and os.environ.get("GITHUB_ACTIONS") == "true":
+        # Sur GitHub, chaque échec devient une annotation visible sur la page du commit,
+        # sans avoir à ouvrir le journal complet.
+        for nom, sortie in nouveaux[:10]:
+            fin = "\n".join(sortie.strip().splitlines()[-12:])
+            fin = fin.replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+            print(f"::error title=Test en échec : {nom}::{fin}")
     if nouveaux:
         print(f"\n{len(nouveaux)} ÉCHECS NOUVEAUX :")
         for nom, sortie in nouveaux:
