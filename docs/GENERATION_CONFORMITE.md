@@ -43,7 +43,7 @@ Setting: the `DOCUMENTS_CONFORMITE` environment variable set to `0` turns the ch
 
 ## Known limits
 
-- The PDF tool `generer_document` does not yet convert `\tag` into an equation number.
+- The PDF tool `generer_document` also converts `\tag`: formula centred, number on the right (20/12/2026).
 - The server does not see the person's message: it only checks what the model copied into `exigences`. A forgotten requirement is not checked.
 - The depth of the content (complete proofs, accuracy) depends on the model; the server can only spot forbidden phrases.
 

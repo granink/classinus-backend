@@ -221,8 +221,18 @@ def _preparer_markdown(texte: str, theme: dict, rendu: dict) -> str:
         formule = _word._lire_formule_affichee(lignes, i)
         if formule is not None:
             latex, suivante = formule
+            # Numéro à droite avec \tag{1.4}, comme dans le Word (20/12/2026)
+            latex, numero = _word._separer_numero_formule(latex)
             balise = _balise_formule(latex, PARAMETRES["taille_formule_affichee_pt"], theme, rendu, True)
-            sortie += ["", f'<div class="formule-affichee">{balise}</div>', ""]
+            if numero:
+                bloc = (
+                    '<table class="formule-numerotee"><tr><td class="f-marge"></td>'
+                    f'<td class="f-centre">{balise}</td>'
+                    f'<td class="f-numero">{html.escape(numero)}</td></tr></table>'
+                )
+            else:
+                bloc = f'<div class="formule-affichee">{balise}</div>'
+            sortie += ["", bloc, ""]
             i = suivante
             continue
         sortie.append(_traiter_ligne(ligne, theme, rendu))
@@ -279,6 +289,11 @@ figure.figure {{ margin: 0.8em 0; text-align: center; page-break-inside: avoid; 
 figcaption {{ font-size: {p['legende_taille_pt']}pt; font-style: italic; color: {gris}; margin-top: 0.3em; }}
 img.formule {{ vertical-align: middle; }}
 .formule-affichee {{ text-align: center; margin: 0.7em 0; page-break-inside: avoid; }}
+table.formule-numerotee {{ width: 100%; margin: 0.7em 0; page-break-inside: avoid; border-collapse: collapse; }}
+table.formule-numerotee td {{ border: none; padding: 0; vertical-align: middle; }}
+table.formule-numerotee td.f-marge, table.formule-numerotee td.f-numero {{ width: 3.5em; }}
+table.formule-numerotee td.f-centre {{ text-align: center; }}
+table.formule-numerotee td.f-numero {{ text-align: right; }}
 .saut-page {{ page-break-after: always; }}
 .encadre {{ padding: 0.5em 0.9em; margin: 0.8em 0; border-radius: 3px; }}
 .encadre > :last-child {{ margin-bottom: 0; }}

@@ -142,6 +142,36 @@ class TestFormules(unittest.TestCase):
         self.assertGreaterEqual(page.count('class="formule"'), 1)
 
 
+class TestNumeroDeFormule(unittest.TestCase):
+    """Numéro d'équation à droite avec \\tag{...}, comme dans le Word (20/12/2026)."""
+
+    def test_numero_a_droite_entre_parentheses(self):
+        rendu = _rendu()
+        page = g.construire_html("T", "$$E = mc^2 \\tag{1.4}$$", {"couleurs": {}}, rendu)
+        self.assertIn('class="formule-numerotee"', page)
+        self.assertIn('<td class="f-numero">(1.4)</td>', page)
+        self.assertEqual(page.count('class="formule"'), 1)
+        self.assertNotIn("tag", page.split("<body>")[1])
+        self.assertEqual(rendu["avertissements"], [])
+
+    def test_tag_etoile_sans_parentheses(self):
+        page = g.construire_html("T", "$$a = b \\tag*{A}$$", {"couleurs": {}}, _rendu())
+        self.assertIn('<td class="f-numero">A</td>', page)
+
+    def test_formule_sans_numero_reste_comme_avant(self):
+        page = g.construire_html("T", "$$a = b$$", {"couleurs": {}}, _rendu())
+        self.assertIn('class="formule-affichee"', page)
+        self.assertNotIn("formule-numerotee\"", page.split("<body>")[1])
+
+    def test_numero_dans_le_pdf_final(self):
+        octets = g.HTML(
+            string=g.construire_html("T", "Avant\n\n$$E = mc^2 \\tag{1.4}$$\n\nAprès", {"couleurs": {}}, _rendu())
+        ).write_pdf()
+        texte = _texte_pdf(octets)
+        self.assertIn("(1.4)", texte)
+        self.assertNotIn("\\tag", texte)
+
+
 class TestImages(unittest.TestCase):
     def test_image_integree(self):
         with patch.object(g._word, "_telecharger_image", return_value=_png()):

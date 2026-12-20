@@ -43,7 +43,7 @@ Réglage : la variable d'environnement `DOCUMENTS_CONFORMITE` à `0` coupe la v�
 
 ## Limites connues
 
-- Le PDF n'est pas encore fabriqué par `generer_document` (outil PDF) avec un numéro d'équation : `\tag` n'y est pas converti.
+- L'outil PDF `generer_document` convertit aussi `\tag` : formule centrée, numéro à droite (20/12/2026).
 - Le serveur ne voit pas le message de la personne : il vérifie seulement ce que le modèle a recopié dans `exigences`. Une exigence oubliée n'est pas contrôlée.
 - La profondeur du contenu (démonstrations complètes, exactitude) dépend du modèle ; le serveur ne peut que repérer les phrases interdites.
 

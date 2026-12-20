@@ -10,8 +10,10 @@ Demande de Bourama : que l'outil Word de Classinus produise comme Claude (deux c
 - Fiches Word française et anglaise : exemple complet type revue, calculs à lancer avant d'écrire.
 - Documentation : docs/GENERATION_CONFORMITE (fr et en). Module : core/conformite_documents.py.
 
+## Fait ensuite (20/12, main)
+- L'outil PDF `generer_document` convertit `\tag` : formule centrée, numéro à droite.
+
 ## Reste à faire
-- L'outil PDF `generer_document` ne convertit pas encore `\tag`.
 - Effort de réflexion plus élevé pour les longs documents : non touché, l'effort est choisi par la personne. À décider avec Bourama.
 - Le serveur ne voit pas le message de la personne : seules les exigences recopiées par le modèle sont vérifiées.
 
