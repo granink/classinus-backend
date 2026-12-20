@@ -46,7 +46,8 @@ def _utilisateur(ctx: Context) -> str | None:
 
 def _charger(url_fichier: str, user_id: str, familles: tuple[str, ...]):
     """
-    Retrouve un fichier joint de cet utilisateur et vérifie son format et sa taille.
+    Retrouve un fichier de cet utilisateur (joint par lui, ou généré pour lui) et vérifie son
+    format et sa taille.
     Renvoie (nom, famille, octets) ou un TEXTE d'erreur pour le modèle (jamais une exception).
     """
     url_fichier = (url_fichier or "").strip()
@@ -110,12 +111,15 @@ def _ligne_fichier(resultat: dict) -> str:
 def modifier_document_conversation(ctx: Context, url_fichier: str, operations: list) -> str:
     """
     MODIFIE un document Word (.docx), Excel (.xlsx) ou PowerPoint (.pptx) que l'utilisateur
-    a joint à la conversation, et renvoie le fichier modifié (l'original reste intact). À
-    utiliser quand l'utilisateur demande de corriger, compléter, remplacer ou retirer quelque
-    chose DANS son fichier ; pour créer un fichier neuf, utilise les outils de génération.
+    a joint à la conversation OU que tu as généré pour lui plus tôt, et renvoie le fichier
+    modifié (l'original reste intact). À utiliser quand l'utilisateur demande de corriger,
+    compléter, remplacer ou retirer quelque chose DANS un fichier existant, y compris un fichier
+    que tu as toi même généré : modifie-le au lieu de le refaire de zéro, pour garder ce qu'il a
+    déjà. Pour créer un fichier neuf, utilise les outils de génération.
     Lis d'abord le fichier avec lire_document_conversation pour connaître son contenu exact.
 
-    `url_fichier` : le lien réel du fichier joint (jamais inventé).
+    `url_fichier` : le lien réel du fichier (celui du fichier joint, ou celui que la génération
+    t'a rendu), jamais inventé.
     `operations` : liste d'opérations appliquées dans l'ordre, chacune un objet avec un champ
     "action". Si une seule échoue, rien n'est livré et le message dit laquelle. Numéros de
     ligne, de diapositive et de feuille comptés à partir de 1.
