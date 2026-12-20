@@ -11,6 +11,7 @@ lire_ressource, obtenir_prompt) vérifient eux-mêmes que l'élément appartient
 inventé ne donne donc accès à rien. Rien n'attend avant l'appel du modèle.
 """
 
+import logging
 import re
 from typing import Literal, Optional
 
@@ -87,6 +88,7 @@ def bloc_contexte_ajoute(elements: Optional[list], langue_interface: str = "fr")
             vus.add(cle)
             lignes.append(_ligne(element))
         except Exception:
+            logging.getLogger(__name__).debug("Erreur ignorée dans bloc_contexte_ajoute", exc_info=True)
             continue
     if not lignes:
         return ""
@@ -124,5 +126,6 @@ def jetons_outils_contexte_ajoute(elements: Optional[list]) -> list[str]:
             if jeton not in jetons:
                 jetons.append(jeton)
         except Exception:
+            logging.getLogger(__name__).debug("Erreur ignorée dans jetons_outils_contexte_ajoute", exc_info=True)
             continue
     return jetons

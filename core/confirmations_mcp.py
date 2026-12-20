@@ -71,7 +71,7 @@ def recuperer_confirmation(id_confirmation: str, proprietaire_id: str) -> dict |
                 supprimer_confirmation(id_confirmation)
                 return None
         except Exception:
-            pass  # format de date inattendu : on ne bloque pas la confirmation pour ça
+            logging.getLogger(__name__).debug("Erreur ignorée dans recuperer_confirmation", exc_info=True)
     return ligne
 
 

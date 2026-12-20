@@ -229,7 +229,7 @@ def _schema(tool: Any) -> dict:
         try:
             return model.model_json_schema()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Erreur ignorée dans _schema", exc_info=True)
     return {"type": "object", "properties": {}}
 
 
@@ -605,7 +605,7 @@ def _chemins_sortie(value: Any, root: Path) -> list[Path]:
                 if sorties in path.parents and path.is_file() and path.suffix.lower() in EXTENSIONS_SORTIE:
                     trouves.append(path)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Erreur ignorée dans parcourir", exc_info=True)
     parcourir(_serialiser(value))
     return list(dict.fromkeys(trouves))
 

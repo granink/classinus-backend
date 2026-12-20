@@ -1,0 +1,204 @@
+"""Contrôle automatique des règles strictes du dépôt.
+
+Rien ne doit être fusionné dans main si ce contrôle échoue. Il tourne :
+  1. dans le CI (workflow « Règles strictes »), à chaque push et chaque pull request ;
+  2. dans la suite de tests (tests/test_regles_strictes.py) ;
+  3. dans scripts/avant_de_livrer.py, à lancer avant de dire qu'un travail est terminé.
+
+Les règles (la version complète est en tête de CLAUDE.md) :
+  E1  Une erreur n'est jamais avalée en silence : un bloc `except Exception` ou
+      `except` nu ne contient jamais seulement `pass` ou `continue`. Il journalise
+      (logging), ou il relance l'erreur.
+  E2  Aucun appel qui bloque le serveur (requests, time.sleep, subprocess,
+      urlopen) à l'intérieur d'une fonction `async def`. On passe par
+      `run_in_threadpool` ou `asyncio.to_thread`.
+  E3  Aucun `print()` dans api/, core/ et connexions/, sauf les scripts autonomes
+      listés dans PRINT_AUTORISE. On utilise `logging`.
+  E4  Aucun tiret double (« -- » entouré d'espaces) ni tiret long ou demi cadratin
+      dans un commentaire, une docstring ou un texte. Le nombre de cas par fichier
+      ne peut jamais augmenter (scripts/regles_base.json), il ne fait que baisser.
+  E5  Aucun fichier de plus de LIMITE_LIGNES lignes. Un fichier déjà plus long
+      ne peut jamais grossir, il ne fait que rétrécir (scripts/regles_base.json).
+
+Usage :
+  python scripts/verifier_regles.py                 contrôle tout le dépôt
+  python scripts/verifier_regles.py --ecrire-base   réécrit la base (E4 et E5), seulement
+                                                    quand les chiffres ont BAISSÉ
+Code de sortie : 0 si tout est conforme, 1 sinon.
+"""
+import argparse
+import ast
+import json
+import re
+import sys
+from pathlib import Path
+
+RACINE = Path(__file__).resolve().parent.parent
+BASE = RACINE / "scripts" / "regles_base.json"
+
+LIMITE_LIGNES = 1500
+EXCLUS = ("tests/", "scripts/", "migrations/", "_desactive", "docs/", "chantiers/", ".git/", "node_modules/")
+PORTEE_PRINT = ("api/", "core/", "connexions/")
+# Scripts lancés seuls (sortie standard = leur résultat) : print() est leur façon de répondre.
+PRINT_AUTORISE = {
+    "core/diagnostic.py",
+    "core/rendu_animation_processus.py",
+}
+APPELS_BLOQUANTS = {
+    "requests.get", "requests.post", "requests.put", "requests.delete", "requests.patch",
+    "requests.head", "requests.request", "time.sleep", "subprocess.run",
+    "subprocess.check_output", "subprocess.check_call", "subprocess.call", "urllib.request.urlopen",
+}
+TIRET = re.compile(r"(?<=\s)--(?=\s)|[\u2014\u2013]")
+
+
+def fichiers_python():
+    for chemin in sorted(RACINE.rglob("*.py")):
+        relatif = chemin.relative_to(RACINE).as_posix()
+        if any(relatif.startswith(x) or ("/" + x) in ("/" + relatif) for x in EXCLUS):
+            continue
+        yield chemin, relatif
+
+
+def nom_complet(noeud):
+    if isinstance(noeud, ast.Attribute):
+        base = nom_complet(noeud.value)
+        return f"{base}.{noeud.attr}" if base else None
+    if isinstance(noeud, ast.Name):
+        return noeud.id
+    return None
+
+
+class Analyse(ast.NodeVisitor):
+    def __init__(self, relatif):
+        self.relatif = relatif
+        self.pile_async = []
+        self.e1, self.e2, self.e3 = [], [], []
+
+    def visit_AsyncFunctionDef(self, noeud):
+        self.pile_async.append(noeud.name)
+        self.generic_visit(noeud)
+        self.pile_async.pop()
+
+    def visit_FunctionDef(self, noeud):
+        self.pile_async.append(None)
+        self.generic_visit(noeud)
+        self.pile_async.pop()
+
+    def visit_Lambda(self, noeud):
+        self.pile_async.append(None)
+        self.generic_visit(noeud)
+        self.pile_async.pop()
+
+    def visit_Call(self, noeud):
+        nom = nom_complet(noeud.func)
+        if self.pile_async and self.pile_async[-1] and nom in APPELS_BLOQUANTS:
+            self.e2.append((noeud.lineno, f"{nom} dans async def {self.pile_async[-1]}"))
+        if (
+            nom == "print"
+            and self.relatif.startswith(PORTEE_PRINT)
+            and self.relatif not in PRINT_AUTORISE
+        ):
+            self.e3.append((noeud.lineno, "print()"))
+        self.generic_visit(noeud)
+
+    def visit_ExceptHandler(self, noeud):
+        large = noeud.type is None or ast.unparse(noeud.type) in ("Exception", "BaseException")
+        if large and len(noeud.body) == 1 and isinstance(noeud.body[0], (ast.Pass, ast.Continue)):
+            self.e1.append((noeud.lineno, "erreur avalée en silence"))
+        self.generic_visit(noeud)
+
+
+def analyser():
+    violations = {"E1": [], "E2": [], "E3": []}
+    tirets, longueurs = {}, {}
+    for chemin, relatif in fichiers_python():
+        texte = chemin.read_text(encoding="utf-8")
+        lignes = texte.splitlines()
+        if len(lignes) > LIMITE_LIGNES:
+            longueurs[relatif] = len(lignes)
+        nb = sum(len(TIRET.findall(ligne)) for ligne in lignes)
+        if nb:
+            tirets[relatif] = nb
+        try:
+            arbre = ast.parse(texte)
+        except SyntaxError as erreur:
+            violations["E1"].append((relatif, erreur.lineno or 0, "fichier illisible (erreur de syntaxe)"))
+            continue
+        a = Analyse(relatif)
+        a.visit(arbre)
+        for code, liste in (("E1", a.e1), ("E2", a.e2), ("E3", a.e3)):
+            for ligne, detail in liste:
+                violations[code].append((relatif, ligne, detail))
+    return violations, tirets, longueurs
+
+
+def lire_base():
+    if BASE.exists():
+        return json.loads(BASE.read_text(encoding="utf-8"))
+    return {"E4": {}, "E5": {}}
+
+
+CONSEILS = {
+    "E1": "Journalise l'erreur (logging.getLogger(__name__).warning(..., exc_info=True)) ou relance-la. Jamais pass ni continue seul.",
+    "E2": "Passe par run_in_threadpool ou asyncio.to_thread : cet appel fait attendre tout le serveur.",
+    "E3": "Utilise logging, pas print(). Un script autonome se déclare dans PRINT_AUTORISE.",
+}
+
+
+def main():
+    parseur = argparse.ArgumentParser()
+    parseur.add_argument("--ecrire-base", action="store_true")
+    args = parseur.parse_args()
+
+    violations, tirets, longueurs = analyser()
+    base = lire_base()
+    erreurs = []
+
+    for code in ("E1", "E2", "E3"):
+        for relatif, ligne, detail in violations[code]:
+            erreurs.append(f"{code} {relatif}:{ligne} {detail}. {CONSEILS[code]}")
+
+    for relatif, nb in sorted(tirets.items()):
+        permis = base["E4"].get(relatif, 0)
+        if nb > permis:
+            erreurs.append(
+                f"E4 {relatif} : {nb} tiret(s) double ou long, la base en permet {permis}. "
+                "Remplace par une virgule, un point, deux points ou une parenthèse."
+            )
+    for relatif, nb in sorted(longueurs.items()):
+        permis = base["E5"].get(relatif, LIMITE_LIGNES)
+        if nb > permis:
+            erreurs.append(
+                f"E5 {relatif} : {nb} lignes, la limite est {permis}. "
+                "Déplace une partie dans un autre module au lieu de faire grossir ce fichier."
+            )
+
+    if args.ecrire_base:
+        ancienne_e4 = base["E4"]
+        ancienne_e5 = base["E5"]
+        hausse = [f for f, n in tirets.items() if f in ancienne_e4 and n > ancienne_e4[f]]
+        hausse += [f for f, n in longueurs.items() if f in ancienne_e5 and n > ancienne_e5[f]]
+        if hausse and BASE.exists():
+            print("Refus : la base ne peut pas monter, corrige d'abord ces fichiers :", ", ".join(sorted(hausse)))
+            return 1
+        nouvelle = {"E4": dict(sorted(tirets.items())), "E5": dict(sorted(longueurs.items()))}
+        BASE.write_text(json.dumps(nouvelle, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"Base écrite : {len(tirets)} fichier(s) avec tirets, {len(longueurs)} fichier(s) trop longs.")
+        return 0
+
+    gains = sum(base["E4"].get(f, 0) - tirets.get(f, 0) for f in base["E4"] if tirets.get(f, 0) < base["E4"][f])
+    if erreurs:
+        print("RÈGLES STRICTES NON RESPECTÉES. Rien ne doit être fusionné ni annoncé comme terminé.\n")
+        for ligne in erreurs:
+            print(" ", ligne)
+        print(f"\n{len(erreurs)} violation(s).")
+        return 1
+    print("Règles strictes respectées.")
+    if gains:
+        print(f"{gains} tiret(s) en moins que la base : lance --ecrire-base pour verrouiller ce gain.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

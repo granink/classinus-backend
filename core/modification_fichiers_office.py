@@ -17,6 +17,7 @@ Les numéros de page, de diapositive, de ligne et de feuille sont comptés à pa
 de 1, comme à l'écran.
 """
 
+import logging
 import copy
 import io
 import re
@@ -174,7 +175,7 @@ def _operation_docx(document, operation: dict) -> str:
         try:
             tableau.style = "Table Grid"
         except Exception:
-            pass  # le style n'existe pas dans ce document : le tableau reste sans bordures
+            logging.getLogger(__name__).debug("Erreur ignorée dans _operation_docx", exc_info=True)
         for index, texte in enumerate(en_tetes):
             tableau.rows[0].cells[index].text = str(texte)
         for ligne in lignes:

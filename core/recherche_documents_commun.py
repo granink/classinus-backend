@@ -109,7 +109,7 @@ def _consigner_refus(nom_source, reponse):
             f"texte de la page : {visible!r}"
         )
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Erreur ignorée dans _consigner_refus", exc_info=True)
 
 
 def appeler_service(url, params, nom_source, en_tetes=None):

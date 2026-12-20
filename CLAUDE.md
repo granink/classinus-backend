@@ -2,19 +2,40 @@
 
 [English version] · [Français](CLAUDE.fr.md)
 
-## Never use double hyphens ("--") in user-visible text
+## READ FIRST: strict rules, before touching anything
 
-Double hyphens used as a substitute for an em dash are prohibited in any text shown to a user. In practice, never use them in:
-- Error messages returned by the API (`erreur_api`, exceptions, etc.).
-- Text returned by MCP tools to the AI for delivery in chat (`core/serveur_mcp_espace.py`, `core/serveur_mcp_generation.py`).
-- Any dynamic label, name, or description stored in the database for display (skills, behaviors, plugins, etc.).
+Order of the project owner, 20 December 2026. These rules come before everything else in this file. They are not negotiable and never go in a "we will do it later" pile.
 
-They are acceptable in code itself (comments and docstrings), which users do not see. Intentional Markdown separators such as `"\n\n---\n\n"` are also acceptable: they are horizontal rules, not em dashes.
+**Before changing anything:**
+1. Read this block in full, then the rest of this file.
+2. Run `python scripts/verifier_regles.py` to learn the real state of the repository.
 
-When an em dash would otherwise appear in visible text, use a comma, period, parentheses, or rewrite the sentence. Example fixed on 20 August 2026:
-`f"(Source : {nom} -- {url})"` → `f"(Source : {nom}, {url})"`.
+**Automatic rules (checked by `scripts/verifier_regles.py`):**
+- **E1, never swallow an error silently.** An `except Exception` block (or a bare `except`) never contains only `pass` or `continue`. It logs with `logging`, or it re-raises.
+- **E2, never make a blocking call inside an `async def` function.** No `requests`, `time.sleep`, `subprocess.run` or `urlopen`: use `run_in_threadpool` or `asyncio.to_thread`. A blocking call makes the whole server wait, so every connected person waits.
+- **E3, never `print()` in `api/`, `core/` and `connexions/`.** Use `logging`. Only standalone scripts declared in `PRINT_AUTORISE` are exempt.
+- **E4, never a double hyphen ("--") or an em or en dash anywhere: not in displayed text, not in a comment, not in a docstring.** Use a comma, a period, a colon, parentheses, or rewrite the sentence. The count per file can never go up (`scripts/regles_base.json`), it only goes down. Any file you touch is left with fewer such dashes, never more.
+- **E5, never a file longer than 1500 lines.** A file that is already longer never grows again: anything new goes in a new module, and anything that can leave the big file does.
 
-This is a standing UI copy rule. Check all user-visible text before delivery.
+**Forbidden to deliver, and forbidden to say "it is done", while a rule is not respected.**
+- Before any reply that says a piece of work is finished, run `python scripts/avant_de_livrer.py`. It runs the rules check and then the full test suite. Only the message `LIVRAISON AUTORISÉE` allows saying it is done, and the verdict is quoted in the report.
+- A rule that is not respected (in this block or in any other section of this file) means: no push, no merge, no "it is done". Fix it. If it is truly impossible, say exactly what remains and why, without presenting it as finished.
+- This is not a question to ask the project owner and not a choice: never ask whether delivering despite a broken rule is allowed.
+- Nothing is merged into `main` while the "Règles strictes" CI check is not green. That check must be marked required in the `main` branch protection on GitHub.
+
+**The rules are never loosened to get a piece of work through.**
+- Never edit `scripts/verifier_regles.py`, `scripts/avant_de_livrer.py`, `tests/test_regles_strictes.py` or the "Règles strictes" workflow to make them more permissive, unless the project owner gives a precise written order.
+- Never raise a number in `scripts/regles_base.json`. It only goes down: when a file improves, run `python scripts/verifier_regles.py --ecrire-base` to lock the gain.
+- Never add a script to `PRINT_AUTORISE` to get around E3: only a script that runs on its own and whose standard output is its answer belongs there.
+- When a defect is found anywhere, add in the same delivery the rule or check that stops it from coming back.
+
+## Never use double hyphens or long dashes, anywhere
+
+The detail is in rule E4 at the top of this file. It applies to everything: API error messages, text returned by MCP tools, labels and descriptions stored in the database, and also code comments and docstrings. A double hyphen and a long dash are a recognizable sign of AI-written text, and the project owner wants none of them.
+
+Still allowed: command-line options such as `--jobs`, and intentional Markdown separators such as `"\n\n---\n\n"` (horizontal rule).
+
+Instead of a long dash, use a comma, a period, a colon, parentheses, or rewrite the sentence. Example fixed on 20 August 2026: `f"(Source : {nom} -- {url})"` becomes `f"(Source : {nom}, {url})"`.
 
 ## Classinus has exactly one agent
 

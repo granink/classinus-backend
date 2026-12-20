@@ -149,7 +149,7 @@ def enregistrer_video(
         try:
             stockage.remove([cle_source, cle_meta])
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Erreur ignorée dans enregistrer_video", exc_info=True)
         raise RuntimeError("Le stockage sécurisé de la vidéo est indisponible. Réessaie dans un instant.") from exc
 
     # Cache temporaire optimisé : en cas d'échec local, la source reste

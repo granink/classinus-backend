@@ -177,7 +177,7 @@ def methode_a_joindre(sandbox) -> str:
         sandbox.files.read(temoin, format="text")
         return ""
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Erreur ignorée dans methode_a_joindre", exc_info=True)
     try:
         fichier = Path(__file__).resolve().parents[1] / "skills_plateforme" / "conception-interface" / "SKILL.fr.md"
         texte = fichier.read_text(encoding="utf-8").split("\n---\n", 1)[-1].strip()

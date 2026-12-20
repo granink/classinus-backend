@@ -42,7 +42,7 @@ try:
     sys.modules.setdefault("mcp_tools", _this_mcp)
     sys.modules.setdefault("core.mcp_tools", _this_mcp)
 except Exception:
-    pass
+    logging.getLogger(__name__).debug("Erreur ignorée au chargement du module", exc_info=True)
 
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client, create_mcp_http_client

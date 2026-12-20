@@ -122,7 +122,7 @@ def _nom_lisible(nom_outil, action=None):
                     # Texte tiré du vrai nom de l'outil, avec le serveur pour les distinguer.
                     return f"{libelle_reel} ({serveur_nom})"
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Erreur ignorée dans _nom_lisible", exc_info=True)
         if plateforme:
             if est_outil_sensible_serveur_personnel(nom_outil):
                 return f"Action sur {plateforme}"

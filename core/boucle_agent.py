@@ -543,7 +543,7 @@ class _FluxSansCoupureVide:
         try:
             self._flux.close()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Erreur ignorée dans close", exc_info=True)
 
 
 def _consigne_reprise_reflexion(reflexion):
@@ -823,7 +823,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                 try:
                     completion.close()
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Erreur ignorée dans _agent_groq", exc_info=True)
                 evenement_arret = _evenement_arret_tour(arret, messages_agent, outils_mcp, table_routage, modele, reasoning_effort, agent_nom)
                 if evenement_arret:
                     yield evenement_arret

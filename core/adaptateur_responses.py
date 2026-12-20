@@ -293,7 +293,7 @@ class ClientResponses(ClientCompatible):
                 try:
                     flux_api.close()
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Erreur ignorée dans _lire", exc_info=True)
         verifier_reponse_non_vide(a_repondu, {"openai": "OpenAI", "xai": "xAI", "meta": "Meta"}.get(self.fournisseur, self.fournisseur), fin)
         if nombre_appels:
             fin = "tool_calls"

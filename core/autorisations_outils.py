@@ -126,7 +126,7 @@ def _nom_lisible_a_afficher(ligne):
             from connexions.mcp_personnalises import libelle_depuis_cle_outil
             return libelle_depuis_cle_outil(cle) or ligne.get("nom_lisible")
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Erreur ignorée dans _nom_lisible_a_afficher", exc_info=True)
     return ligne.get("nom_lisible")
 
 

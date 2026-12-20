@@ -443,7 +443,7 @@ class ClientOpenRouter(ClientCompatible):
                 try:
                     fermer()
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Erreur ignorée dans _suivre_flux", exc_info=True)
 
     def _repondre_par_repli(self, arguments, modele_id, motif):
         logging.warning(f"[ROUTE OPENROUTER] route d'origine a repondu ({modele_id}), motif : {motif}")

@@ -165,7 +165,7 @@ def adresse_widget_declaree(outil):
         if isinstance(adresse, str) and adresse.startswith(_SCHEMA_UI):
             return adresse
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Erreur ignorée dans adresse_widget_declaree", exc_info=True)
     return None
 
 

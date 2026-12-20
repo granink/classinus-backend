@@ -19,6 +19,7 @@ Deux points communs à tous les adaptateurs :
   après une confirmation ou une limite d'outils (l'état de reprise passe par le frontend).
 """
 
+import logging
 import base64
 import binascii
 import json
@@ -189,7 +190,7 @@ class Flux:
         try:
             self._generateur.close()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Erreur ignorée dans close", exc_info=True)
 
 
 class ClientCompatible:

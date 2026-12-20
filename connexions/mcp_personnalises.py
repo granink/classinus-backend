@@ -1303,6 +1303,7 @@ def _metadata_resource(url: str) -> dict:
             if data.get("authorization_servers"):
                 return data
         except Exception:
+            logging.getLogger(__name__).debug("Erreur ignorée dans _metadata_resource", exc_info=True)
             continue
     raise ValueError("Ce serveur ne publie pas de métadonnées OAuth Protected Resource compatibles.")
 
@@ -1325,6 +1326,7 @@ def _metadata_serveur_autorisation(issuer: str) -> dict:
                 data["_issuer"] = issuer
                 return data
         except Exception:
+            logging.getLogger(__name__).debug("Erreur ignorée dans _metadata_serveur_autorisation", exc_info=True)
             continue
     raise ValueError("Le fournisseur OAuth du serveur MCP ne publie pas les métadonnées attendues.")
 

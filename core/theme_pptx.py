@@ -324,7 +324,7 @@ def detecter_mode(presentation) -> str:
         if racine.get("name") == NOM_THEME:
             return MODE_CLASSINUS
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Erreur ignorée dans detecter_mode", exc_info=True)
     return MODE_MODELE if lire_reglages(presentation).get("mode") == MODE_MODELE else MODE_ANCIEN
 
 

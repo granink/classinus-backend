@@ -586,7 +586,7 @@ def _est_outil_sensible(appel, autorisations=None):
             if autorise_en_bloc(appel["name"], autorisations):
                 return False
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Erreur ignorée dans _est_outil_sensible", exc_info=True)
     # "Toujours autoriser" : cette action précise a déjà été autorisée pour de bon.
     return not (autorisations and cle in autorisations)
 

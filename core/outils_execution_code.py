@@ -545,7 +545,7 @@ def _lire_octets_fichier(sandbox, distant: str, taille: int, timeout: int, limit
         try:
             _lancer_commande(sandbox, f"rm -rf {dossier}", 10, 15)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Erreur ignorée dans _lire_octets_fichier", exc_info=True)
 
 
 def _fichier_seul_workspace(sandbox, configuration: dict, path: str) -> str:
@@ -879,7 +879,7 @@ def _executer_action(sandbox, action: str, language: str, code: str, command: st
             try:
                 _lancer_commande(sandbox, f"rm -f -- {shlex.quote(temporaire)}", timeout_fichier, timeout_fichier + 10)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Erreur ignorée dans _executer_action", exc_info=True)
             return "Impossible de remplacer le fichier après préparation du changement."
         accord = "s" if remplacements > 1 else ""
         return (
@@ -1137,7 +1137,7 @@ def _travailler_dans_workspace(user_id: str, conversation_id: str, reservation: 
                 try:
                     classe.kill(sandbox_id)
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Erreur ignorée dans _travailler_dans_workspace", exc_info=True)
                 sandbox = None
                 sandbox_id = None
                 garder = False
@@ -1531,7 +1531,7 @@ def gerer_execution_code(
                     "p_conserver_sandbox": True,
                 })
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Erreur ignorée dans gerer_execution_code", exc_info=True)
             logging.warning("ERREUR fermeture sandbox E2B: %s", type(e).__name__)
             return "Impossible de fermer le workspace maintenant. Il sera réessayé après une période d'inactivité."
         try:

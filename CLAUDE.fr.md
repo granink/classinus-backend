@@ -2,27 +2,40 @@
 
 # Instructions permanentes pour Claude sur ce dépôt
 
-## Jamais de tirets doubles ("--") dans un texte AFFICHÉ
+## À LIRE EN PREMIER : règles strictes, avant de toucher à quoi que ce soit
 
-Les "--" (substitut d'em-dash) sont interdits dans tout texte
-qu'un utilisateur ou lui-même voit à l'écran. Concrètement, jamais dans :
-- les messages d'erreur renvoyés par l'API (`erreur_api`, exceptions, etc.)
-- le texte que les outils MCP renvoient à l'IA pour être relayé en chat
-  (core/serveur_mcp_espace.py, core/serveur_mcp_generation.py)
-- tout label, nom, description généré dynamiquement et stocké en base
-  pour être affiché (skills, comportements, plugins...)
+Ordre du propriétaire du projet du 20 décembre 2026. Ces règles passent avant tout le reste de ce fichier. Elles ne se négocient pas et ne se rangent pas dans « on le fera plus tard ».
 
-Ça reste totalement acceptable dans :
-- le code lui-même (commentaires, docstrings) -- jamais vu par l'utilisateur
-- les séparateurs markdown intentionnels type `"\n\n---\n\n"` (ligne
-  horizontale), ce n'est pas un em-dash, c'est un délimiteur de section
+**Avant de modifier quoi que ce soit :**
+1. Lire ce bloc en entier, puis le reste de ce fichier.
+2. Lancer `python scripts/verifier_regles.py` pour connaître l'état réel du dépôt.
 
-À la place d'un em-dash dans un texte affiché : une virgule, un point, une
-parenthèse, ou reformuler la phrase. Exemple concret corrigé le 20/08/2026 :
-`f"(Source : {nom} -- {url})"` → `f"(Source : {nom}, {url})"`.
+**Les règles automatiques (contrôlées par `scripts/verifier_regles.py`) :**
+- **E1, jamais d'erreur avalée en silence.** Un bloc `except Exception` (ou `except` nu) ne contient jamais seulement `pass` ou `continue`. Il journalise avec `logging`, ou il relance l'erreur.
+- **E2, jamais d'appel bloquant dans une fonction `async def`.** Pas de `requests`, `time.sleep`, `subprocess.run` ni `urlopen` : on passe par `run_in_threadpool` ou `asyncio.to_thread`. Un appel qui bloque fait attendre tout le serveur, donc toutes les personnes connectées.
+- **E3, jamais de `print()` dans `api/`, `core/` et `connexions/`.** On utilise `logging`. Seuls les scripts autonomes déclarés dans `PRINT_AUTORISE` y échappent.
+- **E4, jamais de tiret double (« -- ») ni de tiret long ou demi cadratin, nulle part : ni dans un texte affiché, ni dans un commentaire, ni dans une docstring.** À la place : une virgule, un point, deux points, une parenthèse, ou reformuler. Le nombre de cas par fichier ne peut jamais monter (`scripts/regles_base.json`), il ne fait que baisser. Tout fichier que l'on touche est laissé avec moins de tirets, jamais avec plus.
+- **E5, jamais de fichier de plus de 1500 lignes.** Un fichier déjà plus long ne grossit plus jamais : tout ce qu'on ajoute va dans un nouveau module, et tout ce qui peut sortir du gros fichier en sort.
 
-Cette règle est un standing instruction : la vérifier avant de livrer tout
-texte destiné à être affiché.
+**Interdit de livrer, et interdit de dire « c'est terminé », tant qu'une règle n'est pas respectée.**
+- Avant toute réponse qui dit qu'un travail est fini, lancer `python scripts/avant_de_livrer.py`. Il lance le contrôle des règles puis toute la suite de tests. Seul le message `LIVRAISON AUTORISÉE` permet de dire que c'est terminé, et le verdict est cité dans le compte rendu.
+- Une règle non respectée (de ce bloc ou de n'importe quelle autre section de ce fichier) veut dire : pas de push, pas de fusion, pas de « c'est fait ». On corrige. Si c'est vraiment impossible, on dit exactement ce qui reste et pourquoi, sans le présenter comme terminé.
+- Ce n'est pas une question à poser au propriétaire du projet et ce n'est pas un choix : ne jamais demander s'il est permis de livrer malgré une règle non respectée.
+- Rien n'est fusionné dans `main` si le contrôle « Règles strictes » du CI n'est pas vert. Ce contrôle doit être marqué obligatoire dans la protection de la branche `main` sur GitHub.
+
+**Les règles ne s'assouplissent jamais pour faire passer un travail.**
+- Ne jamais modifier `scripts/verifier_regles.py`, `scripts/avant_de_livrer.py`, `tests/test_regles_strictes.py` ni le workflow « Règles strictes » pour les rendre plus permissifs, sauf ordre écrit et précis du propriétaire du projet.
+- Ne jamais augmenter un chiffre de `scripts/regles_base.json`. Il ne fait que baisser : quand un fichier s'améliore, lancer `python scripts/verifier_regles.py --ecrire-base` pour verrouiller le gain.
+- Ne jamais ajouter un script à `PRINT_AUTORISE` pour contourner E3 : seul un script qui se lance seul et dont la sortie standard est la réponse y a sa place.
+- Quand un défaut est trouvé quelque part, ajouter dans la même livraison la règle ou le contrôle qui l'empêche de revenir.
+
+## Jamais de tirets doubles ni longs, nulle part
+
+Le détail est dans la règle E4 en tête de ce fichier. Elle s'applique à tout : messages d'erreur de l'API, texte renvoyé par les outils MCP, libellés et descriptions stockés en base, mais aussi commentaires et docstrings du code. Le tiret double (« -- ») et le tiret long sont un signe reconnaissable d'un texte écrit par une IA, et le propriétaire du projet n'en veut aucune trace.
+
+Restent permis : les options de ligne de commande comme `--jobs`, et les séparateurs markdown intentionnels type `"\n\n---\n\n"` (ligne horizontale).
+
+À la place d'un tiret long : une virgule, un point, deux points, une parenthèse, ou reformuler la phrase. Exemple corrigé le 20/08/2026 : `f"(Source : {nom} -- {url})"` devient `f"(Source : {nom}, {url})"`.
 
 ## Classinus n'a qu'un seul agent
 

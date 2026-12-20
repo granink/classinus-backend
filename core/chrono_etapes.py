@@ -35,7 +35,7 @@ class ChronoEtapes:
             self._etapes.append((etape, maintenant - self._dernier))
             self._dernier = maintenant
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Erreur ignorée dans marquer", exc_info=True)
 
     def ecrire(self) -> None:
         """Ecrit la ligne de temps dans les journaux (niveau info). Ne leve jamais d'exception."""
@@ -44,4 +44,4 @@ class ChronoEtapes:
             detail = " | ".join(f"{etape}={duree:.2f}s" for etape, duree in self._etapes)
             logging.info(f"TEMPS_ETAPES {self.nom} total={total:.2f}s | {detail}")
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Erreur ignorée dans ecrire", exc_info=True)

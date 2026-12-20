@@ -148,7 +148,7 @@ def image_du_partage(partage_id: str, fichier: dict, titre: str | None) -> bytes
     try:
         return stockage_r2.from_(BUCKET_APERCUS).download(_chemin_apercu(partage_id))
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Erreur ignorée dans image_du_partage", exc_info=True)
     contenu = image_fichier(fichier, titre, premiere_page(fichier))
     try:
         stockage_r2.from_(BUCKET_APERCUS).upload(_chemin_apercu(partage_id), contenu, {"content-type": "image/png"})
