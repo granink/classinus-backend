@@ -39,7 +39,7 @@ The PDF skill (`documents-pdf`) follows the same split: the four PDF tools for m
 
 ## Limits
 
-- Only files attached to the chat by the user (same rule as `lire_document_conversation`: strict scope on the account and on chat files). A file the AI generated earlier cannot be edited with these tools.
+- The files the user attached to the conversation, and the files Classinus generated for them (Word, Excel, PowerPoint, PDF, image, audio, video), found by the library link as well as by the generation link (20 December 2026). The scope stays strict on the account: an invented link, a link from another account, or a file the person never received returns nothing. The lookup is `retrouver_fichier` (`core/lecture_media_conversation.py`), so it also serves reading documents, zip archives, audio and video. Every edit creates a new file, the original is never overwritten.
 - Old Office formats (.doc, .xls, .ppt) cannot be edited. A password protected PDF cannot be opened.
 - Only standard PDF forms (AcroForm) are filled, not XFA forms or flat documents.
 - Maximum file size: 25 MB, changed with the environment variable `DOCUMENT_TRAVAIL_TAILLE_MAX_MO` (`core/limites_media.py`).
