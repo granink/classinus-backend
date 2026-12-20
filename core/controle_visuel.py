@@ -18,6 +18,7 @@ Réglages (variables d'environnement, lues à chaque appel) :
 """
 import logging
 import os
+import re
 
 try:
     import pymupdf
