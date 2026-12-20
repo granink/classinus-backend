@@ -384,7 +384,7 @@ def generer_pptx(
     titre: str, diapositives: list, sous_titre: str = "", couleurs: dict = None,
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
     police_corps: str = "", partie_intermediaire: bool = False, autres_versions: list = None,
-    controler: bool = False, modele: bytes = None,
+    controler: bool = False, modele: bytes = None, transition: str = "",
 ) -> dict:
     """
     Génère une présentation PowerPoint 16:9, ou ajoute des diapositives à la présentation
@@ -405,7 +405,7 @@ def generer_pptx(
     base = lire_presentation(url_presentation) if url_presentation else None
     contenu, avertissements = construire_presentation(
         titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, base,
-        police_corps=police_corps, modele=None if base else modele,
+        police_corps=police_corps, modele=None if base else modele, transition=transition,
     )
     styles = (
         versions_documents.styles_valides(autres_versions, "powerpoint")
@@ -430,6 +430,7 @@ def generer_pptx(
         else:
             reglages = {
                 "couleurs": couleurs, "decor": decor, "police_titre": police_titre, "police_corps": police_corps,
+                "transition": transition,
             }
             for style in styles:
                 try:
@@ -453,6 +454,7 @@ def _version_pptx(
     contenu, avertissements = construire_presentation(
         titre, diapositives, sous_titre, choix.get("couleurs"), choix.get("decor") or "",
         choix.get("police_titre") or "", titre_sommaire, None, police_corps=choix.get("police_corps") or "",
+        transition=choix.get("transition") or "",
     )
     if controler:
         analyse = controle_visuel.analyser_fichier(contenu, "powerpoint")

@@ -33,6 +33,7 @@ Central entry point for all Classinus backend documentation. English is the defa
 - [Editing a passage from the Word preview](./EDITION_APERCU_WORD.md)
 - [Excel and LaTeX generation](./GENERATION_EXCEL_LATEX.md)
 - [Excel workbook generation](./GENERATION_EXCEL.md)
+- [PowerPoint diagrams, transitions and animations](./GENERATION_POWERPOINT.md)
 - [Visual check and several versions of documents](./GENERATION_CONTROLE_ET_VERSIONS.md)
 
 ## Operations and project status

@@ -692,7 +692,7 @@ def generer_document_powerpoint(
     titre: str, diapositives: list, couleurs: dict, ctx: Context, sous_titre: str = "",
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
     police_corps: str = "", partie_intermediaire: bool = False, autres_versions: list | None = None,
-    url_modele: str = "",
+    url_modele: str = "", transition: str = "",
 ) -> str:
     """
     Génère une présentation PowerPoint (.pptx) 16:9 avec une page de couverture automatique
@@ -715,7 +715,17 @@ def generer_document_powerpoint(
     ..., "contenu": ...}), "chiffres" ([{"valeur": "87 %", "libelle": "..."}], 8 au plus par
     page) et "citation" (texte ou {"texte": ..., "auteur": ...}). Varie les mises en page au lieu
     de tout écrire en puces ; un long texte se met tout seul en deux colonnes plutôt que sur
-    plusieurs pages.
+    plusieurs pages. Pour expliquer une suite d'étapes ou une boucle, utilise "schema" : {"type":
+    "processus" (étapes en ligne reliées par des flèches) ou "cycle" (étapes en cercle, la dernière
+    renvoie à la première), "etapes": [texte court ou {"titre": ..., "texte": ...}]} ; 2 à 8
+    étapes par diapositive (3 à 8 pour un cycle), au-delà le schéma continue sur la suivante. Les
+    formes et les flèches se modifient ensuite dans PowerPoint.
+
+    Mouvement, avec mesure : `transition` ("fondu", "poussee" ou "balayage") donne à toutes les
+    diapositives le même effet d'entrée ; une diapositive peut avoir sa propre clé "transition"
+    (ou "aucune"). Une diapositive de puces peut avoir "animation": "puces" (les puces apparaissent
+    une par une au clic, utile quand l'orateur doit les commenter une à une). Sans demande ni
+    besoin de présenter, n'en mets pas.
 
     `couleurs` : à choisir TOI-MÊME pour chaque présentation, en accord avec son sujet et son
     public (et avec les couleurs demandées s'il y en a) : {"fond", "texte", "principale",
@@ -754,6 +764,7 @@ def generer_document_powerpoint(
             titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, url_presentation,
             police_corps=police_corps, partie_intermediaire=partie_intermediaire, controler=True, modele=modele,
             autres_versions=None if (url_presentation or partie_intermediaire) else autres_versions,
+            transition=transition,
         )
         mime_pptx = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
         if partie_intermediaire:
