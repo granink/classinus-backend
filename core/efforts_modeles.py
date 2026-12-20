@@ -69,8 +69,8 @@ EFFORTS_PAR_PREFIXE_MODELE = (
     ("claude-haiku-5", ("low", "medium", "high", "xhigh", "max")),
     # GPT-6.1 Terra (doc OpenAI verifiee le 08/12/2026) : none a max, comme Luna.
     ("gpt-6.1-terra", ("none", "low", "medium", "high", "xhigh", "max")),
-    # Gemini 4 (doc Google verifiee le 08/12/2026) : Hydrogen et Neon vont jusqu'a xhigh, Argon et
-    # Carbon restent a low, medium, high (liste du fournisseur). Gemini 3.5 Flash-Lite (masque) propose
+    # Gemini 4 (doc Google verifiee le 08/12/2026) : Hydrogen et Neon vont jusqu'a xhigh, Carbon
+    # reste a low, medium, high (liste du fournisseur). Gemini 3.5 Flash-Lite (masque) propose
     # aussi minimal.
     ("gemini-4-hydrogen", ("low", "medium", "high", "xhigh")),
     ("gemini-4-neon", ("low", "medium", "high", "xhigh")),
