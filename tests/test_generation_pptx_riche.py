@@ -416,3 +416,49 @@ def test_la_suite_d_une_presentation_garde_la_transition_du_debut():
     suite, _ = construire_presentation("T", [{"titre": "B", "contenu": "- y"}], "", None, base=premiere)
     p = Presentation(io.BytesIO(suite))
     assert len(p.slides) == 3 and all("<p:fade" in d._element.xml for d in p.slides)
+
+
+def _clics_etapes(diapositive):
+    """Pour chaque clic de la diapositive, la liste des noms de formes qui apparaissent."""
+    ns = {"p": "http://schemas.openxmlformats.org/presentationml/2006/main"}
+    noms = {str(f.shape_id): f.name for f in diapositive.shapes}
+    sequence = diapositive._element.xpath('.//p:cTn[@nodeType="mainSeq"]/p:childTnLst/p:par')
+    return [[noms[i] for i in dict.fromkeys(clic.xpath(".//p:set//p:spTgt/@spid", namespaces=ns))] for clic in sequence]
+
+
+def test_animation_des_etapes_un_clic_par_etape_avec_sa_fleche():
+    p, av = _construire([{"titre": "Méthode", "schema": {"type": "processus", "etapes": ["A", "B", "C"]}, "animation": "etapes"}])
+    assert not av
+    clics = _clics_etapes(p.slides[1])
+    assert clics == [["classinus_schema_etape_1"],
+                     ["classinus_schema_etape_2", "classinus_schema_fleche"],
+                     ["classinus_schema_etape_3", "classinus_schema_fleche"]]
+    xml = p.slides[1]._element.xml
+    assert xml.count('nodeType="clickEffect"') == 3 and xml.count('nodeType="withEffect"') == 2
+    ids = __import__("re").findall(r'<p:cTn id="(\d+)"', xml)
+    assert len(ids) == len(set(ids))
+
+
+def test_animation_du_cycle_la_fleche_de_fermeture_arrive_avec_la_derniere_etape():
+    p, av = _construire([{"titre": "Boucle", "schema": {"type": "cycle", "etapes": ["A", "B", "C", "D"]}, "animation": "etapes"}])
+    assert not av
+    clics = _clics_etapes(p.slides[1])
+    assert len(clics) == 4
+    assert clics[0] == ["classinus_schema_etape_1"]
+    assert clics[-1].count("classinus_schema_fleche") == 2
+
+
+def test_animation_des_etapes_sur_toutes_les_parties_d_un_schema_coupe():
+    p, av = _construire([{"titre": "Long", "schema": {"type": "processus", "etapes": [f"E{i}" for i in range(1, 11)]},
+                          "animation": "etapes"}])
+    assert not av
+    premiere, seconde = _clics_etapes(p.slides[1]), _clics_etapes(p.slides[2])
+    assert len(premiere) == 5 and len(seconde) == 5
+    assert all("<p:timing" in p.slides[n]._element.xml for n in (1, 2))
+
+
+def test_animation_des_etapes_sans_schema_utilisable_est_signalee():
+    p, av = _construire([{"titre": "A", "contenu": "- x\n- y", "animation": "etapes"},
+                         {"titre": "B", "schema": {"type": "processus", "etapes": ["Seule"]}, "animation": "etapes"}])
+    assert len(av) >= 2 and any("étapes" in a for a in av)
+    assert all("<p:timing" not in d._element.xml for d in p.slides)

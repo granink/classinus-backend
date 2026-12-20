@@ -26,11 +26,13 @@ A slide can carry `"schema": {"type": "processus" or "cycle", "etapes": [...]}`.
 
 - A slide with bullets can carry `"animation": "puces"`: the bullets appear in a fade, one per click, each bullet with its sub-bullets.
 - It needs at least two bullets. Otherwise nothing is added and the model is told.
-- Only bullets are animated, never titles, images, tables or charts.
+- A slide with a diagram can carry `"animation": "etapes"`: the steps appear one per click, each with the arrow that leads to it. In a cycle, the arrow that closes the loop arrives with the last step. A diagram cut over several slides (2/3, 3/3) is animated the same way on every part.
+- It needs a diagram of at least two steps. Otherwise nothing is added and the model is told.
+- Only bullets and diagram steps are animated, never titles, images, tables or charts.
 
 ## What is not done
 
-- No per-shape animation, no exit effect, no automatic timing: a presentation that moves by itself is a different feature.
+- No other per-shape animation, no exit effect, no automatic timing: a presentation that moves by itself is a different feature.
 - Diagrams other than process and cycle (trees, matrices) are not built.
 
 ## Tests

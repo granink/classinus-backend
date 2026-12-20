@@ -26,11 +26,13 @@ Une diapositive peut porter `"schema": {"type": "processus" ou "cycle", "etapes"
 
 - Une diapositive de puces peut porter `"animation": "puces"` : les puces apparaissent en fondu, une par clic, chaque puce avec ses sous-puces.
 - Il faut au moins deux puces. Sinon rien n'est ajouté et le modèle en est informé.
-- Seules les puces sont animées, jamais les titres, images, tableaux ou graphiques.
+- Une diapositive de schéma peut porter `"animation": "etapes"` : les étapes apparaissent une par clic, chacune avec la flèche qui y mène. Dans un cycle, la flèche qui referme la boucle arrive avec la dernière étape. Un schéma coupé sur plusieurs diapositives (2/3, 3/3) s'anime de la même façon sur chaque partie.
+- Il faut un schéma d'au moins deux étapes. Sinon rien n'est ajouté et le modèle en est informé.
+- Seules les puces et les étapes d'un schéma sont animées, jamais les titres, images, tableaux ou graphiques.
 
 ## Ce qui n'est pas fait
 
-- Pas d'animation par forme, pas d'effet de sortie, pas de minutage automatique : une présentation qui défile seule est une autre fonction.
+- Pas d'autre animation par forme, pas d'effet de sortie, pas de minutage automatique : une présentation qui défile seule est une autre fonction.
 - Les autres schémas que le processus et le cycle (arbres, matrices) ne sont pas construits.
 
 ## Tests

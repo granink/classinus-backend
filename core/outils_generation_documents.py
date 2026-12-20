@@ -724,7 +724,9 @@ def generer_document_powerpoint(
     Mouvement, avec mesure : `transition` ("fondu", "poussee" ou "balayage") donne à toutes les
     diapositives le même effet d'entrée ; une diapositive peut avoir sa propre clé "transition"
     (ou "aucune"). Une diapositive de puces peut avoir "animation": "puces" (les puces apparaissent
-    une par une au clic, utile quand l'orateur doit les commenter une à une). Sans demande ni
+    une par une au clic, utile quand l'orateur doit les commenter une à une) ; une diapositive de
+    schéma peut avoir "animation": "etapes" (chaque étape apparaît au clic avec sa flèche, sur toutes
+    les parties du schéma s'il continue sur plusieurs diapositives). Sans demande ni
     besoin de présenter, n'en mets pas.
 
     `couleurs` : à choisir TOI-MÊME pour chaque présentation, en accord avec son sujet et son

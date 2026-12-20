@@ -20,7 +20,8 @@ Réglages facultatifs d'une image (décidés par l'IA selon la demande ; sans eu
     schema    : {"type": "processus|cycle", "etapes": [texte ou {"titre": "...", "texte": "..."}, ...]}
                 (étapes reliées par de vraies flèches, formes modifiables dans PowerPoint)
     transition: "fondu", "poussee", "balayage" ou "aucune" (remplace celle de toute la présentation)
-    animation : "puces" (les puces apparaissent une par une au clic) ou "aucune"
+    animation : "puces" (les puces apparaissent une par une au clic), "etapes" (les étapes d'un schéma apparaissent
+                une par une au clic avec leur flèche, sur toutes les parties du schéma) ou "aucune"
 Une diapositive qui n'a qu'un titre devient une page de section.
 
 Règle (12/12/2026) : rien ne doit être perdu. Ce qui ne tient pas sur une diapositive continue sur
@@ -1451,6 +1452,56 @@ class _Dessin:
         apres.addnext(transition)
 
     @staticmethod
+    def _poser_timing(diapositive, clics: list, formes_texte: str) -> None:
+        """Écrit l'animation de la diapositive : un clic par élément de `clics`, chacun étant une liste de cibles
+        (XML <p:tgtEl>) qui apparaissent en fondu ensemble. `formes_texte` : les <p:bldP> des formes animées."""
+        identifiant = [2]
+
+        def suivant() -> int:
+            identifiant[0] += 1
+            return identifiant[0]
+
+        duree = PARAMETRES["animation_duree_ms"]
+        xml_clics = ""
+        for cibles in clics:
+            effets = ""
+            for rang, cible in enumerate(cibles):
+                genre = "clickEffect" if rang == 0 else "withEffect"
+                effets += (
+                    f'<p:par><p:cTn id="{suivant()}" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" grpId="0" nodeType="{genre}">'
+                    f'<p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
+                    f'<p:set><p:cBhvr><p:cTn id="{suivant()}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>'
+                    f'{cible}<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr>'
+                    f'<p:to><p:strVal val="visible"/></p:to></p:set>'
+                    f'<p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="{suivant()}" dur="{duree}"/>{cible}</p:cBhvr></p:animEffect>'
+                    f'</p:childTnLst></p:cTn></p:par>'
+                )
+            xml_clics += (
+                f'<p:par><p:cTn id="{suivant()}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst>'
+                f'<p:par><p:cTn id="{suivant()}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
+                f'{effets}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>'
+            )
+        xml = (
+            '<p:timing xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:tnLst><p:par>'
+            '<p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>'
+            '<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>'
+            f'{xml_clics}</p:childTnLst></p:cTn>'
+            '<p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>'
+            '<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst>'
+            f'</p:seq></p:childTnLst></p:cTn></p:par></p:tnLst><p:bldLst>{formes_texte}</p:bldLst></p:timing>'
+        )
+        racine = diapositive._element
+        for ancien in racine.findall(qn("p:timing")):
+            racine.remove(ancien)
+        element = etree.fromstring(xml)
+        suite = racine.find(qn("p:transition"))
+        if suite is None:
+            suite = racine.find(qn("p:clrMapOvr"))
+        if suite is None:
+            suite = racine.find(qn("p:cSld"))
+        suite.addnext(element)
+
+    @staticmethod
     def animer_puces(diapositive) -> bool:
         """Les puces apparaissent en fondu, une par une au clic (un clic par puce avec ses sous-puces).
         Renvoie False s'il n'y a rien à animer (moins de deux puces)."""
@@ -1469,47 +1520,35 @@ class _Dessin:
             etapes += [(forme.shape_id, debut, fin) for debut, fin in groupes]
         if len(etapes) < 2:
             return False
-        identifiant = [2]
-
-        def suivant() -> int:
-            identifiant[0] += 1
-            return identifiant[0]
-
-        duree = PARAMETRES["animation_duree_ms"]
-        clics = ""
-        for spid, debut, fin in etapes:
-            cible = f'<p:tgtEl><p:spTgt spid="{spid}"><p:txEl><p:pRg st="{debut}" end="{fin}"/></p:txEl></p:spTgt></p:tgtEl>'
-            clics += (
-                f'<p:par><p:cTn id="{suivant()}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst>'
-                f'<p:par><p:cTn id="{suivant()}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
-                f'<p:par><p:cTn id="{suivant()}" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" grpId="0" nodeType="clickEffect">'
-                f'<p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
-                f'<p:set><p:cBhvr><p:cTn id="{suivant()}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>'
-                f'{cible}<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr>'
-                f'<p:to><p:strVal val="visible"/></p:to></p:set>'
-                f'<p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="{suivant()}" dur="{duree}"/>{cible}</p:cBhvr></p:animEffect>'
-                f'</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>'
-            )
+        clics = [[f'<p:tgtEl><p:spTgt spid="{spid}"><p:txEl><p:pRg st="{debut}" end="{fin}"/></p:txEl></p:spTgt></p:tgtEl>']
+                 for spid, debut, fin in etapes]
         formes = "".join(f'<p:bldP spid="{spid}" grpId="0" build="p"/>' for spid in sorted({e[0] for e in etapes}))
-        xml = (
-            '<p:timing xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:tnLst><p:par>'
-            '<p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>'
-            '<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>'
-            f'{clics}</p:childTnLst></p:cTn>'
-            '<p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>'
-            '<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst>'
-            f'</p:seq></p:childTnLst></p:cTn></p:par></p:tnLst><p:bldLst>{formes}</p:bldLst></p:timing>'
-        )
-        racine = diapositive._element
-        for ancien in racine.findall(qn("p:timing")):
-            racine.remove(ancien)
-        element = etree.fromstring(xml)
-        suite = racine.find(qn("p:transition"))
-        if suite is None:
-            suite = racine.find(qn("p:clrMapOvr"))
-        if suite is None:
-            suite = racine.find(qn("p:cSld"))
-        suite.addnext(element)
+        _Dessin._poser_timing(diapositive, clics, formes)
+        return True
+
+    @staticmethod
+    def animer_schema(diapositive) -> bool:
+        """Les étapes du schéma apparaissent une par une au clic, chacune avec la flèche qui y mène. Dans un cycle,
+        la flèche qui referme la boucle arrive avec la dernière étape. Renvoie False s'il n'y a pas de schéma
+        avec au moins deux étapes."""
+        etapes = [f for f in diapositive.shapes if f.name.startswith("classinus_schema_etape_")]
+        fleches = [f for f in diapositive.shapes if f.name == "classinus_schema_fleche"]
+        if len(etapes) < 2:
+            return False
+
+        def cible(forme) -> str:
+            return f'<p:tgtEl><p:spTgt spid="{forme.shape_id}"/></p:tgtEl>'
+
+        clics = []
+        for rang, etape in enumerate(etapes):
+            groupe = [cible(etape)]
+            if rang >= 1 and rang - 1 < len(fleches):
+                groupe.append(cible(fleches[rang - 1]))
+            if rang == len(etapes) - 1:
+                groupe += [cible(f) for f in fleches[len(etapes) - 1:]]
+            clics.append(groupe)
+        formes = "".join(f'<p:bldP spid="{e.shape_id}" grpId="0" animBg="1"/>' for e in etapes)
+        _Dessin._poser_timing(diapositive, clics, formes)
         return True
 
     def sommaire(self, titre: str, entrees: list):
@@ -1564,15 +1603,16 @@ def _lire_transition(valeur, lieu: str, avertissements: list):
     return None
 
 
-def _lire_animation(valeur, rang: int, avertissements: list) -> bool:
+def _lire_animation(valeur, rang: int, avertissements: list) -> str:
+    """Renvoie "puces", "etapes" (schéma) ou "" s'il n'y a pas d'animation à poser."""
     nom = _mot_cle(valeur)
     if not nom or nom in AUCUNE:
-        return False
-    if nom == "puces":
-        return True
-    avertissements.append(f'Diapositive demandée {rang} : l\'animation « {nom} » est inconnue (seule "puces" existe), '
-                          "elle n'a pas été ajoutée.")
-    return False
+        return ""
+    if nom in ("puces", "etapes"):
+        return nom
+    avertissements.append(f'Diapositive demandée {rang} : l\'animation « {nom} » est inconnue '
+                          '(choix : "puces" ou "etapes"), elle n\'a pas été ajoutée.')
+    return ""
 
 
 def _normaliser_diapositives(diapositives) -> list:
@@ -1794,10 +1834,16 @@ def _appliquer_effets(presentation, premiere: int, generale: str, plages: list, 
             elif propre == "":
                 for ancienne in diapositive._element.findall(qn("p:transition")):
                     diapositive._element.remove(ancienne)
-        if _lire_animation(donnees.get("animation"), rang, avertissements):
+        animation = _lire_animation(donnees.get("animation"), rang, avertissements)
+        if animation == "puces":
             if not [_Dessin.animer_puces(d) for d in diapositives[debut:fin] if d is not None].count(True):
                 avertissements.append(f"Diapositive demandée {rang} : l'animation des puces n'a pas été ajoutée, "
                                       "il faut au moins deux puces sur la diapositive.")
+        elif animation == "etapes":
+            # Toutes les parties d'un schéma coupé en plusieurs diapositives s'animent de la même façon.
+            if not [_Dessin.animer_schema(d) for d in diapositives[debut:fin] if d is not None].count(True):
+                avertissements.append(f"Diapositive demandée {rang} : l'animation des étapes n'a pas été ajoutée, "
+                                      "il faut un schéma d'au moins deux étapes sur la diapositive.")
 
 
 def construire_presentation(
