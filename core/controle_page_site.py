@@ -6,7 +6,10 @@ puis sur ordinateur. On en tire des défauts mesurés et une image des deux écr
 une lecture automatique. Un site qui gère le thème sombre est aussi regardé en sombre (18/12/2026, demande de
 Bourama) : seconde image, contraste du texte mesuré, et présence d'un bouton clair/sombre exigée, pour que la personne
 choisisse elle-même son thème. Un défaut bloquant retient la publication, le temps que le modèle corrige, au plus
-PUBLICATION_REFUS_MAX fois (2 par défaut) : ensuite la page est publiée et les défauts restants sont signalés.
+PUBLICATION_REFUS_MAX fois (6 par défaut, plafond de sécurité) ; avant ce plafond, il s'arrête dès que le modèle ne progresse
+plus (mêmes défauts mesurés que la fois d'avant). La page est alors publiée et les défauts restants sont signalés à la
+personne (19/12/2026, demande de Bourama : un nombre fixe de tours laissait partir en ligne un défaut que le modèle
+aurait corrigé au tour suivant).
 
 Ne lève jamais : si le contrôle est impossible (boîte sans navigateur, délai), la publication se fait comme avant.
 """
@@ -190,9 +193,9 @@ def methode_a_joindre(sandbox) -> str:
 
 def refus_max() -> int:
     try:
-        return max(0, int(os.environ.get("PUBLICATION_REFUS_MAX") or 2))
+        return max(0, int(os.environ.get("PUBLICATION_REFUS_MAX") or 6))
     except ValueError:
-        return 2
+        return 6
 
 
 def _delai() -> int:
@@ -246,16 +249,36 @@ def _compteur(chemin_page: str) -> str:
     return f"{_DOSSIER}/essais-{hashlib.sha1(chemin_page.encode()).hexdigest()[:16]}"
 
 
+def _empreinte(bloquants) -> str:
+    """Identité d'une liste de défauts, sans tenir compte de l'ordre."""
+    return hashlib.sha1("\n".join(sorted(str(b) for b in bloquants)).encode()).hexdigest()[:16]
+
+
 def retenir(sandbox, chemin_page: str, rapport: dict) -> bool:
-    """Vrai si la publication doit attendre une correction. Compte les refus de cette page dans la boîte."""
+    """Vrai si la publication doit attendre une correction. Compte les refus de cette page dans la boîte.
+
+    On retient tant que le modèle progresse : un refus de plus seulement si les défauts mesurés ne sont pas
+    exactement les mêmes que ceux du refus précédent, et jusqu'à `refus_max()` refus au total. Quand on laisse partir
+    la page avec des défauts, `rapport["abandon"]` porte le nombre de refus déjà faits (voir `enveloppe`).
+    """
     fichier = _compteur(chemin_page)
+    deja, derniere = 0, ""
     try:
-        deja = int(sandbox.files.read(fichier, format="text").strip() or 0)
+        contenu = sandbox.files.read(fichier, format="text").strip()
+        if contenu.startswith("{"):
+            etat = json.loads(contenu)
+            deja, derniere = int(etat.get("refus") or 0), str(etat.get("empreinte") or "")
+        else:
+            deja = int(contenu or 0)
     except Exception:
-        deja = 0
-    bloquer = bool(rapport["bloquants"]) and deja < refus_max()
+        deja, derniere = 0, ""
+    bloquants = rapport["bloquants"]
+    empreinte = _empreinte(bloquants) if bloquants else ""
+    bloquer = bool(bloquants) and deja < refus_max() and empreinte != derniere
+    if bloquants and not bloquer:
+        rapport["abandon"] = deja
     try:
-        sandbox.files.write(fichier, str(deja + 1 if bloquer else 0))
+        sandbox.files.write(fichier, json.dumps({"refus": deja + 1, "empreinte": empreinte}) if bloquer else json.dumps({"refus": 0, "empreinte": ""}))
     except Exception as e:
         logging.warning("CONTROLE SITE : compteur non écrit : %s", type(e).__name__)
         return False
@@ -272,6 +295,11 @@ def enveloppe(texte: str, rapport: dict) -> str:
         logging.warning("CONTROLE SITE : analyse indisponible : %s", type(e).__name__)
         analyse = None
     lignes = [texte]
+    if rapport.get("abandon") and rapport["bloquants"]:
+        lignes.append(
+            f"ATTENTION : le contrôle a retenu la page {rapport['abandon']} fois sans voir ces défauts disparaître : elle est "
+            "publiée telle quelle. Dis clairement à la personne ce qui reste à corriger, sans prétendre que le site est parfait."
+        )
     if rapport["bloquants"]:
         lignes.append("Défauts mesurés à corriger :\n" + "\n".join(f"- {d}" for d in rapport["bloquants"]))
     if rapport["conseils"]:

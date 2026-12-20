@@ -50,7 +50,7 @@ In the library, files are named `Title (v1)`, `Title (v2)`, `Title (v3)` (names 
 | Variable | Role | Default |
 |---|---|---|
 | `DOCUMENTS_CONTROLE_VISUEL` | `0` turns the visual check off | on |
-| `DOCUMENTS_CONTROLE_PAGES_MAX` | above this, no check (pages or slides) | 60 |
+| `DOCUMENTS_CONTROLE_PAGES_MAX` | above this, no check (pages or slides); higher than the 300 pages of the long document mode, so every document is checked in full | 400 |
 | `DOCUMENTS_VERSIONS_MAX` | number of versions, the first included | 3 |
 | `DOCUMENTS_VERSIONS_PAGES_MAX` | most pages allowed for several versions (Word, PDF) | 8 |
 | `DOCUMENTS_VERSIONS_DIAPOS_MAX` | most slides allowed for several versions (PowerPoint) | 15 |

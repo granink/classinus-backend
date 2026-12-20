@@ -1314,6 +1314,10 @@ def _pousser_ou_publier(sandbox, configuration: dict, action: str, user_id: str,
         )
         if not rapport:
             return texte + ("\nContrôle visuel impossible cette fois : dis à la personne que tu n'as pas vu la page.")
+        if rapport.get("abandon"):
+            return controle.enveloppe(
+                texte + "\nLe lien est en ligne avec des défauts qui restent (voir ci-dessous) : donne-le à la personne "
+                "en lui disant lesquels, et propose de les corriger si elle le veut.", rapport)
         return controle.enveloppe(
             texte + "\nAvant de donner le lien, regarde le contrôle ci-dessous. S'il y a un défaut, corrige les "
             "fichiers puis rappelle publier_page avec share_id = le partage_id (même adresse) pour le revoir.", rapport)

@@ -14,7 +14,8 @@ on renvoie une liste vide et le document est livré comme avant.
 
 Réglages (variables d'environnement, lues à chaque appel) :
     DOCUMENTS_CONTROLE_VISUEL        "0" coupe le contrôle, tout autre valeur le laisse actif
-    DOCUMENTS_CONTROLE_PAGES_MAX     au delà de ce nombre de pages ou de diapositives, pas de contrôle (60)
+    DOCUMENTS_CONTROLE_PAGES_MAX     au delà de ce nombre de pages ou de diapositives, pas de contrôle (400, plus que
+                                     les 300 pages du mode long document : mesurer un PDF déjà converti est rapide)
 """
 import logging
 import os
@@ -38,7 +39,7 @@ PARAMETRES = {
     "tolerance_image_pt": 6.0,
     # Une dernière page qui contient au plus ce nombre de mots (hors numéros de page), soit une ou deux lignes, est jugée presque vide.
     "mots_derniere_page_max": 20,
-    "pages_max_defaut": 60,
+    "pages_max_defaut": 400,
     "avertissements_max": 6,
 }
 
