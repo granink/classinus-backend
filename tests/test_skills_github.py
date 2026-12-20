@@ -337,7 +337,7 @@ class TestDepotVenuDuWeb(BaseTest):
 
     def test_les_prompts_ne_poussent_plus_a_cloner_pour_un_skill(self):
         racine = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        for fichier in ("construction_system_prompt.py", "profils_agents.py"):
+        for fichier in ("construction_system_prompt.py", "profils_agents.py", "outils_execution_code.py"):
             source = open(os.path.join(racine, "core", fichier), encoding="utf-8").read()
             self.assertIn("explorer_github", source, fichier)
 
