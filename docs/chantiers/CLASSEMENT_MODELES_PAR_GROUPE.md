@@ -13,12 +13,14 @@ Before, each model carried three labels that said the same thing: a plan (essent
 | Group | Displayed name | Examples |
 | --- | --- | --- |
 | 1 | Elite | Claude Fable 5.2, GPT-6.3 Astra, Gemini 4 Carbon, Muse Wonder |
-| 2 | Powerful | Claude Opus 5.5, GPT-6.2 Sol, Gemini 4 Neon, Grok 4.7, DeepSeek V4 Pro |
-| 3 | Advanced | Claude Sonnet 5.5, GPT-6.1 Terra, Gemini 4 Argon, Grok 4.3, Muse Spark 1.3 |
-| 4 | Standard | Claude Haiku 5.5, GPT-6 Luna, Gemini 4 Hydrogen, DeepSeek V4.1 Flash, GLM 5.3, Qwen 3.8 27B, Muse Spark Open, Grok Build 0.1 |
+| 2 | Powerful | Claude Opus 5.5, GPT-6.2 Sol, Gemini 4 Neon, Grok 4.7, DeepSeek V4 Pro, Mistral 5 Flash |
+| 3 | Advanced | Claude Sonnet 5.5, GPT-6.1 Terra, Grok 4.3, Muse Spark 1.3, Mistral 5 Nano |
+| 4 | Standard | Claude Haiku 5.5, GPT-6 Luna, Gemini 4 Hydrogen, DeepSeek V4.1 Flash, GLM 5.3, Qwen 3.8 27B, Muse Spark Open, Grok Build 0.1, Mistral Large 4 |
 | 5 | Basic | GLM 5.3 Flash, Qwen 3.8 Flash Next, Muse Glimmer 30B, Nemotron Nano Omni 30B, Free Models Router |
 
 The displayed names live in `textes_modeles_llm` (keys `puissance_groupe_<n>`). A provider has **only one model per group**: the database enforces it (`modeles_llm_distributeur_groupe_key`). The filter panel ("Filter by power") uses these groups.
+
+Note (20 December 2026): Gemini 4 Argon is withdrawn (Google no longer offers it, hidden with `actif = false`). Mistral 5 Flash, Mistral 5 Nano and Mistral Large 4 are served only by OpenRouter (`openrouter_seul`); their effort levels come from the OpenRouter catalogue, with a cautious fallback list in `core/efforts_modeles.py`. Their capabilities (`voit_images`, `appelle_outils`, ...) stay `NULL` until `scripts/verifier_capacites_modele.py` is run where the API keys exist.
 
 ## Plans
 

@@ -54,6 +54,11 @@ EFFORTS_PAR_FOURNISSEUR = {
     # modele gratuit est choisi selon l'effort, et s'il ne l'a pas on prend le niveau en dessous
     # (core/modeles_gratuits_openrouter.py).
     "openrouter": ("none", "minimal", "low", "medium", "high", "xhigh", "max"),
+    # Mistral par OpenRouter (20/12/2026) : Mistral 5 Flash, Mistral 5 Nano (reflexion toujours active, niveaux
+    # au choix selon la fiche OpenRouter) et Mistral Large 4. Les niveaux exacts viennent du catalogue
+    # OpenRouter (adaptateur_openrouter.efforts_du_catalogue, reasoning.supported_efforts), lu au demarrage ;
+    # cette liste prudente ne sert que tant que le catalogue n'est pas lu, pour ne jamais retirer le reglage.
+    "mistral": ("low", "medium", "high"),
 }
 
 # Règles précises, par début d'identifiant de modèle. La première qui correspond gagne.
@@ -108,7 +113,7 @@ EFFORTS_PAR_PREFIXE_MODELE = (
 
 # Fournisseurs dont les modèles passent par un adaptateur d'outils (voir
 # core/clients_outils_llm.py). DeepSeek garde son propre chemin.
-DISTRIBUTEURS_AVEC_ADAPTATEUR = ("claude", "gpt", "gemini", "grok", "meta", "zai", "alibaba", "nvidia", "openrouter")
+DISTRIBUTEURS_AVEC_ADAPTATEUR = ("claude", "gpt", "gemini", "grok", "meta", "zai", "alibaba", "nvidia", "openrouter", "mistral")
 
 # Effort choisi quand rien de valide n'a été demandé : le plus rapide qui existe, comme le
 # défaut historique de DeepSeek (DEEPSEEK_REASONING_EFFORT = "low").

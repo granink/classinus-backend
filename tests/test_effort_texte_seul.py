@@ -128,7 +128,7 @@ class GeminiRecoitL_effort(unittest.TestCase):
 
         with patch.dict(os.environ, {"GOOGLE_API_KEY": "cle-test"}, clear=True), \
                 patch.object(genai_module, "Client", FauxClient):
-            list(fournisseurs_llm.generer_reponse_premium("gemini-4-argon", "consigne", MESSAGES, effort=effort))
+            list(fournisseurs_llm.generer_reponse_premium("gemini-4-carbon", "consigne", MESSAGES, effort=effort))
         return recu["config"]
 
     def test_gemini_envoie_thinking_level(self):

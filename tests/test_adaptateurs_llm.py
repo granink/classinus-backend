@@ -62,6 +62,12 @@ def messages_apres_outil(appel, etat):
 
 
 class Efforts(unittest.TestCase):
+    def test_mistral_garde_son_reglage_d_effort(self):
+        # 20/12/2026 : Mistral (via OpenRouter) ne doit jamais perdre son reglage, meme catalogue pas encore lu.
+        for modele in ("mistral-5-flash", "mistral-5-nano", "mistral-large-4"):
+            self.assertEqual(efforts_pour_modele(modele, "mistral"), ["low", "medium", "high"])
+            self.assertEqual(effort_valide_pour_modele(modele, "max", "mistral"), "low")
+
     def test_chaque_fournisseur_a_ses_niveaux(self):
         self.assertEqual(efforts_pour_modele("claude-sonnet-5-5", "claude"), ["low", "medium", "high", "xhigh", "max"])
         self.assertEqual(efforts_pour_modele("gpt-6-astra", "gpt"), ["low", "medium", "high", "xhigh", "max"])
@@ -71,7 +77,7 @@ class Efforts(unittest.TestCase):
         self.assertEqual(efforts_pour_modele("gpt-6-luna", "gpt")[0], "none")
         self.assertEqual(efforts_pour_modele("grok-4.7", "grok"), ["low", "medium", "high", "xhigh"])
         self.assertEqual(efforts_pour_modele("grok-4.3", "grok")[0], "none")
-        self.assertEqual(efforts_pour_modele("gemini-4-argon", "gemini"), ["low", "medium", "high"])
+        self.assertEqual(efforts_pour_modele("gemini-4-carbon", "gemini"), ["low", "medium", "high"])
         self.assertEqual(efforts_pour_modele("deepseek-v4-flash", "deepseek"), ["none", "low", "high", "max"])
 
     def test_chaque_modele_du_catalogue_a_tous_les_niveaux_de_son_fournisseur(self):
@@ -85,7 +91,6 @@ class Efforts(unittest.TestCase):
             "gpt-6.1-terra": ["none"] + cinq, "gpt-6-luna": ["none"] + cinq,
             "gemini-4-hydrogen": ["low", "medium", "high", "xhigh"],
             "gemini-4-neon": ["low", "medium", "high", "xhigh"],
-            "gemini-4-argon": ["low", "medium", "high"],
             "gemini-4-carbon": ["low", "medium", "high"],
             "gemini-3.5-flash-lite": ["minimal", "low", "medium", "high"],
             "qwen3.8-27b": ["low", "medium", "xhigh"],
@@ -337,7 +342,7 @@ class Gemini(unittest.TestCase):
         client = ClientGemini("cle")
         client._client = NS(models=NS(generate_content_stream=lambda **a: iter([reponse])))
         with self.assertRaises(RuntimeError):
-            lire_flux(client.chat.completions.create(model="gemini-4-argon", messages=[]))
+            lire_flux(client.chat.completions.create(model="gemini-4-carbon", messages=[]))
 
     def test_appel_d_outil_signature_et_niveau(self):
         from google.genai import types as gt
@@ -356,7 +361,7 @@ class Gemini(unittest.TestCase):
         client = ClientGemini("cle")
         client._client = NS(models=NS(generate_content_stream=flux))
         flux_morceaux = client.chat.completions.create(
-            model="gemini-4-argon", messages=[{"role": "system", "content": "S"}, {"role": "user", "content": "Q"}],
+            model="gemini-4-carbon", messages=[{"role": "system", "content": "S"}, {"role": "user", "content": "Q"}],
             tools=OUTILS, reasoning_effort="high")
         texte, pensee, appels, fin = lire_flux(flux_morceaux)
         self.assertEqual((pensee, fin), ("Je réfléchis", "tool_calls"))
