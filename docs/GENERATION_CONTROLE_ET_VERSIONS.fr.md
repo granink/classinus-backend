@@ -50,7 +50,7 @@ Dans la bibliothèque, les fichiers s'appellent `Titre (v1)`, `Titre (v2)`, `Tit
 | Variable | Rôle | Défaut |
 |---|---|---|
 | `DOCUMENTS_CONTROLE_VISUEL` | `0` coupe le contrôle visuel | actif |
-| `DOCUMENTS_CONTROLE_PAGES_MAX` | au delà, pas de contrôle (pages ou diapositives) | 60 |
+| `DOCUMENTS_CONTROLE_PAGES_MAX` | au delà, pas de contrôle (pages ou diapositives) ; plus haut que les 300 pages du mode long document, pour que tout document soit contrôlé en entier | 400 |
 | `DOCUMENTS_VERSIONS_MAX` | nombre de versions, la première comprise | 3 |
 | `DOCUMENTS_VERSIONS_PAGES_MAX` | pages au plus pour proposer plusieurs versions (Word, PDF) | 8 |
 | `DOCUMENTS_VERSIONS_DIAPOS_MAX` | diapositives au plus pour plusieurs versions (PowerPoint) | 15 |

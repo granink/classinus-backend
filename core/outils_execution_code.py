@@ -1314,6 +1314,10 @@ def _pousser_ou_publier(sandbox, configuration: dict, action: str, user_id: str,
         )
         if not rapport:
             return texte + ("\nContrôle visuel impossible cette fois : dis à la personne que tu n'as pas vu la page.")
+        if rapport.get("abandon"):
+            return controle.enveloppe(
+                texte + "\nLe lien est en ligne avec des défauts qui restent (voir ci-dessous) : donne-le à la personne "
+                "en lui disant lesquels, et propose de les corriger si elle le veut.", rapport)
         return controle.enveloppe(
             texte + "\nAvant de donner le lien, regarde le contrôle ci-dessous. S'il y a un défaut, corrige les "
             "fichiers puis rappelle publier_page avec share_id = le partage_id (même adresse) pour le revoir.", rapport)
@@ -1387,7 +1391,9 @@ def gerer_execution_code(
     est-il entier et centré ? ». Pour travailler sur un dépôt GitHub public, vérifie d'abord network puis
     utilise run_command avec git clone --depth 1 https://github.com/OWNER/REPO.git dossier : travaille
     ensuite dans ce clone avec find_files, search_files, read_file et edit_file, plutôt que de parcourir
-    les fichiers un par un par l'API GitHub.
+    les fichiers un par un par l'API GitHub. Exception pour les skills : pour trouver, lire ou proposer un
+    skill (dossier avec un SKILL.md) d'un dépôt GitHub, même trouvé sur le web ou donné par un lien, ne clone
+    jamais le dépôt : utilise gerer_comportement_public avec explorer_github puis consulter_github.
     download_files prépare une archive ZIP de tout le workspace, ou, si path est donné, publie CE SEUL fichier avec son propre lien direct, sans ZIP (à utiliser pour envoyer une vidéo, un son ou une image à un service extérieur qui demande un lien); close ferme le workspace;
     importer_fichier copie dans le workspace un fichier que l'étudiant a joint à la conversation
     (paramètre url_fichier : le lien réel indiqué entre crochets après le fichier, jamais inventé),

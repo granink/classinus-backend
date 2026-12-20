@@ -103,6 +103,15 @@ class TestAnalyserPdf(unittest.TestCase):
             resultat = cv.analyser_pdf(pdf, "word")
         self.assertEqual(resultat, {"pages": 3, "avertissements": []})
 
+    def test_un_long_document_est_controle_en_entier(self):
+        """19/12/2026 : au delà de 60 pages il n'y avait aucun contrôle ; le mode long document va jusqu'à 300 pages."""
+        self.assertGreaterEqual(cv.pages_max(), 300)
+        pages = [corps(100)] * 120 + [corps(100) + [(570, 300, "sort")]] + [corps(100)] * 79
+        resultat = cv.analyser_pdf(faire_pdf(pages), "word")
+        self.assertEqual(resultat["pages"], 200)
+        self.assertEqual(len(resultat["avertissements"]), 1)
+        self.assertIn("Page 121", resultat["avertissements"][0])
+
     def test_pdf_illisible_ne_leve_pas_d_exception(self):
         self.assertEqual(cv.analyser_pdf(b"ceci n'est pas un pdf", "word"), {"pages": None, "avertissements": []})
         self.assertEqual(cv.analyser_pdf(b"", "word"), {"pages": None, "avertissements": []})

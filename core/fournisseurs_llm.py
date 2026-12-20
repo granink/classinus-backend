@@ -73,9 +73,9 @@ HIERARCHIE_MODELES = {
     },
     "gemini": {
         # Gemini 3.5 Flash-Lite est masque dans Supabase (actif = false), il tenait le groupe 5.
+        # 20/12/2026 : Gemini 4 Argon (groupe 3) est retire, Google ne le propose plus (masque dans Supabase aussi).
         1: {"id": "gemini-4-carbon", "label": "Gemini 4 Carbon"},
         2: {"id": "gemini-4-neon", "label": "Gemini 4 Neon"},
-        3: {"id": "gemini-4-argon", "label": "Gemini 4 Argon"},
         4: {"id": "gemini-4-hydrogen", "label": "Gemini 4 Hydrogen"},
     },
     "grok": {

@@ -252,7 +252,7 @@ def generer_docx(
     images, sauts de page, alignements, page A4 avec numéros de page, couleurs, page de garde et sommaire.
     La construction est dans core/generation_word_riche.py.
 
-    `options` : couleurs, police, police_titres, page_de_garde, sous_titre, auteur, date, sommaire, langue.
+    `options` : couleurs, police, police_titres, page_de_garde, sous_titre, auteur, date, sommaire, langue, filigrane.
     `document_existant` : octets d'un Word déjà généré, auquel on ajoute le contenu (document long en
     plusieurs appels). `avec_apercu=False` saute la conversion PDF (parties intermédiaires).
     `compter_pages=True` ajoute au résultat "pages" : le nombre de pages réel du fichier (None si le comptage

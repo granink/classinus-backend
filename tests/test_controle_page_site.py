@@ -58,9 +58,44 @@ class TestImages(unittest.TestCase):
 
 
 class TestRefus(unittest.TestCase):
-    def test_deux_refus_puis_publication(self):
-        boite, rapport = Boite(), {"bloquants": ["débordement"]}
-        self.assertEqual([controle.retenir(boite, "index.html", rapport) for _ in range(3)], [True, True, False])
+    def test_memes_defauts_deux_fois_de_suite_la_page_part(self):
+        """19/12/2026 : on s'arrête quand le modèle ne progresse plus, pas après un nombre fixe de tours."""
+        boite = Boite()
+        premier, second = {"bloquants": ["débordement"]}, {"bloquants": ["débordement"]}
+        self.assertTrue(controle.retenir(boite, "index.html", premier))
+        self.assertNotIn("abandon", premier)
+        self.assertFalse(controle.retenir(boite, "index.html", second))
+        self.assertEqual(second["abandon"], 1)
+
+    def test_tant_que_les_defauts_changent_on_continue_jusqu_au_plafond(self):
+        boite = Boite()
+        plafond = controle.refus_max()
+        self.assertEqual(plafond, 6)
+        suite = [controle.retenir(boite, "index.html", {"bloquants": [f"défaut {n}"]}) for n in range(plafond + 1)]
+        self.assertEqual(suite, [True] * plafond + [False])
+
+    def test_plafond_reglable_par_variable(self):
+        with mock.patch.dict(os.environ, {"PUBLICATION_REFUS_MAX": "1"}):
+            boite = Boite()
+            suite = [controle.retenir(boite, "index.html", {"bloquants": [f"défaut {n}"]}) for n in range(3)]
+        self.assertEqual(suite, [True, False, True])
+
+    def test_ordre_des_defauts_sans_importance(self):
+        boite = Boite()
+        self.assertTrue(controle.retenir(boite, "index.html", {"bloquants": ["a", "b"]}))
+        self.assertFalse(controle.retenir(boite, "index.html", {"bloquants": ["b", "a"]}))
+
+    def test_ancien_compteur_numerique_toujours_lu(self):
+        boite = Boite()
+        boite.files.write(controle._compteur("index.html"), "5")
+        self.assertTrue(controle.retenir(boite, "index.html", {"bloquants": ["x"]}))
+        self.assertFalse(controle.retenir(boite, "index.html", {"bloquants": ["y"]}))
+
+    def test_page_sans_defaut_remet_le_compteur_a_zero(self):
+        boite = Boite()
+        controle.retenir(boite, "index.html", {"bloquants": ["x"]})
+        self.assertFalse(controle.retenir(boite, "index.html", {"bloquants": []}))
+        self.assertTrue(controle.retenir(boite, "index.html", {"bloquants": ["x"]}))
 
     def test_sans_defaut(self):
         self.assertFalse(controle.retenir(Boite(), "index.html", {"bloquants": []}))

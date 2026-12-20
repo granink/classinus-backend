@@ -10,7 +10,9 @@ Traduit :
   (écrits avec ou sans $$) en formule affichée ;
 - les commandes de texte LaTeX (\\textbf, \\emph, \\section, \\item, \\begin{itemize}...) ;
 - les listes de tâches (- [ ] et - [x]) ;
-- les notes de bas de page ([^1] et [^1]: texte) ;
+- les notes de bas de page ([^1] et [^1]: texte) : en exposant avec la liste à la fin du texte (PDF, Markdown) ;
+  pour Word, `notes_vraies=True` les laisse en l'état et `extraire_notes` les prépare pour de vraies notes de
+  bas de page (core/notes_bas_de_page_word.py) ;
 - le surlignage ==texte== (en <mark> pour le PDF) ;
 - pour Word seulement : les balises HTML courantes (<div>, <span>, <b>, <i>...) et les entités (&nbsp;).
 """
@@ -40,6 +42,11 @@ _RE_RETRAITS_FORMULE = re.compile(r"\\(label|tag)\{[^}]*\}|\\nonumber|\\notag")
 
 _RE_NOTE_DEF = re.compile(r"^\s*\[\^(?P<id>[^\]\s]+)\]:\s*(?P<texte>.*\S)\s*$")
 _RE_NOTE_REF = re.compile(r"\[\^(?P<id>[^\]\s]+)\](?!:)")
+# Appel de note préparé pour Word : un caractère privé de début, le numéro de la note, un caractère privé de fin.
+# Ces caractères n'existent pas dans un texte normal ; ils ne sortent jamais dans le fichier.
+MARQUEUR_NOTE_DEBUT = "\ue000"
+MARQUEUR_NOTE_FIN = "\ue001"
+_RE_CODE_EN_LIGNE = re.compile(r"(`[^`\n]*`)")
 _RE_TACHE = re.compile(r"^(?P<debut>\s*[-*+]\s+)\[(?P<etat> |x|X)\]\s+")
 _RE_SURLIGNE = re.compile(r"==(?=\S)(?P<t>[^=\n]+?)(?<=\S)==")
 
@@ -247,8 +254,12 @@ def _notes_de_bas_de_page(morceaux: list) -> list:
     return resultat
 
 
-def normaliser_markdown(texte: str, cible: str = "word") -> str:
-    """Le markdown du modèle, remis au propre pour la `cible` ("word", "pdf" ou "markdown")."""
+def normaliser_markdown(texte: str, cible: str = "word", notes_vraies: bool = False) -> str:
+    """Le markdown du modèle, remis au propre pour la `cible` ("word", "pdf" ou "markdown").
+
+    `notes_vraies=True` (Word seulement) garde les notes [^1] et [^1]: texte telles quelles : le générateur Word
+    en fait de vraies notes de bas de page (voir `extraire_notes`). Sinon elles deviennent des exposants avec la
+    liste des notes à la fin du texte."""
     if cible not in CIBLES:
         cible = "word"
     texte = str(texte or "").replace("\r\n", "\n").replace("\r", "\n")
@@ -262,4 +273,94 @@ def normaliser_markdown(texte: str, cible: str = "word") -> str:
             morceau = _RE_COMMENTAIRE.sub("", morceau)
         listes: list = []
         morceaux.append((False, "\n".join(_traduire_ligne(ligne, cible, listes) for ligne in morceau.split("\n"))))
+    if notes_vraies and cible == "word":
+        return "\n".join(texte_morceau for _est_code, texte_morceau in morceaux)
     return "\n".join(texte_morceau for _est_code, texte_morceau in _notes_de_bas_de_page(morceaux))
+
+
+def extraire_notes(texte: str) -> tuple:
+    """Prépare les notes d'un texte pour de vraies notes de bas de page Word.
+
+    Renvoie (texte, notes, avertissements) :
+    - `texte` : sans les lignes de définition `[^id]: ...`, chaque appel `[^id]` remplacé par un marqueur
+      (MARQUEUR_NOTE_DEBUT + numéro + MARQUEUR_NOTE_FIN) ;
+    - `notes` : les textes des notes, dans l'ordre des appels (le marqueur n°N renvoie à `notes[N - 1]`) ;
+    - `avertissements` : ce qui n'a pas pu être fait (note jamais appelée, appel sans définition).
+
+    Un même nom peut servir plusieurs fois dans un document assemblé (chaque chapitre écrit son [^1]) : un appel
+    prend la définition de ce nom qui le suit de plus près, à défaut la dernière qui le précède. Deux appels
+    qui prennent la même définition donnent deux notes de même texte (Word ne partage pas une note entre deux
+    appels). Les blocs de code et le code en ligne ne sont jamais touchés."""
+    texte = str(texte or "").replace(MARQUEUR_NOTE_DEBUT, "").replace(MARQUEUR_NOTE_FIN, "")
+    morceaux = _separer_code(texte)
+    definitions: dict = {}
+    ordre = 0
+    restes = []
+    for est_code, morceau in morceaux:
+        if est_code:
+            restes.append((True, morceau))
+            ordre += morceau.count("\n") + 1
+            continue
+        lignes = []
+        for ligne in morceau.split("\n"):
+            trouve = _RE_NOTE_DEF.match(ligne)
+            if trouve:
+                definitions.setdefault(trouve.group("id"), []).append((ordre, trouve.group("texte").strip()))
+            else:
+                lignes.append((ordre, ligne))
+            ordre += 1
+        restes.append((False, lignes))
+
+    notes: list = []
+    appelees: set = set()
+    sans_definition: list = []
+
+    def choisir(identifiant: str, position: int):
+        candidates = definitions.get(identifiant) or []
+        apres = [d for d in candidates if d[0] >= position]
+        avant = [d for d in candidates if d[0] < position]
+        if apres:
+            return apres[0]
+        return avant[-1] if avant else None
+
+    resultat = []
+    for est_code, contenu in restes:
+        if est_code:
+            resultat.append(contenu)
+            continue
+        lignes_finales = []
+        for position, ligne in contenu:
+            def remplacer(m, position=position):
+                definition = choisir(m.group("id"), position)
+                if definition is None:
+                    if m.group("id") not in sans_definition:
+                        sans_definition.append(m.group("id"))
+                    return m.group(0)
+                appelees.add((m.group("id"), definition[0]))
+                notes.append(definition[1])
+                return f"{MARQUEUR_NOTE_DEBUT}{len(notes)}{MARQUEUR_NOTE_FIN}"
+
+            parties = _RE_CODE_EN_LIGNE.split(ligne)
+            for numero in range(0, len(parties), 2):
+                parties[numero] = _RE_NOTE_REF.sub(remplacer, parties[numero])
+            lignes_finales.append("".join(parties))
+        resultat.append("\n".join(lignes_finales))
+
+    avertissements = []
+    jamais_appelees = [
+        identifiant for identifiant, liste in definitions.items()
+        for debut, _t in liste if (identifiant, debut) not in appelees
+    ]
+    if jamais_appelees:
+        avertissements.append(
+            "note(s) de bas de page ignorée(s) car jamais appelée(s) dans le texte : "
+            + ", ".join(f"[^{i}]" for i in dict.fromkeys(jamais_appelees))
+            + ". Ajoute l'appel [^nom] à l'endroit voulu dans le texte."
+        )
+    if sans_definition:
+        avertissements.append(
+            "appel(s) de note sans définition, laissé(s) tel(s) quel(s) dans le texte : "
+            + ", ".join(f"[^{i}]" for i in sans_definition)
+            + ". Écris la note sur sa propre ligne : [^nom]: texte de la note."
+        )
+    return "\n".join(resultat), notes, avertissements
