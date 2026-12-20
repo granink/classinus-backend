@@ -8,24 +8,27 @@ Deux améliorations des outils `generer_document_word`, `generer_document` (PDF)
 
 Après la fabrication d'un fichier, le serveur mesure le rendu réel des pages et ajoute des lignes `Attention : Le contrôle visuel du rendu signale ...` à la réponse de l'outil. Le modèle corrige son contenu et rappelle l'outil (une seule fois, voir la description de l'outil).
 
+Un second regard est fait par le modèle que la personne a choisi dans Classinus, jamais par un autre modèle choisi par le serveur : la réponse d'un fichier Word, PDF ou PowerPoint terminé demande à ce modèle de regarder lui-même les pages rendues (action `voir_image` de `gerer_execution_code`) et de corriger tout défaut net avant de dire que le fichier est prêt.
+
 Le rendu vient d'un PDF :
 
 - PDF : celui que WeasyPrint vient de produire, sans conversion.
-- Word et PowerPoint : une conversion locale en PDF avec LibreOffice (`core/pagination_word.py`, fonction `pdf_du_fichier`). Une seule conversion à la fois, durée et mémoire limitées. Pour Word, la même conversion sert au contrôle, au comptage des pages (`pages_demandees`) et au maximum de pages des versions.
+- Word, PowerPoint et Excel : une conversion locale en PDF avec LibreOffice (`core/pagination_word.py`, fonction `pdf_du_fichier`). Une seule conversion à la fois, durée et mémoire limitées. Pour Word, la même conversion sert au contrôle, au comptage des pages (`pages_demandees`) et au maximum de pages des versions.
 
 Ce PDF est mesuré avec PyMuPDF (`core/controle_visuel.py`), sans appeler de modèle : rapide, gratuit et identique d'un essai à l'autre.
 
-| Défaut cherché | Word et PDF | PowerPoint |
-|---|---|---|
-| Texte ou image qui touche ou dépasse le bord | oui (tableau trop large, ligne qui ne se coupe pas) | texte seulement |
-| Page vide (un numéro de page seul compte comme vide) | oui | oui |
-| Dernière page presque vide (20 mots ou moins) | oui, si le document a au moins 2 pages | non |
+| Défaut cherché | Word et PDF | PowerPoint | Excel (pages imprimées) |
+|---|---|---|---|
+| Texte ou image qui touche ou dépasse le bord | oui (tableau trop large, ligne qui ne se coupe pas) | texte seulement | oui (graphique trop grand, colonne très large) |
+| Page vide (un numéro de page seul compte comme vide) | oui | oui | oui |
+| Dernière page presque vide (20 mots ou moins) | oui, si le document a au moins 2 pages | non | non |
+| Cellule qui affiche `###` (colonne trop étroite pour un nombre ou une date) | non | non | oui |
 
 Règles :
 
 - Le contrôle ne fait jamais échouer une génération. Conversion impossible, PDF illisible ou LibreOffice absent : aucun avertissement et le fichier est livré comme avant.
 - Il ne tourne que sur le fichier final : pas sur les parties intermédiaires d'un document écrit en plusieurs appels (`suite_a_venir`), ni d'une présentation avec `partie_intermediaire=true`.
-- Excel a déjà son propre contrôle (recalcul des formules, `core/recalcul_excel.py`).
+- Excel (ajouté le 19 décembre 2026) est contrôlé par `generer_document_excel` sur le fichier final seulement (pas sur une partie écrite avec `suite_a_venir`), après le recalcul des formules de `core/recalcul_excel.py`, qui reste un contrôle à part. La conversion utilise la mise en page d'impression de chaque feuille (ajustée à la largeur d'une page).
 - Les documents de `generer_document_long` ne sont pas contrôlés.
 
 ## Plusieurs versions au choix
@@ -60,4 +63,4 @@ La compétence `documents-modeles` (`skills_plateforme/documents-modeles/`) donn
 
 ## Tests
 
-`test_controle_visuel.py` (mesures sur des PDF fabriqués, et sur un vrai Word si LibreOffice est installé) et `test_versions_documents.py` (maximums, refus, documents en plusieurs appels, noms dans la bibliothèque, outils MCP).
+`test_controle_visuel.py` (mesures sur des PDF fabriqués, et sur un vrai Word si LibreOffice est installé ; les mesures d'Excel sont dans `test_generation_excel_avance.py`, qui utilise aussi un vrai rendu quand c'est possible) et `test_versions_documents.py` (maximums, refus, documents en plusieurs appels, noms dans la bibliothèque, outils MCP).

@@ -12,6 +12,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     shared-mime-info \
     fonts-liberation \
     fonts-dejavu-core \
+    fonts-crosextra-carlito \
+    fonts-crosextra-caladea \
     ffmpeg \
     tesseract-ocr \
     tesseract-ocr-fra \

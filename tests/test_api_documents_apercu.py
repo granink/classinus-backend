@@ -109,3 +109,73 @@ def test_passage_ambigu_renvoie_409(monkeypatch):
     reponse = _client().post("/api/documents/remplacer-passage", json={"url": "u", "avant": "a", "apres": "b"})
     assert reponse.status_code == 409
     assert reponse.json()["detail"]["code"] == "REECRITURE_PASSAGE_AMBIGU"
+
+
+# Classeurs Excel (19/12/2026) : routes /reecrire-cellules et /remplacer-cellules.
+
+def test_sans_compte_les_routes_excel_renvoient_un_401_type():
+    reponse = _client(connecte=False).post("/api/documents/reecrire-cellules", json={"textes": ["a"], "action": "plus_court"})
+    assert reponse.status_code == 401
+    assert reponse.json()["detail"]["code"] == "TOKEN_MANQUANT"
+    reponse = _client(connecte=False).post(
+        "/api/documents/remplacer-cellules", json={"url": "u", "feuille": "F", "cellules": [{"cellule": "A1", "apres": "b"}]}
+    )
+    assert reponse.status_code == 401
+
+
+def test_reecriture_des_cellules_transmet_le_modele_et_la_consigne(monkeypatch):
+    recu = {}
+
+    def faux(textes, action, modele, effort, langue, consigne):
+        recu.update(textes=textes, action=action, modele=modele, effort=effort, langue=langue, consigne=consigne)
+        return ["Un", "Deux"]
+
+    monkeypatch.setattr(documents_apercu, "proposer_reecriture_cellules", faux)
+    reponse = _client().post(
+        "/api/documents/reecrire-cellules",
+        json={"textes": ["a", "b"], "action": "libre", "modele": "gpt-6-luna", "effort": "low", "consigne": "En un mot"},
+        headers={"Accept-Language": "en"},
+    )
+    assert reponse.status_code == 200
+    assert reponse.json() == {"textes": ["Un", "Deux"]}
+    assert recu == {
+        "textes": ["a", "b"], "action": "libre", "modele": "gpt-6-luna", "effort": "low", "langue": "en", "consigne": "En un mot",
+    }
+
+
+def test_remplacement_des_cellules_renvoie_la_nouvelle_copie(monkeypatch):
+    recu = {}
+
+    def faux(url, feuille, modifications, user_id):
+        recu.update(url=url, feuille=feuille, modifications=modifications, user_id=user_id)
+        return {"url": "https://stockage/documents/nouveau.xlsx", "url_apercu": None, "nom": "Budget.xlsx"}
+
+    monkeypatch.setattr(documents_apercu, "creer_version_classeur_modifiee", faux)
+    reponse = _client().post(
+        "/api/documents/remplacer-cellules",
+        json={"url": "https://stockage/documents/a.xlsx", "feuille": "Budget", "cellules": [{"cellule": "B2", "avant": "1200", "apres": "1500"}]},
+    )
+    assert reponse.status_code == 200
+    assert reponse.json()["url"].endswith("nouveau.xlsx")
+    assert recu["feuille"] == "Budget"
+    assert recu["modifications"] == [{"cellule": "B2", "avant": "1200", "apres": "1500"}]
+    assert recu["user_id"] == "u1"
+
+
+def test_erreur_de_cellule_devient_une_erreur_typee(monkeypatch):
+    def echec(*args, **kwargs):
+        raise ReecritureErreur("REECRITURE_CELLULE_AVEC_FORMULE", 422)
+
+    monkeypatch.setattr(documents_apercu, "creer_version_classeur_modifiee", echec)
+    reponse = _client().post(
+        "/api/documents/remplacer-cellules", json={"url": "u", "feuille": "F", "cellules": [{"cellule": "B4", "apres": "x"}]}
+    )
+    assert reponse.status_code == 422
+    assert reponse.json()["detail"]["code"] == "REECRITURE_CELLULE_AVEC_FORMULE"
+
+
+def test_trop_de_cellules_dans_la_demande_est_refuse_avant_tout_travail():
+    reponse = _client().post(
+        "/api/documents/reecrire-cellules", json={"textes": ["a"] * 101, "action": "plus_court"}
+    )
+    assert reponse.status_code == 422

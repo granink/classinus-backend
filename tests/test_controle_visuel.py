@@ -108,7 +108,29 @@ class TestAnalyserPdf(unittest.TestCase):
         self.assertEqual(cv.analyser_pdf(b"", "word"), {"pages": None, "avertissements": []})
 
     def test_genre_inconnu_ignore(self):
-        self.assertEqual(cv.analyser_pdf(faire_pdf([corps(30)]), "excel"), {"pages": None, "avertissements": []})
+        self.assertEqual(cv.analyser_pdf(faire_pdf([corps(30)]), "csv"), {"pages": None, "avertissements": []})
+
+    def test_excel_cellules_en_dieses_signalees(self):
+        pdf = faire_pdf([corps(30) + [(100, 300, "########")]])
+        resultat = cv.analyser_pdf(pdf, "excel")
+        self.assertEqual(len(resultat["avertissements"]), 1)
+        self.assertIn("###", resultat["avertissements"][0])
+        self.assertIn("Page imprimée 1", resultat["avertissements"][0])
+
+    def test_excel_deux_dieses_ne_comptent_pas(self):
+        self.assertEqual(cv.analyser_pdf(faire_pdf([corps(30) + [(100, 300, "##")]]), "excel")["avertissements"], [])
+
+    def test_excel_page_normale_sans_avertissement(self):
+        self.assertEqual(cv.analyser_pdf(faire_pdf([corps(30)]), "excel")["avertissements"], [])
+
+    def test_excel_derniere_page_presque_vide_n_est_pas_un_defaut(self):
+        resultat = cv.analyser_pdf(faire_pdf([corps(200), corps(5)]), "excel")
+        self.assertEqual(resultat["avertissements"], [])
+
+    def test_excel_contenu_au_bord_signale(self):
+        resultat = cv.analyser_pdf(faire_pdf([corps(30) + [(2, 300, "colonne")]]), "excel")
+        self.assertEqual(len(resultat["avertissements"]), 1)
+        self.assertIn("bord", resultat["avertissements"][0])
 
     def test_reglage_actif(self):
         with patch.dict(os.environ, {"DOCUMENTS_CONTROLE_VISUEL": "0"}):
@@ -149,8 +171,9 @@ class TestAvecUnVraiWord(unittest.TestCase):
         self.assertEqual(cv.analyser_fichier(contenu, "word")["avertissements"], [])
 
     def test_fichier_non_office_renvoie_none(self):
-        self.assertIsNone(cv.analyser_fichier(b"x", "excel"))
+        self.assertIsNone(cv.analyser_fichier(b"x", "csv"))
 
 
 if __name__ == "__main__":
     unittest.main()
+

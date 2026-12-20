@@ -5,6 +5,7 @@ import io
 from PIL import Image
 from pptx import Presentation
 
+from core import theme_pptx
 from core.generation_pptx_riche import PARAMETRES, construire_presentation
 
 COULEURS = {"principale": "1F4E79", "accent": "E07A1F", "couverture": "1F4E79", "fond": "FFFFFF", "texte": "1A1A1A"}
@@ -82,9 +83,11 @@ def test_decors_et_polices_nouveaux():
 def test_suite_garde_police_du_corps():
     octets, _ = construire_presentation("T", [{"titre": "a", "contenu": "- x"}], "", COULEURS, police_corps="Verdana")
     suite, _ = construire_presentation("T", [{"titre": "b", "contenu": "- y"}], "", {}, base=octets)
-    polices = {r.font.name for d in Presentation(io.BytesIO(suite)).slides for f in d.shapes if f.has_text_frame
+    presentation = Presentation(io.BytesIO(suite))
+    polices = {r.font.name for d in presentation.slides for f in d.shapes if f.has_text_frame
                for pa in f.text_frame.paragraphs for r in pa.runs}
-    assert "Verdana" in polices
+    assert "+mn-lt" in polices  # le corps suit la police du thème
+    assert theme_pptx._police_du_theme(theme_pptx._racine_theme(presentation)[1], "minorFont") == "Verdana"
 
 
 def test_parametres_coherents():
@@ -222,3 +225,194 @@ def test_taille_ne_prend_jamais_toute_la_place_du_texte():
     image, textes = _formes(p.slides[1])
     assert textes and textes[0].width > 0.2 * (p.slide_width - 2 * int(PARAMETRES["marge_po"] * 914400))
     assert not _hors_page(p)
+
+
+# === Thème, mises en page et modèle de l'utilisateur ===
+
+def _roles(presentation):
+    return [d.slide_layout.name for d in presentation.slides]
+
+
+def test_presentation_neuve_a_un_theme_et_de_vraies_mises_en_page():
+    presentation, _ = _construire([{"titre": "Partie"}, {"titre": "Points", "contenu": "- a\n- b"}])
+    assert theme_pptx.detecter_mode(presentation) == theme_pptx.MODE_CLASSINUS
+    assert _roles(presentation) == ["Title Slide", "Section Header", "Title Only"]
+    # Le fond et le décor sont dans la mise en page : aucune diapositive n'écrit son propre fond.
+    assert all(d._element.cSld.find("{http://schemas.openxmlformats.org/presentationml/2006/main}bg") is None
+               for d in presentation.slides)
+    assert not _hors_page(presentation)
+
+
+def test_couleurs_et_polices_suivent_le_theme():
+    presentation, _ = _construire([{"titre": "Points", "contenu": "- a"}])
+    xml = "".join(etree_texte(f) for d in presentation.slides for f in d.shapes if f.has_text_frame)
+    assert "schemeClr" in xml and "+mn-lt" in xml
+
+
+def etree_texte(forme):
+    from lxml import etree
+    return etree.tostring(forme._element).decode()
+
+
+def test_ancienne_presentation_garde_son_dessin():
+    from pptx.util import Inches
+    p = Presentation()
+    p.slide_width, p.slide_height = Inches(13.333), Inches(7.5)
+    p.slides.add_slide(p.slide_layouts[5])
+    sortie = io.BytesIO()
+    p.save(sortie)
+    assert theme_pptx.detecter_mode(Presentation(io.BytesIO(sortie.getvalue()))) == theme_pptx.MODE_ANCIEN
+    octets, _ = construire_presentation("T", [{"titre": "Suite", "contenu": "- x"}], base=sortie.getvalue())
+    assert len(Presentation(io.BytesIO(octets)).slides) == 2
+
+
+def _modele_simple():
+    p = Presentation()
+    p.slides.add_slide(p.slide_layouts[1])
+    sortie = io.BytesIO()
+    p.save(sortie)
+    return sortie.getvalue()
+
+
+def test_modele_utilisateur_est_repris_sans_ses_diapositives():
+    octets, _ = construire_presentation("T", [{"titre": "Points", "contenu": "- a"}], "Sous", modele=_modele_simple())
+    presentation = Presentation(io.BytesIO(octets))
+    assert presentation.slide_width == Presentation().slide_width  # format du modèle conservé
+    assert len(presentation.slides) == 2  # couverture + contenu, pas l'exemple du modèle
+    assert len(presentation.slide_layouts) == len(Presentation().slide_layouts)
+    suite, _ = construire_presentation("T", [{"titre": "Suite", "contenu": "- z"}], base=octets)
+    assert len(Presentation(io.BytesIO(suite)).slides) == 3
+
+
+def test_modele_illisible_donne_une_erreur_claire():
+    import pytest
+    with pytest.raises(theme_pptx.ErreurModele):
+        construire_presentation("T", [{"titre": "a", "contenu": "- x"}], modele=b"pas un fichier")
+
+
+def test_modele_potx_est_accepte():
+    import zipfile
+    source = zipfile.ZipFile(io.BytesIO(_modele_simple()))
+    sortie = io.BytesIO()
+    with zipfile.ZipFile(sortie, "w") as z:
+        for nom in source.namelist():
+            donnees = source.read(nom)
+            if nom == "[Content_Types].xml":
+                donnees = donnees.replace(b"presentationml.presentation.main+xml", b"presentationml.template.main+xml")
+            z.writestr(nom, donnees)
+    octets, _ = construire_presentation("T", [{"titre": "a", "contenu": "- x"}], modele=sortie.getvalue())
+    assert len(Presentation(io.BytesIO(octets)).slides) == 2
+
+
+def test_diapositive_ajoutee_apres_coup_prend_la_mise_en_page_de_contenu():
+    from core.modification_fichiers_office import modifier_fichier_office
+    octets, _ = construire_presentation("T", [{"titre": "Points", "contenu": "- a"}], "S", COULEURS)
+    nouveau, _ = modifier_fichier_office("pptx", octets, [{"action": "ajouter_diapositive", "titre": "Neuve", "contenu": "- x"}])
+    assert _roles(Presentation(io.BytesIO(nouveau)))[-1] == "Title and Content"
+
+
+# --- Schémas, transitions et animations ---------------------------------------
+
+def _formes_schema(diapositive):
+    etapes = [f for f in diapositive.shapes if f.name.startswith("classinus_schema_etape_")]
+    fleches = [f for f in diapositive.shapes if f.name == "classinus_schema_fleche"]
+    return etapes, fleches
+
+
+def test_processus_dessine_des_etapes_et_de_vraies_fleches_collees():
+    p, av = _construire([{"titre": "Méthode", "schema": {"type": "processus", "etapes": ["A", "B", "C"]}}])
+    etapes, fleches = _formes_schema(p.slides[1])
+    assert len(etapes) == 3 and len(fleches) == 2 and not av
+    for fleche in fleches:
+        xml = fleche._element.xml
+        assert "stCxn" in xml and "endCxn" in xml and "tailEnd" in xml
+    assert not _hors_page(p)
+
+
+def test_processus_long_passe_sur_deux_rangees_sans_croiser_les_etapes():
+    p, _ = _construire([{"titre": "Six", "schema": {"etapes": [f"Étape {i}" for i in range(1, 7)]}}])
+    etapes, fleches = _formes_schema(p.slides[1])
+    assert len(etapes) == 6 and len(fleches) == 5
+    assert len({e.top for e in etapes}) == 2
+    assert not _hors_page(p)
+
+
+def test_cycle_ferme_la_boucle_et_ne_chevauche_pas():
+    etapes_demandees = [{"titre": f"T{i}", "texte": "un texte court"} for i in range(1, 7)]
+    p, av = _construire([{"titre": "Cycle", "schema": {"type": "cycle", "etapes": etapes_demandees}}])
+    etapes, fleches = _formes_schema(p.slides[1])
+    assert len(etapes) == 6 and len(fleches) == 6 and not av
+    for i, a in enumerate(etapes):
+        for b in etapes[i + 1:]:
+            assert a.left + a.width <= b.left or b.left + b.width <= a.left or a.top + a.height <= b.top or b.top + b.height <= a.top
+    assert not _hors_page(p)
+
+
+def test_schema_garde_tout_le_texte_et_continue_sur_la_page_suivante():
+    p, _ = _construire([{"titre": "Long", "schema": {"type": "processus", "etapes": [f"Étape {i}" for i in range(1, 12)]}}])
+    tout = " ".join(f.text_frame.text for d in p.slides for f in d.shapes if f.has_text_frame)
+    assert all(f"Étape {i}" in tout for i in range(1, 12))
+    assert "(1/2)" in p.slides[1].shapes.title.text_frame.text
+
+
+def test_schema_inutilisable_est_signale():
+    p, av = _construire([{"titre": "Vide", "schema": {"type": "cycle", "etapes": ["seule"]}},
+                         {"titre": "Faux", "schema": "pas un dictionnaire"}])
+    assert len(av) == 2 and all("schéma" in phrase for phrase in av)
+
+
+def test_cycle_hors_limites_devient_un_processus_avec_avertissement():
+    p, av = _construire([{"titre": "Deux", "schema": {"type": "cycle", "etapes": ["A", "B"]}}])
+    etapes, fleches = _formes_schema(p.slides[1])
+    assert len(etapes) == 2 and len(fleches) == 1
+    assert any("cycle" in phrase for phrase in av)
+
+
+def _balises(diapositive):
+    return [e.tag.split("}")[1] for e in diapositive._element]
+
+
+def test_transition_generale_et_propre_a_une_diapositive():
+    p, av = _construire([{"titre": "A", "contenu": "- x"}, {"titre": "B", "contenu": "- y", "transition": "poussée"},
+                         {"titre": "C", "contenu": "- z", "transition": "aucune"}], transition="fondu")
+    assert not av
+    assert "<p:fade" in p.slides[0]._element.xml  # la couverture aussi
+    assert "<p:fade" in p.slides[1]._element.xml
+    assert "<p:push" in p.slides[2]._element.xml and "<p:fade" not in p.slides[2]._element.xml
+    assert "transition" not in _balises(p.slides[3])
+    for diapositive in p.slides:  # ordre imposé par PowerPoint
+        balises = _balises(diapositive)
+        if "transition" in balises:
+            assert balises.index("clrMapOvr") < balises.index("transition")
+
+
+def test_transition_inconnue_est_signalee_et_ignoree():
+    p, av = _construire([{"titre": "A", "contenu": "- x", "transition": "tourbillon"}], transition="cube")
+    assert len(av) == 2
+    assert all("transition" not in _balises(d) for d in p.slides)
+
+
+def test_animation_des_puces_un_clic_par_puce_avec_ses_sous_puces():
+    p, av = _construire([{"titre": "P", "contenu": "- Un\n  - sous un\n- Deux\n- Trois", "animation": "puces"}])
+    assert not av
+    xml = p.slides[1]._element.xml
+    assert xml.count('nodeType="clickEffect"') == 3
+    assert 'st="0" end="1"' in xml and 'st="2" end="2"' in xml and 'st="3" end="3"' in xml
+    cible = next(f for f in p.slides[1].shapes if f.name == "classinus_puces")
+    assert f'spid="{cible.shape_id}"' in xml
+    ids = [m for m in __import__("re").findall(r'<p:cTn id="(\d+)"', xml)]
+    assert len(ids) == len(set(ids))
+
+
+def test_animation_sans_assez_de_puces_est_signalee():
+    p, av = _construire([{"titre": "P", "contenu": "- Seule", "animation": "puces"},
+                         {"titre": "Q", "contenu": "- a\n- b", "animation": "vol"}])
+    assert len(av) == 2
+    assert all("<p:timing" not in d._element.xml for d in p.slides)
+
+
+def test_la_suite_d_une_presentation_garde_la_transition_du_debut():
+    premiere, _ = construire_presentation("T", [{"titre": "A", "contenu": "- x"}], "", COULEURS, transition="fondu")
+    suite, _ = construire_presentation("T", [{"titre": "B", "contenu": "- y"}], "", None, base=premiere)
+    p = Presentation(io.BytesIO(suite))
+    assert len(p.slides) == 3 and all("<p:fade" in d._element.xml for d in p.slides)

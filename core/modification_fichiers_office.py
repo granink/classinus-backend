@@ -301,6 +301,15 @@ def _diapositive_pptx(presentation, operation: dict, cle: str = "numero"):
 
 def _layout_titre_et_contenu(presentation):
     """Une mise en page du fichier lui-même avec un titre et une zone de texte, sinon la première."""
+    # Une mise en page de couverture a aussi un titre (indice 0) et un sous-titre (indice 1) : on cherche d'abord
+    # celle dont la zone 1 est un vrai corps de texte, pour qu'une diapositive ajoutée ne ressemble pas à une couverture.
+    from pptx.enum.shapes import PP_PLACEHOLDER
+
+    corps = (PP_PLACEHOLDER.OBJECT, PP_PLACEHOLDER.BODY)
+    for layout in presentation.slide_layouts:
+        genres = {p.placeholder_format.idx: p.placeholder_format.type for p in layout.placeholders}
+        if 0 in genres and genres.get(1) in corps:
+            return layout
     for layout in presentation.slide_layouts:
         indices = {p.placeholder_format.idx for p in layout.placeholders}
         if 0 in indices and 1 in indices:

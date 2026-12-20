@@ -22,6 +22,7 @@ from core.conversion_medias import (
 from core.conversion_office import TAILLE_MAX_OCTETS, ConversionOfficeErreur, convertir
 from core.erreurs import erreur_api
 from core.limitation_debit import limiteur
+from core.pagination_word import pdf_du_fichier
 
 router = APIRouter(prefix="/api/lecteurs", tags=["lecteurs"])
 
@@ -48,6 +49,28 @@ async def convertir_office(
     except ConversionOfficeErreur as e:
         raise erreur_api(CODES_STATUT.get(e.code, 422), e.code)
     return Response(content=resultat, media_type=type_mime, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/word-en-pdf")
+@limiteur.limit("30/minute")
+async def route_word_en_pdf(request: Request, fichier: UploadFile = File(...), utilisateur=Depends(utilisateur_courant)):
+    """Reçoit un document Word (.docx), renvoie son PDF (LibreOffice).
+
+    Sert à l'aperçu Word de Classinus (19/12/2026) : les vraies pages, la même mise en page et le même nombre de
+    pages que ceux qui ont servi à écrire les numéros du sommaire, au lieu d'un rendu deviné par le navigateur.
+    """
+    contenu = await fichier.read(TAILLE_MAX_OCTETS + 1)
+    if not contenu:
+        raise erreur_api(400, "FICHIER_VIDE")
+    if len(contenu) > TAILLE_MAX_OCTETS:
+        raise erreur_api(413, "CONVERSION_OFFICE_TROP_LOURD")
+    # Un .docx est une archive zip : toute autre chose n'est pas un document Word.
+    if not contenu.startswith(b"PK"):
+        raise erreur_api(400, "CONVERSION_OFFICE_FORMAT_INCONNU")
+    pdf = await asyncio.to_thread(pdf_du_fichier, contenu, "docx")
+    if pdf is None:
+        raise erreur_api(503, "CONVERSION_OFFICE_INDISPONIBLE")
+    return Response(content=pdf, media_type="application/pdf", headers={"Cache-Control": "no-store"})
 
 
 CODES_STATUT_MEDIA = {

@@ -8,24 +8,27 @@ Two improvements to the `generer_document_word`, `generer_document` (PDF) and `g
 
 After a file is built, the server measures the real rendering of the pages and adds lines `Attention : Le contrôle visuel du rendu signale ...` to the tool answer. The model fixes its content and calls the tool again (once, see the tool description).
 
+A second look is done by the model the person chose in Classinus, never by another model picked by the server: the answer of a finished Word, PDF or PowerPoint file asks that model to look at the rendered pages itself (`voir_image` action of `gerer_execution_code`) and to fix any clear defect before saying the file is ready.
+
 The rendering comes from a PDF:
 
 - PDF: the one WeasyPrint just produced, no conversion.
-- Word and PowerPoint: a local conversion to PDF with LibreOffice (`core/pagination_word.py`, function `pdf_du_fichier`). One conversion at a time, with limited time and memory. For Word, the same conversion serves the check, the page count (`pages_demandees`) and the page limit for versions.
+- Word, PowerPoint and Excel: a local conversion to PDF with LibreOffice (`core/pagination_word.py`, function `pdf_du_fichier`). One conversion at a time, with limited time and memory. For Word, the same conversion serves the check, the page count (`pages_demandees`) and the page limit for versions.
 
 This PDF is measured with PyMuPDF (`core/controle_visuel.py`), with no model call: fast, free and identical from one try to the next.
 
-| Defect looked for | Word and PDF | PowerPoint |
-|---|---|---|
-| Text or image touching or crossing the edge | yes (table too wide, line that does not wrap) | text only |
-| Empty page (a lone page number counts as empty) | yes | yes |
-| Almost empty last page (20 words or fewer) | yes, if the document has at least 2 pages | no |
+| Defect looked for | Word and PDF | PowerPoint | Excel (printed pages) |
+|---|---|---|---|
+| Text or image touching or crossing the edge | yes (table too wide, line that does not wrap) | text only | yes (chart too big, very wide column) |
+| Empty page (a lone page number counts as empty) | yes | yes | yes |
+| Almost empty last page (20 words or fewer) | yes, if the document has at least 2 pages | no | no |
+| Cell showing `###` (column too narrow for a number or a date) | no | no | yes |
 
 Rules:
 
 - The check never makes a generation fail. Conversion impossible, unreadable PDF or LibreOffice missing: no warning and the file is delivered as before.
 - It runs only on the final file: not on intermediate parts of a document written over several calls (`suite_a_venir`), nor on a presentation with `partie_intermediaire=true`.
-- Excel already has its own check (formula recalculation, `core/recalcul_excel.py`).
+- Excel (added on 19 December 2026) is checked by `generer_document_excel` on the final file only (not on a part written with `suite_a_venir`), after the formula recalculation of `core/recalcul_excel.py`, which stays a separate check. The conversion uses the print setup of each sheet (fitted to one page width).
 - Documents from `generer_document_long` are not checked.
 
 ## Several versions to choose from
@@ -60,4 +63,4 @@ The `documents-modeles` skill (`skills_plateforme/documents-modeles/`) gives the
 
 ## Tests
 
-`test_controle_visuel.py` (measures on built PDFs, and on a real Word file if LibreOffice is installed) and `test_versions_documents.py` (limits, refusals, multi-call documents, library names, MCP tools).
+`test_controle_visuel.py` (measures on built PDFs, and on a real Word file if LibreOffice is installed; the Excel measures are in `test_generation_excel_avance.py`, which also uses a real rendering when possible) and `test_versions_documents.py` (limits, refusals, multi-call documents, library names, MCP tools).

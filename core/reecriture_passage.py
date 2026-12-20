@@ -420,7 +420,6 @@ def creer_version_modifiee(url: str, avant: str, apres: str, user_id: str | None
         MIME_DOCX,
         MIME_PPTX,
         _renseigner_sommaire,
-        _uploader_avec_apercu,
         charger_document_word_precedent,
         charger_presentation_precedente,
     )
@@ -450,6 +449,15 @@ def creer_version_modifiee(url: str, avant: str, apres: str, user_id: str | None
         nouveau = _renseigner_sommaire(nouveau)
         nom = _nom_du_document(contenu)
         extension, type_mime = "docx", MIME_DOCX
+    return enregistrer_copie(nouveau, extension, type_mime, nom, user_id)
+
+
+def enregistrer_copie(nouveau: bytes, extension: str, type_mime: str, nom: str, user_id: str | None = None) -> dict:
+    """Enregistre `nouveau` comme NOUVELLE copie du document (aperçu compris) et la range dans la bibliothèque de la
+    personne. Sert à toutes les modifications faites depuis l'aperçu : passage de texte, élément supprimé ou déplacé.
+    Renvoie {"url", "url_apercu", "nom"}. L'ancien fichier n'est jamais touché."""
+    from core.generation_documents import _uploader_avec_apercu
+
     try:
         resultat = _uploader_avec_apercu(nouveau, extension, type_mime, nom, avec_apercu=True)
     except Exception as e:

@@ -17,6 +17,10 @@ Réglages facultatifs d'une image (décidés par l'IA selon la demande ; sans eu
     taille        : pourcentage de la zone de la diapositive (10 à 100), 100 avec "plein"
     cadrage       : "remplir" (l'image remplit sa zone, rognée) ou "entiere" (entière, avec des marges)
     texte_dessus  : phrase posée sur l'image, sur un voile pour rester lisible
+    schema    : {"type": "processus|cycle", "etapes": [texte ou {"titre": "...", "texte": "..."}, ...]}
+                (étapes reliées par de vraies flèches, formes modifiables dans PowerPoint)
+    transition: "fondu", "poussee", "balayage" ou "aucune" (remplace celle de toute la présentation)
+    animation : "puces" (les puces apparaissent une par une au clic) ou "aucune"
 Une diapositive qui n'a qu'un titre devient une page de section.
 
 Règle (12/12/2026) : rien ne doit être perdu. Ce qui ne tient pas sur une diapositive continue sur
@@ -37,14 +41,16 @@ from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.dml.color import RGBColor
 from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
-from pptx.enum.shapes import MSO_SHAPE, PP_PLACEHOLDER
+from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE, PP_PLACEHOLDER
 from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from lxml import etree
 from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange, teinte_tournee
+from core import theme_pptx
 from core.formules_pptx import image_de_formule, lignes_de_formule, segments_en_ligne
+from core.theme_pptx import MODE_ANCIEN, MODE_CLASSINUS, MODE_MODELE
 
 PARAMETRES = {
     "largeur_po": 13.333,
@@ -100,6 +106,42 @@ PARAMETRES = {
     "image_pixels_max": 2000,
     "image_delai_s": 15,
     "presentation_octets_max": 40 * 1024 * 1024,
+    # Couverture et sections (zone du titre et du sous-titre), reprises par les mises en page du thème
+    "couverture_decalage_po": 0.3,
+    "couverture_part_largeur": 0.68,
+    "couverture_haut_po": 1.7,
+    "couverture_hauteur_po": 2.6,
+    "sous_titre_haut_po": 4.55,
+    "sous_titre_hauteur_po": 1.6,
+    # Thème, masque et mises en page écrits dans le fichier (core/theme_pptx.py)
+    "espace_corps_po": 0.3,
+    "bas_reserve_po": 0.7,
+    "taille_titre_gabarit_pt": 32,
+    "tailles_corps_gabarit_pt": [28, 24, 20, 18, 16],
+    "taille_pied_gabarit_pt": 12,
+    "pied_haut_depuis_bas_po": 0.6,
+    "pied_hauteur_po": 0.4,
+    "pied_cote_po": 2.8,
+    "pied_centre_po": 5.0,
+    "numero_largeur_po": 1.5,
+    # Modèle fourni par la personne
+    "police_modele_secours": "Calibri",
+    "modele_largeur_titre_min": 0.6,
+    "modele_bas_reserve_min_po": 0.3,
+    "modele_bas_reserve_max_po": 1.5,
+    "schema_etapes_max": 8,
+    "schema_cycle_min": 3,
+    "schema_par_ligne_max": 4,
+    "schema_ecart_fleche_po": 0.6,
+    "schema_ecart_ligne_po": 0.7,
+    "schema_hauteur_max_po": 1.8,
+    "schema_titre_court_car": 40,
+    "schema_cycle_largeur_po": 2.9,
+    "schema_cycle_hauteur_po": 1.3,
+    "schema_tailles_pt": [20, 18, 16, 14, 12],
+    "schema_epaisseur_fleche_pt": 2.5,
+    "schema_marge_texte_po": 0.15,
+    "animation_duree_ms": 500,
 }
 
 # Aucune palette n'est imposée (12/12/2026) : l'IA choisit les couleurs selon le contenu.
@@ -120,6 +162,16 @@ CADRAGES_IMAGE = {
     "entiere": "entiere", "entier": "entiere", "marges": "entiere",
 }
 
+# Transitions entre diapositives : nom accepté (sans accent) -> balise PowerPoint et réglages.
+TRANSITIONS = {
+    "fondu": ("fade", {}),
+    "poussee": ("push", {"dir": "l"}),
+    "balayage": ("wipe", {"dir": "l"}),
+}
+AUCUNE = ("aucune", "aucun", "non", "none", "sans")
+TYPES_SCHEMA = ("processus", "cycle")
+
+_NOM_PUCES = "classinus_puces"
 _NOM_NUMERO = "classinus_numero"
 _NOM_HORS_NUMERO = "classinus_hors_numero"
 
@@ -590,25 +642,71 @@ def _donnees_graphique(donnees: dict):
 
 # --- Dessin ----------------------------------------------------------------
 
+_HERITEE = "heritee"  # valeur de couleur : ne rien écrire, la mise en page fournit la couleur
+
+
 class _Dessin:
-    def __init__(self, presentation, theme: dict):
+    def __init__(self, presentation, theme: dict, gabarit: dict):
+        """`gabarit` : mode, mises en page par rôle et géométrie du texte (core/theme_pptx.py)."""
         self.p = presentation
         self.theme = theme
+        self.gabarit = gabarit
+        self.mode = gabarit["mode"]
         self.largeur = presentation.slide_width / Inches(1)
         self.hauteur = presentation.slide_height / Inches(1)
-        self.marge = PARAMETRES["marge_po"]
-        self.zone = self.largeur - 2 * self.marge
+        self.marge = gabarit["marge"]
+        self.zone = gabarit["zone"]
+        self.haut_titre = gabarit["haut_titre"]
+        self.hauteur_titre = gabarit["hauteur_titre"]
+        self.bas_reserve = gabarit["bas_reserve"]
+        # Avec un thème (le nôtre ou celui d'un modèle), une couleur du thème s'écrit comme telle sur la diapositive.
+        self.couleurs_theme = theme_pptx.table_couleurs(theme) if self.mode != MODE_ANCIEN else {}
 
-    def style(self, execution, taille, couleur=None, gras=False, police=None):
-        execution.font.name = police or self.theme["police"]
+    def couleur(self, objet, hexa: str, fixe: bool = False):
+        """Pose une couleur : celle du thème si elle y est (elle suivra un changement de thème), sinon en RVB.
+        `fixe=True` force le RVB (voile, texte sur une image, graphiques)."""
+        theme = None if fixe else self.couleurs_theme.get(str(hexa).upper())
+        if theme is not None:
+            objet.theme_color = theme
+        else:
+            objet.rgb = _couleur(hexa)
+
+    def herite(self, couleur):
+        """La couleur à écrire sur un titre : aucune avec un thème (le titre prend celle de sa mise en page)."""
+        return couleur if self.mode == MODE_ANCIEN else _HERITEE
+
+    def nom_police(self, police=None) -> str:
+        """Nom de police à écrire : la police du thème (+mj-lt, +mn-lt) avec un thème, pour qu'elle suive ses changements."""
+        nom = police or self.theme["police"]
+        if self.mode == MODE_ANCIEN:
+            return nom
+        if police and nom == self.theme["police_titre"]:
+            return "+mj-lt"
+        if nom == self.theme["police"]:
+            return "+mn-lt"
+        return nom
+
+    def tailles_titre(self) -> list:
+        """Tailles essayées pour un titre de diapositive. Avec un modèle, celle du modèle passe avant."""
+        tailles = list(PARAMETRES["tailles_titre_pt"])
+        if self.mode == MODE_MODELE:
+            heritee = theme_pptx.taille_titre_heritee(self.gabarit["layouts"]["contenu"])
+            if heritee:
+                tailles = [heritee] + [t for t in tailles if t < heritee]
+        return tailles
+
+    def style(self, execution, taille, couleur=None, gras=False, police=None, fixe=False):
+        execution.font.name = self.nom_police(police)
         execution.font.size = Pt(taille)
-        execution.font.bold = gras
-        execution.font.color.rgb = _couleur(couleur or self.theme["texte"])
+        if gras is not None:
+            execution.font.bold = gras
+        if couleur != _HERITEE:
+            self.couleur(execution.font.color, couleur or self.theme["texte"], fixe)
 
-    def forme(self, diapositive, genre, gauche, haut, largeur, hauteur, couleur):
+    def forme(self, diapositive, genre, gauche, haut, largeur, hauteur, couleur, fixe: bool = False):
         forme = diapositive.shapes.add_shape(genre, Inches(gauche), Inches(haut), Inches(largeur), Inches(hauteur))
         forme.fill.solid()
-        forme.fill.fore_color.rgb = _couleur(couleur)
+        self.couleur(forme.fill.fore_color, couleur, fixe)
         forme.line.fill.background()
         forme.shadow.inherit = False
         return forme
@@ -621,46 +719,59 @@ class _Dessin:
         return boite, cadre
 
     def ligne(self, diapositive, texte, gauche, haut, largeur, hauteur, taille, couleur=None,
-              gras=False, police=None, alignement=None):
+              gras=False, police=None, alignement=None, fixe=False):
         _, cadre = self.zone_texte(diapositive, gauche, haut, largeur, hauteur)
         paragraphe = cadre.paragraphs[0]
         if alignement is not None:
             paragraphe.alignment = alignement
         execution = paragraphe.add_run()
         execution.text = texte
-        self.style(execution, taille, couleur, gras, police)
+        self.style(execution, taille, couleur, gras, police, fixe)
 
-    def nouvelle(self, fond: str, numerotee: bool = True):
-        """Diapositive avec un vrai titre PowerPoint (plan, accessibilité)."""
-        dispositions = self.p.slide_layouts
-        disposition = next((d for d in dispositions if d.name == "Title Only"), dispositions[len(dispositions) - 1])
+    def nouvelle(self, fond: str, numerotee: bool = True, role: str = "contenu"):
+        """Diapositive avec un vrai titre PowerPoint (plan, accessibilité).
+        `role` : couverture, section ou contenu. Avec un thème, la mise en page du rôle porte le fond et le décor."""
+        if self.mode == MODE_ANCIEN:
+            disposition = self.gabarit["layouts"]["contenu"]
+        else:
+            disposition = self.gabarit["layouts"].get(role) or self.gabarit["layouts"]["contenu"]
         diapositive = self.p.slides.add_slide(disposition)
+        gardes = [PP_PLACEHOLDER.TITLE, PP_PLACEHOLDER.CENTER_TITLE]
+        if role == "couverture" and self.mode != MODE_ANCIEN:
+            gardes.append(PP_PLACEHOLDER.SUBTITLE)
         for emplacement in list(diapositive.placeholders):
-            if emplacement.placeholder_format.type not in (PP_PLACEHOLDER.TITLE, PP_PLACEHOLDER.CENTER_TITLE):
+            if emplacement.placeholder_format.type not in gardes:
                 emplacement._element.getparent().remove(emplacement._element)
-        remplissage = diapositive.background.fill
-        remplissage.solid()
-        remplissage.fore_color.rgb = _couleur(fond)
+        if self.mode == MODE_ANCIEN:
+            remplissage = diapositive.background.fill
+            remplissage.solid()
+            remplissage.fore_color.rgb = _couleur(fond)
         if not numerotee:
             diapositive._element.cSld.set("name", _NOM_HORS_NUMERO)
         return diapositive
 
-    def titre(self, diapositive, texte, gauche, haut, largeur, hauteur, taille, couleur, ancrage=MSO_ANCHOR.MIDDLE):
+    def titre(self, diapositive, texte, gauche, haut, largeur, hauteur, taille, couleur,
+              ancrage=MSO_ANCHOR.MIDDLE, fixe: bool = False):
+        """Écrit le titre. `gauche` None : la place vient de la mise en page. `couleur` _HERITEE : celle de la mise en page."""
         forme = diapositive.shapes.title
         if forme is None:
-            forme, _ = self.zone_texte(diapositive, gauche, haut, largeur, hauteur)
-        forme.left, forme.top, forme.width, forme.height = Inches(gauche), Inches(haut), Inches(largeur), Inches(hauteur)
+            forme, _ = self.zone_texte(diapositive, gauche or 0, haut or 0, largeur or self.zone, hauteur or 1)
+        if gauche is not None:
+            forme.left, forme.top, forme.width, forme.height = Inches(gauche), Inches(haut), Inches(largeur), Inches(hauteur)
         cadre = forme.text_frame
         cadre.word_wrap = True
         cadre.auto_size = MSO_AUTO_SIZE.NONE
-        cadre.vertical_anchor = ancrage
+        if ancrage is not None:
+            cadre.vertical_anchor = ancrage
         cadre.text = ""
         paragraphe = cadre.paragraphs[0]
-        paragraphe.alignment = PP_ALIGN.LEFT
-        paragraphe.line_spacing = 1.0
+        if self.mode != MODE_MODELE:
+            paragraphe.alignment = PP_ALIGN.LEFT
+            paragraphe.line_spacing = 1.0
         execution = paragraphe.add_run()
         execution.text = texte
-        self.style(execution, taille, couleur, True, self.theme["police_titre"])
+        gras = None if self.mode == MODE_MODELE else True
+        self.style(execution, taille, couleur, gras, self.theme["police_titre"], fixe)
 
     def decor(self, diapositive):
         t = self.theme
@@ -686,47 +797,70 @@ class _Dessin:
         else:
             self.forme(diapositive, MSO_SHAPE.RECTANGLE, self.marge + 0.4, 1.3, 1.6, 0.1, t["accent"])
 
-    def couverture(self, titre: str, sous_titre: str = ""):
+    def couverture(self, titre: str, sous_titre: str = "", section: bool = False):
         """Page d'ouverture ou de section."""
         t = self.theme
-        diapositive = self.nouvelle(t["couverture_fond"], numerotee=False)
-        self.decor(diapositive)
-        gauche, largeur = self.marge + 0.3, self.largeur * 0.68
+        role = "section" if section else "couverture"
+        diapositive = self.nouvelle(t["couverture_fond"], numerotee=False, role=role)
         tailles = PARAMETRES["taille_titre_couverture_pt"]
+        if self.mode == MODE_ANCIEN:
+            self.decor(diapositive)
+            gauche, largeur = self.marge + 0.3, self.largeur * 0.68
+            taille = next((s for s in tailles if _lignes_necessaires(titre, s, largeur, 0.55) <= 3), tailles[-1])
+            self.titre(diapositive, titre, gauche, 1.7, largeur, 2.6, taille, t["couverture_texte"], MSO_ANCHOR.BOTTOM)
+            if sous_titre:
+                self.ligne(diapositive, sous_titre, gauche, 4.55, largeur, 1.6,
+                           PARAMETRES["taille_sous_titre_pt"], t["couverture_texte"])
+            return diapositive
+        # Avec un thème, la mise en page porte le fond, le décor et la place : la diapositive n'écrit que le texte.
+        largeur = self.largeur * PARAMETRES["couverture_part_largeur"]
         taille = next((s for s in tailles if _lignes_necessaires(titre, s, largeur, 0.55) <= 3), tailles[-1])
-        self.titre(diapositive, titre, gauche, 1.7, largeur, 2.6, taille, t["couverture_texte"], MSO_ANCHOR.BOTTOM)
-        if sous_titre:
-            self.ligne(diapositive, sous_titre, gauche, 4.55, largeur, 1.6,
-                       PARAMETRES["taille_sous_titre_pt"], t["couverture_texte"])
+        self.titre(diapositive, titre, None, None, None, None, taille, _HERITEE, None)
+        sous_titre_ph = next((e for e in diapositive.placeholders
+                              if e.placeholder_format.type == PP_PLACEHOLDER.SUBTITLE), None)
+        if sous_titre_ph is not None and not sous_titre:
+            sous_titre_ph._element.getparent().remove(sous_titre_ph._element)
+        elif sous_titre and sous_titre_ph is not None:
+            cadre = sous_titre_ph.text_frame
+            cadre.text = ""
+            execution = cadre.paragraphs[0].add_run()
+            execution.text = sous_titre
+            self.style(execution, PARAMETRES["taille_sous_titre_pt"], _HERITEE, None, t["police"])
+        elif sous_titre:
+            self.ligne(diapositive, sous_titre, self.marge + PARAMETRES["couverture_decalage_po"],
+                       PARAMETRES["sous_titre_haut_po"], largeur, PARAMETRES["sous_titre_hauteur_po"],
+                       PARAMETRES["taille_sous_titre_pt"], t["couverture_texte"], fixe=True)
         return diapositive
 
     def geometrie_titre(self, titre: str) -> tuple:
         """(taille, hauteur du titre, haut de la zone libre), pour qu'un titre long ne touche rien."""
-        tailles = PARAMETRES["tailles_titre_pt"]
+        tailles = self.tailles_titre()
         taille = next((s for s in tailles if _lignes_necessaires(titre, s, self.zone, 0.55) <= 1), None)
         if taille is None:
             taille = next((s for s in tailles[1:] if _lignes_necessaires(titre, s, self.zone, 0.55) <= 2), tailles[-1])
         lignes = _lignes_necessaires(titre, taille, self.zone, 0.55)
-        hauteur = max(PARAMETRES["hauteur_titre_po"], lignes * taille * PARAMETRES["interligne"] / 72 + 0.2)
-        return taille, hauteur, PARAMETRES["haut_titre_po"] + hauteur + PARAMETRES["hauteur_barre_po"] + 0.3
+        hauteur = max(self.hauteur_titre, lignes * taille * PARAMETRES["interligne"] / 72 + 0.2)
+        barre = 0 if self.mode == MODE_MODELE else PARAMETRES["hauteur_barre_po"]
+        return taille, hauteur, self.haut_titre + hauteur + barre + PARAMETRES["espace_corps_po"]
 
     def entete(self, titre: str):
         """Nouvelle diapositive de contenu. Renvoie (diapositive, haut de la zone libre)."""
         t = self.theme
         diapositive = self.nouvelle(t["fond"])
         taille, hauteur, libre = self.geometrie_titre(titre)
-        haut = PARAMETRES["haut_titre_po"]
+        haut = self.haut_titre
         if titre:
-            self.titre(diapositive, titre, self.marge, haut, self.zone, hauteur, taille, t["principale"])
+            self.titre(diapositive, titre, self.marge, haut, self.zone, hauteur, taille, self.herite(t["principale"]))
         elif diapositive.shapes.title is not None:
             element = diapositive.shapes.title._element
             element.getparent().remove(element)
-        self.forme(diapositive, MSO_SHAPE.RECTANGLE, self.marge + 0.1, haut + hauteur + 0.04,
-                   PARAMETRES["largeur_barre_po"], PARAMETRES["hauteur_barre_po"], t["accent"])
+        if self.mode != MODE_MODELE:
+            self.forme(diapositive, MSO_SHAPE.RECTANGLE, self.marge + 0.1, haut + hauteur + 0.04,
+                       PARAMETRES["largeur_barre_po"], PARAMETRES["hauteur_barre_po"], t["accent"])
         return diapositive, libre
 
     def hauteur_libre(self, haut: float) -> float:
-        return self.hauteur - haut - 0.7
+        return self.hauteur - haut - self.bas_reserve
 
     def flux(self, diapositive, elements: list, gauche: float, haut: float, largeur: float, taille: int, extra_pt: float = 0.0):
         """Écrit les paragraphes et les formules les uns sous les autres, dans l'ordre."""
@@ -738,7 +872,9 @@ class _Dessin:
             if not groupe:
                 return
             hauteur = sum(_hauteur_element(e, taille, largeur) for e in groupe) + sum(1 for e in groupe if not e["code"]) * extra_pt / 72
-            _, cadre = self.zone_texte(diapositive, gauche, y, largeur, hauteur)
+            boite, cadre = self.zone_texte(diapositive, gauche, y, largeur, hauteur)
+            if any(e["puce"] for e in groupe):
+                boite.name = _NOM_PUCES
             for rang, element in enumerate(groupe):
                 paragraphe = cadre.paragraphs[0] if rang == 0 else cadre.add_paragraph()
                 paragraphe.line_spacing = 1.0
@@ -813,7 +949,7 @@ class _Dessin:
                 execution.text = texte
                 self.style(execution, page["taille"], _sur(fond) if entete else t["texte"], entete)
                 cellule.fill.solid()
-                cellule.fill.fore_color.rgb = _couleur(fond)
+                self.couleur(cellule.fill.fore_color, fond)
 
     def graphique(self, diapositive, prepare, donnees: dict, gauche, haut, largeur, hauteur):
         t = self.theme
@@ -935,13 +1071,14 @@ class _Dessin:
                     break
         total = min(hauteur, h_titre + h_texte + 2 * marge)
         haut_voile = haut + hauteur - total
-        voile = self.forme(diapositive, MSO_SHAPE.RECTANGLE, gauche, haut_voile, largeur, total, t["couverture_fond"])
+        voile = self.forme(diapositive, MSO_SHAPE.RECTANGLE, gauche, haut_voile, largeur, total, t["couverture_fond"],
+                           fixe=True)
         couleur = voile._element.spPr.find(qn("a:solidFill")).find(qn("a:srgbClr"))
         etree.SubElement(couleur, qn("a:alpha")).set("val", str(int(PARAMETRES["voile_opacite"] * 100000)))
         y = haut_voile + marge
         if titre:
             self.titre(diapositive, titre, gauche + marge, y, utile, h_titre, taille_titre,
-                       t["couverture_texte"], MSO_ANCHOR.TOP)
+                       t["couverture_texte"], MSO_ANCHOR.TOP, fixe=True)
             # Le titre de la diapositive était là avant l'image : il revient devant elle.
             if diapositive.shapes.title is not None:
                 element = diapositive.shapes.title._element
@@ -950,7 +1087,8 @@ class _Dessin:
                 arbre.append(element)
             y += h_titre
         if texte:
-            self.ligne(diapositive, texte, gauche + marge, y, utile, h_texte, taille_texte, t["couverture_texte"])
+            self.ligne(diapositive, texte, gauche + marge, y, utile, h_texte, taille_texte, t["couverture_texte"],
+                       fixe=True)
 
     def image_reglee(self, diapositive, visuel: dict, gauche, haut, largeur, hauteur):
         """Image avec des réglages de l'IA : cadrage, légende sous l'image, texte par-dessus."""
@@ -1183,6 +1321,197 @@ class _Dessin:
             diapositive.notes_slide.notes_text_frame.text = notes
         return diapositive
 
+    # --- Schémas : étapes en formes reliées par de vraies flèches ---------------
+
+    def _etape(self, diapositive, rang: int, etape: dict, gauche, haut, largeur, hauteur, avertissements: list):
+        """Une étape : rectangle arrondi avec son titre en gras et son texte. Renvoie la forme."""
+        t = self.theme
+        forme = self.forme(diapositive, MSO_SHAPE.ROUNDED_RECTANGLE, gauche, haut, largeur, hauteur,
+                           melange(t["fond"], t["accent"], 0.12))
+        forme.name = f"classinus_schema_etape_{rang}"
+        forme.line.color.rgb = _couleur(t["accent"])
+        forme.line.width = Pt(1.5)
+        marge = PARAMETRES["schema_marge_texte_po"]
+        interieur = largeur - 2 * marge
+        cadre = forme.text_frame
+        cadre.word_wrap = True
+        cadre.auto_size = MSO_AUTO_SIZE.NONE
+        cadre.vertical_anchor = MSO_ANCHOR.MIDDLE
+        for cote in ("margin_left", "margin_right", "margin_top", "margin_bottom"):
+            setattr(cadre, cote, Inches(marge))
+        taille = PARAMETRES["schema_tailles_pt"][-1]
+        for candidate in PARAMETRES["schema_tailles_pt"]:
+            lignes = (_lignes_necessaires(etape["titre"], candidate, interieur, 0.55) if etape["titre"] else 0) + \
+                     (_lignes_necessaires(etape["texte"], candidate, interieur) if etape["texte"] else 0)
+            if lignes * candidate * PARAMETRES["interligne"] / 72 <= hauteur - 2 * marge:
+                taille = candidate
+                break
+        else:
+            avertissements.append(f"Le schéma de « {etape['titre'] or etape['texte'][:30]} » a un texte trop long pour sa "
+                                  "forme : raccourcis-le ou découpe le schéma en deux diapositives.")
+        premier = True
+        for texte, gras, couleur in ((etape["titre"], True, t["principale"]), (etape["texte"], False, t["texte"])):
+            if not texte:
+                continue
+            paragraphe = cadre.paragraphs[0] if premier else cadre.add_paragraph()
+            premier = False
+            paragraphe.alignment = PP_ALIGN.CENTER
+            execution = paragraphe.add_run()
+            execution.text = texte
+            self.style(execution, taille, couleur, gras, t["police_titre"] if gras else None)
+        return forme
+
+    @staticmethod
+    def _sites(forme) -> list:
+        """Les 4 points d'accroche d'un rectangle : haut, gauche, bas, droite (ordre de PowerPoint)."""
+        x, y, l, h = forme.left, forme.top, forme.width, forme.height
+        return [(x + l // 2, y), (x, y + h // 2), (x + l // 2, y + h), (x + l, y + h // 2)]
+
+    def fleche(self, diapositive, depart, arrivee, coude: bool = False):
+        """Vraie flèche (connecteur collé aux deux formes : elle suit si on les déplace).
+        Un coude relie le bas de la dernière étape d'une rangée au haut de la première de la suivante."""
+        if coude:
+            meilleur = (2, 0)
+        else:
+            meilleur = min(
+                ((i, j) for i in range(4) for j in range(4)),
+                key=lambda ij: math.dist(self._sites(depart)[ij[0]], self._sites(arrivee)[ij[1]]),
+            )
+        x1, y1 = self._sites(depart)[meilleur[0]]
+        x2, y2 = self._sites(arrivee)[meilleur[1]]
+        genre = MSO_CONNECTOR.ELBOW if coude else MSO_CONNECTOR.STRAIGHT
+        liaison = diapositive.shapes.add_connector(genre, x1, y1, x2, y2)
+        liaison.begin_connect(depart, meilleur[0])
+        liaison.end_connect(arrivee, meilleur[1])
+        liaison.name = "classinus_schema_fleche"
+        liaison.line.color.rgb = _couleur(self.theme["accent"])
+        liaison.line.width = Pt(PARAMETRES["schema_epaisseur_fleche_pt"])
+        trait = liaison.line._get_or_add_ln()
+        trait.append(trait.makeelement(qn("a:tailEnd"), {"type": "triangle", "w": "med", "len": "med"}))
+        return liaison
+
+    def schema(self, titre: str, genre: str, etapes: list, notes: str, avertissements: list):
+        """Processus (étapes en ligne, sur deux rangées au besoin) ou cycle (étapes en cercle, la dernière
+        renvoie à la première). etapes : [{"titre", "texte"}]. Renvoie la diapositive."""
+        diapositive, haut = self.entete(titre)
+        n = len(etapes)
+        libre = self.hauteur_libre(haut)
+        formes = []
+        if genre == "cycle":
+            largeur, hauteur = PARAMETRES["schema_cycle_largeur_po"], PARAMETRES["schema_cycle_hauteur_po"]
+            while True:
+                rx, ry = (self.zone - largeur) / 2, (libre - hauteur) / 2
+                centres = [(self.largeur / 2 + rx * math.sin(2 * math.pi * k / n),
+                            haut + libre / 2 - ry * math.cos(2 * math.pi * k / n)) for k in range(n)]
+                gene = any(abs(a[0] - b[0]) < largeur + 0.2 and abs(a[1] - b[1]) < hauteur + 0.2
+                           for i, a in enumerate(centres) for b in centres[i + 1:])
+                if not gene or largeur < 1.6 or ry <= 0:
+                    break
+                largeur, hauteur = largeur * 0.92, hauteur * 0.92
+            if gene:
+                avertissements.append("Le cycle a trop d'étapes pour ne pas se chevaucher : réduis-les ou utilise un processus.")
+            for k, (cx, cy) in enumerate(centres):
+                formes.append(self._etape(diapositive, k + 1, etapes[k], cx - largeur / 2, cy - hauteur / 2,
+                                          largeur, hauteur, avertissements))
+            for k in range(n):
+                self.fleche(diapositive, formes[k], formes[(k + 1) % n])
+        else:
+            maxi = PARAMETRES["schema_par_ligne_max"]
+            par_ligne = n if n <= maxi else math.ceil(n / 2)
+            lignes = math.ceil(n / par_ligne)
+            ecart_x, ecart_y = PARAMETRES["schema_ecart_fleche_po"], PARAMETRES["schema_ecart_ligne_po"]
+            largeur = (self.zone - ecart_x * (par_ligne - 1)) / par_ligne
+            hauteur = min(PARAMETRES["schema_hauteur_max_po"], (libre - ecart_y * (lignes - 1)) / lignes)
+            debut = haut + max(0.0, (libre - (lignes * hauteur + ecart_y * (lignes - 1))) / 2)
+            for k in range(n):
+                x = self.marge + (k % par_ligne) * (largeur + ecart_x)
+                y = debut + (k // par_ligne) * (hauteur + ecart_y)
+                formes.append(self._etape(diapositive, k + 1, etapes[k], x, y, largeur, hauteur, avertissements))
+            for k in range(n - 1):
+                self.fleche(diapositive, formes[k], formes[k + 1], coude=(k + 1) % par_ligne == 0)
+        if notes:
+            diapositive.notes_slide.notes_text_frame.text = notes
+        return diapositive
+
+    # --- Transitions et animations ----------------------------------------------
+
+    @staticmethod
+    def transition(diapositive, nom: str) -> None:
+        """Transition d'entrée de la diapositive (fondu, poussée, balayage). Sans effet si le nom est inconnu."""
+        balise, reglages = TRANSITIONS[nom]
+        racine = diapositive._element
+        for ancienne in racine.findall(qn("p:transition")):
+            racine.remove(ancienne)
+        transition = racine.makeelement(qn("p:transition"), {"spd": "med"})
+        transition.append(transition.makeelement(qn(f"p:{balise}"), dict(reglages)))
+        # Ordre du schéma PowerPoint : cSld, clrMapOvr, transition, timing.
+        apres = racine.find(qn("p:clrMapOvr"))
+        if apres is None:
+            apres = racine.find(qn("p:cSld"))
+        apres.addnext(transition)
+
+    @staticmethod
+    def animer_puces(diapositive) -> bool:
+        """Les puces apparaissent en fondu, une par une au clic (un clic par puce avec ses sous-puces).
+        Renvoie False s'il n'y a rien à animer (moins de deux puces)."""
+        etapes = []
+        for forme in diapositive.shapes:
+            if forme.name != _NOM_PUCES or not forme.has_text_frame:
+                continue
+            groupes = []
+            for rang, paragraphe in enumerate(forme.text_frame.paragraphs):
+                sous_puce = paragraphe._p.pPr is not None and paragraphe._p.pPr.get("marL") and \
+                    int(paragraphe._p.pPr.get("marL")) > int(Inches(PARAMETRES["retrait_puce_po"])) and groupes
+                if sous_puce:
+                    groupes[-1][1] = rang
+                else:
+                    groupes.append([rang, rang])
+            etapes += [(forme.shape_id, debut, fin) for debut, fin in groupes]
+        if len(etapes) < 2:
+            return False
+        identifiant = [2]
+
+        def suivant() -> int:
+            identifiant[0] += 1
+            return identifiant[0]
+
+        duree = PARAMETRES["animation_duree_ms"]
+        clics = ""
+        for spid, debut, fin in etapes:
+            cible = f'<p:tgtEl><p:spTgt spid="{spid}"><p:txEl><p:pRg st="{debut}" end="{fin}"/></p:txEl></p:spTgt></p:tgtEl>'
+            clics += (
+                f'<p:par><p:cTn id="{suivant()}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst>'
+                f'<p:par><p:cTn id="{suivant()}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
+                f'<p:par><p:cTn id="{suivant()}" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" grpId="0" nodeType="clickEffect">'
+                f'<p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
+                f'<p:set><p:cBhvr><p:cTn id="{suivant()}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>'
+                f'{cible}<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr>'
+                f'<p:to><p:strVal val="visible"/></p:to></p:set>'
+                f'<p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="{suivant()}" dur="{duree}"/>{cible}</p:cBhvr></p:animEffect>'
+                f'</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>'
+            )
+        formes = "".join(f'<p:bldP spid="{spid}" grpId="0" build="p"/>' for spid in sorted({e[0] for e in etapes}))
+        xml = (
+            '<p:timing xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:tnLst><p:par>'
+            '<p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>'
+            '<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>'
+            f'{clics}</p:childTnLst></p:cTn>'
+            '<p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>'
+            '<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst>'
+            f'</p:seq></p:childTnLst></p:cTn></p:par></p:tnLst><p:bldLst>{formes}</p:bldLst></p:timing>'
+        )
+        racine = diapositive._element
+        for ancien in racine.findall(qn("p:timing")):
+            racine.remove(ancien)
+        element = etree.fromstring(xml)
+        suite = racine.find(qn("p:transition"))
+        if suite is None:
+            suite = racine.find(qn("p:clrMapOvr"))
+        if suite is None:
+            suite = racine.find(qn("p:cSld"))
+        suite.addnext(element)
+        return True
+
     def sommaire(self, titre: str, entrees: list):
         par_page = PARAMETRES["entrees_par_sommaire"]
         pages = [entrees[i:i + par_page] for i in range(0, len(entrees), par_page)]
@@ -1205,7 +1534,12 @@ class _Dessin:
                     forme._element.getparent().remove(forme._element)
             if numero == 1 or diapositive._element.cSld.get("name") == _NOM_HORS_NUMERO:
                 continue
-            boite, cadre = self.zone_texte(diapositive, self.largeur - self.marge - 1.5, self.hauteur - 0.62, 1.5, 0.35)
+            place = self.gabarit.get("numero")
+            if place:
+                boite, cadre = self.zone_texte(diapositive, *place)
+            else:
+                boite, cadre = self.zone_texte(diapositive, self.largeur - self.marge - PARAMETRES["numero_largeur_po"],
+                                               self.hauteur - 0.62, PARAMETRES["numero_largeur_po"], 0.35)
             boite.name = _NOM_NUMERO
             paragraphe = cadre.paragraphs[0]
             paragraphe.alignment = PP_ALIGN.RIGHT
@@ -1215,6 +1549,31 @@ class _Dessin:
 
 
 # --- Point d'entrée --------------------------------------------------------
+
+def _lire_transition(valeur, lieu: str, avertissements: list):
+    """Nom de transition reconnu (clé de TRANSITIONS), "" pour aucune, None si rien n'est demandé."""
+    nom = _mot_cle(valeur)
+    if not nom:
+        return None
+    if nom in AUCUNE:
+        return ""
+    if nom in TRANSITIONS:
+        return nom
+    avertissements.append(f"Pour {lieu} : la transition « {nom} » est inconnue "
+                          f"(choix : {', '.join(TRANSITIONS)} ou aucune), elle n'a pas été ajoutée.")
+    return None
+
+
+def _lire_animation(valeur, rang: int, avertissements: list) -> bool:
+    nom = _mot_cle(valeur)
+    if not nom or nom in AUCUNE:
+        return False
+    if nom == "puces":
+        return True
+    avertissements.append(f'Diapositive demandée {rang} : l\'animation « {nom} » est inconnue (seule "puces" existe), '
+                          "elle n'a pas été ajoutée.")
+    return False
+
 
 def _normaliser_diapositives(diapositives) -> list:
     resultat = []
@@ -1227,7 +1586,8 @@ def _normaliser_diapositives(diapositives) -> list:
 
 
 def _a_du_contenu(donnees: dict, flux: list, visuels: list) -> bool:
-    return bool(flux or visuels or donnees.get("colonnes") or donnees.get("chiffres") or donnees.get("citation"))
+    return bool(flux or visuels or donnees.get("colonnes") or donnees.get("chiffres") or donnees.get("citation")
+                or donnees.get("schema"))
 
 
 def _decouper_en_groupes(liste: list, maximum: int) -> list:
@@ -1237,8 +1597,35 @@ def _decouper_en_groupes(liste: list, maximum: int) -> list:
     return [liste[i:i + taille] for i in range(0, len(liste), taille)]
 
 
+def _lire_schema(brut, rang: int, avertissements: list):
+    """Lit {"type", "etapes"}. Renvoie (genre, étapes [{"titre", "texte"}]) ou None si inutilisable."""
+    if not isinstance(brut, dict) or not isinstance(brut.get("etapes"), list):
+        avertissements.append(f"Diapositive demandée {rang} : le schéma est incomplet "
+                              '(attendu : {"type": "processus" ou "cycle", "etapes": [...]}), il n\'a pas été ajouté.')
+        return None
+    genre = _mot_cle(brut.get("type")) or "processus"
+    if genre not in TYPES_SCHEMA:
+        avertissements.append(f"Diapositive demandée {rang} : le type de schéma « {genre} » est inconnu "
+                              f"(types : {', '.join(TYPES_SCHEMA)}), un processus a été dessiné.")
+        genre = "processus"
+    etapes = []
+    for element in brut["etapes"]:
+        if isinstance(element, dict):
+            etape = {"titre": _texte_propre(element.get("titre")), "texte": _texte_propre(element.get("texte"))}
+        else:
+            texte = _texte_propre(element)
+            court = len(texte) <= PARAMETRES["schema_titre_court_car"]
+            etape = {"titre": texte if court else "", "texte": "" if court else texte}
+        if etape["titre"] or etape["texte"]:
+            etapes.append(etape)
+    if len(etapes) < 2:
+        avertissements.append(f"Diapositive demandée {rang} : un schéma demande au moins deux étapes, il n'a pas été ajouté.")
+        return None
+    return genre, etapes
+
+
 def _blocs_speciaux(dessin, donnees: dict, titre: str, notes: str, style: dict, rang: int, avertissements: list):
-    """Colonnes, chiffres clés, citation. Renvoie (notes déjà placées, visuels trouvés dans les colonnes)."""
+    """Colonnes, chiffres clés, citation, schéma. Renvoie (notes déjà placées, visuels trouvés dans les colonnes)."""
     placees, visuels_colonnes = False, []
 
     def poser(diapositive):
@@ -1264,6 +1651,19 @@ def _blocs_speciaux(dessin, donnees: dict, titre: str, notes: str, style: dict, 
                                   "(chaque élément : {\"valeur\": ..., \"libelle\": ...}).")
         for groupe in _decouper_en_groupes(valides, PARAMETRES["chiffres_max"]) if valides else []:
             poser(dessin.chiffres(titre, groupe, ""))
+
+    schema = _lire_schema(donnees.get("schema"), rang, avertissements) if donnees.get("schema") else None
+    if schema:
+        genre, etapes = schema
+        maxi = PARAMETRES["schema_etapes_max"]
+        if genre == "cycle" and not PARAMETRES["schema_cycle_min"] <= len(etapes) <= maxi:
+            avertissements.append(f"Diapositive demandée {rang} : un cycle va de {PARAMETRES['schema_cycle_min']} à {maxi} "
+                                  "étapes, un processus a été dessiné à la place.")
+            genre = "processus"
+        groupes = _decouper_en_groupes(etapes, maxi)
+        for numero, groupe in enumerate(groupes, start=1):
+            suffixe = f" ({numero}/{len(groupes)})" if len(groupes) > 1 else ""
+            poser(dessin.schema(f"{titre}{suffixe}".strip(), genre, groupe, "", avertissements))
 
     colonnes = donnees.get("colonnes")
     if colonnes:
@@ -1379,39 +1779,78 @@ def _preparer_formules(flux: list, couleur: str, largeur_max: float, rang: int, 
     return elements
 
 
+def _appliquer_effets(presentation, premiere: int, generale: str, plages: list, avertissements: list) -> None:
+    """Transitions (générale, puis celle de chaque diapositive demandée) et animations des puces.
+    Seules les diapositives ajoutées par cet appel (à partir de `premiere`) sont touchées."""
+    diapositives = list(presentation.slides)
+    if generale:
+        for diapositive in diapositives[premiere:]:
+            _Dessin.transition(diapositive, generale)
+    for debut, rang, donnees, fin in plages:
+        propre = _lire_transition(donnees.get("transition"), f"la diapositive demandée {rang}", avertissements)
+        for diapositive in diapositives[debut:fin]:
+            if propre:
+                _Dessin.transition(diapositive, propre)
+            elif propre == "":
+                for ancienne in diapositive._element.findall(qn("p:transition")):
+                    diapositive._element.remove(ancienne)
+        if _lire_animation(donnees.get("animation"), rang, avertissements):
+            if not [_Dessin.animer_puces(d) for d in diapositives[debut:fin] if d is not None].count(True):
+                avertissements.append(f"Diapositive demandée {rang} : l'animation des puces n'a pas été ajoutée, "
+                                      "il faut au moins deux puces sur la diapositive.")
+
+
 def construire_presentation(
     titre: str, diapositives, sous_titre: str = "", couleurs: dict = None,
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", base: bytes = None,
-    police_corps: str = "",
+    police_corps: str = "", modele: bytes = None, transition: str = "",
 ):
     """
     Construit le .pptx, ou ajoute des diapositives à la suite de `base` (un .pptx existant).
+    `transition` : effet d'entrée de toutes les diapositives ("fondu", "poussee", "balayage"), qu'une diapositive
+    peut remplacer avec sa propre clé "transition". La suite d'une présentation garde celle du début.
     Renvoie (octets, avertissements) ; les avertissements sont des phrases pour l'IA.
+    `modele` : un .pptx ou .potx de l'utilisateur dont on reprend le thème et les mises en page (ErreurModele s'il est illisible).
     """
     avertissements: list = []
+    geo = {**PARAMETRES}
     if base:
         presentation = Presentation(io.BytesIO(base))
+        mode = theme_pptx.detecter_mode(presentation)
         # Sans nouveau choix, la suite garde l'apparence du début.
-        try:
-            garde = json.loads(presentation.core_properties.category or "{}")
-        except ValueError:
-            garde = {}
+        garde = theme_pptx.lire_reglages(presentation)
         couleurs = couleurs or garde.get("couleurs")
         decor = decor or garde.get("decor", "")
         police_titre = police_titre or garde.get("police", "")
         police_corps = police_corps or garde.get("corps", "")
+        transition = transition or garde.get("transition", "")
+    elif modele:
+        presentation = theme_pptx.ouvrir_modele(modele)
+        mode = MODE_MODELE
     else:
         presentation = Presentation()
         presentation.slide_width = Inches(PARAMETRES["largeur_po"])
         presentation.slide_height = Inches(PARAMETRES["hauteur_po"])
-    style = _palette(couleurs, _texte_propre(titre), _texte_propre(decor).lower(), _texte_propre(police_titre),
-                     _texte_propre(police_corps))
-    presentation.core_properties.category = json.dumps({
+        mode = MODE_CLASSINUS
+    if mode == MODE_MODELE and not (couleurs or police_titre or police_corps or decor):
+        # Le modèle fournit ses couleurs et ses polices ; un choix explicite de l'IA passerait avant.
+        style = theme_pptx.style_du_modele(presentation, geo)
+    else:
+        style = _palette(couleurs, _texte_propre(titre), _texte_propre(decor).lower(), _texte_propre(police_titre),
+                         _texte_propre(police_corps))
+    transition_generale = _lire_transition(transition, "la présentation", avertissements)
+    reglages = {
         "couleurs": {"fond": style["fond"], "texte": style["texte"], "principale": style["series"][0],
                      "accent": style["accent"], "couverture": style["couverture_fond"]},
         "decor": style["decor"], "police": style["police_titre"], "corps": style["police"],
-    }, separators=(",", ":"))
-    dessin = _Dessin(presentation, style)
+        "transition": transition_generale,
+    }
+    if mode == MODE_CLASSINUS and not base:
+        gabarit_nouveau = theme_pptx.gabarit_ancien(presentation, geo)
+        theme_pptx.installer_theme(presentation, style, geo, _Dessin(presentation, style, gabarit_nouveau))
+    gabarit = theme_pptx.gabarit_de(presentation, mode, geo)
+    theme_pptx.memoriser_mode(presentation, mode, reglages)
+    dessin = _Dessin(presentation, style, gabarit)
 
     demandes = _normaliser_diapositives(diapositives)
     if len(demandes) > PARAMETRES["diapositives_max"]:
@@ -1427,6 +1866,7 @@ def construire_presentation(
     with ThreadPoolExecutor(max_workers=6) as executeur:
         fichiers = dict(zip(urls, executeur.map(_telecharger_image, urls)))
 
+    premiere_nouvelle = len(presentation.slides)
     if not base:
         presentation.core_properties.title = _texte_propre(titre)[:255]
         dessin.couverture(_texte_propre(titre), _texte_propre(sous_titre))
@@ -1437,15 +1877,19 @@ def construire_presentation(
             if entrees:
                 dessin.sommaire(_texte_propre(titre_sommaire), entrees)
 
+    plages, marque = [], None
     for rang, (donnees, flux, visuels) in enumerate(lues, start=1):
+        if marque:
+            plages.append((*marque, len(presentation.slides)))
+        marque = (len(presentation.slides), rang, donnees)
         titre_diapo = _texte_propre(donnees.get("titre"))
         notes = _texte_propre(donnees.get("notes"))
         if titre_diapo and not _a_du_contenu(donnees, flux, visuels):
-            diapositive = dessin.couverture(titre_diapo)
+            diapositive = dessin.couverture(titre_diapo, section=True)
             if notes:
                 diapositive.notes_slide.notes_text_frame.text = notes
             continue
-        if any(donnees.get(cle) for cle in ("colonnes", "chiffres", "citation")):
+        if any(donnees.get(cle) for cle in ("colonnes", "chiffres", "citation", "schema")):
             placees, en_plus = _blocs_speciaux(dessin, donnees, titre_diapo, notes, style, rang, avertissements)
             flux = flux + [e for reste in donnees.get("_colonnes_en_puces", []) for e in reste]
             visuels = visuels + en_plus
@@ -1458,6 +1902,9 @@ def construire_presentation(
         elements = _preparer_formules(flux, style["texte"], largeur_max, rang, avertissements)
         dessin.contenu(titre_diapo, elements, prets, notes)
 
+    if marque:
+        plages.append((*marque, len(presentation.slides)))
+    _appliquer_effets(presentation, premiere_nouvelle, transition_generale or "", plages, avertissements)
     dessin.numeroter()
     sortie = io.BytesIO()
     presentation.save(sortie)

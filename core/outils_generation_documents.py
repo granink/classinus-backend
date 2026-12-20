@@ -33,6 +33,7 @@ from core.calcul_symbolique import calculer_symbolique as _calculer_symbolique, 
 
 from core import document_long as _document_long
 from core import versions_documents as _versions_documents
+from core.theme_pptx import ErreurModele as _ErreurModele
 from core import modele_du_tour as _modele_du_tour
 from core.zip_edition import modifier_zip as _modifier_zip
 from core.outils_generation_commun import mcp_generation, Context, _sauvegarder_generation_bibliotheque
@@ -225,6 +226,7 @@ def generer_document(
             f"Document généré : {resultat['url']}" + avertissements
             + _phrase_pages(resultat.get("pages"), pages_demandees, "generer_document")
             + _phrase_versions(resultat.get("versions"), resultat.get("avertissements"))
+            + _regarder_le_rendu(resultat["url"], "pdf")
         )
         if autres_versions and (suite or suite_a_venir):
             texte += "\nAttention : plusieurs versions sont impossibles pour un document écrit en plusieurs appels."
@@ -236,6 +238,19 @@ def generer_document(
 
 generer_document.__doc__ = _DOC_PDF.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"])) + _blocs_qualite("pdf")
 generer_document = mcp_generation.tool()(generer_document)
+
+
+def _regarder_le_rendu(url: str, genre: str) -> str:
+    """Phrase ajoutée à la réponse d'un document terminé : c'est le modèle choisi par la personne qui regarde le
+    rendu (action voir_image), aucun autre modèle n'est choisi à sa place."""
+    unite = "diapositive" if genre == "powerpoint" else "page"
+    return (
+        f"\nRegarde maintenant le rendu toi-même, avant de dire que c'est prêt : appelle gerer_execution_code avec "
+        f"action=\"voir_image\", url_fichier=\"{url}\" et page=1, puis quelques autres pages ou diapositives "
+        f"(la dernière comprise). Cherche le texte coupé ou illisible, les éléments qui se chevauchent, une image "
+        f"coupée, une formule restée en code, un grand vide ; corrige et régénère s'il y a un défaut net "
+        f"(chaque {unite} est vue à part)."
+    )
 
 
 def _formater_resultat_document(resultat: dict) -> str:
@@ -400,7 +415,7 @@ def generer_document_word(
             texte += f"\nVersion PDF (même mise en page) : {resultat['url_pdf']}"
         texte += _phrase_pages(
             resultat.get("pages"), pages_demandees, "generer_document_word"
-        ) + _phrase_versions(resultat.get("versions"), resultat.get("avertissements"))
+        ) + _phrase_versions(resultat.get("versions"), resultat.get("avertissements")) + _regarder_le_rendu(resultat["url"], "word")
         if autres_versions and (suite or suite_a_venir):
             texte += "\nAttention : plusieurs versions sont impossibles pour un document écrit en plusieurs appels."
         return texte
@@ -545,15 +560,51 @@ _DOC_EXCEL = (
     "{formats}. Avec pourcentage, donne une fraction (0.15) ou le texte \"15%\". Avec date, donne "
     "\"2026-12-13\" ou \"13/12/2026\". Les textes qui représentent des nombres ou des dates sont convertis "
     "dans les colonnes qui ont un de ces formats.\n"
-    "graphiques : liste de {\"type\": colonnes, barres, ligne ou camembert, \"titre\", \"categories\" (en-tête de la "
-    "colonne des libellés), \"valeurs\" (liste d'en-têtes de colonnes de nombres), \"titre_axe_x\", "
-    "\"titre_axe_y\"}. Le graphique est placé sous les données (à droite s'il y a plus de 40 lignes), aux couleurs du classeur.\n"
+    "graphiques : liste de {\"type\": colonnes, barres, ligne, camembert, nuage ou aire, \"titre\", \"categories\" "
+    "(en-tête de la colonne des libellés), \"valeurs\" (liste d'en-têtes de colonnes de nombres), \"titre_axe_x\", "
+    "\"titre_axe_y\"}. Le graphique est placé sous les données (à droite s'il y a plus de 40 lignes), aux couleurs du classeur. "
+    "nuage (nuage de points) montre le lien entre deux séries de nombres, par exemple la publicité dépensée et les "
+    "ventes : categories doit alors être une colonne de NOMBRES, qui donne l'axe horizontal. aire montre un cumul ou "
+    "une évolution dans le temps ; avec plusieurs colonnes de valeurs les aires sont empilées (empile: false pour "
+    "les superposer).\n"
     "Les valeurs de graphiques peuvent aussi s'appeler series, et les axes titre_x et titre_y. formats accepte "
     "aussi un format Excel personnalisé (ex. \"#,##0 \\\"FCFA\\\"\").\n"
     "totaux : {\"nom de colonne\": somme|moyenne|min|max|nombre} ajoute une ligne de totaux (formules), "
     "avec libelle_total pour son mot, dans la langue du classeur. cellules : {\"G1\": \"Taux\", \"H1\": 0.18} "
     "pour des hypothèses à droite du tableau, à référencer dans les formules ($H$1), avec formats_cellules. "
     "Ces trois clés se mettent dans chaque objet de feuilles.\n"
+    "noms : {\"TauxTVA\": \"H1\"} donne un nom à une cellule, à une plage (\"B2:B9\") ou à toutes les lignes d'une "
+    "colonne (donne son en-tête) ; les formules l'utilisent ensuite (\"=B2*TauxTVA\", \"=SUM(Ventes)\"), ce qui les rend "
+    "lisibles. Un nom n'a ni espace, ni forme d'adresse (pas A1 ni TVA2026), et il est unique dans le classeur.\n"
+    "commentaires : {\"B1\": \"Hors taxes\"} accroche une petite note à une cellule pour expliquer un chiffre, une "
+    "hypothèse ou un en-tête, au lieu d'une colonne d'explications.\n"
+    "protection : true verrouille toute la feuille (sans mot de passe) ; {\"cellules_modifiables\": [\"H1\", \"B2:B9\"], "
+    "\"colonnes_modifiables\": [\"Statut\"]} laisse libres les cellules à remplir. Pense à y mettre les cellules "
+    "d'hypothèses, sinon la personne ne pourra pas les changer. À utiliser pour un modèle partagé ou un document "
+    "fini, pas pour un tableau qu'on doit compléter librement. noms, commentaires et protection se mettent aussi "
+    "dans chaque objet de feuilles.\n"
+    "mise_en_forme_conditionnelle : liste de règles qui colorent les cellules selon leur valeur, et la couleur suit "
+    "quand la valeur change : {\"regle\", \"colonne\" (en-tête), \"valeur\", \"valeur2\", \"couleur\", "
+    "\"ligne_entiere\", \"gras\"}. regle : superieur, superieur_ou_egal, inferieur, inferieur_ou_egal, egal, different "
+    "(avec valeur : un nombre, du texte pour egal et different, ou une cellule comme $H$1), entre (valeur et valeur2), "
+    "texte_contient (valeur), doublons, vide, formule (formule écrite pour la première ligne de données, "
+    "ex. \"=$C2>$D2\", sans colonne elle s'applique à tout le tableau), echelle_couleurs (couleurs : 2 ou 3 "
+    "couleurs du plus petit au plus grand, vert à rouge par défaut) et barres (barres de données). couleur : "
+    "vert, rouge, jaune, orange, bleu, gris ou un code hexadécimal ; sans couleur, l'accent du classeur éclairci. "
+    "ligne_entiere=true colore toute la ligne (pas pour echelle_couleurs, barres ni doublons). Préfère ces règles "
+    "à des couleurs écrites à la main : une couleur peinte ne suit pas la valeur.\n"
+    "listes_deroulantes : liste de {\"colonne\", \"valeurs\" (les choix) ou \"plage\" (ex. Parametres!$A$2:$A$10), "
+    "\"autoriser_autre\", \"message_aide\", \"titre_aide\", \"message_erreur\", \"titre_erreur\"}. La cellule propose un "
+    "menu de choix et refuse le reste (avertit seulement avec autoriser_autre=true). La liste couvre aussi les lignes "
+    "ajoutées plus tard. Les messages sont dans la langue du classeur ; sans eux Excel affiche les siens. Pour un "
+    "suivi (statut, priorité, catégorie), utilise-la : elle évite les fautes de frappe qui faussent les calculs. "
+    "Les données de la colonne doivent faire partie des choix.\n"
+    "tableau : true déclare les données comme un vrai tableau Excel (style, filtres, la personne ajoute une ligne "
+    "en dessous et le tableau s'agrandit avec ses formules et ses couleurs). À utiliser pour un fichier que la "
+    "personne va remplir ou agrandir (pas sur une feuille protégée : un tableau ne s'agrandit pas tant que la "
+    "feuille est protégée). Il demande des en-têtes remplis, tous différents et ne commençant pas par =. "
+    "Une ligne de totaux est alors séparée des données par une ligne vide. Ces trois clés se mettent dans chaque "
+    "objet de feuilles, ou en paramètres de l'outil pour la feuille unique.\n"
     "Les formules sont recalculées avant la livraison : si une ligne \"Attention\" signale une formule en "
     "erreur, corrige-la et rappelle l'outil avant de donner le fichier. Les valeurs calculées sont renvoyées.\n"
     "Le classeur est mis en forme automatiquement : en-têtes colorés et figés, filtres, lignes alternées, "
@@ -598,6 +649,9 @@ def generer_document_excel(
     police: str = "",
     suite_du_classeur: str = "",
     suite_a_venir: bool = False,
+    mise_en_forme_conditionnelle: list = None,
+    listes_deroulantes: list = None,
+    tableau: bool = False,
 ) -> str:
     try:
         classeur_precedent = None
@@ -611,7 +665,8 @@ def generer_document_excel(
             resultat = _generer_xlsx(
                 titre, en_tetes, lignes, options={"couleurs": couleurs, "police": police}, feuilles=feuilles,
                 formats=formats, graphiques=graphiques, classeur_precedent=classeur_precedent,
-                garder_source=suite_a_venir,
+                garder_source=suite_a_venir, mise_en_forme_conditionnelle=mise_en_forme_conditionnelle,
+                listes_deroulantes=listes_deroulantes, tableau=tableau, controler=not suite_a_venir,
             )
         except ValueError as e:
             return f"Erreur : {e}"
@@ -642,10 +697,39 @@ generer_document_excel.__doc__ = _description_excel()
 generer_document_excel = mcp_generation.tool()(generer_document_excel)
 
 
+def _lire_modele_powerpoint(url_modele: str, ctx: Context):
+    """Les octets du modèle .pptx ou .potx de l'utilisateur, ou un TEXTE d'erreur pour le modèle (jamais une exception)."""
+    from core.lecture_media_conversation import formater_taille, retrouver_fichier
+    from core.limites_media import taille_max_document_travail_octets
+
+    try:
+        user_id = ctx.request_context.request.query_params.get("user_id") if ctx is not None else None
+    except Exception:
+        user_id = None
+    if not user_id:
+        return "Erreur : impossible de retrouver le fichier modèle (utilisateur non identifié). Fais la présentation sans url_modele."
+    try:
+        trouve = retrouver_fichier(url_modele.strip(), user_id)
+    except Exception as e:
+        logging.error(f"ERREUR relecture du modèle PowerPoint : {e}")
+        return "Erreur : impossible de relire le modèle pour le moment, réessaie."
+    if trouve is None:
+        return "Erreur : ce modèle est introuvable, ou ne t'appartient pas (utilise le lien réel du fichier joint)."
+    ligne, contenu = trouve
+    nom = ligne.get("nom_fichier") or "modèle"
+    if not nom.lower().endswith((".pptx", ".potx")):
+        return f"Erreur : « {nom} » n'est pas un modèle PowerPoint (.pptx ou .potx). Les anciens .ppt ne sont pas lisibles."
+    maximum = taille_max_document_travail_octets()
+    if len(contenu) > maximum:
+        return f"Erreur : « {nom} » est trop gros ({formater_taille(len(contenu))}) : la limite est {formater_taille(maximum)}."
+    return contenu
+
+
 def generer_document_powerpoint(
     titre: str, diapositives: list, couleurs: dict, ctx: Context, sous_titre: str = "",
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
     police_corps: str = "", partie_intermediaire: bool = False, autres_versions: list | None = None,
+    url_modele: str = "", transition: str = "",
 ) -> str:
     """
     Génère une présentation PowerPoint (.pptx) 16:9 avec une page de couverture automatique
@@ -668,7 +752,17 @@ def generer_document_powerpoint(
     ..., "contenu": ...}), "chiffres" ([{"valeur": "87 %", "libelle": "..."}], 8 au plus par
     page) et "citation" (texte ou {"texte": ..., "auteur": ...}). Varie les mises en page au lieu
     de tout écrire en puces ; un long texte se met tout seul en deux colonnes plutôt que sur
-    plusieurs pages.
+    plusieurs pages. Pour expliquer une suite d'étapes ou une boucle, utilise "schema" : {"type":
+    "processus" (étapes en ligne reliées par des flèches) ou "cycle" (étapes en cercle, la dernière
+    renvoie à la première), "etapes": [texte court ou {"titre": ..., "texte": ...}]} ; 2 à 8
+    étapes par diapositive (3 à 8 pour un cycle), au-delà le schéma continue sur la suivante. Les
+    formes et les flèches se modifient ensuite dans PowerPoint.
+
+    Mouvement, avec mesure : `transition` ("fondu", "poussee" ou "balayage") donne à toutes les
+    diapositives le même effet d'entrée ; une diapositive peut avoir sa propre clé "transition"
+    (ou "aucune"). Une diapositive de puces peut avoir "animation": "puces" (les puces apparaissent
+    une par une au clic, utile quand l'orateur doit les commenter une à une). Sans demande ni
+    besoin de présenter, n'en mets pas.
 
     `couleurs` : à choisir TOI-MÊME pour chaque présentation, en accord avec son sujet et son
     public (et avec les couleurs demandées s'il y en a) : {"fond", "texte", "principale",
@@ -679,6 +773,12 @@ def generer_document_powerpoint(
     `police_corps` : "Calibri", "Arial", "Segoe UI", "Verdana", "Tahoma", "Georgia" ou "Cambria".
     `titre_sommaire` : pour ajouter un sommaire, donne son titre dans la langue de la
     présentation.
+
+    `url_modele` : pour faire la présentation sur le modèle (.pptx ou .potx) de l'utilisateur, donne le lien réel
+    de ce fichier joint (jamais inventé). Les couleurs, les polices et les mises en page du modèle sont alors
+    reprises : laisse `couleurs` vide ({}) et ne donne ni `decor` ni polices, sauf demande contraire. Sans
+    `url_modele`, la présentation a son propre thème et ses mises en page, que l'utilisateur peut changer
+    dans PowerPoint. `url_modele` ne sert qu'au premier appel d'une longue présentation.
 
     Longue présentation : ne te limite pas. Appelle une première fois avec les premières
     diapositives (10 à 15) et `partie_intermediaire` à true, puis rappelle avec `url_presentation` égal
@@ -692,10 +792,16 @@ def generer_document_powerpoint(
     ajoutée telle quelle : corrige-la ou signale-le.
     """
     try:
+        modele = None
+        if (url_modele or "").strip() and not url_presentation:
+            modele = _lire_modele_powerpoint(url_modele, ctx)
+            if isinstance(modele, str):
+                return modele
         resultat = _generer_pptx(
             titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, url_presentation,
-            police_corps=police_corps, partie_intermediaire=partie_intermediaire, controler=True,
+            police_corps=police_corps, partie_intermediaire=partie_intermediaire, controler=True, modele=modele,
             autres_versions=None if (url_presentation or partie_intermediaire) else autres_versions,
+            transition=transition,
         )
         mime_pptx = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
         if partie_intermediaire:
@@ -707,10 +813,13 @@ def generer_document_powerpoint(
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, mime_pptx)
         texte = _formater_resultat_document(resultat) + _phrase_versions(
             resultat.get("versions"), resultat.get("avertissements")
-        )
+        ) + _regarder_le_rendu(resultat["url"], "powerpoint")
         if autres_versions and (url_presentation or partie_intermediaire):
             texte += "\nAttention : plusieurs versions sont impossibles pour une présentation écrite en plusieurs appels."
         return texte
+    except _ErreurModele as e:
+        # Modèle inutilisable : la phrase est faite pour l'IA, qui peut en parler à l'utilisateur.
+        return f"Erreur : {e}"
     except Exception as e:
         logging.error(f"ERREUR outil generation : {e}")
         return "Erreur : la génération de la présentation PowerPoint a échoué, réessaie."

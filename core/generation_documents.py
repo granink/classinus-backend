@@ -360,6 +360,10 @@ def generer_xlsx(
     graphiques=None,
     classeur_precedent: dict = None,
     garder_source: bool = False,
+    mise_en_forme_conditionnelle: list = None,
+    listes_deroulantes: list = None,
+    tableau: bool = False,
+    controler: bool = False,
 ) -> dict:
     """
     Génère un classeur Excel : une ou plusieurs feuilles, couleurs et police choisies par l'IA, formats de colonnes,
@@ -367,10 +371,14 @@ def generer_xlsx(
     core/generation_excel_riche.py.
 
     Données : `en_tetes` + `lignes` (une feuille) ou `feuilles` (liste de {nom, en_tetes, lignes, formats,
-    graphiques}). `options` : couleurs ({principale, accent, texte}), police.
+    graphiques, totaux, cellules, noms, commentaires, protection}). `options` : couleurs ({principale, accent, texte}), police.
     `classeur_precedent` (voir charger_classeur_precedent) : on ajoute les données à un classeur déjà généré.
     `garder_source=True` : garde les données à côté du fichier (partie intermédiaire d'un classeur long) et saute
     la conversion PDF d'aperçu.
+    `mise_en_forme_conditionnelle`, `listes_deroulantes`, `tableau` : pour la feuille unique décrite par
+    `en_tetes` + `lignes` (avec `feuilles`, ces clés se mettent dans chaque feuille). Voir core/generation_excel_avance.py.
+    `controler=True` ajoute aux avertissements ce que le contrôle visuel du rendu a trouvé (core/controle_visuel.py :
+    cellules en ###, contenu qui touche le bord de la page imprimée).
     Le résultat porte "titre" (celui du classeur, repris de la première partie pour une suite) et une liste
     "avertissements" (valeurs corrigées, formules refusées...).
     """
@@ -381,6 +389,7 @@ def generer_xlsx(
     avertissements = []
     plan = preparer_classeur(
         titre, en_tetes, lignes, feuilles, options, classeur_precedent, avertissements, formats, graphiques,
+        mise_en_forme_conditionnelle, listes_deroulantes, tableau,
     )
     contenu = construire_classeur(plan, avertissements)
     controle = {"verifie": True, "erreurs": [], "valeurs": []}
@@ -389,6 +398,10 @@ def generer_xlsx(
         if not controle["verifie"]:
             avertissements.append("Les formules n'ont pas pu être vérifiées sur ce serveur.")
         avertissements += [f"Formule en erreur, à corriger : {erreur}" for erreur in controle["erreurs"]]
+        if controler and controle_visuel.actif():
+            analyse = controle_visuel.analyser_fichier(contenu, "excel")
+            if analyse:
+                avertissements += analyse["avertissements"]
     source = serialiser_source(plan) if garder_source else None
     resultat = _uploader_avec_apercu(contenu, "xlsx", MIME_XLSX, f"{plan['titre']}.xlsx", avec_apercu=not garder_source)
     if source is not None:
@@ -421,12 +434,14 @@ def generer_pptx(
     titre: str, diapositives: list, sous_titre: str = "", couleurs: dict = None,
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
     police_corps: str = "", partie_intermediaire: bool = False, autres_versions: list = None,
-    controler: bool = False,
+    controler: bool = False, modele: bytes = None, transition: str = "",
 ) -> dict:
     """
     Génère une présentation PowerPoint 16:9, ou ajoute des diapositives à la présentation
     située à `url_presentation`. Les réglages et les clés reconnues pour chaque diapositive sont
     décrits dans core/generation_pptx_riche.py.
+    `modele` : octets d'un .pptx ou .potx de l'utilisateur dont la présentation reprend le thème et les mises en page
+    (ErreurModele s'il est inutilisable ; sans effet avec `url_presentation`, la suite gardant l'apparence du début).
     `partie_intermediaire=True` : une suite sera ajoutée ensuite, donc ni aperçu PDF, ni contrôle visuel, ni
     autres versions pour cette partie.
     `controler=True` ajoute aux avertissements ce que le contrôle visuel du rendu a trouvé (core/controle_visuel.py).
@@ -440,12 +455,14 @@ def generer_pptx(
     base = lire_presentation(url_presentation) if url_presentation else None
     contenu, avertissements = construire_presentation(
         titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, base,
-        police_corps=police_corps,
+        police_corps=police_corps, modele=None if base else modele, transition=transition,
     )
     styles = (
         versions_documents.styles_valides(autres_versions, "powerpoint")
-        if not partie_intermediaire and not url_presentation else []
+        if not partie_intermediaire and not url_presentation and not modele else []
     )
+    if modele and autres_versions and not url_presentation:
+        avertissements.append("Les autres versions ne sont pas possibles avec un modèle : seule la version sur ton modèle est faite.")
     avec_controle = bool(controler and not partie_intermediaire and controle_visuel.actif())
     if avec_controle:
         analyse = controle_visuel.analyser_fichier(contenu, "powerpoint")
@@ -463,6 +480,7 @@ def generer_pptx(
         else:
             reglages = {
                 "couleurs": couleurs, "decor": decor, "police_titre": police_titre, "police_corps": police_corps,
+                "transition": transition,
             }
             for style in styles:
                 try:
@@ -486,6 +504,7 @@ def _version_pptx(
     contenu, avertissements = construire_presentation(
         titre, diapositives, sous_titre, choix.get("couleurs"), choix.get("decor") or "",
         choix.get("police_titre") or "", titre_sommaire, None, police_corps=choix.get("police_corps") or "",
+        transition=choix.get("transition") or "",
     )
     if controler:
         analyse = controle_visuel.analyser_fichier(contenu, "powerpoint")

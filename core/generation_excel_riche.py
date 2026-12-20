@@ -6,9 +6,12 @@ de nombre ni de date, et plantait sur certaines valeurs. Ce module ajoute :
 - plusieurs feuilles, formats de colonnes (montant, pourcentage, date...), largeurs adaptées au contenu ;
 - formules vivantes (celles du modèle sont nettoyées : séparateur ; et noms de fonctions français acceptés),
   les fonctions dangereuses (liens, appels réseau, DDE) sont refusées ;
-- graphiques (colonnes, barres, ligne, camembert) aux couleurs du classeur ;
+- graphiques (colonnes, barres, ligne, camembert, nuage de points, aires) aux couleurs du classeur ;
+- noms définis (une formule écrit TauxTVA au lieu de $H$1), commentaires de cellule, protection de feuille
+  sans mot de passe avec les cellules à remplir laissées libres (20/12/2026) ;
 - valeurs invalides (caractères interdits, texte trop long, listes, lignes inégales) corrigées et signalées ;
 - impression lisible : paysage si large, ajusté à la largeur d'une page, en-tête répété ;
+- couleurs qui suivent les valeurs, listes déroulantes, vrais tableaux Excel (19/12/2026, core/generation_excel_avance.py) ;
 - suite d'un classeur en plusieurs appels : les données de la première partie sont gardées à côté du fichier,
   le classeur entier est reconstruit à chaque appel (les graphiques couvrent donc toutes les lignes).
 
@@ -22,10 +25,14 @@ from datetime import date, datetime, time as heure
 
 from openpyxl import Workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
-from openpyxl.chart import BarChart, LineChart, PieChart, Reference
+from openpyxl.chart import AreaChart, BarChart, LineChart, PieChart, Reference, ScatterChart, Series
+from openpyxl.chart.marker import Marker
 from openpyxl.chart.series import DataPoint
-from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-from openpyxl.utils import get_column_letter
+from openpyxl.chart.shapes import GraphicalProperties
+from openpyxl.comments import Comment
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Protection, Side
+from openpyxl.utils import absolute_coordinate, column_index_from_string, get_column_letter, range_boundaries
+from openpyxl.workbook.defined_name import DefinedName
 from openpyxl.worksheet.properties import PageSetupProperties
 
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange, teinte_tournee
@@ -82,7 +89,24 @@ PARAMETRES = {
     "graphique_dessous_lignes_max": 40,
     "graphique_tour_teinte": 0.17,
     "graphique_teinte_accent": 0.45,
-    "types_graphique": ["colonnes", "barres", "ligne", "camembert"],
+    "types_graphique": ["colonnes", "barres", "ligne", "camembert", "nuage", "aire"],
+    # Autres façons d'écrire un type de graphique, ramenées au nom officiel
+    "types_graphique_alias": {
+        "nuage_de_points": "nuage", "nuage_points": "nuage", "nuages": "nuage", "points": "nuage",
+        "scatter": "nuage", "aires": "aire", "area": "aire", "aire_empilee": "aire",
+    },
+    "graphique_point_taille": 7,
+    # Noms définis, commentaires et protection de feuille
+    "noms_max": 200,
+    "nom_defini_longueur_max": 255,
+    "commentaires_max_par_feuille": 100,
+    "commentaire_longueur_max": 1000,
+    "commentaire_largeur_px": 260,
+    "commentaire_hauteur_min_px": 60,
+    "commentaire_hauteur_max_px": 320,
+    "commentaire_caracteres_par_ligne": 38,
+    "commentaire_ligne_px": 16,
+    "protection_cellules_max": 50_000,
     # Formules
     "fonctions_interdites": [
         "HYPERLINK", "WEBSERVICE", "FILTERXML", "CALL", "REGISTER", "REGISTER.ID", "EXEC", "SHELL", "MSQUERY",
@@ -117,6 +141,11 @@ _RE_ADRESSE_CELLULE = re.compile(r"[A-Z]{1,2}[1-9]\d{0,4}")
 _RE_DATE_ISO_STRICTE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _RE_FORMAT_PERSO = re.compile(r"^[0#?.,%/:\-\s€$£_\\\"'*@A-Za-z\[\]]+$")
 _RE_LETTRES_COLONNE = re.compile(r"^[A-Za-z]{1,2}$")
+_RE_PLAGE = re.compile(r"^([A-Z]{1,2}[1-9]\d{0,4})(?::([A-Z]{1,2}[1-9]\d{0,4}))?$")
+# Nom défini : une lettre ou _ au début, puis lettres, chiffres, _ et . (les lettres accentuées sont admises)
+_RE_NOM_DEFINI = re.compile(r"^[^\W\d][\w.]*$")
+_RE_NOM_REFERENCE_CELLULE = re.compile(r"^([A-Za-z]{1,3})(\d+)$")
+_RE_NOM_REFERENCE_LC = re.compile(r"^(?:[Rr]\d*(?:[Cc]\d*)?|[Cc]\d*)$")
 
 
 class _Avertissements:
@@ -382,15 +411,21 @@ def _graphiques_normalises(graphiques, avert: _Avertissements) -> list:
     for brut in graphiques:
         if not isinstance(brut, dict):
             continue
-        type_graphique = str(brut.get("type") or "colonnes").strip().lower().replace("é", "e")
+        type_graphique = str(brut.get("type") or "colonnes").strip().lower().replace("é", "e").replace(" ", "_")
+        type_graphique = PARAMETRES["types_graphique_alias"].get(type_graphique, type_graphique)
         if type_graphique not in PARAMETRES["types_graphique"]:
             avert.ajouter(f"Graphique « {type_graphique[:20]} » inconnu (types : {', '.join(PARAMETRES['types_graphique'])}), colonnes utilisées.")
             type_graphique = "colonnes"
         valeurs = brut.get("valeurs") if brut.get("valeurs") is not None else brut.get("series")
         if valeurs is not None and not isinstance(valeurs, (list, tuple)):
             valeurs = [valeurs]
+        # Aires : superposées elles se cachent, donc empilées dès qu'il y a plusieurs séries sauf demande contraire
+        empile = brut.get("empile")
+        if str(brut.get("type") or "").strip().lower() == "aire_empilee":
+            empile = True
         resultat.append({
             "type": type_graphique,
+            "empile": empile if isinstance(empile, bool) else None,
             "titre": str(brut.get("titre") or "")[:120],
             "categories": brut.get("categories"),
             "valeurs": list(valeurs) if valeurs is not None else None,
@@ -398,6 +433,101 @@ def _graphiques_normalises(graphiques, avert: _Avertissements) -> list:
             "titre_axe_y": str(brut.get("titre_axe_y") or brut.get("titre_y") or "")[:80],
         })
     return resultat[: PARAMETRES["graphiques_max_par_feuille"]]
+
+
+def _plage_valide(texte):
+    """Cellule ou plage en majuscules, sans les $ (B2, B2:B9), ou None si ce n'en est pas une."""
+    brut = str(texte or "").replace("$", "").strip().upper()
+    return brut if _RE_PLAGE.fullmatch(brut) else None
+
+
+def _nom_defini_valide(nom) -> str:
+    """Nom défini accepté par Excel, ou "" : ni espace, ni adresse de cellule (A1, TVA2026), ni style R1C1."""
+    brut = str(nom or "").strip()
+    if not brut or len(brut) > PARAMETRES["nom_defini_longueur_max"] or not _RE_NOM_DEFINI.match(brut):
+        return ""
+    if _RE_NOM_REFERENCE_LC.match(brut):
+        return ""
+    cellule = _RE_NOM_REFERENCE_CELLULE.match(brut)
+    if cellule and column_index_from_string(cellule.group(1).upper()) <= 16384 and 1 <= int(cellule.group(2)) <= 1048576:
+        return ""
+    return brut
+
+
+def _noms_normalises(brut, avert: _Avertissements, rang: int) -> dict:
+    """Noms définis demandés : {nom: cellule, plage ou en-tête de colonne}. La cible d'un en-tête est résolue à la construction."""
+    if not isinstance(brut, dict):
+        return {}
+    resultat = {}
+    for nom, cible in brut.items():
+        propre = _nom_defini_valide(nom)
+        if not propre:
+            avert.ajouter(
+                f"Feuille {rang} : nom défini « {str(nom)[:30]} » refusé (lettres, chiffres, _ et . sans espace, "
+                "et pas une adresse de cellule comme A1 ou TVA2026)."
+            )
+            continue
+        plage = _plage_valide(cible)
+        resultat[propre] = plage if plage else str(cible if cible is not None else "").strip()[:120]
+    return resultat
+
+
+def _commentaires_normalises(brut, avert: _Avertissements, rang: int) -> dict:
+    """Commentaires de cellule : {adresse: texte}. Le texte peut aussi être donné dans {"texte": ...}."""
+    if not isinstance(brut, dict):
+        return {}
+    resultat = {}
+    for adresse, texte in brut.items():
+        if isinstance(texte, dict):
+            texte = texte.get("texte")
+        cellule = str(adresse).replace("$", "").strip().upper()
+        if not _RE_ADRESSE_CELLULE.fullmatch(cellule):
+            avert.ajouter(f"Feuille {rang} : adresse de commentaire invalide « {str(adresse)[:20]} », ignorée.")
+            continue
+        texte = _texte_propre(str(texte if texte is not None else "").strip(), avert, f"Feuille {rang}, commentaire {cellule}")
+        if not texte:
+            continue
+        if len(texte) > PARAMETRES["commentaire_longueur_max"]:
+            texte = texte[: PARAMETRES["commentaire_longueur_max"]]
+            avert.ajouter(f"Feuille {rang}, commentaire {cellule} : coupé à {PARAMETRES['commentaire_longueur_max']} caractères.")
+        resultat[cellule] = texte
+    return resultat
+
+
+def _protection_normalisee(brut, avert: _Avertissements, rang: int) -> dict:
+    """{} si la feuille n'est pas protégée, sinon {"cellules": [plages libres], "colonnes": [colonnes libres]}.
+    Protection sans mot de passe : elle évite une erreur de manipulation, elle ne cache rien."""
+    if brut is True:
+        brut = {}
+    elif not isinstance(brut, dict) or brut.get("actif") is False:
+        if brut not in (None, False) and not isinstance(brut, dict):
+            avert.ajouter(f"Feuille {rang} : protection attendue sous la forme true ou {{\"cellules_modifiables\": [...]}}, ignorée.")
+        return {}
+    libres = brut.get("cellules_modifiables")
+    libres = [libres] if isinstance(libres, str) else list(libres) if isinstance(libres, (list, tuple)) else []
+    cellules = []
+    for reference in libres:
+        plage = _plage_valide(reference)
+        if plage is None:
+            avert.ajouter(f"Feuille {rang} : cellules modifiables « {str(reference)[:30]} » invalides (exemple : B2 ou B2:B20), ignorées.")
+        elif plage not in cellules:
+            cellules.append(plage)
+    colonnes = brut.get("colonnes_modifiables")
+    colonnes = [colonnes] if isinstance(colonnes, (str, int)) and not isinstance(colonnes, bool) else (
+        list(colonnes) if isinstance(colonnes, (list, tuple)) else []
+    )
+    return {"cellules": cellules, "colonnes": [c for c in colonnes if c is not None and not isinstance(c, bool)]}
+
+
+def _fusion_protection(ancienne: dict, nouvelle: dict) -> dict:
+    """Suite d'un classeur : une feuille protégée le reste, les cellules et colonnes libres s'additionnent."""
+    if not nouvelle:
+        return ancienne or {}
+    base = ancienne or {"cellules": [], "colonnes": []}
+    return {
+        "cellules": list(base.get("cellules") or []) + [c for c in nouvelle["cellules"] if c not in (base.get("cellules") or [])],
+        "colonnes": list(base.get("colonnes") or []) + [c for c in nouvelle["colonnes"] if c not in (base.get("colonnes") or [])],
+    }
 
 
 def _feuille_normalisee(brut, avert: _Avertissements, rang: int) -> dict:
@@ -440,6 +570,7 @@ def _feuille_normalisee(brut, avert: _Avertissements, rang: int) -> dict:
         else:
             avert.ajouter(f"Feuille {rang} : adresse de cellule invalide « {str(adresse)[:20]} », ignorée.")
     brut_formats_cellules = brut.get("formats_cellules") if isinstance(brut.get("formats_cellules"), dict) else {}
+    from core import generation_excel_avance as avance
     for adresse, nom_format in brut_formats_cellules.items():
         adresse = str(adresse).strip().upper()
         if _RE_ADRESSE_CELLULE.fullmatch(adresse):
@@ -455,6 +586,12 @@ def _feuille_normalisee(brut, avert: _Avertissements, rang: int) -> dict:
         "formats": _formats_alignes(brut.get("formats"), en_tetes, avert),
         "largeurs": [x for x in largeurs[:colonnes]] if isinstance(largeurs, (list, tuple)) else None,
         "graphiques": _graphiques_normalises(brut.get("graphiques"), avert),
+        "noms": _noms_normalises(brut.get("noms"), avert, rang),
+        "commentaires": _commentaires_normalises(brut.get("commentaires"), avert, rang),
+        "protection": _protection_normalisee(brut.get("protection"), avert, rang),
+        "mise_en_forme_conditionnelle": avance.normaliser_regles(brut.get("mise_en_forme_conditionnelle"), avert, rang),
+        "listes_deroulantes": avance.normaliser_listes(brut.get("listes_deroulantes"), avert, rang),
+        "tableau": bool(brut.get("tableau")),
     }
 
 
@@ -465,13 +602,15 @@ def _meme_feuille(a: dict, b: dict) -> bool:
 def preparer_classeur(
     titre: str, en_tetes=None, lignes=None, feuilles=None, options: dict = None,
     precedent: dict = None, avertissements: list = None, formats=None, graphiques=None,
+    mise_en_forme_conditionnelle=None, listes_deroulantes=None, tableau: bool = False,
 ) -> dict:
     """
     Plan complet du classeur : {"titre", "options", "feuilles"}. Lève ValueError (message destiné au modèle)
     si les données ne permettent pas de construire un classeur.
     Deux façons de décrire les données : en_tetes + lignes (une feuille, nommée d'après le titre), ou `feuilles`
-    (liste de {"nom", "en_tetes", "lignes", "formats", "graphiques", "largeurs"}). `formats` et `graphiques`
-    ne servent que pour la feuille unique décrite par en_tetes + lignes.
+    (liste de {"nom", "en_tetes", "lignes", "formats", "graphiques", "largeurs", "mise_en_forme_conditionnelle",
+    "listes_deroulantes", "tableau"}). `formats`, `graphiques`, `mise_en_forme_conditionnelle`, `listes_deroulantes`
+    et `tableau` ne servent que pour la feuille unique décrite par en_tetes + lignes.
     Avec `precedent` (voir charger_classeur_precedent), les nouvelles lignes sont ajoutées aux feuilles de même
     nom (les autres feuilles sont ajoutées à la suite) et le titre, les couleurs et la police du début sont gardés.
     """
@@ -484,7 +623,11 @@ def preparer_classeur(
         demandees = list(feuilles)
     elif en_tetes:
         feuille_unique = True
-        demandees = [{"nom": titre, "en_tetes": en_tetes, "lignes": lignes, "formats": formats, "graphiques": graphiques}]
+        demandees = [{
+            "nom": titre, "en_tetes": en_tetes, "lignes": lignes, "formats": formats, "graphiques": graphiques,
+            "mise_en_forme_conditionnelle": mise_en_forme_conditionnelle, "listes_deroulantes": listes_deroulantes,
+            "tableau": tableau,
+        }]
     elif precedent:
         demandees = []
     else:
@@ -511,8 +654,14 @@ def preparer_classeur(
             for ligne in nouvelle["lignes"]:
                 existante["lignes"].append((ligne + [None] * colonnes)[:colonnes])
             existante["graphiques"] = existante["graphiques"] + nouvelle["graphiques"]
-            for cle in ("totaux", "cellules", "formats_cellules"):
+            # Une règle ou une liste déjà demandée dans la première partie n'est pas répétée.
+            for cle in ("mise_en_forme_conditionnelle", "listes_deroulantes"):
+                deja = existante.get(cle) or []
+                existante[cle] = deja + [x for x in nouvelle[cle] if x not in deja]
+            existante["tableau"] = bool(existante.get("tableau") or nouvelle["tableau"])
+            for cle in ("totaux", "cellules", "formats_cellules", "noms", "commentaires"):
                 existante[cle] = {**(existante.get(cle) or {}), **nouvelle[cle]}
+            existante["protection"] = _fusion_protection(existante.get("protection") or {}, nouvelle["protection"])
             existante["libelle_total"] = nouvelle["libelle_total"] or existante.get("libelle_total", "")
             if not any(existante["formats"]):
                 existante["formats"] = nouvelle["formats"][:colonnes] + [""] * max(0, colonnes - len(nouvelle["formats"]))
@@ -629,6 +778,26 @@ def _colonnes_numeriques(feuille: dict, exclu: int) -> list:
     return trouvees
 
 
+def _colonne_de_nombres(feuille: dict, rang: int, lignes: int) -> bool:
+    """Vrai si la colonne ne contient que des nombres, des formules ou des textes lisibles comme nombres
+    (au moins deux). Un nuage de points a besoin de nombres en abscisse."""
+    genre = _genre_format(feuille["formats"][rang]) if rang < len(feuille["formats"]) else ""
+    nombres = 0
+    for ligne in feuille["lignes"][:lignes]:
+        valeur = ligne[rang]
+        if valeur in (None, ""):
+            continue
+        if isinstance(valeur, bool):
+            return False
+        if isinstance(valeur, (int, float)) or (isinstance(valeur, str) and valeur.lstrip().startswith("=")):
+            nombres += 1
+        elif isinstance(valeur, str) and genre == "nombre" and _vers_nombre(valeur) is not None:
+            nombres += 1
+        else:
+            return False
+    return nombres >= 2
+
+
 def _ajouter_graphique(ws, feuille: dict, graphique: dict, numero: int, apparence: dict, avert: _Avertissements, bas: int) -> None:
     lignes = len(feuille["lignes"])
     if not lignes:
@@ -658,6 +827,12 @@ def _ajouter_graphique(ws, feuille: dict, graphique: dict, numero: int, apparenc
         dernier = PARAMETRES["graphique_points_max"] + 1
         avert.ajouter(f"Graphique de « {feuille['nom']} » : seules les {PARAMETRES['graphique_points_max']} premières lignes sont tracées.")
     type_graphique = graphique["type"]
+    if type_graphique == "nuage" and not _colonne_de_nombres(feuille, categories, dernier - 1):
+        avert.ajouter(
+            f"Graphique de « {feuille['nom']} » : un nuage de points demande des nombres en abscisse, la colonne "
+            f"« {en_tetes[categories][:30]} » n'en contient pas. Choisis une colonne de nombres dans categories."
+        )
+        return
     if type_graphique == "camembert":
         graphique_xl = PieChart()
         if len(series) > 1:
@@ -665,14 +840,28 @@ def _ajouter_graphique(ws, feuille: dict, graphique: dict, numero: int, apparenc
             series = series[:1]
     elif type_graphique == "ligne":
         graphique_xl = LineChart()
+    elif type_graphique == "nuage":
+        graphique_xl = ScatterChart()
+        graphique_xl.scatterStyle = "lineMarker"
+    elif type_graphique == "aire":
+        graphique_xl = AreaChart()
+        empile = graphique.get("empile")
+        graphique_xl.grouping = "stacked" if (empile if empile is not None else len(series) > 1) else "standard"
     else:
         graphique_xl = BarChart()
         graphique_xl.type = "bar" if type_graphique == "barres" else "col"
     if graphique["titre"]:
         graphique_xl.title = graphique["titre"]
-    for rang in series:
-        graphique_xl.add_data(Reference(ws, min_col=rang + 1, min_row=1, max_row=dernier), titles_from_data=True)
-    graphique_xl.set_categories(Reference(ws, min_col=categories + 1, min_row=2, max_row=dernier))
+    if type_graphique == "nuage":
+        abscisses = Reference(ws, min_col=categories + 1, min_row=2, max_row=dernier)
+        for rang in series:
+            graphique_xl.series.append(
+                Series(Reference(ws, min_col=rang + 1, min_row=1, max_row=dernier), abscisses, title_from_data=True)
+            )
+    else:
+        for rang in series:
+            graphique_xl.add_data(Reference(ws, min_col=rang + 1, min_row=1, max_row=dernier), titles_from_data=True)
+        graphique_xl.set_categories(Reference(ws, min_col=categories + 1, min_row=2, max_row=dernier))
     palette = apparence["palette"]
     if type_graphique == "camembert":
         serie = graphique_xl.series[0]
@@ -686,6 +875,14 @@ def _ajouter_graphique(ws, feuille: dict, graphique: dict, numero: int, apparenc
             if type_graphique == "ligne":
                 serie.graphicalProperties.line.solidFill = couleur
                 serie.graphicalProperties.line.width = 28000
+                serie.smooth = False
+            elif type_graphique == "nuage":
+                # Points seuls : la ligne entre les points est supprimée, chaque point a la couleur de sa série
+                serie.graphicalProperties = GraphicalProperties()
+                serie.graphicalProperties.line.noFill = True
+                serie.marker = Marker(symbol="circle", size=PARAMETRES["graphique_point_taille"])
+                serie.marker.graphicalProperties = GraphicalProperties(solidFill=couleur)
+                serie.marker.graphicalProperties.line.solidFill = couleur
                 serie.smooth = False
             else:
                 serie.graphicalProperties.solidFill = couleur
@@ -712,10 +909,13 @@ def _ajouter_graphique(ws, feuille: dict, graphique: dict, numero: int, apparenc
     ws.add_chart(graphique_xl, f"{get_column_letter(colonne)}{ligne}")
 
 
-def _ecrire_totaux(ws, feuille: dict, apparence: dict, derniere: int, formats: list, bordure, avert: _Avertissements) -> int:
-    """Ligne de totaux sous les données (formules vivantes). Renvoie le numéro de cette ligne."""
+def _ecrire_totaux(
+    ws, feuille: dict, apparence: dict, derniere: int, formats: list, bordure, avert: _Avertissements, ecart: int = 0,
+) -> int:
+    """Ligne de totaux sous les données (formules vivantes). Renvoie le numéro de cette ligne.
+    `ecart` : lignes vides laissées entre les données et les totaux (le tableau Excel s'agrandit dans cet espace)."""
     en_tetes = feuille["en_tetes"]
-    ligne_total = derniere + 1
+    ligne_total = derniere + 1 + ecart
     for reference, genre in feuille["totaux"].items():
         rang = _rang_colonne(reference, en_tetes)
         fonction = PARAMETRES["totaux"].get(str(genre).strip().lower())
@@ -759,8 +959,86 @@ def _ecrire_cellules_libres(ws, feuille: dict, apparence: dict, police_texte, bo
         ws.column_dimensions[lettre].width = round(min(max(largeur, PARAMETRES["largeur_min"]), PARAMETRES["largeur_max"]), 1)
 
 
-def _remplir_feuille(ws, feuille: dict, apparence: dict, avert: _Avertissements) -> None:
+def _ecrire_commentaires(ws, feuille: dict, avert: _Avertissements) -> None:
+    """Petites notes accrochées aux cellules (explication d'un chiffre, d'une hypothèse, d'un en-tête)."""
+    commentaires = feuille.get("commentaires") or {}
+    maximum = PARAMETRES["commentaires_max_par_feuille"]
+    if len(commentaires) > maximum:
+        avert.ajouter(f"Feuille « {feuille['nom']} » : seuls les {maximum} premiers commentaires sont gardés.")
+    for adresse, texte in list(commentaires.items())[:maximum]:
+        caracteres = PARAMETRES["commentaire_caracteres_par_ligne"]
+        lignes_texte = sum(max(1, math.ceil(len(ligne) / caracteres)) for ligne in texte.split("\n"))
+        hauteur = min(
+            max(lignes_texte * PARAMETRES["commentaire_ligne_px"] + 24, PARAMETRES["commentaire_hauteur_min_px"]),
+            PARAMETRES["commentaire_hauteur_max_px"],
+        )
+        ws[adresse].comment = Comment(texte, PARAMETRES["auteur"], height=hauteur, width=PARAMETRES["commentaire_largeur_px"])
+
+
+def _ajouter_noms_definis(classeur, ws, feuille: dict, derniere: int, pris: set, avert: _Avertissements) -> None:
+    """Noms définis du classeur. La cible est une cellule (H1), une plage (B2:B9) ou l'en-tête d'une colonne
+    (toutes ses lignes de données, sans la ligne de totaux)."""
+    for nom, cible in (feuille.get("noms") or {}).items():
+        if len(pris) >= PARAMETRES["noms_max"]:
+            avert.ajouter(f"Seuls {PARAMETRES['noms_max']} noms définis sont gardés dans un classeur.")
+            return
+        if nom.lower() in pris:
+            avert.ajouter(f"Nom défini « {nom[:30]} » déjà utilisé dans le classeur (Excel ne fait pas la différence entre majuscules et minuscules), le premier est gardé.")
+            continue
+        plage = _plage_valide(cible)
+        if plage is None:
+            rang = _rang_colonne(cible, feuille["en_tetes"]) if str(cible).strip() else None
+            if rang is None or not feuille["lignes"]:
+                avert.ajouter(
+                    f"Nom défini « {nom[:30]} » : cible « {str(cible)[:30]} » introuvable "
+                    "(donne une cellule comme H1, une plage comme B2:B9 ou l'en-tête d'une colonne qui a des lignes)."
+                )
+                continue
+            lettre = get_column_letter(rang + 1)
+            plage = f"{lettre}2:{lettre}{derniere}"
+        titre = ws.title.replace("'", "''")
+        classeur.defined_names[nom] = DefinedName(nom, attr_text=f"'{titre}'!{absolute_coordinate(plage)}")
+        pris.add(nom.lower())
+
+
+def _appliquer_protection(ws, feuille: dict, derniere: int, avert: _Avertissements) -> None:
+    """Protège la feuille sans mot de passe : tout est verrouillé sauf les cellules et colonnes données.
+    Le filtre, le tri et la largeur des colonnes restent permis."""
+    protection = feuille.get("protection") or {}
+    if not protection:
+        return
+    libres = list(protection.get("cellules") or [])
+    for reference in protection.get("colonnes") or []:
+        rang = _rang_colonne(reference, feuille["en_tetes"])
+        if rang is None:
+            avert.ajouter(f"Feuille « {feuille['nom']} » : colonne modifiable « {str(reference)[:30]} » introuvable, ignorée.")
+        elif derniere >= 2:
+            lettre = get_column_letter(rang + 1)
+            libres.append(f"{lettre}2:{lettre}{derniere}")
+    total = 0
+    for plage in libres:
+        colonne_min, ligne_min, colonne_max, ligne_max = range_boundaries(plage)
+        surface = (colonne_max - colonne_min + 1) * (ligne_max - ligne_min + 1)
+        if total + surface > PARAMETRES["protection_cellules_max"]:
+            avert.ajouter(f"Feuille « {feuille['nom']} » : trop de cellules modifiables (limite {PARAMETRES['protection_cellules_max']}), « {plage} » reste verrouillée.")
+            continue
+        total += surface
+        for ligne in ws.iter_rows(min_row=ligne_min, max_row=ligne_max, min_col=colonne_min, max_col=colonne_max):
+            for cellule in ligne:
+                cellule.protection = Protection(locked=False)
+    ws.protection.enable()
+    ws.protection.formatColumns = False
+    ws.protection.formatRows = False
+    ws.protection.autoFilter = False
+    ws.protection.sort = False
+
+
+def _remplir_feuille(ws, feuille: dict, apparence: dict, avert: _Avertissements, aux=None, rang_feuille: int = 1) -> None:
+    from core import generation_excel_avance as avance
+
     en_tetes, colonnes = feuille["en_tetes"], len(feuille["en_tetes"])
+    # Un vrai tableau Excel a ses propres lignes alternées et ses propres filtres.
+    en_tableau = avance.tableau_possible(feuille, len(feuille["lignes"]) + 1, avert)
     police, taille = apparence["police"], PARAMETRES["taille_police_pt"]
     police_texte = Font(name=police, size=taille, color=apparence["texte"])
     police_entete = Font(name=police, size=taille, bold=True, color=apparence["texte_entete"])
@@ -785,7 +1063,7 @@ def _remplir_feuille(ws, feuille: dict, apparence: dict, avert: _Avertissements)
             if texte_force and isinstance(valeur, str):
                 cellule.data_type = "s"
             cellule.font, cellule.border = police_texte, bordure
-            if numero % 2 == 1:
+            if numero % 2 == 1 and not en_tableau:
                 cellule.fill = fond_bande
             if formats[rang - 1] and formats[rang - 1] != "@":
                 cellule.number_format = formats[rang - 1]
@@ -801,10 +1079,15 @@ def _remplir_feuille(ws, feuille: dict, apparence: dict, avert: _Avertissements)
     derniere = len(feuille["lignes"]) + 1
     bas = derniere
     if feuille.get("totaux") and feuille["lignes"]:
-        bas = _ecrire_totaux(ws, feuille, apparence, derniere, formats, bordure, avert)
+        bas = _ecrire_totaux(ws, feuille, apparence, derniere, formats, bordure, avert, avance.ecart_totaux(en_tableau))
     _ecrire_cellules_libres(ws, feuille, apparence, police_texte, bordure, colonnes, avert)
+    _ecrire_commentaires(ws, feuille, avert)
     ws.freeze_panes = "A2"
-    ws.auto_filter.ref = f"A1:{get_column_letter(colonnes)}{max(derniere, 1)}"
+    if not (en_tableau and avance.ajouter_tableau(ws, feuille, derniere, rang_feuille)):
+        ws.auto_filter.ref = f"A1:{get_column_letter(colonnes)}{max(derniere, 1)}"
+    avance.appliquer_regles(ws, feuille, apparence, derniere, avert)
+    if aux is not None:
+        avance.appliquer_listes(ws, feuille, derniere, bool(feuille.get("totaux")) and bas > derniere, aux, avert)
     ws.sheet_properties.tabColor = apparence["principale"]
     ws.page_setup.orientation = "landscape" if colonnes >= PARAMETRES["colonnes_paysage_min"] else "portrait"
     ws.page_setup.fitToWidth = 1
@@ -814,6 +1097,12 @@ def _remplir_feuille(ws, feuille: dict, apparence: dict, avert: _Avertissements)
 
     for numero, graphique in enumerate(feuille["graphiques"]):
         _ajouter_graphique(ws, feuille, graphique, numero, apparence, avert, bas)
+    _appliquer_protection(ws, feuille, derniere, avert)
+    if en_tableau and feuille.get("protection"):
+        avert.ajouter(
+            f"Feuille « {feuille['nom']} » : un tableau Excel ne s'agrandit pas tant que la feuille est protégée, "
+            "la personne ne pourra pas y ajouter de ligne. Retire la protection si le fichier doit être complété."
+        )
 
 
 def construire_classeur(plan: dict, avertissements: list = None) -> bytes:
@@ -826,8 +1115,15 @@ def construire_classeur(plan: dict, avertissements: list = None) -> bytes:
     classeur.remove(classeur.active)
     classeur.properties.title = plan["titre"][:255]
     classeur.properties.creator = PARAMETRES["auteur"]
-    for feuille in plan["feuilles"]:
-        _remplir_feuille(classeur.create_sheet(title=feuille["nom"]), feuille, apparence, avert)
+    from core import generation_excel_avance as avance
+
+    noms_pris = set()
+    aux = avance.ListesAuxiliaires(f["nom"] for f in plan["feuilles"])
+    for rang, feuille in enumerate(plan["feuilles"], start=1):
+        feuille_xl = classeur.create_sheet(title=feuille["nom"])
+        _remplir_feuille(feuille_xl, feuille, apparence, avert, aux, rang)
+        _ajouter_noms_definis(classeur, feuille_xl, feuille, len(feuille["lignes"]) + 1, noms_pris, avert)
+    aux.ecrire(classeur)
     tampon = io.BytesIO()
     classeur.save(tampon)
     avert.fermer()
