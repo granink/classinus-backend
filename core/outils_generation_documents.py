@@ -33,6 +33,7 @@ from core.calcul_symbolique import calculer_symbolique as _calculer_symbolique, 
 
 from core import document_long as _document_long
 from core import versions_documents as _versions_documents
+from core.theme_pptx import ErreurModele as _ErreurModele
 from core import modele_du_tour as _modele_du_tour
 from core.zip_edition import modifier_zip as _modifier_zip
 from core.outils_generation_commun import mcp_generation, Context, _sauvegarder_generation_bibliotheque
@@ -619,10 +620,39 @@ generer_document_excel.__doc__ = _description_excel()
 generer_document_excel = mcp_generation.tool()(generer_document_excel)
 
 
+def _lire_modele_powerpoint(url_modele: str, ctx: Context):
+    """Les octets du modèle .pptx ou .potx de l'utilisateur, ou un TEXTE d'erreur pour le modèle (jamais une exception)."""
+    from core.lecture_media_conversation import formater_taille, retrouver_fichier
+    from core.limites_media import taille_max_document_travail_octets
+
+    try:
+        user_id = ctx.request_context.request.query_params.get("user_id") if ctx is not None else None
+    except Exception:
+        user_id = None
+    if not user_id:
+        return "Erreur : impossible de retrouver le fichier modèle (utilisateur non identifié). Fais la présentation sans url_modele."
+    try:
+        trouve = retrouver_fichier(url_modele.strip(), user_id)
+    except Exception as e:
+        logging.error(f"ERREUR relecture du modèle PowerPoint : {e}")
+        return "Erreur : impossible de relire le modèle pour le moment, réessaie."
+    if trouve is None:
+        return "Erreur : ce modèle est introuvable, ou ne t'appartient pas (utilise le lien réel du fichier joint)."
+    ligne, contenu = trouve
+    nom = ligne.get("nom_fichier") or "modèle"
+    if not nom.lower().endswith((".pptx", ".potx")):
+        return f"Erreur : « {nom} » n'est pas un modèle PowerPoint (.pptx ou .potx). Les anciens .ppt ne sont pas lisibles."
+    maximum = taille_max_document_travail_octets()
+    if len(contenu) > maximum:
+        return f"Erreur : « {nom} » est trop gros ({formater_taille(len(contenu))}) : la limite est {formater_taille(maximum)}."
+    return contenu
+
+
 def generer_document_powerpoint(
     titre: str, diapositives: list, couleurs: dict, ctx: Context, sous_titre: str = "",
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
     police_corps: str = "", partie_intermediaire: bool = False, autres_versions: list | None = None,
+    url_modele: str = "",
 ) -> str:
     """
     Génère une présentation PowerPoint (.pptx) 16:9 avec une page de couverture automatique
@@ -657,6 +687,12 @@ def generer_document_powerpoint(
     `titre_sommaire` : pour ajouter un sommaire, donne son titre dans la langue de la
     présentation.
 
+    `url_modele` : pour faire la présentation sur le modèle (.pptx ou .potx) de l'utilisateur, donne le lien réel
+    de ce fichier joint (jamais inventé). Les couleurs, les polices et les mises en page du modèle sont alors
+    reprises : laisse `couleurs` vide ({}) et ne donne ni `decor` ni polices, sauf demande contraire. Sans
+    `url_modele`, la présentation a son propre thème et ses mises en page, que l'utilisateur peut changer
+    dans PowerPoint. `url_modele` ne sert qu'au premier appel d'une longue présentation.
+
     Longue présentation : ne te limite pas. Appelle une première fois avec les premières
     diapositives (10 à 15) et `partie_intermediaire` à true, puis rappelle avec `url_presentation` égal
     à l'URL renvoyée et les diapositives suivantes (avec `couleurs` vide : {}), autant de fois que
@@ -669,9 +705,14 @@ def generer_document_powerpoint(
     ajoutée telle quelle : corrige-la ou signale-le.
     """
     try:
+        modele = None
+        if (url_modele or "").strip() and not url_presentation:
+            modele = _lire_modele_powerpoint(url_modele, ctx)
+            if isinstance(modele, str):
+                return modele
         resultat = _generer_pptx(
             titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, url_presentation,
-            police_corps=police_corps, partie_intermediaire=partie_intermediaire, controler=True,
+            police_corps=police_corps, partie_intermediaire=partie_intermediaire, controler=True, modele=modele,
             autres_versions=None if (url_presentation or partie_intermediaire) else autres_versions,
         )
         mime_pptx = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
@@ -688,6 +729,9 @@ def generer_document_powerpoint(
         if autres_versions and (url_presentation or partie_intermediaire):
             texte += "\nAttention : plusieurs versions sont impossibles pour une présentation écrite en plusieurs appels."
         return texte
+    except _ErreurModele as e:
+        # Modèle inutilisable : la phrase est faite pour l'IA, qui peut en parler à l'utilisateur.
+        return f"Erreur : {e}"
     except Exception as e:
         logging.error(f"ERREUR outil generation : {e}")
         return "Erreur : la génération de la présentation PowerPoint a échoué, réessaie."

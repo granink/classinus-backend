@@ -44,7 +44,9 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange, teinte_tournee
+from core import theme_pptx
 from core.formules_pptx import image_de_formule, lignes_de_formule, segments_en_ligne
+from core.theme_pptx import MODE_ANCIEN, MODE_CLASSINUS, MODE_MODELE
 
 PARAMETRES = {
     "largeur_po": 13.333,
@@ -100,6 +102,29 @@ PARAMETRES = {
     "image_pixels_max": 2000,
     "image_delai_s": 15,
     "presentation_octets_max": 40 * 1024 * 1024,
+    # Couverture et sections (zone du titre et du sous-titre), reprises par les mises en page du thème
+    "couverture_decalage_po": 0.3,
+    "couverture_part_largeur": 0.68,
+    "couverture_haut_po": 1.7,
+    "couverture_hauteur_po": 2.6,
+    "sous_titre_haut_po": 4.55,
+    "sous_titre_hauteur_po": 1.6,
+    # Thème, masque et mises en page écrits dans le fichier (core/theme_pptx.py)
+    "espace_corps_po": 0.3,
+    "bas_reserve_po": 0.7,
+    "taille_titre_gabarit_pt": 32,
+    "tailles_corps_gabarit_pt": [28, 24, 20, 18, 16],
+    "taille_pied_gabarit_pt": 12,
+    "pied_haut_depuis_bas_po": 0.6,
+    "pied_hauteur_po": 0.4,
+    "pied_cote_po": 2.8,
+    "pied_centre_po": 5.0,
+    "numero_largeur_po": 1.5,
+    # Modèle fourni par la personne
+    "police_modele_secours": "Calibri",
+    "modele_largeur_titre_min": 0.6,
+    "modele_bas_reserve_min_po": 0.3,
+    "modele_bas_reserve_max_po": 1.5,
 }
 
 # Aucune palette n'est imposée (12/12/2026) : l'IA choisit les couleurs selon le contenu.
@@ -590,25 +615,71 @@ def _donnees_graphique(donnees: dict):
 
 # --- Dessin ----------------------------------------------------------------
 
+_HERITEE = "heritee"  # valeur de couleur : ne rien écrire, la mise en page fournit la couleur
+
+
 class _Dessin:
-    def __init__(self, presentation, theme: dict):
+    def __init__(self, presentation, theme: dict, gabarit: dict):
+        """`gabarit` : mode, mises en page par rôle et géométrie du texte (core/theme_pptx.py)."""
         self.p = presentation
         self.theme = theme
+        self.gabarit = gabarit
+        self.mode = gabarit["mode"]
         self.largeur = presentation.slide_width / Inches(1)
         self.hauteur = presentation.slide_height / Inches(1)
-        self.marge = PARAMETRES["marge_po"]
-        self.zone = self.largeur - 2 * self.marge
+        self.marge = gabarit["marge"]
+        self.zone = gabarit["zone"]
+        self.haut_titre = gabarit["haut_titre"]
+        self.hauteur_titre = gabarit["hauteur_titre"]
+        self.bas_reserve = gabarit["bas_reserve"]
+        # Avec un thème (le nôtre ou celui d'un modèle), une couleur du thème s'écrit comme telle sur la diapositive.
+        self.couleurs_theme = theme_pptx.table_couleurs(theme) if self.mode != MODE_ANCIEN else {}
 
-    def style(self, execution, taille, couleur=None, gras=False, police=None):
-        execution.font.name = police or self.theme["police"]
+    def couleur(self, objet, hexa: str, fixe: bool = False):
+        """Pose une couleur : celle du thème si elle y est (elle suivra un changement de thème), sinon en RVB.
+        `fixe=True` force le RVB (voile, texte sur une image, graphiques)."""
+        theme = None if fixe else self.couleurs_theme.get(str(hexa).upper())
+        if theme is not None:
+            objet.theme_color = theme
+        else:
+            objet.rgb = _couleur(hexa)
+
+    def herite(self, couleur):
+        """La couleur à écrire sur un titre : aucune avec un thème (le titre prend celle de sa mise en page)."""
+        return couleur if self.mode == MODE_ANCIEN else _HERITEE
+
+    def nom_police(self, police=None) -> str:
+        """Nom de police à écrire : la police du thème (+mj-lt, +mn-lt) avec un thème, pour qu'elle suive ses changements."""
+        nom = police or self.theme["police"]
+        if self.mode == MODE_ANCIEN:
+            return nom
+        if police and nom == self.theme["police_titre"]:
+            return "+mj-lt"
+        if nom == self.theme["police"]:
+            return "+mn-lt"
+        return nom
+
+    def tailles_titre(self) -> list:
+        """Tailles essayées pour un titre de diapositive. Avec un modèle, celle du modèle passe avant."""
+        tailles = list(PARAMETRES["tailles_titre_pt"])
+        if self.mode == MODE_MODELE:
+            heritee = theme_pptx.taille_titre_heritee(self.gabarit["layouts"]["contenu"])
+            if heritee:
+                tailles = [heritee] + [t for t in tailles if t < heritee]
+        return tailles
+
+    def style(self, execution, taille, couleur=None, gras=False, police=None, fixe=False):
+        execution.font.name = self.nom_police(police)
         execution.font.size = Pt(taille)
-        execution.font.bold = gras
-        execution.font.color.rgb = _couleur(couleur or self.theme["texte"])
+        if gras is not None:
+            execution.font.bold = gras
+        if couleur != _HERITEE:
+            self.couleur(execution.font.color, couleur or self.theme["texte"], fixe)
 
-    def forme(self, diapositive, genre, gauche, haut, largeur, hauteur, couleur):
+    def forme(self, diapositive, genre, gauche, haut, largeur, hauteur, couleur, fixe: bool = False):
         forme = diapositive.shapes.add_shape(genre, Inches(gauche), Inches(haut), Inches(largeur), Inches(hauteur))
         forme.fill.solid()
-        forme.fill.fore_color.rgb = _couleur(couleur)
+        self.couleur(forme.fill.fore_color, couleur, fixe)
         forme.line.fill.background()
         forme.shadow.inherit = False
         return forme
@@ -621,46 +692,59 @@ class _Dessin:
         return boite, cadre
 
     def ligne(self, diapositive, texte, gauche, haut, largeur, hauteur, taille, couleur=None,
-              gras=False, police=None, alignement=None):
+              gras=False, police=None, alignement=None, fixe=False):
         _, cadre = self.zone_texte(diapositive, gauche, haut, largeur, hauteur)
         paragraphe = cadre.paragraphs[0]
         if alignement is not None:
             paragraphe.alignment = alignement
         execution = paragraphe.add_run()
         execution.text = texte
-        self.style(execution, taille, couleur, gras, police)
+        self.style(execution, taille, couleur, gras, police, fixe)
 
-    def nouvelle(self, fond: str, numerotee: bool = True):
-        """Diapositive avec un vrai titre PowerPoint (plan, accessibilité)."""
-        dispositions = self.p.slide_layouts
-        disposition = next((d for d in dispositions if d.name == "Title Only"), dispositions[len(dispositions) - 1])
+    def nouvelle(self, fond: str, numerotee: bool = True, role: str = "contenu"):
+        """Diapositive avec un vrai titre PowerPoint (plan, accessibilité).
+        `role` : couverture, section ou contenu. Avec un thème, la mise en page du rôle porte le fond et le décor."""
+        if self.mode == MODE_ANCIEN:
+            disposition = self.gabarit["layouts"]["contenu"]
+        else:
+            disposition = self.gabarit["layouts"].get(role) or self.gabarit["layouts"]["contenu"]
         diapositive = self.p.slides.add_slide(disposition)
+        gardes = [PP_PLACEHOLDER.TITLE, PP_PLACEHOLDER.CENTER_TITLE]
+        if role == "couverture" and self.mode != MODE_ANCIEN:
+            gardes.append(PP_PLACEHOLDER.SUBTITLE)
         for emplacement in list(diapositive.placeholders):
-            if emplacement.placeholder_format.type not in (PP_PLACEHOLDER.TITLE, PP_PLACEHOLDER.CENTER_TITLE):
+            if emplacement.placeholder_format.type not in gardes:
                 emplacement._element.getparent().remove(emplacement._element)
-        remplissage = diapositive.background.fill
-        remplissage.solid()
-        remplissage.fore_color.rgb = _couleur(fond)
+        if self.mode == MODE_ANCIEN:
+            remplissage = diapositive.background.fill
+            remplissage.solid()
+            remplissage.fore_color.rgb = _couleur(fond)
         if not numerotee:
             diapositive._element.cSld.set("name", _NOM_HORS_NUMERO)
         return diapositive
 
-    def titre(self, diapositive, texte, gauche, haut, largeur, hauteur, taille, couleur, ancrage=MSO_ANCHOR.MIDDLE):
+    def titre(self, diapositive, texte, gauche, haut, largeur, hauteur, taille, couleur,
+              ancrage=MSO_ANCHOR.MIDDLE, fixe: bool = False):
+        """Écrit le titre. `gauche` None : la place vient de la mise en page. `couleur` _HERITEE : celle de la mise en page."""
         forme = diapositive.shapes.title
         if forme is None:
-            forme, _ = self.zone_texte(diapositive, gauche, haut, largeur, hauteur)
-        forme.left, forme.top, forme.width, forme.height = Inches(gauche), Inches(haut), Inches(largeur), Inches(hauteur)
+            forme, _ = self.zone_texte(diapositive, gauche or 0, haut or 0, largeur or self.zone, hauteur or 1)
+        if gauche is not None:
+            forme.left, forme.top, forme.width, forme.height = Inches(gauche), Inches(haut), Inches(largeur), Inches(hauteur)
         cadre = forme.text_frame
         cadre.word_wrap = True
         cadre.auto_size = MSO_AUTO_SIZE.NONE
-        cadre.vertical_anchor = ancrage
+        if ancrage is not None:
+            cadre.vertical_anchor = ancrage
         cadre.text = ""
         paragraphe = cadre.paragraphs[0]
-        paragraphe.alignment = PP_ALIGN.LEFT
-        paragraphe.line_spacing = 1.0
+        if self.mode != MODE_MODELE:
+            paragraphe.alignment = PP_ALIGN.LEFT
+            paragraphe.line_spacing = 1.0
         execution = paragraphe.add_run()
         execution.text = texte
-        self.style(execution, taille, couleur, True, self.theme["police_titre"])
+        gras = None if self.mode == MODE_MODELE else True
+        self.style(execution, taille, couleur, gras, self.theme["police_titre"], fixe)
 
     def decor(self, diapositive):
         t = self.theme
@@ -686,47 +770,70 @@ class _Dessin:
         else:
             self.forme(diapositive, MSO_SHAPE.RECTANGLE, self.marge + 0.4, 1.3, 1.6, 0.1, t["accent"])
 
-    def couverture(self, titre: str, sous_titre: str = ""):
+    def couverture(self, titre: str, sous_titre: str = "", section: bool = False):
         """Page d'ouverture ou de section."""
         t = self.theme
-        diapositive = self.nouvelle(t["couverture_fond"], numerotee=False)
-        self.decor(diapositive)
-        gauche, largeur = self.marge + 0.3, self.largeur * 0.68
+        role = "section" if section else "couverture"
+        diapositive = self.nouvelle(t["couverture_fond"], numerotee=False, role=role)
         tailles = PARAMETRES["taille_titre_couverture_pt"]
+        if self.mode == MODE_ANCIEN:
+            self.decor(diapositive)
+            gauche, largeur = self.marge + 0.3, self.largeur * 0.68
+            taille = next((s for s in tailles if _lignes_necessaires(titre, s, largeur, 0.55) <= 3), tailles[-1])
+            self.titre(diapositive, titre, gauche, 1.7, largeur, 2.6, taille, t["couverture_texte"], MSO_ANCHOR.BOTTOM)
+            if sous_titre:
+                self.ligne(diapositive, sous_titre, gauche, 4.55, largeur, 1.6,
+                           PARAMETRES["taille_sous_titre_pt"], t["couverture_texte"])
+            return diapositive
+        # Avec un thème, la mise en page porte le fond, le décor et la place : la diapositive n'écrit que le texte.
+        largeur = self.largeur * PARAMETRES["couverture_part_largeur"]
         taille = next((s for s in tailles if _lignes_necessaires(titre, s, largeur, 0.55) <= 3), tailles[-1])
-        self.titre(diapositive, titre, gauche, 1.7, largeur, 2.6, taille, t["couverture_texte"], MSO_ANCHOR.BOTTOM)
-        if sous_titre:
-            self.ligne(diapositive, sous_titre, gauche, 4.55, largeur, 1.6,
-                       PARAMETRES["taille_sous_titre_pt"], t["couverture_texte"])
+        self.titre(diapositive, titre, None, None, None, None, taille, _HERITEE, None)
+        sous_titre_ph = next((e for e in diapositive.placeholders
+                              if e.placeholder_format.type == PP_PLACEHOLDER.SUBTITLE), None)
+        if sous_titre_ph is not None and not sous_titre:
+            sous_titre_ph._element.getparent().remove(sous_titre_ph._element)
+        elif sous_titre and sous_titre_ph is not None:
+            cadre = sous_titre_ph.text_frame
+            cadre.text = ""
+            execution = cadre.paragraphs[0].add_run()
+            execution.text = sous_titre
+            self.style(execution, PARAMETRES["taille_sous_titre_pt"], _HERITEE, None, t["police"])
+        elif sous_titre:
+            self.ligne(diapositive, sous_titre, self.marge + PARAMETRES["couverture_decalage_po"],
+                       PARAMETRES["sous_titre_haut_po"], largeur, PARAMETRES["sous_titre_hauteur_po"],
+                       PARAMETRES["taille_sous_titre_pt"], t["couverture_texte"], fixe=True)
         return diapositive
 
     def geometrie_titre(self, titre: str) -> tuple:
         """(taille, hauteur du titre, haut de la zone libre), pour qu'un titre long ne touche rien."""
-        tailles = PARAMETRES["tailles_titre_pt"]
+        tailles = self.tailles_titre()
         taille = next((s for s in tailles if _lignes_necessaires(titre, s, self.zone, 0.55) <= 1), None)
         if taille is None:
             taille = next((s for s in tailles[1:] if _lignes_necessaires(titre, s, self.zone, 0.55) <= 2), tailles[-1])
         lignes = _lignes_necessaires(titre, taille, self.zone, 0.55)
-        hauteur = max(PARAMETRES["hauteur_titre_po"], lignes * taille * PARAMETRES["interligne"] / 72 + 0.2)
-        return taille, hauteur, PARAMETRES["haut_titre_po"] + hauteur + PARAMETRES["hauteur_barre_po"] + 0.3
+        hauteur = max(self.hauteur_titre, lignes * taille * PARAMETRES["interligne"] / 72 + 0.2)
+        barre = 0 if self.mode == MODE_MODELE else PARAMETRES["hauteur_barre_po"]
+        return taille, hauteur, self.haut_titre + hauteur + barre + PARAMETRES["espace_corps_po"]
 
     def entete(self, titre: str):
         """Nouvelle diapositive de contenu. Renvoie (diapositive, haut de la zone libre)."""
         t = self.theme
         diapositive = self.nouvelle(t["fond"])
         taille, hauteur, libre = self.geometrie_titre(titre)
-        haut = PARAMETRES["haut_titre_po"]
+        haut = self.haut_titre
         if titre:
-            self.titre(diapositive, titre, self.marge, haut, self.zone, hauteur, taille, t["principale"])
+            self.titre(diapositive, titre, self.marge, haut, self.zone, hauteur, taille, self.herite(t["principale"]))
         elif diapositive.shapes.title is not None:
             element = diapositive.shapes.title._element
             element.getparent().remove(element)
-        self.forme(diapositive, MSO_SHAPE.RECTANGLE, self.marge + 0.1, haut + hauteur + 0.04,
-                   PARAMETRES["largeur_barre_po"], PARAMETRES["hauteur_barre_po"], t["accent"])
+        if self.mode != MODE_MODELE:
+            self.forme(diapositive, MSO_SHAPE.RECTANGLE, self.marge + 0.1, haut + hauteur + 0.04,
+                       PARAMETRES["largeur_barre_po"], PARAMETRES["hauteur_barre_po"], t["accent"])
         return diapositive, libre
 
     def hauteur_libre(self, haut: float) -> float:
-        return self.hauteur - haut - 0.7
+        return self.hauteur - haut - self.bas_reserve
 
     def flux(self, diapositive, elements: list, gauche: float, haut: float, largeur: float, taille: int, extra_pt: float = 0.0):
         """Écrit les paragraphes et les formules les uns sous les autres, dans l'ordre."""
@@ -813,7 +920,7 @@ class _Dessin:
                 execution.text = texte
                 self.style(execution, page["taille"], _sur(fond) if entete else t["texte"], entete)
                 cellule.fill.solid()
-                cellule.fill.fore_color.rgb = _couleur(fond)
+                self.couleur(cellule.fill.fore_color, fond)
 
     def graphique(self, diapositive, prepare, donnees: dict, gauche, haut, largeur, hauteur):
         t = self.theme
@@ -935,13 +1042,14 @@ class _Dessin:
                     break
         total = min(hauteur, h_titre + h_texte + 2 * marge)
         haut_voile = haut + hauteur - total
-        voile = self.forme(diapositive, MSO_SHAPE.RECTANGLE, gauche, haut_voile, largeur, total, t["couverture_fond"])
+        voile = self.forme(diapositive, MSO_SHAPE.RECTANGLE, gauche, haut_voile, largeur, total, t["couverture_fond"],
+                           fixe=True)
         couleur = voile._element.spPr.find(qn("a:solidFill")).find(qn("a:srgbClr"))
         etree.SubElement(couleur, qn("a:alpha")).set("val", str(int(PARAMETRES["voile_opacite"] * 100000)))
         y = haut_voile + marge
         if titre:
             self.titre(diapositive, titre, gauche + marge, y, utile, h_titre, taille_titre,
-                       t["couverture_texte"], MSO_ANCHOR.TOP)
+                       t["couverture_texte"], MSO_ANCHOR.TOP, fixe=True)
             # Le titre de la diapositive était là avant l'image : il revient devant elle.
             if diapositive.shapes.title is not None:
                 element = diapositive.shapes.title._element
@@ -950,7 +1058,8 @@ class _Dessin:
                 arbre.append(element)
             y += h_titre
         if texte:
-            self.ligne(diapositive, texte, gauche + marge, y, utile, h_texte, taille_texte, t["couverture_texte"])
+            self.ligne(diapositive, texte, gauche + marge, y, utile, h_texte, taille_texte, t["couverture_texte"],
+                       fixe=True)
 
     def image_reglee(self, diapositive, visuel: dict, gauche, haut, largeur, hauteur):
         """Image avec des réglages de l'IA : cadrage, légende sous l'image, texte par-dessus."""
@@ -1205,7 +1314,12 @@ class _Dessin:
                     forme._element.getparent().remove(forme._element)
             if numero == 1 or diapositive._element.cSld.get("name") == _NOM_HORS_NUMERO:
                 continue
-            boite, cadre = self.zone_texte(diapositive, self.largeur - self.marge - 1.5, self.hauteur - 0.62, 1.5, 0.35)
+            place = self.gabarit.get("numero")
+            if place:
+                boite, cadre = self.zone_texte(diapositive, *place)
+            else:
+                boite, cadre = self.zone_texte(diapositive, self.largeur - self.marge - PARAMETRES["numero_largeur_po"],
+                                               self.hauteur - 0.62, PARAMETRES["numero_largeur_po"], 0.35)
             boite.name = _NOM_NUMERO
             paragraphe = cadre.paragraphs[0]
             paragraphe.alignment = PP_ALIGN.RIGHT
@@ -1382,36 +1496,49 @@ def _preparer_formules(flux: list, couleur: str, largeur_max: float, rang: int, 
 def construire_presentation(
     titre: str, diapositives, sous_titre: str = "", couleurs: dict = None,
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", base: bytes = None,
-    police_corps: str = "",
+    police_corps: str = "", modele: bytes = None,
 ):
     """
     Construit le .pptx, ou ajoute des diapositives à la suite de `base` (un .pptx existant).
     Renvoie (octets, avertissements) ; les avertissements sont des phrases pour l'IA.
+    `modele` : un .pptx ou .potx de l'utilisateur dont on reprend le thème et les mises en page (ErreurModele s'il est illisible).
     """
     avertissements: list = []
+    geo = {**PARAMETRES}
     if base:
         presentation = Presentation(io.BytesIO(base))
+        mode = theme_pptx.detecter_mode(presentation)
         # Sans nouveau choix, la suite garde l'apparence du début.
-        try:
-            garde = json.loads(presentation.core_properties.category or "{}")
-        except ValueError:
-            garde = {}
+        garde = theme_pptx.lire_reglages(presentation)
         couleurs = couleurs or garde.get("couleurs")
         decor = decor or garde.get("decor", "")
         police_titre = police_titre or garde.get("police", "")
         police_corps = police_corps or garde.get("corps", "")
+    elif modele:
+        presentation = theme_pptx.ouvrir_modele(modele)
+        mode = MODE_MODELE
     else:
         presentation = Presentation()
         presentation.slide_width = Inches(PARAMETRES["largeur_po"])
         presentation.slide_height = Inches(PARAMETRES["hauteur_po"])
-    style = _palette(couleurs, _texte_propre(titre), _texte_propre(decor).lower(), _texte_propre(police_titre),
-                     _texte_propre(police_corps))
-    presentation.core_properties.category = json.dumps({
+        mode = MODE_CLASSINUS
+    if mode == MODE_MODELE and not (couleurs or police_titre or police_corps or decor):
+        # Le modèle fournit ses couleurs et ses polices ; un choix explicite de l'IA passerait avant.
+        style = theme_pptx.style_du_modele(presentation, geo)
+    else:
+        style = _palette(couleurs, _texte_propre(titre), _texte_propre(decor).lower(), _texte_propre(police_titre),
+                         _texte_propre(police_corps))
+    reglages = {
         "couleurs": {"fond": style["fond"], "texte": style["texte"], "principale": style["series"][0],
                      "accent": style["accent"], "couverture": style["couverture_fond"]},
         "decor": style["decor"], "police": style["police_titre"], "corps": style["police"],
-    }, separators=(",", ":"))
-    dessin = _Dessin(presentation, style)
+    }
+    if mode == MODE_CLASSINUS and not base:
+        gabarit_nouveau = theme_pptx.gabarit_ancien(presentation, geo)
+        theme_pptx.installer_theme(presentation, style, geo, _Dessin(presentation, style, gabarit_nouveau))
+    gabarit = theme_pptx.gabarit_de(presentation, mode, geo)
+    theme_pptx.memoriser_mode(presentation, mode, reglages)
+    dessin = _Dessin(presentation, style, gabarit)
 
     demandes = _normaliser_diapositives(diapositives)
     if len(demandes) > PARAMETRES["diapositives_max"]:
@@ -1441,7 +1568,7 @@ def construire_presentation(
         titre_diapo = _texte_propre(donnees.get("titre"))
         notes = _texte_propre(donnees.get("notes"))
         if titre_diapo and not _a_du_contenu(donnees, flux, visuels):
-            diapositive = dessin.couverture(titre_diapo)
+            diapositive = dessin.couverture(titre_diapo, section=True)
             if notes:
                 diapositive.notes_slide.notes_text_frame.text = notes
             continue

@@ -371,12 +371,14 @@ def generer_pptx(
     titre: str, diapositives: list, sous_titre: str = "", couleurs: dict = None,
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
     police_corps: str = "", partie_intermediaire: bool = False, autres_versions: list = None,
-    controler: bool = False,
+    controler: bool = False, modele: bytes = None,
 ) -> dict:
     """
     Génère une présentation PowerPoint 16:9, ou ajoute des diapositives à la présentation
     située à `url_presentation`. Les réglages et les clés reconnues pour chaque diapositive sont
     décrits dans core/generation_pptx_riche.py.
+    `modele` : octets d'un .pptx ou .potx de l'utilisateur dont la présentation reprend le thème et les mises en page
+    (ErreurModele s'il est inutilisable ; sans effet avec `url_presentation`, la suite gardant l'apparence du début).
     `partie_intermediaire=True` : une suite sera ajoutée ensuite, donc ni aperçu PDF, ni contrôle visuel, ni
     autres versions pour cette partie.
     `controler=True` ajoute aux avertissements ce que le contrôle visuel du rendu a trouvé (core/controle_visuel.py).
@@ -390,12 +392,14 @@ def generer_pptx(
     base = lire_presentation(url_presentation) if url_presentation else None
     contenu, avertissements = construire_presentation(
         titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, base,
-        police_corps=police_corps,
+        police_corps=police_corps, modele=None if base else modele,
     )
     styles = (
         versions_documents.styles_valides(autres_versions, "powerpoint")
-        if not partie_intermediaire and not url_presentation else []
+        if not partie_intermediaire and not url_presentation and not modele else []
     )
+    if modele and autres_versions and not url_presentation:
+        avertissements.append("Les autres versions ne sont pas possibles avec un modèle : seule la version sur ton modèle est faite.")
     avec_controle = bool(controler and not partie_intermediaire and controle_visuel.actif())
     if avec_controle:
         analyse = controle_visuel.analyser_fichier(contenu, "powerpoint")

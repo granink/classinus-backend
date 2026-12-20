@@ -18,6 +18,9 @@ for _cle, _valeur in dict(
 ).items():
     os.environ.setdefault(_cle, _valeur)
 
+# Les mesures se testent sans le regard du modèle de vision (réseau) : les tests de ce regard le rallument.
+os.environ["DOCUMENTS_CONTROLE_VISION"] = "0"
+
 try:
     import pymupdf
 except ImportError:
@@ -152,5 +155,47 @@ class TestAvecUnVraiWord(unittest.TestCase):
         self.assertIsNone(cv.analyser_fichier(b"x", "excel"))
 
 
+class TestRegardModeleVision(unittest.TestCase):
+    """Le regard du modèle de vision est simulé : aucun appel réseau."""
+
+    def setUp(self):
+        patcher = patch.dict(os.environ, {"DOCUMENTS_CONTROLE_VISION": "1"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.pdf = faire_pdf([corps(200)])
+
+    def test_pages_montrees(self):
+        self.assertEqual(cv._pages_a_montrer(5, 12), [1, 2, 3, 4, 5])
+        repartition = cv._pages_a_montrer(100, 12)
+        self.assertEqual((len(repartition), repartition[0], repartition[-1]), (12, 1, 100))
+
+    def test_reponse_lue_avec_prudence(self):
+        self.assertEqual(cv._lire_remarques('[{"page": 2, "probleme": "texte coupé"}]', {1, 2}), [(2, "texte coupé")])
+        self.assertEqual(cv._lire_remarques('[{"page": 9, "probleme": "x"}]', {1, 2}), [])
+        self.assertEqual(cv._lire_remarques("pas du json", {1}), [])
+        self.assertEqual(cv._lire_remarques("[]", {1}), [])
+        self.assertEqual(cv._lire_remarques("", {1}), [])
+
+    def test_remarques_ajoutees_aux_avertissements(self):
+        with patch.object(cv, "_regarder_lot", return_value='[{"page": 1, "probleme": "titre illisible"}]'):
+            avertissements = cv.analyser_pdf(self.pdf, "pdf")["avertissements"]
+        self.assertTrue(any("Page 1 : titre illisible" in a for a in avertissements))
+
+    def test_diapositive_nommee_diapositive(self):
+        with patch.object(cv, "_regarder_lot", return_value='[{"page": 1, "probleme": "image coupée"}]'):
+            avertissements = cv.analyser_pdf(self.pdf, "powerpoint")["avertissements"]
+        self.assertTrue(any("Diapositive 1 : image coupée" in a for a in avertissements))
+
+    def test_une_panne_ne_fait_jamais_echouer(self):
+        with patch.object(cv, "_regarder_lot", side_effect=RuntimeError("panne")):
+            self.assertEqual(cv.analyser_pdf(self.pdf, "pdf")["avertissements"], [])
+
+    def test_reglage_qui_coupe_le_regard(self):
+        with patch.dict(os.environ, {"DOCUMENTS_CONTROLE_VISION": "0"}), \
+                patch.object(cv, "_regarder_lot", side_effect=AssertionError("ne doit pas être appelé")):
+            self.assertEqual(cv.analyser_pdf(self.pdf, "pdf")["avertissements"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
+

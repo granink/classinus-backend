@@ -5,6 +5,7 @@ import io
 from PIL import Image
 from pptx import Presentation
 
+from core import theme_pptx
 from core.generation_pptx_riche import PARAMETRES, construire_presentation
 
 COULEURS = {"principale": "1F4E79", "accent": "E07A1F", "couverture": "1F4E79", "fond": "FFFFFF", "texte": "1A1A1A"}
@@ -82,9 +83,11 @@ def test_decors_et_polices_nouveaux():
 def test_suite_garde_police_du_corps():
     octets, _ = construire_presentation("T", [{"titre": "a", "contenu": "- x"}], "", COULEURS, police_corps="Verdana")
     suite, _ = construire_presentation("T", [{"titre": "b", "contenu": "- y"}], "", {}, base=octets)
-    polices = {r.font.name for d in Presentation(io.BytesIO(suite)).slides for f in d.shapes if f.has_text_frame
+    presentation = Presentation(io.BytesIO(suite))
+    polices = {r.font.name for d in presentation.slides for f in d.shapes if f.has_text_frame
                for pa in f.text_frame.paragraphs for r in pa.runs}
-    assert "Verdana" in polices
+    assert "+mn-lt" in polices  # le corps suit la police du thème
+    assert theme_pptx._police_du_theme(theme_pptx._racine_theme(presentation)[1], "minorFont") == "Verdana"
 
 
 def test_parametres_coherents():
@@ -222,3 +225,87 @@ def test_taille_ne_prend_jamais_toute_la_place_du_texte():
     image, textes = _formes(p.slides[1])
     assert textes and textes[0].width > 0.2 * (p.slide_width - 2 * int(PARAMETRES["marge_po"] * 914400))
     assert not _hors_page(p)
+
+
+# === Thème, mises en page et modèle de l'utilisateur ===
+
+def _roles(presentation):
+    return [d.slide_layout.name for d in presentation.slides]
+
+
+def test_presentation_neuve_a_un_theme_et_de_vraies_mises_en_page():
+    presentation, _ = _construire([{"titre": "Partie"}, {"titre": "Points", "contenu": "- a\n- b"}])
+    assert theme_pptx.detecter_mode(presentation) == theme_pptx.MODE_CLASSINUS
+    assert _roles(presentation) == ["Title Slide", "Section Header", "Title Only"]
+    # Le fond et le décor sont dans la mise en page : aucune diapositive n'écrit son propre fond.
+    assert all(d._element.cSld.find("{http://schemas.openxmlformats.org/presentationml/2006/main}bg") is None
+               for d in presentation.slides)
+    assert not _hors_page(presentation)
+
+
+def test_couleurs_et_polices_suivent_le_theme():
+    presentation, _ = _construire([{"titre": "Points", "contenu": "- a"}])
+    xml = "".join(etree_texte(f) for d in presentation.slides for f in d.shapes if f.has_text_frame)
+    assert "schemeClr" in xml and "+mn-lt" in xml
+
+
+def etree_texte(forme):
+    from lxml import etree
+    return etree.tostring(forme._element).decode()
+
+
+def test_ancienne_presentation_garde_son_dessin():
+    from pptx.util import Inches
+    p = Presentation()
+    p.slide_width, p.slide_height = Inches(13.333), Inches(7.5)
+    p.slides.add_slide(p.slide_layouts[5])
+    sortie = io.BytesIO()
+    p.save(sortie)
+    assert theme_pptx.detecter_mode(Presentation(io.BytesIO(sortie.getvalue()))) == theme_pptx.MODE_ANCIEN
+    octets, _ = construire_presentation("T", [{"titre": "Suite", "contenu": "- x"}], base=sortie.getvalue())
+    assert len(Presentation(io.BytesIO(octets)).slides) == 2
+
+
+def _modele_simple():
+    p = Presentation()
+    p.slides.add_slide(p.slide_layouts[1])
+    sortie = io.BytesIO()
+    p.save(sortie)
+    return sortie.getvalue()
+
+
+def test_modele_utilisateur_est_repris_sans_ses_diapositives():
+    octets, _ = construire_presentation("T", [{"titre": "Points", "contenu": "- a"}], "Sous", modele=_modele_simple())
+    presentation = Presentation(io.BytesIO(octets))
+    assert presentation.slide_width == Presentation().slide_width  # format du modèle conservé
+    assert len(presentation.slides) == 2  # couverture + contenu, pas l'exemple du modèle
+    assert len(presentation.slide_layouts) == len(Presentation().slide_layouts)
+    suite, _ = construire_presentation("T", [{"titre": "Suite", "contenu": "- z"}], base=octets)
+    assert len(Presentation(io.BytesIO(suite)).slides) == 3
+
+
+def test_modele_illisible_donne_une_erreur_claire():
+    import pytest
+    with pytest.raises(theme_pptx.ErreurModele):
+        construire_presentation("T", [{"titre": "a", "contenu": "- x"}], modele=b"pas un fichier")
+
+
+def test_modele_potx_est_accepte():
+    import zipfile
+    source = zipfile.ZipFile(io.BytesIO(_modele_simple()))
+    sortie = io.BytesIO()
+    with zipfile.ZipFile(sortie, "w") as z:
+        for nom in source.namelist():
+            donnees = source.read(nom)
+            if nom == "[Content_Types].xml":
+                donnees = donnees.replace(b"presentationml.presentation.main+xml", b"presentationml.template.main+xml")
+            z.writestr(nom, donnees)
+    octets, _ = construire_presentation("T", [{"titre": "a", "contenu": "- x"}], modele=sortie.getvalue())
+    assert len(Presentation(io.BytesIO(octets)).slides) == 2
+
+
+def test_diapositive_ajoutee_apres_coup_prend_la_mise_en_page_de_contenu():
+    from core.modification_fichiers_office import modifier_fichier_office
+    octets, _ = construire_presentation("T", [{"titre": "Points", "contenu": "- a"}], "S", COULEURS)
+    nouveau, _ = modifier_fichier_office("pptx", octets, [{"action": "ajouter_diapositive", "titre": "Neuve", "contenu": "- x"}])
+    assert _roles(Presentation(io.BytesIO(nouveau)))[-1] == "Title and Content"

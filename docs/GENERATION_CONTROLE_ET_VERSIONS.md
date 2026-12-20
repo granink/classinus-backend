@@ -8,6 +8,8 @@ Two improvements to the `generer_document_word`, `generer_document` (PDF) and `g
 
 After a file is built, the server measures the real rendering of the pages and adds lines `Attention : Le contrôle visuel du rendu signale ...` to the tool answer. The model fixes its content and calls the tool again (once, see the tool description).
 
+A second look follows the measures: a vision model (Gemini) sees the rendered pages as images and reports clear defects the measures cannot see (unreadable text, overlapping elements, cut images, formulas left as code, large empty areas). Its lines start with `En regardant le rendu, on voit`. It covers Word, PDF and PowerPoint, looks at 12 pages at most (spread evenly), never fails a generation, and gives up after 45 seconds.
+
 The rendering comes from a PDF:
 
 - PDF: the one WeasyPrint just produced, no conversion.
@@ -48,6 +50,9 @@ In the library, files are named `Title (v1)`, `Title (v2)`, `Title (v3)` (names 
 |---|---|---|
 | `DOCUMENTS_CONTROLE_VISUEL` | `0` turns the visual check off | on |
 | `DOCUMENTS_CONTROLE_PAGES_MAX` | above this, no check (pages or slides) | 60 |
+| `DOCUMENTS_CONTROLE_VISION` | `0` turns the vision model's look off | on |
+| `DOCUMENTS_CONTROLE_VISION_PAGES` | most pages or slides shown to the vision model | 12 |
+| `GEMINI_MODELE_CONTROLE_VISUEL` | vision model for this look (else the image analysis model) | `gemini-2.5-flash` |
 | `DOCUMENTS_VERSIONS_MAX` | number of versions, the first included | 3 |
 | `DOCUMENTS_VERSIONS_PAGES_MAX` | most pages allowed for several versions (Word, PDF) | 8 |
 | `DOCUMENTS_VERSIONS_DIAPOS_MAX` | most slides allowed for several versions (PowerPoint) | 15 |
