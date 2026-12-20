@@ -15,13 +15,61 @@ This is the normal way to create a Word document. No sandbox and no installation
 
 **Very long documents (more than about 15 pages, an exact page count, a book, a full course, a thesis): use `generer_document_long`.** You only write the plan: a list of chapters `{titre, pages, consigne}` whose pages add up to the requested total (100 pages = for example 12 chapters of about 8 pages), plus a `brief` (audience, tone, constraints). The server writes the chapters one by one, counts the real pages of the file, adds content if pages are missing, and assembles the Word, PDF or Markdown file. Each call works about 3 minutes and returns the progress ("4 chapters out of 12"): call it again immediately with `reprise_id` until it returns the link. Warn the user in one sentence that it takes several minutes. If the answer says the target was not reached, say so; never claim the page count was met.
 
-**Layout the tool controls** (Word and PDF): `orientation` (portrait or paysage), `marges_cm`, `taille_police_pt`, `interligne`, `page_de_garde`, `sommaire`; and in the Markdown: `:::info`, `:::astuce`, `:::attention`, `:::danger`, `:::succes`, `:::definition`, `:::exemple` or `:::encadre 2F6FB3` for a boxed block with a colored background, `:::bandeau` for a full colored band, `:::colonnes 2` with `|||` between columns for a multi-column page, each block closed by `:::`, and `\newpage`. If the user wants an exact number of pages in a normal document, pass `pages_demandees` on the last call: the server counts the pages and tells you what is missing.
+**Layout the tool controls** (Word and PDF): `orientation` (portrait or paysage), `marges_cm`, `taille_police_pt`, `interligne`, `page_de_garde`, `sommaire`; and in the Markdown: `:::info`, `:::astuce`, `:::attention`, `:::danger`, `:::succes`, `:::definition`, `:::exemple` or `:::encadre 2F6FB3` for a boxed block with a colored background, `:::bandeau` for a full colored band, `:::theoreme` for a theorem, `:::colonnes 2` for multi-column text (it flows from one column to the next on its own; `|||` only forces a column change), each block closed by `:::`, and `\newpage`. Other settings: `en_tete` (text written at the top of every page except the cover page, given on the first call), `\tag{1.4}` at the end of a displayed formula to number it on the right, `formats` (`["docx", "pdf"]`) to also deliver a PDF made from the same Word file, and `exigences` (see below). If the user wants an exact number of pages in a normal document, pass `pages_demandees` on the last call: the server counts the pages and tells you what is missing.
 
 **Nothing stays as raw code.** LaTeX (`$x^2$`, `$$...$$`, `\begin{align}`, `\textbf{}`), HTML (`<br>`, `<sub>`, `<sup>`), task lists (`- [ ]`), footnotes (`[^1]`) and `==highlight==` are converted, in headings, bold text and tables as well. Write formulas in LaTeX between dollar signs, never as plain text.
 
 **Visual check and several versions.** After each build, the server looks at the real rendering of the pages. A line "Attention: Le contrôle visuel du rendu signale ..." means content touches the edge, a page is empty, or the last page holds almost nothing: fix the content and call the tool again, only once; if the same problem comes back, deliver the file and tell the person. When seeing several looks truly helps the person choose (CV, cover letter, brochure, invitation, presentation), pass `autres_versions` with more, clearly different styles (other colors and another font): the server builds the same content with each style and returns one link per version, without you rewriting the text. Never for a quick note, an exam or a utility document, nor for a document written over several calls, and only within the page limit given in the tool description (above it, only one version is made). Present the versions with their links and ask which one the person prefers. For the right structure of a CV, an internship report, an exam or a quote, read the Document Templates skill.
 
-Use the sandbox (section 2) only for something the tool cannot do (a template or a Word file provided by the user, custom headers and footers, free layout).
+**A precise layout or content request (journal style, course, treatise, report with figures).** When the person demands something precise, four steps:
+
+1. Copy their requirements into `exigences` on the first call, in this form: `colonnes:2`, `pdf`, `sommaire`, `page_de_garde`, `paysage`, `en_tete`, `equations_numerotees`, `interdit:<phrase that must never appear>`. A request of another kind (for example "complete proofs") may be written out in full: the server reminds you of it without being able to check it. After the build, the server compares the file to this list. A line "Attention: La vérification de conformité à la demande signale ..." says what is missing: fix it and call the tool again, only once.
+2. Calculations and simulations: run them first in the sandbox (`gerer_execution_code`), then write the real results into the document. No invented figure; the code you used may appear in a code block.
+3. Write everything that was asked for: a proof is written step by step, never replaced by a pointer such as "it can be shown that". For a long document, write it in several calls or use `generer_document_long`.
+4. Look at the rendering before delivering: `gerer_execution_code` with `action: "voir_image"` and `url_fichier` equal to the Word link, on the first page and then on a page in the middle. Check the columns, the formulas and the header.
+
+Complete example, journal style: two columns, theorem, numbered equation, Word and PDF. Call with `en_tete="Short title"`, `formats=["docx", "pdf"]` and `exigences=["colonnes:2", "pdf", "en_tete", "equations_numerotees", "interdit:on peut montrer que"]`. The title and abstract stay full width before the columns; a wide table goes between two column blocks (close with `:::`, write the table, reopen with `:::colonnes 2`):
+
+````markdown
+# Résumé
+
+Ce traité présente l'estimateur intra et son biais. Le résumé reste en pleine largeur.
+
+| Symbole | Signification |
+|---|---|
+| $y_{it}$ | variable dépendante |
+| $\eta_i$ | effet individuel |
+
+:::colonnes 2
+
+## 1. L'estimateur intra
+
+Le texte coule seul d'une colonne à l'autre, sans rien d'autre à écrire.
+
+:::definition
+**Définition 1.1.** L'estimateur intra est celui des moindres carrés sur les écarts à la moyenne individuelle.
+:::
+
+$$\hat\beta_{FE}=\left(\sum_i \ddot X_i'\ddot X_i\right)^{-1}\sum_i \ddot X_i'\ddot y_i \tag{1.1}$$
+
+:::theoreme
+**Théorème 1.2** (consistance). Sous H1 à H3, $\hat\beta_{FE}\to\beta$ en probabilité.
+:::
+
+**Démonstration.** Étape 1 : on écrit $\hat\beta_{FE}-\beta$ comme une moyenne. Étape 2 : la loi des grands nombres donne la limite.
+
+:::attention
+**Piège.** Avec une variable dépendante retardée, le biais vaut $-1/T$.
+:::
+
+:::
+
+## 2. Application
+
+Pleine largeur de nouveau si besoin.
+````
+
+Use the sandbox (section 2) only to calculate or simulate before writing, and for something the tool cannot do (a template or a Word file provided by the user, free layout).
 
 ## 2. Writing rules, and the sandbox when needed
 
@@ -65,7 +113,7 @@ Proofread the text. Be transparent if you could not visually inspect the page la
 
 ## 5. Deliver
 
-With the tool, give the returned link. From the sandbox, use the `download_files` action with the path to this file only. The file receives its own link. If it exceeds the download size limit, say so instead of providing a truncated file.
+With the tool, give the returned link, and also the one on the "Version PDF" line when the answer contains one. From the sandbox, use the `download_files` action with the path to this file only. The file receives its own link. If it exceeds the download size limit, say so instead of providing a truncated file.
 
 Finish with one sentence describing the document content and your choices (format and fonts).
 
@@ -75,4 +123,4 @@ Only when images would really help (not for a contract, a letter, a plain report
 
 ## Look at the result before delivering
 
-You do not see pixels yourself, so an image can be cut off, too small or badly placed without you knowing. After generating the file, and whenever it contains images, call `gerer_execution_code` with `action: "voir_image"` and `url_fichier` set to the link returned by the generation tool (or `path` for a file built in the sandbox). `page` picks the page or slide (from 1). The answer is the real rendering plus a written analysis that tells, for the image on that page, whether it is whole or cut at an edge and how much of the page it takes. Look at every page or slide that has an image (at least the first one of each kind, and always the ones the user will notice). Fix what is wrong, then generate again and look again: an image cut at an edge needs `cadrage: "entiere"` or a different `position`; an image under about a quarter of the page width or slide area is too small, so raise `taille`, or drop the image if it cannot be read at that size. Never say the document is ready before you have looked at its images.
+You do not see pixels yourself, so an image can be cut off, too small or badly placed without you knowing. After generating the file, and whenever it contains images, call `gerer_execution_code` with `action: "voir_image"` and `url_fichier` set to the link returned by the generation tool (or `path` for a file built in the sandbox). `page` picks the page or slide (from 1). The answer is the real rendering plus a written analysis that tells, for the image on that page, whether it is whole or cut at an edge and how much of the page it takes. Look at every page or slide that has an image (at least the first one of each kind, and always the ones the user will notice). Fix what is wrong, then generate again and look again: an image cut at an edge needs `cadrage: "entiere"` or a different `position`; an image under about a quarter of the page width or slide area is too small, so raise `taille`, or drop the image if it cannot be read at that size. Never say the document is ready before you have looked at its images. For a document with columns, numbered equations or a header, look at the first page and a page in the middle in the same way.

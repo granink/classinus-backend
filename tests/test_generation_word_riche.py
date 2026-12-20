@@ -23,6 +23,7 @@ os.environ.setdefault("R2_SECRET_ACCESS_KEY", "t")
 os.environ.setdefault("R2_BUCKET_NAME", "t")
 
 import docx as docx_lib
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
 from PIL import Image
 
@@ -160,6 +161,93 @@ class TestFormules(unittest.TestCase):
     def test_formule_dans_une_cellule_de_tableau(self):
         corps = _xml(g.construire_document_word("T", "| a | b |\n|---|---|\n| $x^2$ | 2 |"))
         self.assertIn("<m:oMath>", corps)
+
+
+class TestNumeroDEquationEtEnTete(unittest.TestCase):
+    """19/12/2026 : numéro d'équation à droite (\\tag) et en-tête courant."""
+
+    def _document(self, markdown, **options):
+        contenu = g.construire_document_word("Titre", markdown, **options)
+        return docx_lib.Document(io.BytesIO(contenu)), contenu
+
+    def _blocs(self, document):
+        return [e.tag.split("}")[1] for e in document.element.body if not e.tag.endswith("sectPr")]
+
+    def test_le_numero_s_ecrit_a_droite_de_la_formule(self):
+        document, _ = self._document("$$a=b \\tag{1.4}$$")
+        tableaux = document.tables
+        self.assertEqual(len(tableaux), 1)
+        gauche, droite = tableaux[0].rows[0].cells
+        self.assertTrue(gauche._tc.xpath(".//m:oMathPara"))
+        self.assertEqual(droite.text, "(1.4)")
+        self.assertEqual(droite.paragraphs[0].alignment, WD_ALIGN_PARAGRAPH.RIGHT)
+        texte_entier = "".join(t.text or "" for t in document.element.body.iter(qn("w:t")))
+        self.assertNotIn("tag", texte_entier)
+
+    def test_tag_etoile_sans_parentheses(self):
+        document, _ = self._document("$$a=b \\tag*{A}$$")
+        self.assertEqual(document.tables[0].rows[0].cells[1].text, "A")
+
+    def test_une_formule_sans_numero_ne_fait_pas_de_tableau(self):
+        document, _ = self._document("$$a=b$$")
+        self.assertEqual(len(document.tables), 0)
+
+    def test_deux_formules_numerotees_de_suite_ne_fusionnent_pas(self):
+        document, _ = self._document("$$a=b \\tag{1}$$\n\n$$c=d \\tag{2}$$")
+        blocs = self._blocs(document)
+        self.assertEqual(len(document.tables), 2)
+        premier = blocs.index("tbl")
+        self.assertEqual(blocs[premier + 1], "p")  # un paragraphe entre les deux tableaux
+        self.assertEqual(blocs[premier + 2], "tbl")
+
+    def test_en_colonnes_la_case_de_la_formule_est_plus_etroite(self):
+        pleine, _ = self._document("$$a=b \\tag{1}$$")
+        colonnes, _ = self._document(":::colonnes 2\n\n$$a=b \\tag{1}$$\n\n:::")
+        largeur = lambda d: int(d.tables[0].rows[0].cells[0]._tc.xpath("./w:tcPr/w:tcW/@w:w")[0])
+        self.assertLess(largeur(colonnes), largeur(pleine) * 0.6)
+
+    def test_formule_numerotee_dans_un_encadre_garde_son_fond(self):
+        document, _ = self._document(":::theoreme\n$$a=b \\tag{1}$$\n:::")
+        paragraphe = document.tables[0].rows[0].cells[0].paragraphs[0]
+        self.assertTrue(paragraphe._p.xpath("./w:pPr/w:shd"))
+
+    def test_en_tete_present_et_memorise(self):
+        document, contenu = self._document("# Texte", en_tete="Titre court")
+        self.assertEqual(document.sections[0].header.paragraphs[0].text, "Titre court")
+        self.assertEqual(g._lire_options(document)["entete"], "Titre court")
+        self.assertFalse(document.sections[0]._sectPr.findall(qn("w:titlePg")))
+
+    def test_en_tete_absent_par_defaut(self):
+        document, _ = self._document("# Texte")
+        self.assertEqual(document.sections[0].header.paragraphs[0].text, "")
+
+    def test_la_page_de_garde_n_a_pas_d_en_tete_mais_garde_son_numero(self):
+        document, _ = self._document("# Texte", en_tete="Titre court", page_de_garde=True, sous_titre="S")
+        section = document.sections[0]
+        self.assertTrue(section.different_first_page_header_footer)
+        self.assertEqual(section.first_page_header.paragraphs[0].text if not section.first_page_header.is_linked_to_previous else "", "")
+        self.assertIn("PAGE", section.first_page_footer._element.xml)
+
+    def test_la_premiere_page_differente_ne_vaut_que_pour_la_premiere_section(self):
+        document, _ = self._document(
+            "# Texte\n\n:::colonnes 2\n\nA\n\n:::\n\nB", en_tete="Titre court", page_de_garde=True, sous_titre="S"
+        )
+        for section in document.sections[1:]:
+            self.assertFalse(section._sectPr.findall(qn("w:titlePg")))
+
+    def test_la_suite_d_un_document_garde_l_en_tete(self):
+        _, contenu = self._document("# Début", en_tete="Titre court")
+        suite = g.construire_document_word("Titre", "# Suite", document_existant=contenu)
+        document = docx_lib.Document(io.BytesIO(suite))
+        self.assertEqual(document.sections[0].header.paragraphs[0].text, "Titre court")
+
+    def test_les_exigences_sont_gardees_dans_le_fichier(self):
+        document, _ = self._document("# Texte", exigences=["colonnes:2", "pdf; x=y"])
+        self.assertEqual(g._lire_options(document)["exigences"], "colonnes:2|pdf x y")
+
+    def test_texte_pour_memoire_sans_separateurs(self):
+        self.assertEqual(g._texte_pour_memoire("a;b=c|d\ne", 50), "a b c d e")
+        self.assertEqual(len(g._texte_pour_memoire("x" * 500, 20)), 20)
 
 
 class TestMiseEnPage(unittest.TestCase):

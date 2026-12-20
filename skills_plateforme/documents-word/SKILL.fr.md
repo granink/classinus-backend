@@ -15,13 +15,61 @@ C'est la façon normale de créer un document Word. Aucun bac à sable et aucune
 
 **Documents très longs (plus de 15 pages environ, un nombre de pages précis, un livre, un cours complet, un mémoire) : utilise `generer_document_long`.** Tu n'écris que le plan : une liste de chapitres `{titre, pages, consigne}` dont les pages font le total demandé (100 pages = par exemple 12 chapitres d'environ 8 pages), et un `brief` (public, ton, contraintes). Le serveur rédige les chapitres un par un, compte les pages réelles du fichier, ajoute du contenu s'il en manque, puis assemble le fichier Word, PDF ou Markdown. Chaque appel travaille environ 3 minutes et renvoie l'avancement (« 4 chapitres sur 12 ») : rappelle-le tout de suite avec `reprise_id` jusqu'au lien final. Préviens l'utilisateur en une phrase que cela prend plusieurs minutes. Si la réponse dit que le nombre visé n'est pas atteint, dis-le ; n'annonce jamais un nombre de pages que le fichier n'a pas.
 
-**Mise en page que l'outil maîtrise** (Word et PDF) : `orientation` (portrait ou paysage), `marges_cm`, `taille_police_pt`, `interligne`, `page_de_garde`, `sommaire` ; et dans le markdown : `:::info`, `:::astuce`, `:::attention`, `:::danger`, `:::succes`, `:::definition`, `:::exemple` ou `:::encadre 2F6FB3` pour un bloc encadré à fond coloré, `:::bandeau` pour un bandeau plein, `:::colonnes 2` avec `|||` entre les colonnes pour une page en plusieurs colonnes, chaque bloc fermé par `:::`, et `\newpage`. Si l'utilisateur veut un nombre de pages exact dans un document normal, passe `pages_demandees` au dernier appel : le serveur compte les pages et te dit ce qui manque.
+**Mise en page que l'outil maîtrise** (Word et PDF) : `orientation` (portrait ou paysage), `marges_cm`, `taille_police_pt`, `interligne`, `page_de_garde`, `sommaire` ; et dans le markdown : `:::info`, `:::astuce`, `:::attention`, `:::danger`, `:::succes`, `:::definition`, `:::exemple` ou `:::encadre 2F6FB3` pour un bloc encadré à fond coloré, `:::bandeau` pour un bandeau plein, `:::theoreme` pour un théorème, `:::colonnes 2` pour du texte en plusieurs colonnes (il coule seul d'une colonne à l'autre ; `|||` sert seulement à forcer un changement de colonne), chaque bloc fermé par `:::`, et `\newpage`. Autres réglages : `en_tete` (texte écrit en haut de chaque page, sauf sur la page de garde, à donner au premier appel), `\tag{1.4}` à la fin d'une formule affichée pour la numéroter à droite, `formats` (`["docx", "pdf"]`) pour livrer aussi un PDF fait à partir du même Word, et `exigences` (voir plus bas). Si l'utilisateur veut un nombre de pages exact dans un document normal, passe `pages_demandees` au dernier appel : le serveur compte les pages et te dit ce qui manque.
 
 **Rien ne reste en code brut.** Le LaTeX (`$x^2$`, `$$...$$`, `\begin{align}`, `\textbf{}`), le HTML (`<br>`, `<sub>`, `<sup>`), les listes de tâches (`- [ ]`), les notes de bas de page (`[^1]`) et le surlignage `==texte==` sont convertis, y compris dans les titres, le gras et les tableaux. Écris les formules en LaTeX entre dollars, jamais en texte simple.
 
 **Contrôle visuel et plusieurs versions.** Après chaque fabrication, le serveur regarde le rendu réel des pages. Une ligne « Attention : Le contrôle visuel du rendu signale ... » veut dire qu'un contenu touche le bord, qu'une page est vide ou que la dernière page ne contient presque rien : corrige le contenu et rappelle l'outil, une seule fois ; si le même problème revient, livre le fichier et dis-le à la personne. Quand voir plusieurs apparences aide vraiment la personne à choisir (CV, lettre de motivation, plaquette, invitation, présentation), passe `autres_versions` avec des styles de plus, bien différents (autres couleurs et autre police) : le serveur fabrique le même contenu avec chaque style et renvoie un lien par version, sans que tu réécrives le texte. Jamais pour une note rapide, un examen ou un document utilitaire, ni pour un document écrit en plusieurs appels, et seulement dans la limite de pages donnée par la description de l'outil (au delà, une seule version est faite). Présente les versions avec leur lien et demande laquelle la personne préfère. Pour la bonne structure d'un CV, d'un rapport de stage, d'un examen ou d'un devis, lis le skill Modèles de documents.
 
-N'utilise le bac à sable (section 2) que pour ce que l'outil ne sait pas faire (un modèle ou un fichier Word fourni par l'utilisateur, des en-têtes et pieds de page particuliers, une mise en page libre).
+**Demande précise de mise en page ou de contenu (type revue, cours, traité, rapport chiffré).** Quand la personne exige quelque chose de précis, quatre gestes :
+
+1. Recopie ses exigences dans `exigences` au premier appel, sous cette forme : `colonnes:2`, `pdf`, `sommaire`, `page_de_garde`, `paysage`, `en_tete`, `equations_numerotees`, `interdit:<phrase qui ne doit jamais apparaître>`. Une demande d'une autre forme (par exemple « démonstrations complètes ») peut y figurer en toutes lettres : le serveur te la rappelle sans pouvoir la vérifier. Après la fabrication, le serveur compare le fichier à cette liste. Une ligne « Attention : La vérification de conformité à la demande signale ... » dit ce qui manque : corrige et rappelle l'outil, une seule fois.
+2. Calculs et simulations : lance-les d'abord dans le bac à sable (`gerer_execution_code`), puis écris dans le document les vrais résultats. Aucun chiffre inventé ; le code utilisé peut figurer dans un bloc de code.
+3. Écris tout ce qui est demandé : une démonstration se rédige étape par étape, jamais remplacée par un renvoi comme « on peut montrer que ». Pour un long document, écris-le en plusieurs appels ou utilise `generer_document_long`.
+4. Regarde le rendu avant de livrer : `gerer_execution_code` avec `action: "voir_image"` et `url_fichier` égal au lien du Word, sur la première page puis sur une page du milieu. Vérifie les colonnes, les formules et l'en-tête.
+
+Exemple complet, type revue : deux colonnes, théorème, équation numérotée, Word et PDF. Appel avec `en_tete="Titre court"`, `formats=["docx", "pdf"]` et `exigences=["colonnes:2", "pdf", "en_tete", "equations_numerotees", "interdit:on peut montrer que"]`. Le titre et le résumé restent en pleine largeur avant les colonnes ; un tableau large se met entre deux blocs de colonnes (ferme avec `:::`, écris le tableau, rouvre avec `:::colonnes 2`) :
+
+````markdown
+# Résumé
+
+Ce traité présente l'estimateur intra et son biais. Le résumé reste en pleine largeur.
+
+| Symbole | Signification |
+|---|---|
+| $y_{it}$ | variable dépendante |
+| $\eta_i$ | effet individuel |
+
+:::colonnes 2
+
+## 1. L'estimateur intra
+
+Le texte coule seul d'une colonne à l'autre, sans rien d'autre à écrire.
+
+:::definition
+**Définition 1.1.** L'estimateur intra est celui des moindres carrés sur les écarts à la moyenne individuelle.
+:::
+
+$$\hat\beta_{FE}=\left(\sum_i \ddot X_i'\ddot X_i\right)^{-1}\sum_i \ddot X_i'\ddot y_i \tag{1.1}$$
+
+:::theoreme
+**Théorème 1.2** (consistance). Sous H1 à H3, $\hat\beta_{FE}\to\beta$ en probabilité.
+:::
+
+**Démonstration.** Étape 1 : on écrit $\hat\beta_{FE}-\beta$ comme une moyenne. Étape 2 : la loi des grands nombres donne la limite.
+
+:::attention
+**Piège.** Avec une variable dépendante retardée, le biais vaut $-1/T$.
+:::
+
+:::
+
+## 2. Application
+
+Pleine largeur de nouveau si besoin.
+````
+
+N'utilise le bac à sable (section 2) que pour calculer ou simuler avant d'écrire, et pour ce que l'outil ne sait pas faire (un modèle ou un fichier Word fourni par l'utilisateur, une mise en page libre).
 
 ## 2. Règles d'écriture, et le bac à sable si besoin
 
@@ -63,7 +111,7 @@ Tu ne peux pas voir le rendu dans ce bac à sable : vérifie par le contenu. Rou
 
 ## 5. Livrer
 
-Avec l'outil, donne le lien renvoyé. Depuis le bac à sable, utilise l'action download_files avec path vers ce seul fichier : il reçoit son propre lien. Si le fichier dépasse la limite de taille de téléchargement, dis-le au lieu de livrer un fichier coupé. Termine par une phrase : ce que contient le document et ce que tu as choisi (format, polices).
+Avec l'outil, donne le lien renvoyé, et aussi celui de la ligne « Version PDF » quand la réponse en contient une. Depuis le bac à sable, utilise l'action download_files avec path vers ce seul fichier : il reçoit son propre lien. Si le fichier dépasse la limite de taille de téléchargement, dis-le au lieu de livrer un fichier coupé. Termine par une phrase : ce que contient le document et ce que tu as choisi (format, polices).
 
 ## Images
 
@@ -71,4 +119,4 @@ Seulement quand des images aideraient vraiment (pas pour un contrat, une lettre,
 
 ## Regarder le résultat avant de livrer
 
-Tu ne vois pas les pixels toi-même : une image peut être coupée, trop petite ou mal placée sans que tu le saches. Après avoir généré le fichier, et dès qu'il contient des images, appelle `gerer_execution_code` avec `action: "voir_image"` et `url_fichier` égal au lien renvoyé par l'outil de génération (ou `path` pour un fichier construit dans le bac à sable). `page` choisit la page ou la diapositive (à partir de 1). La réponse est le rendu réel avec une analyse écrite qui dit, pour l'image de cette page, si elle est entière ou coupée sur un bord et quelle part de la page elle occupe. Regarde chaque page ou diapositive qui a une image (au moins la première de chaque type, et toujours celles que la personne verra d'abord). Corrige ce qui ne va pas, regénère, puis regarde de nouveau : une image coupée sur un bord demande `cadrage: "entiere"` ou une autre `position` ; une image sous environ un quart de la largeur de la page ou de la surface de la diapositive est trop petite, donc augmente `taille`, ou retire l'image si elle ne se lit pas à cette taille. Ne dis jamais que le document est prêt avant d'avoir regardé ses images.
+Tu ne vois pas les pixels toi-même : une image peut être coupée, trop petite ou mal placée sans que tu le saches. Après avoir généré le fichier, et dès qu'il contient des images, appelle `gerer_execution_code` avec `action: "voir_image"` et `url_fichier` égal au lien renvoyé par l'outil de génération (ou `path` pour un fichier construit dans le bac à sable). `page` choisit la page ou la diapositive (à partir de 1). La réponse est le rendu réel avec une analyse écrite qui dit, pour l'image de cette page, si elle est entière ou coupée sur un bord et quelle part de la page elle occupe. Regarde chaque page ou diapositive qui a une image (au moins la première de chaque type, et toujours celles que la personne verra d'abord). Corrige ce qui ne va pas, regénère, puis regarde de nouveau : une image coupée sur un bord demande `cadrage: "entiere"` ou une autre `position` ; une image sous environ un quart de la largeur de la page ou de la surface de la diapositive est trop petite, donc augmente `taille`, ou retire l'image si elle ne se lit pas à cette taille. Ne dis jamais que le document est prêt avant d'avoir regardé ses images. Pour un document à colonnes, à équations numérotées ou à en-tête, regarde de la même façon la première page et une page du milieu.

@@ -24,6 +24,8 @@ Les formules LaTeX sont converties en vraies équations Word (modifiables dans W
 - `couleurs` : `{"principale", "accent", "texte"}`. Aucun thème n'est imposé : l'IA choisit les couleurs selon le contenu. Un texte illisible sur la page blanche est ajusté automatiquement. Sans couleur, une teinte est tirée du titre.
 - `police`, `police_titres` : une des polices de `PARAMETRES["polices"]`.
 - `page_de_garde` (avec `sous_titre`, `auteur`, `date`), `sommaire`, `langue` (`fr` ou `en` : langue des libellés ajoutés au document).
+- `en_tete` : texte écrit en haut de chaque page (sauf sur la page de garde, qui garde son numéro de page), à donner au premier appel.
+- `\tag{1.4}` à la fin d'une formule affichée : le numéro s'écrit à droite, la formule reste centrée. `formats` (`["docx", "pdf"]`) livre aussi un PDF fait à partir du même Word. `exigences` liste ce que la personne a demandé et que le serveur vérifie sur le fichier fini. Ces trois réglages sont décrits dans [Numéros d'équation, en-tête, PDF avec le Word et conformité](./GENERATION_CONFORMITE.fr.md).
 - Le sommaire est une liste cliquable des titres (niveaux 1 à 3) avec des points de conduite et le vrai numéro de page. Le serveur convertit le fichier terminé avec LibreOffice (`core/pagination_word.py`), trouve la page de chaque titre et l'écrit dans le champ de numéro de page (`PAGEREF`). Un titre introuvable (par exemple avec une formule) garde un numéro vide, jamais un numéro inventé. Word recalcule les numéros seul (F9 ou impression), et ils peuvent différer un peu de la pagination de LibreOffice. Pour un document écrit en plusieurs appels, les numéros sont remplis au dernier appel.
 
 ## Documents longs

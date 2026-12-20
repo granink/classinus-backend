@@ -24,6 +24,8 @@ LaTeX formulas are converted into real Word equations (editable in Word) with th
 - `couleurs`: `{"principale", "accent", "texte"}`. No theme is imposed: the AI chooses colours to suit the content. Text that would be unreadable on the white page is adjusted automatically. With no colour, a hue is derived from the title.
 - `police`, `police_titres`: one of the fonts in `PARAMETRES["polices"]`.
 - `page_de_garde` (cover page, with `sous_titre`, `auteur`, `date`), `sommaire` (table of contents), `langue` (`fr` or `en`: language of the labels added to the document).
+- `en_tete`: text written at the top of every page (except the cover page, which keeps its page number), given on the first call.
+- `\tag{1.4}` at the end of a displayed formula: the number is written on the right, the formula stays centred. `formats` (`["docx", "pdf"]`) also delivers a PDF made from the same Word file. `exigences` lists what the person asked for and that the server checks on the finished file. These three settings are described in [Equation numbers, header, PDF with the Word file and compliance](./GENERATION_CONFORMITE.md).
 - The table of contents is a clickable list of headings (levels 1 to 3) with a dotted leader and the real page number. The server converts the finished file with LibreOffice (`core/pagination_word.py`), finds the page of each heading and writes it in the page-number field (`PAGEREF`). A title it cannot find (for example one containing a formula) keeps an empty number, never an invented one. Word recalculates the numbers by itself (F9 or printing), and they can differ slightly from LibreOffice's pagination. For a document written in several calls, the numbers are filled in at the last call.
 
 ## Long documents

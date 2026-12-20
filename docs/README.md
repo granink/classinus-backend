@@ -34,6 +34,7 @@ Central entry point for all Classinus backend documentation. English is the defa
 - [Excel and LaTeX generation](./GENERATION_EXCEL_LATEX.md)
 - [Excel workbook generation](./GENERATION_EXCEL.md)
 - [Visual check and several versions of documents](./GENERATION_CONTROLE_ET_VERSIONS.md)
+- [Equation numbers, header, PDF with the Word file and compliance with the request](./GENERATION_CONFORMITE.md)
 
 ## Operations and project status
 

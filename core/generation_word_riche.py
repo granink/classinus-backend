@@ -20,6 +20,7 @@ from contextvars import ContextVar
 
 import docx as docx_lib
 from docx.enum.section import WD_ORIENT, WD_SECTION
+from docx.enum.table import WD_ALIGN_VERTICAL
 from docx.enum.text import (
     WD_ALIGN_PARAGRAPH, WD_BREAK, WD_COLOR_INDEX, WD_TAB_ALIGNMENT, WD_TAB_LEADER,
 )
@@ -113,6 +114,14 @@ PARAMETRES = {
     "images_budget_s": 60,
     "image_agent": "Classinus/1.0 (generation Word)",
     "legende_taille_pt": 9,
+    # Numéro d'équation à droite (\tag{...}) et en-tête courant (19/12/2026)
+    "equation_numero_largeur_cm": 1.4,
+    "en_tete_taille_pt": 9,
+    "en_tete_part_blanc": 0.35,  # couleur du texte de l'en-tête : la couleur du texte mélangée à du blanc
+    "en_tete_trait": 4,
+    "en_tete_texte_max": 120,
+    "exigences_max": 12,
+    "exigence_longueur_max": 80,
     # Formules : au delà de cette longueur, le texte LaTeX est gardé tel quel
     "formule_longueur_max": 2000,
     "formule_lignes_max": 40,
@@ -466,8 +475,8 @@ def _ajouter_tableau(document, lignes: list) -> None:
             proprietes.append(OxmlElement("w:tblHeader"))  # l'en-tête se répète en haut de chaque page
 
 
-def _ajouter_numeros_de_page(section) -> None:
-    paragraphe = section.footer.paragraphs[0]
+def _ajouter_numeros_de_page(section, pied=None) -> None:
+    paragraphe = (pied if pied is not None else section.footer).paragraphs[0]
     paragraphe.alignment = WD_ALIGN_PARAGRAPH.CENTER
     champ = OxmlElement("w:fldSimple")
     champ.set(qn("w:instr"), "PAGE")
@@ -624,7 +633,15 @@ def _appliquer_theme(document, theme: dict) -> None:
     _aligner_styles_lies(styles)
 
 
-def _memoriser_options(document, theme: dict, langue: str, mise_en_page: dict = None) -> None:
+def _texte_pour_memoire(texte, longueur_max: int) -> str:
+    """Texte rendu sûr pour la ligne de propriétés `cle=valeur;cle=valeur` : sans `;`, `=` ni `|`, sur une ligne."""
+    propre = re.sub(r"[;=|\r\n\t]+", " ", str(texte or ""))
+    return re.sub(r"\s+", " ", propre).strip()[:longueur_max]
+
+
+def _memoriser_options(
+    document, theme: dict, langue: str, mise_en_page: dict = None, en_tete: str = "", exigences=None
+) -> None:
     """Garde couleurs, polices, langue et mise en page dans les propriétés du fichier, pour continuer le document."""
     mise_en_page = mise_en_page or _mise_en_page_courante()
     paires = {
@@ -632,13 +649,26 @@ def _memoriser_options(document, theme: dict, langue: str, mise_en_page: dict = 
         "orientation": mise_en_page["orientation"], "marge": mise_en_page["marge_cm"],
         "taille": mise_en_page["taille_police_pt"], "interligne": mise_en_page["interligne"],
     }
+    en_tete = _texte_pour_memoire(en_tete, PARAMETRES["en_tete_texte_max"])
+    if en_tete:
+        paires["entete"] = en_tete
+    retenues = [
+        _texte_pour_memoire(e, PARAMETRES["exigence_longueur_max"])
+        for e in list(exigences or [])[: PARAMETRES["exigences_max"]]
+    ]
+    retenues = [e for e in retenues if e]
+    if retenues:
+        paires["exigences"] = "|".join(retenues)
     document.core_properties.comments = PARAMETRES["marque_options"] + ";".join(f"{c}={v}" for c, v in paires.items())
 
 
 def _lire_options(document) -> dict:
     texte = document.core_properties.comments or ""
     options = dict.fromkeys(
-        ("texte", "principale", "accent", "police", "titres", "langue", "orientation", "marge", "taille", "interligne"), ""
+        (
+            "texte", "principale", "accent", "police", "titres", "langue", "orientation", "marge", "taille",
+            "interligne", "entete", "exigences",
+        ), ""
     )
     if texte.startswith(PARAMETRES["marque_options"]):
         for paire in texte[len(PARAMETRES["marque_options"]):].split(";"):
@@ -825,15 +855,80 @@ def _lire_formule_affichee(lignes: list, i: int):
         reste = lignes[j]
 
 
-def _ajouter_formule_affichee(document, latex: str) -> None:
+_RE_NUMERO_FORMULE = re.compile(r"\\tag(\*?)\s*\{([^{}]*)\}")
+
+
+def _separer_numero_formule(latex: str):
+    """Sépare le numéro d'une formule écrite avec \\tag{1.4} (comme en LaTeX : numéro entre parenthèses, sans
+    parenthèses avec \\tag*). Renvoie (formule sans le numéro, texte du numéro ou None)."""
+    trouves = list(_RE_NUMERO_FORMULE.finditer(latex or ""))
+    if not trouves:
+        return latex, None
+    formule = _RE_NUMERO_FORMULE.sub("", latex).strip()
+    numero = trouves[-1].group(2).strip()
+    if not formule or not numero:
+        return latex, None
+    return formule, (numero if trouves[-1].group(1) else f"({numero})")
+
+
+def _largeur_colonne_cm() -> float:
+    """Largeur du texte à l'endroit où l'on écrit : la page entière, ou une colonne si des colonnes sont ouvertes."""
+    rendu = _RENDU.get() or {}
+    nombre = max(1, int(rendu.get("colonnes") or 1))
+    utile = _mise_en_page_courante()["largeur_utile_cm"]
+    return (utile - PARAMETRES["colonnes_espace_cm"] * (nombre - 1)) / nombre
+
+
+def _dernier_bloc_est_tableau(document) -> bool:
+    blocs = [e for e in document.element.body if e.tag != qn("w:sectPr")]
+    return bool(blocs) and blocs[-1].tag == qn("w:tbl")
+
+
+def _ajouter_formule_numerotee(document, formule, numero: str) -> list:
+    """Formule centrée avec son numéro collé au bord droit : un tableau sans trait d'une ligne et deux cases
+    (la formule, puis le numéro). Renvoie les deux paragraphes."""
+    if _dernier_bloc_est_tableau(document):
+        # Deux tableaux qui se touchent n'en feraient qu'un dans Word : un paragraphe minuscule les sépare.
+        _paragraphe_invisible(document.add_paragraph())
+    largeur = _largeur_colonne_cm()
+    largeur_numero = min(PARAMETRES["equation_numero_largeur_cm"], largeur / 3)
+    largeurs = (largeur - largeur_numero, largeur_numero)
+    tableau = document.add_table(rows=1, cols=2)
+    tableau.autofit = False
+    for colonne, taille in zip(tableau.columns, largeurs):
+        colonne.width = Cm(taille)
+    for cellule, taille in zip(tableau.rows[0].cells, largeurs):
+        cellule.width = Cm(taille)
+        cellule.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+    tableau.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
+    paragraphe_formule = tableau.cell(0, 0).paragraphs[0]
+    paragraphe_numero = tableau.cell(0, 1).paragraphs[0]
+    for paragraphe in (paragraphe_formule, paragraphe_numero):
+        paragraphe.paragraph_format.space_after = Pt(PARAMETRES["espace_cellule_pt"])
+        paragraphe.paragraph_format.line_spacing = 1.0
+    bloc = OxmlElement("m:oMathPara")
+    bloc.append(formule)
+    paragraphe_formule._p.append(bloc)
+    paragraphe_numero.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    paragraphe_numero.add_run(numero)
+    return [paragraphe_formule, paragraphe_numero]
+
+
+def _ajouter_formule_affichee(document, latex: str) -> list:
+    """Écrit une formule seule sur sa ligne. Avec \\tag{...}, le numéro s'affiche à droite. Renvoie les paragraphes
+    écrits (pour les habiller : encadré, espace avant)."""
+    formule_seule, numero = _separer_numero_formule(latex)
+    formule = _formule_omml(formule_seule)
+    if formule is not None and numero:
+        return _ajouter_formule_numerotee(document, formule, numero)
     paragraphe = document.add_paragraph()
-    formule = _formule_omml(latex)
     if formule is None:
         paragraphe.add_run(f"$${latex}$$")
-        return
+        return [paragraphe]
     bloc = OxmlElement("m:oMathPara")
     bloc.append(formule)
     paragraphe._p.append(bloc)
+    return [paragraphe]
 
 
 def _avertir(message: str) -> None:
@@ -1146,7 +1241,7 @@ def _finaliser_sommaire(document, theme: dict) -> None:
         ancien.getparent().remove(ancien)
 
 
-def _ajouter_page_de_garde(document, titre, sous_titre, auteur, date) -> None:
+def _ajouter_page_de_garde(document, titre, sous_titre, auteur, date) -> bool:
     centre = WD_ALIGN_PARAGRAPH.CENTER
     ajoute = False
     if titre:
@@ -1170,6 +1265,30 @@ def _ajouter_page_de_garde(document, titre, sous_titre, auteur, date) -> None:
             ajoute = True
     if ajoute:
         document.add_page_break()
+    return ajoute
+
+
+def _ajouter_en_tete(document, texte: str, theme: dict, avec_page_de_garde: bool) -> None:
+    """En-tête courant : une ligne discrète en haut de chaque page (le titre court du document, par exemple).
+    Avec une page de garde, celle-ci n'a pas d'en-tête mais garde son numéro de page."""
+    texte = re.sub(r"\s+", " ", str(texte or "")).strip()[: PARAMETRES["en_tete_texte_max"]]
+    if not texte:
+        return
+    section = document.sections[0]
+    if avec_page_de_garde:
+        section.different_first_page_header_footer = True
+        _ajouter_numeros_de_page(section, section.first_page_footer)
+    paragraphe = section.header.paragraphs[0]
+    paragraphe.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    couleur_texte = theme.get("couleur_texte") or PARAMETRES["texte_defaut"]
+    morceau = paragraphe.add_run(texte)
+    morceau.italic = True
+    morceau.font.size = Pt(PARAMETRES["en_tete_taille_pt"])
+    morceau.font.color.rgb = RGBColor.from_string(_eclaircir(couleur_texte, PARAMETRES["en_tete_part_blanc"]))
+    _bordure_paragraphe(
+        paragraphe._p.get_or_add_pPr(), "bottom", PARAMETRES["en_tete_trait"],
+        _eclaircir(theme.get("couleur_accent") or couleur_texte, PARAMETRES["tableau_part_blanc_trait"]), 4,
+    )
 
 
 def _declarer_langue(document, langue: str) -> None:
@@ -1254,7 +1373,14 @@ def _paragraphe_invisible(paragraphe) -> None:
 
 def _saut_de_section(document, nombre: int) -> None:
     """Saut de section continu : le texte qui suit s'écrit sur `nombre` colonnes (1 : toute la largeur)."""
-    _definir_colonnes(document.add_section(WD_SECTION.CONTINUOUS), nombre)
+    section = document.add_section(WD_SECTION.CONTINUOUS)
+    _definir_colonnes(section, nombre)
+    # La première page différente (page de garde sans en-tête) ne vaut que pour la première section.
+    for premiere_page in section._sectPr.findall(qn("w:titlePg")):
+        section._sectPr.remove(premiere_page)
+    rendu = _RENDU.get()
+    if rendu is not None:
+        rendu["colonnes"] = nombre
     _paragraphe_invisible(document.paragraphs[-1])
 
 
@@ -1341,6 +1467,8 @@ def construire_document_word(
     marges_cm=0,
     taille_police_pt=0,
     interligne=0,
+    en_tete: str = "",
+    exigences=None,
 ) -> bytes:
     """Construit le .docx et le renvoie sous forme d'octets.
 
@@ -1351,6 +1479,9 @@ def construire_document_word(
     `avertissements`, si c'est une liste, reçoit les problèmes non bloquants (image introuvable, couleur invalide).
     `orientation` ("portrait" ou "paysage"), `marges_cm`, `taille_police_pt` et `interligne` règlent la page ; une
     valeur absente ou absurde est ignorée, et la suite d'un document garde la mise en page du début.
+    `en_tete` : texte écrit en haut de chaque page (hors page de garde). `exigences` : ce que la personne a demandé
+    et que le serveur vérifie à la fin (voir core/conformite_documents.py) ; les deux sont gardés dans les
+    propriétés du fichier pour la suite d'un document écrit en plusieurs appels.
     """
     if document_existant is not None:
         document = docx_lib.Document(io.BytesIO(document_existant))
@@ -1366,7 +1497,7 @@ def construire_document_word(
         mise_en_page = _mise_en_page_valide(orientation, marges_cm, taille_police_pt, interligne)
     rendu = {
         "theme": theme_resolu, "langue": langue, "images": 0, "debut": time.monotonic(), "avertissements": [],
-        "mise_en_page": mise_en_page,
+        "mise_en_page": mise_en_page, "colonnes": 1,
     }
     _RENDU.set(rendu)
     if document_existant is None:
@@ -1374,11 +1505,13 @@ def construire_document_word(
             if valeur and not couleur_valide(valeur):
                 _avertir(f"couleur « {nom} » ignorée ({valeur}) : il faut six chiffres hexadécimaux, par exemple 0B5C7A.")
         document = _preparer_document(theme_resolu, mise_en_page)
-        _memoriser_options(document, theme_resolu, langue, mise_en_page)
+        _memoriser_options(document, theme_resolu, langue, mise_en_page, en_tete, exigences)
+        garde_ecrite = False
         if page_de_garde:
-            _ajouter_page_de_garde(document, titre, sous_titre, auteur, date)
+            garde_ecrite = _ajouter_page_de_garde(document, titre, sous_titre, auteur, date)
         elif titre:
             document.add_heading(str(titre), level=0)
+        _ajouter_en_tete(document, en_tete, theme_resolu, garde_ecrite)
         if sommaire:
             _ajouter_emplacement_sommaire(document)
 
@@ -1448,11 +1581,12 @@ def construire_document_word(
                 continue
         formule_affichee = _lire_formule_affichee(lignes, i)
         if formule_affichee:
-            _ajouter_formule_affichee(document, formule_affichee[0])
+            paragraphes_formule = _ajouter_formule_affichee(document, formule_affichee[0])
             if encadre_courant:
-                _habiller_paragraphe_encadre(document.paragraphs[-1], encadre_courant)
+                for paragraphe_formule in paragraphes_formule:
+                    _habiller_paragraphe_encadre(paragraphe_formule, encadre_courant)
             if espacer:
-                document.paragraphs[-1].paragraph_format.space_before = Pt(PARAMETRES["espace_apres_tableau_pt"])
+                paragraphes_formule[0].paragraph_format.space_before = Pt(PARAMETRES["espace_apres_tableau_pt"])
             dernier_etait_tableau = False
             i = formule_affichee[1]
             continue

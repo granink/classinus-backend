@@ -271,6 +271,11 @@ _DOC_WORD = (
     ":::encadre 2F6FB3. Un bandeau plein (texte blanc sur la couleur principale) : :::bandeau ... :::.\n"
     "Colonnes : une ligne :::colonnes 2 (ou 3), le texte de la première colonne, une ligne ||| entre les "
     "colonnes, puis une ligne :::. Les blocs ne s'emboîtent pas (sauf un alignement dans un encadré).\n"
+    "Texte long en colonnes : entoure le corps du texte d'une ligne :::colonnes 2 et d'une ligne ::: finale, "
+    "sans |||, et il coule seul d'une colonne à l'autre ; un théorème ou une définition peut s'y écrire en "
+    "encadré (:::theoreme ou :::definition ... :::). Le titre et le résumé se mettent avant, en pleine largeur.\n"
+    "Numéro d'équation : termine la formule affichée par \\tag{1.4} et le numéro s'écrit à droite, entre "
+    "parenthèses (\\tag*{1.4} : sans parenthèses).\n"
     "Page : orientation (portrait ou paysage), marges_cm (1 à 4), taille_police_pt (8 à 16), interligne "
     "(1 à 2,5) : laisse vide pour les valeurs par défaut. À donner au premier appel, ils sont gardés pour "
     "la suite.\n"
@@ -284,7 +289,16 @@ _DOC_WORD = (
     "Pour une suite de document, passe {}.\n"
     "Options : police et police_titres ({polices}), page_de_garde (true) avec sous_titre, auteur et date, "
     "sommaire (true : liste cliquable des titres avec numéros de page), langue (fr ou en : langue des "
-    "libellés ajoutés au document, comme le mot Sommaire).\n\n"
+    "libellés ajoutés au document, comme le mot Sommaire), en_tete (texte écrit en haut de chaque page, par "
+    "exemple le titre court du document, sauf sur la page de garde ; au premier appel).\n"
+    "formats : [\"docx\"] par défaut ; mets [\"docx\", \"pdf\"] quand la personne veut aussi un PDF : le serveur le "
+    "fait à partir du même Word, donc avec la même mise en page, et renvoie son lien.\n"
+    "exigences : la liste de ce que la personne a explicitement demandé et que le serveur peut vérifier sur le "
+    "fichier fini : \"colonnes:2\", \"pdf\", \"sommaire\", \"page_de_garde\", \"paysage\", \"en_tete\", "
+    "\"equations_numerotees\", \"interdit:<phrase qui ne doit jamais apparaître>\". Recopie-les à chaque demande "
+    "précise de mise en page ou de contenu, au premier appel (elles sont gardées pour la suite). Une demande "
+    "qui n'a pas cette forme (par exemple « démonstrations complètes ») peut y figurer en toutes lettres : le "
+    "serveur te la rappelle à la fin sans pouvoir la vérifier.\n\n"
     "Document long : un seul appel est limité par la longueur de ta réponse. Dès que le document dépasse "
     "environ 1500 mots (3 pages), écris-le en plusieurs appels. Premier appel : titre, options et "
     "premières sections, avec suite_a_venir=true. Appels suivants : le même titre, suite_du_document = "
@@ -294,8 +308,19 @@ _DOC_WORD = (
 )
 
 
+_BLOC_CONFORMITE = (
+    "\n\nConformité à la demande : après la fabrication, le serveur lit le fichier et le compare aux exigences "
+    "données. Si une ligne « Attention : La vérification de conformité à la demande signale ... » suit le lien, "
+    "corrige ce qu'elle décrit et rappelle l'outil, une seule fois : si l'écart reste, livre le fichier et dis à "
+    "la personne ce qui manque."
+)
+
+
 def _description_word() -> str:
-    return _DOC_WORD.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"])) + _blocs_qualite("word")
+    return (
+        _DOC_WORD.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"])) + _blocs_qualite("word")
+        + _BLOC_CONFORMITE
+    )
 
 
 def generer_document_word(
@@ -319,6 +344,9 @@ def generer_document_word(
     interligne: float = 0,
     pages_demandees: int = 0,
     autres_versions: list | None = None,
+    en_tete: str = "",
+    formats: list | None = None,
+    exigences: list | None = None,
 ) -> str:
     try:
         document_existant = None
@@ -342,11 +370,14 @@ def generer_document_word(
             "marges_cm": marges_cm,
             "taille_police_pt": taille_police_pt,
             "interligne": interligne,
+            "en_tete": en_tete,
+            "exigences": exigences,
         }
         resultat = _generer_docx(
             titre, contenu_markdown, options=options, document_existant=document_existant,
             avec_apercu=not suite_a_venir, compter_pages=bool(pages_demandees) and not suite_a_venir,
             controler=not suite_a_venir, autres_versions=None if (suite or suite_a_venir) else autres_versions,
+            formats=formats, exigences=exigences,
         )
         if suite_a_venir:
             texte = (
@@ -361,7 +392,13 @@ def generer_document_word(
         mime_docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         nom_principal = _ranger_versions(ctx, resultat, titre, "docx", mime_docx)
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, mime_docx)
-        texte = _formater_resultat_document(resultat) + _phrase_pages(
+        texte = _formater_resultat_document(resultat)
+        if resultat.get("url_pdf"):
+            _sauvegarder_generation_bibliotheque(
+                ctx, resultat["url_pdf"], nom_principal.rsplit(".", 1)[0] + ".pdf", "application/pdf"
+            )
+            texte += f"\nVersion PDF (même mise en page) : {resultat['url_pdf']}"
+        texte += _phrase_pages(
             resultat.get("pages"), pages_demandees, "generer_document_word"
         ) + _phrase_versions(resultat.get("versions"), resultat.get("avertissements"))
         if autres_versions and (suite or suite_a_venir):

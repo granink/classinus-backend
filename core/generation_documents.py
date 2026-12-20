@@ -26,7 +26,7 @@ from api.auth import supabase
 from core import stockage_r2
 from core.conversion_pdf import conversion_disponible, convertir_en_pdf
 from core.recalcul_excel import verifier_formules
-from core import controle_visuel, versions_documents
+from core import conformite_documents, controle_visuel, versions_documents
 
 BUCKET = "generations"
 
@@ -189,6 +189,32 @@ def _renseigner_sommaire(contenu: bytes) -> bytes:
     return renseigner_numeros_sommaire(contenu, pages) if pages else contenu
 
 
+def _veut_pdf(formats) -> bool:
+    """Vrai si la liste `formats` demandée par le modèle contient le PDF (\"pdf\", \"PDF\", \".pdf\"...)."""
+    if isinstance(formats, str):
+        formats = [formats]
+    return any("pdf" in str(f).lower() for f in (formats or []))
+
+
+def _pdf_du_word(contenu: bytes, url_apercu) -> str:
+    """Lien d'un PDF fait à partir du même Word, donc avec la même mise en page : l'aperçu PDF déjà fabriqué quand il
+    existe, sinon une conversion locale (core/pagination_word.py). Chaîne vide si aucun PDF n'a pu être fait."""
+    if url_apercu:
+        return url_apercu
+    from core.pagination_word import pdf_du_fichier
+
+    pdf = pdf_du_fichier(contenu, "docx")
+    if not pdf:
+        return ""
+    chemin = f"documents/{uuid.uuid4()}.pdf"
+    try:
+        stockage_r2.from_(BUCKET).upload(chemin, pdf, {"content-type": "application/pdf"})
+    except Exception as e:
+        logging.error(f"ERREUR STOCKAGE (PDF du Word {chemin}) : {e}")
+        return ""
+    return stockage_r2.from_(BUCKET).get_public_url(chemin)
+
+
 def _version_word(titre: str, contenu_markdown: str, options: dict, style: dict, controler: bool) -> dict:
     """Une autre version du même document Word : même contenu, style différent. Sans aperçu PDF d'envoi
     (le quota de conversion externe est gardé pour le document principal). Renvoie {"url", "pages", "avertissements"}."""
@@ -217,6 +243,8 @@ def generer_docx(
     compter_pages: bool = False,
     controler: bool = False,
     autres_versions: list = None,
+    formats: list = None,
+    exigences: list = None,
 ) -> dict:
     """
     Génère un document Word à partir de markdown : titres, gras, italique, souligné, barré, liens, listes
@@ -233,6 +261,10 @@ def generer_docx(
     core/controle_visuel.py). La même conversion sert au contrôle et au comptage des pages.
     `autres_versions` : styles supplémentaires (voir core/versions_documents.py) ; le résultat porte alors une liste
     "versions" (une entrée par version fabriquée) si le document respecte le maximum de pages.
+    `formats` : si la liste contient "pdf", le résultat porte "url_pdf", un PDF fait à partir du même Word (même
+    mise en page). `exigences` : ce que la personne a demandé et que le serveur vérifie sur le fichier fini (voir
+    core/conformite_documents.py) ; elles s'ajoutent à celles gardées dans le fichier au premier appel. Les écarts
+    trouvés sont ajoutés aux avertissements.
     Le résultat porte une liste "avertissements" (images introuvables, couleur invalide...).
     """
     from core.generation_word_riche import construire_document_word
@@ -266,6 +298,24 @@ def generer_docx(
                 except Exception as e:
                     logging.error(f"ERREUR version supplémentaire Word : {e}")
                     avertissements.append("Une des autres versions n'a pas pu être fabriquée.")
+    pdf_produit = False
+    if avec_apercu and _veut_pdf(formats):
+        try:
+            resultat["url_pdf"] = _pdf_du_word(contenu, resultat.get("url_apercu"))
+        except Exception as e:
+            logging.error(f"ERREUR PDF du Word : {e}")
+            resultat["url_pdf"] = ""
+        pdf_produit = bool(resultat["url_pdf"])
+        if not pdf_produit:
+            avertissements.append(
+                "Le PDF n'a pas pu être fabriqué : donne le lien du Word et dis-le à la personne."
+            )
+    if avec_apercu and controler and conformite_documents.actif():
+        avertissements += conformite_documents.verifier_word(
+            contenu,
+            conformite_documents.fusionner_exigences(conformite_documents.exigences_du_document(contenu), exigences),
+            pdf_produit,
+        )
     resultat["avertissements"] = avertissements
     resultat["pages"] = pages
     resultat["versions"] = versions
