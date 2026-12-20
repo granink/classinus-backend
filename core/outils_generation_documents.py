@@ -294,7 +294,12 @@ _DOC_WORD = (
     "Page : orientation (portrait ou paysage), marges_cm (1 à 4), taille_police_pt (8 à 16), interligne "
     "(1 à 2,5) : laisse vide pour les valeurs par défaut. À donner au premier appel, ils sont gardés pour "
     "la suite.\n"
-    "Tout ce qui est écrit en LaTeX (\\begin{align}, \\textbf{...}), en HTML (<br>, <sub>, <sup>) ou en "
+        "Notes de bas de page : mets [^nom] dans le texte à l'endroit de l'appel, et [^nom]: texte de la note sur sa "
+    "propre ligne (n'importe où, souvent à la fin). Ce sont de vraies notes Word, numérotées toutes seules en bas de "
+    "page ; le texte de la note peut avoir du gras, de l'italique, des liens et des formules. Un nom par note.\n"
+    "filigrane : un mot en diagonale derrière le texte de toutes les pages, comme « Brouillon » ou « Confidentiel » "
+    "(40 caractères au plus) ; à donner au premier appel, il est gardé pour la suite ; laisse vide sans demande.\n"
+"Tout ce qui est écrit en LaTeX (\\begin{align}, \\textbf{...}), en HTML (<br>, <sub>, <sup>) ou en "
     "liste de tâches (- [ ]) est converti : rien ne reste en code brut.\n"
     "pages_demandees : si l'utilisateur veut un nombre de pages précis, passe-le au dernier appel : le "
     "serveur compte les pages réelles et te dit s'il en manque.\n\n"
@@ -358,6 +363,7 @@ def generer_document_word(
     taille_police_pt: float = 0,
     interligne: float = 0,
     pages_demandees: int = 0,
+    filigrane: str = "",
     autres_versions: list | None = None,
     en_tete: str = "",
     formats: list | None = None,
@@ -387,6 +393,7 @@ def generer_document_word(
             "interligne": interligne,
             "en_tete": en_tete,
             "exigences": exigences,
+            "filigrane": filigrane,
         }
         resultat = _generer_docx(
             titre, contenu_markdown, options=options, document_existant=document_existant,

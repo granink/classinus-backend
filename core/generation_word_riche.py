@@ -9,6 +9,9 @@ LaTeX ($...$ et $$...$$) converties en vraies équations Word, images (![légend
 page, alignements (:::centre), souligné (<u>) et barré (~~), et suite d'un document déjà généré
 (paramètre document_existant), pour dépasser la longueur d'un seul appel du modèle.
 
+Ajouts du 20/12/2026 : vraies notes de bas de page Word ([^1] dans le texte, [^1]: texte sur sa ligne, voir
+core/notes_bas_de_page_word.py) et filigrane texte (paramètre `filigrane`, voir core/filigrane_word.py).
+
 Tous les réglages visuels sont dans PARAMETRES : aucune valeur n'est écrite dans le code plus bas.
 """
 import copy
@@ -30,7 +33,9 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Mm, Pt, RGBColor
 
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange
-from core.normalisation_document import normaliser_markdown
+from core.filigrane_word import ajouter_filigrane, texte_valide as filigrane_valide
+from core.normalisation_document import MARQUEUR_NOTE_DEBUT, MARQUEUR_NOTE_FIN, extraire_notes, normaliser_markdown
+from core.notes_bas_de_page_word import NotesBasDePage, taille_note
 from core.textes_documents import langues_disponibles, texte_document
 
 PARAMETRES = {
@@ -157,6 +162,19 @@ PARAMETRES = {
     "encadre_espace_cm": 0.25,
     "colonnes_max": 3,
     "colonnes_espace_cm": 1.0,
+    # Notes de bas de page (20/12/2026) : taille du texte des notes = part de la taille du texte, avec un minimum
+    "note_part_taille": 0.8,
+    "note_taille_min_pt": 8,
+    # Filigrane texte (20/12/2026) : dans l'en-tête, en diagonale, derrière le texte, comme Insertion > Filigrane
+    "filigrane": {
+        "longueur_max": 40,
+        "couleur": "C0C0C0",
+        "opacite": ".5",
+        "rotation": 315,
+        "hauteur_max_pt": 120,
+        "largeur_par_caractere": 0.55,  # largeur d'une lettre par rapport à la hauteur du mot
+        "part_page_utilisee": 0.85,  # part du petit côté de la page que le mot en diagonale peut occuper
+    },
 }
 
 _RENDU: ContextVar = ContextVar("rendu_word", default=None)
@@ -191,6 +209,7 @@ _RE_EN_LIGNE = re.compile(
     r"|\$\$(?P<d>.+?)\$\$"
     r"|\\\((?P<m2>.+?)\\\)"
     r"|(?<![\\\w$])\$(?!\s|\$)(?P<m>[^$\n]+?)(?<![\s\\])\$(?![\w$])"
+    + "|" + re.escape(MARQUEUR_NOTE_DEBUT) + r"(?P<note>\d+)" + re.escape(MARQUEUR_NOTE_FIN)
 )
 _RE_SAUT_PAGE = re.compile(
     r"^\s*(\\newpage|\\pagebreak|<pagebreak\s*/?>|<!--\s*(page-?break|saut[ -]de[ -]page)\s*-->"
@@ -229,6 +248,16 @@ def _ajouter_lien(paragraphe, texte: str, url: str) -> None:
     morceau.append(contenu)
     lien.append(morceau)
     paragraphe._p.append(lien)
+
+
+def _poser_note(paragraphe, numero: int) -> None:
+    """Pose l'appel de la note n° `numero` (1, 2, 3... dans l'ordre des appels du texte) dans `paragraphe`."""
+    rendu = _RENDU.get() or {}
+    notes = rendu.get("notes")
+    textes = rendu.get("textes_notes") or []
+    if notes is None or not 1 <= numero <= len(textes):
+        return
+    notes.ajouter(paragraphe, textes[numero - 1], _ajouter_texte)
 
 
 def _ajouter_texte(
@@ -284,6 +313,8 @@ def _ajouter_texte(
             ecrire(trouve.group("sup")).font.superscript = True
         elif trouve.group("mark") is not None:
             ecrire(trouve.group("mark")).font.highlight_color = WD_COLOR_INDEX.YELLOW
+        elif trouve.group("note") is not None:
+            _poser_note(paragraphe, int(trouve.group("note")))
         else:
             formule = _formule_omml(trouve.group("d") or trouve.group("m2") or trouve.group("m"))
             if formule is None:
@@ -1469,6 +1500,7 @@ def construire_document_word(
     interligne=0,
     en_tete: str = "",
     exigences=None,
+    filigrane: str = "",
 ) -> bytes:
     """Construit le .docx et le renvoie sous forme d'octets.
 
@@ -1482,6 +1514,9 @@ def construire_document_word(
     `en_tete` : texte écrit en haut de chaque page (hors page de garde). `exigences` : ce que la personne a demandé
     et que le serveur vérifie à la fin (voir core/conformite_documents.py) ; les deux sont gardés dans les
     propriétés du fichier pour la suite d'un document écrit en plusieurs appels.
+    `filigrane` : mot posé en diagonale derrière le texte de toutes les pages (« Brouillon »...), au premier appel
+    seulement : la suite d'un document garde celui du début.
+    Notes de bas de page : `[^nom]` dans le texte et `[^nom]: texte de la note` sur sa propre ligne.
     """
     if document_existant is not None:
         document = docx_lib.Document(io.BytesIO(document_existant))
@@ -1512,10 +1547,29 @@ def construire_document_word(
         elif titre:
             document.add_heading(str(titre), level=0)
         _ajouter_en_tete(document, en_tete, theme_resolu, garde_ecrite)
+        # Après l'en-tête courant : la page de garde a alors son propre en-tête, le filigrane doit y être aussi.
+        if str(filigrane or "").strip():
+            reglages_filigrane = {**PARAMETRES["filigrane"], "police": theme_resolu["police"]}
+            if filigrane_valide(filigrane, reglages_filigrane["longueur_max"]) != " ".join(str(filigrane).split()):
+                _avertir(f"filigrane coupé à {reglages_filigrane['longueur_max']} caractères.")
+            ajouter_filigrane(document, filigrane, reglages_filigrane)
         if sommaire:
             _ajouter_emplacement_sommaire(document)
 
-    lignes = normaliser_markdown(contenu_markdown, "word").split("\n")
+    texte_normalise, textes_notes, avertissements_notes = extraire_notes(
+        normaliser_markdown(contenu_markdown, "word", notes_vraies=True)
+    )
+    for message in avertissements_notes:
+        _avertir(message)
+    notes = None
+    if textes_notes:
+        taille_notes = taille_note(
+            mise_en_page["taille_police_pt"], PARAMETRES["note_part_taille"], PARAMETRES["note_taille_min_pt"]
+        )
+        notes = NotesBasDePage(document, taille_notes)
+    rendu["notes"] = notes
+    rendu["textes_notes"] = textes_notes
+    lignes = texte_normalise.split("\n")
     numeros_en_cours: dict = {}
     encadre_courant = None
     pile_blocs: list = []
@@ -1674,6 +1728,8 @@ def construire_document_word(
         if pile_blocs.pop()[0] == "colonnes":
             _fermer_colonnes(document)
     _finaliser_sommaire(document, theme_resolu)
+    if notes is not None:
+        notes.finaliser()
     if avertissements is not None:
         avertissements.extend(rendu["avertissements"])
     flux = io.BytesIO()
