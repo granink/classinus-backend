@@ -11,6 +11,7 @@ de nombre ni de date, et plantait sur certaines valeurs. Ce module ajoute :
   sans mot de passe avec les cellules à remplir laissées libres (20/12/2026) ;
 - valeurs invalides (caractères interdits, texte trop long, listes, lignes inégales) corrigées et signalées ;
 - impression lisible : paysage si large, ajusté à la largeur d'une page, en-tête répété ;
+- couleurs qui suivent les valeurs, listes déroulantes, vrais tableaux Excel (19/12/2026, core/generation_excel_avance.py) ;
 - suite d'un classeur en plusieurs appels : les données de la première partie sont gardées à côté du fichier,
   le classeur entier est reconstruit à chaque appel (les graphiques couvrent donc toutes les lignes).
 
@@ -569,6 +570,7 @@ def _feuille_normalisee(brut, avert: _Avertissements, rang: int) -> dict:
         else:
             avert.ajouter(f"Feuille {rang} : adresse de cellule invalide « {str(adresse)[:20]} », ignorée.")
     brut_formats_cellules = brut.get("formats_cellules") if isinstance(brut.get("formats_cellules"), dict) else {}
+    from core import generation_excel_avance as avance
     for adresse, nom_format in brut_formats_cellules.items():
         adresse = str(adresse).strip().upper()
         if _RE_ADRESSE_CELLULE.fullmatch(adresse):
@@ -587,6 +589,9 @@ def _feuille_normalisee(brut, avert: _Avertissements, rang: int) -> dict:
         "noms": _noms_normalises(brut.get("noms"), avert, rang),
         "commentaires": _commentaires_normalises(brut.get("commentaires"), avert, rang),
         "protection": _protection_normalisee(brut.get("protection"), avert, rang),
+        "mise_en_forme_conditionnelle": avance.normaliser_regles(brut.get("mise_en_forme_conditionnelle"), avert, rang),
+        "listes_deroulantes": avance.normaliser_listes(brut.get("listes_deroulantes"), avert, rang),
+        "tableau": bool(brut.get("tableau")),
     }
 
 
@@ -597,13 +602,15 @@ def _meme_feuille(a: dict, b: dict) -> bool:
 def preparer_classeur(
     titre: str, en_tetes=None, lignes=None, feuilles=None, options: dict = None,
     precedent: dict = None, avertissements: list = None, formats=None, graphiques=None,
+    mise_en_forme_conditionnelle=None, listes_deroulantes=None, tableau: bool = False,
 ) -> dict:
     """
     Plan complet du classeur : {"titre", "options", "feuilles"}. Lève ValueError (message destiné au modèle)
     si les données ne permettent pas de construire un classeur.
     Deux façons de décrire les données : en_tetes + lignes (une feuille, nommée d'après le titre), ou `feuilles`
-    (liste de {"nom", "en_tetes", "lignes", "formats", "graphiques", "largeurs"}). `formats` et `graphiques`
-    ne servent que pour la feuille unique décrite par en_tetes + lignes.
+    (liste de {"nom", "en_tetes", "lignes", "formats", "graphiques", "largeurs", "mise_en_forme_conditionnelle",
+    "listes_deroulantes", "tableau"}). `formats`, `graphiques`, `mise_en_forme_conditionnelle`, `listes_deroulantes`
+    et `tableau` ne servent que pour la feuille unique décrite par en_tetes + lignes.
     Avec `precedent` (voir charger_classeur_precedent), les nouvelles lignes sont ajoutées aux feuilles de même
     nom (les autres feuilles sont ajoutées à la suite) et le titre, les couleurs et la police du début sont gardés.
     """
@@ -616,7 +623,11 @@ def preparer_classeur(
         demandees = list(feuilles)
     elif en_tetes:
         feuille_unique = True
-        demandees = [{"nom": titre, "en_tetes": en_tetes, "lignes": lignes, "formats": formats, "graphiques": graphiques}]
+        demandees = [{
+            "nom": titre, "en_tetes": en_tetes, "lignes": lignes, "formats": formats, "graphiques": graphiques,
+            "mise_en_forme_conditionnelle": mise_en_forme_conditionnelle, "listes_deroulantes": listes_deroulantes,
+            "tableau": tableau,
+        }]
     elif precedent:
         demandees = []
     else:
@@ -643,6 +654,11 @@ def preparer_classeur(
             for ligne in nouvelle["lignes"]:
                 existante["lignes"].append((ligne + [None] * colonnes)[:colonnes])
             existante["graphiques"] = existante["graphiques"] + nouvelle["graphiques"]
+            # Une règle ou une liste déjà demandée dans la première partie n'est pas répétée.
+            for cle in ("mise_en_forme_conditionnelle", "listes_deroulantes"):
+                deja = existante.get(cle) or []
+                existante[cle] = deja + [x for x in nouvelle[cle] if x not in deja]
+            existante["tableau"] = bool(existante.get("tableau") or nouvelle["tableau"])
             for cle in ("totaux", "cellules", "formats_cellules", "noms", "commentaires"):
                 existante[cle] = {**(existante.get(cle) or {}), **nouvelle[cle]}
             existante["protection"] = _fusion_protection(existante.get("protection") or {}, nouvelle["protection"])
@@ -893,10 +909,13 @@ def _ajouter_graphique(ws, feuille: dict, graphique: dict, numero: int, apparenc
     ws.add_chart(graphique_xl, f"{get_column_letter(colonne)}{ligne}")
 
 
-def _ecrire_totaux(ws, feuille: dict, apparence: dict, derniere: int, formats: list, bordure, avert: _Avertissements) -> int:
-    """Ligne de totaux sous les données (formules vivantes). Renvoie le numéro de cette ligne."""
+def _ecrire_totaux(
+    ws, feuille: dict, apparence: dict, derniere: int, formats: list, bordure, avert: _Avertissements, ecart: int = 0,
+) -> int:
+    """Ligne de totaux sous les données (formules vivantes). Renvoie le numéro de cette ligne.
+    `ecart` : lignes vides laissées entre les données et les totaux (le tableau Excel s'agrandit dans cet espace)."""
     en_tetes = feuille["en_tetes"]
-    ligne_total = derniere + 1
+    ligne_total = derniere + 1 + ecart
     for reference, genre in feuille["totaux"].items():
         rang = _rang_colonne(reference, en_tetes)
         fonction = PARAMETRES["totaux"].get(str(genre).strip().lower())
@@ -1014,8 +1033,12 @@ def _appliquer_protection(ws, feuille: dict, derniere: int, avert: _Avertissemen
     ws.protection.sort = False
 
 
-def _remplir_feuille(ws, feuille: dict, apparence: dict, avert: _Avertissements) -> None:
+def _remplir_feuille(ws, feuille: dict, apparence: dict, avert: _Avertissements, aux=None, rang_feuille: int = 1) -> None:
+    from core import generation_excel_avance as avance
+
     en_tetes, colonnes = feuille["en_tetes"], len(feuille["en_tetes"])
+    # Un vrai tableau Excel a ses propres lignes alternées et ses propres filtres.
+    en_tableau = avance.tableau_possible(feuille, len(feuille["lignes"]) + 1, avert)
     police, taille = apparence["police"], PARAMETRES["taille_police_pt"]
     police_texte = Font(name=police, size=taille, color=apparence["texte"])
     police_entete = Font(name=police, size=taille, bold=True, color=apparence["texte_entete"])
@@ -1040,7 +1063,7 @@ def _remplir_feuille(ws, feuille: dict, apparence: dict, avert: _Avertissements)
             if texte_force and isinstance(valeur, str):
                 cellule.data_type = "s"
             cellule.font, cellule.border = police_texte, bordure
-            if numero % 2 == 1:
+            if numero % 2 == 1 and not en_tableau:
                 cellule.fill = fond_bande
             if formats[rang - 1] and formats[rang - 1] != "@":
                 cellule.number_format = formats[rang - 1]
@@ -1056,11 +1079,15 @@ def _remplir_feuille(ws, feuille: dict, apparence: dict, avert: _Avertissements)
     derniere = len(feuille["lignes"]) + 1
     bas = derniere
     if feuille.get("totaux") and feuille["lignes"]:
-        bas = _ecrire_totaux(ws, feuille, apparence, derniere, formats, bordure, avert)
+        bas = _ecrire_totaux(ws, feuille, apparence, derniere, formats, bordure, avert, avance.ecart_totaux(en_tableau))
     _ecrire_cellules_libres(ws, feuille, apparence, police_texte, bordure, colonnes, avert)
     _ecrire_commentaires(ws, feuille, avert)
     ws.freeze_panes = "A2"
-    ws.auto_filter.ref = f"A1:{get_column_letter(colonnes)}{max(derniere, 1)}"
+    if not (en_tableau and avance.ajouter_tableau(ws, feuille, derniere, rang_feuille)):
+        ws.auto_filter.ref = f"A1:{get_column_letter(colonnes)}{max(derniere, 1)}"
+    avance.appliquer_regles(ws, feuille, apparence, derniere, avert)
+    if aux is not None:
+        avance.appliquer_listes(ws, feuille, derniere, bool(feuille.get("totaux")) and bas > derniere, aux, avert)
     ws.sheet_properties.tabColor = apparence["principale"]
     ws.page_setup.orientation = "landscape" if colonnes >= PARAMETRES["colonnes_paysage_min"] else "portrait"
     ws.page_setup.fitToWidth = 1
@@ -1071,6 +1098,11 @@ def _remplir_feuille(ws, feuille: dict, apparence: dict, avert: _Avertissements)
     for numero, graphique in enumerate(feuille["graphiques"]):
         _ajouter_graphique(ws, feuille, graphique, numero, apparence, avert, bas)
     _appliquer_protection(ws, feuille, derniere, avert)
+    if en_tableau and feuille.get("protection"):
+        avert.ajouter(
+            f"Feuille « {feuille['nom']} » : un tableau Excel ne s'agrandit pas tant que la feuille est protégée, "
+            "la personne ne pourra pas y ajouter de ligne. Retire la protection si le fichier doit être complété."
+        )
 
 
 def construire_classeur(plan: dict, avertissements: list = None) -> bytes:
@@ -1083,11 +1115,15 @@ def construire_classeur(plan: dict, avertissements: list = None) -> bytes:
     classeur.remove(classeur.active)
     classeur.properties.title = plan["titre"][:255]
     classeur.properties.creator = PARAMETRES["auteur"]
+    from core import generation_excel_avance as avance
+
     noms_pris = set()
-    for feuille in plan["feuilles"]:
+    aux = avance.ListesAuxiliaires(f["nom"] for f in plan["feuilles"])
+    for rang, feuille in enumerate(plan["feuilles"], start=1):
         feuille_xl = classeur.create_sheet(title=feuille["nom"])
-        _remplir_feuille(feuille_xl, feuille, apparence, avert)
+        _remplir_feuille(feuille_xl, feuille, apparence, avert, aux, rang)
         _ajouter_noms_definis(classeur, feuille_xl, feuille, len(feuille["lignes"]) + 1, noms_pris, avert)
+    aux.ecrire(classeur)
     tampon = io.BytesIO()
     classeur.save(tampon)
     avert.fermer()

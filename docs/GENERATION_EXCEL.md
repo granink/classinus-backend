@@ -2,7 +2,7 @@
 
 **English version** · [Version française](GENERATION_EXCEL.fr.md)
 
-The `generer_document_excel` tool builds an `.xlsx` file from column names and rows. The code lives in `core/generation_excel_riche.py` (workbook construction, no storage and no network), `core/generation_documents.py` (storage, PDF preview, reloading a previous workbook) and `core/outils_generation_documents.py` (MCP tool and the description given to the model).
+The `generer_document_excel` tool builds an `.xlsx` file from column names and rows. The code lives in `core/generation_excel_riche.py` (workbook construction, no storage and no network), `core/generation_excel_avance.py` (conditional colours, dropdown lists, real Excel tables), `core/generation_documents.py` (storage, PDF preview, reloading a previous workbook) and `core/outils_generation_documents.py` (MCP tool and the description given to the model).
 
 ## What the workbook contains
 
@@ -13,7 +13,36 @@ The `generer_document_excel` tool builds an `.xlsx` file from column names and r
 - Charts (`graphiques`): `colonnes`, `barres`, `ligne`, `camembert`, `nuage` (scatter plot) or `aire` (area), with `categories` and `valeurs` given by column name or number. They are placed below the data (to the right beyond 40 rows). A scatter plot needs numbers in `categories` (the horizontal axis) and draws points only. Several area series are stacked unless `empile` is `false`. Aliases such as `nuage_de_points`, `scatter` and `area` are accepted.
 - Automatic layout: coloured frozen header, filters, alternating row shading, column widths fitted to the content, and printing fitted to one page width (landscape when there are 7 columns or more, header repeated).
 
-All visual settings are in `PARAMETRES` of `core/generation_excel_riche.py`.
+All visual settings are in `PARAMETRES` of `core/generation_excel_riche.py` and `core/generation_excel_avance.py`.
+
+## Conditional colours, dropdown lists and real tables (19 December 2026)
+
+Three keys go in each sheet object of `feuilles`, or are tool parameters for the single sheet given by `en_tetes` and `lignes`. The code is in `core/generation_excel_avance.py`. Nothing here removes or changes an existing option.
+
+**`mise_en_forme_conditionnelle`**: a list of rules that colour cells from their values, so the colour follows when a value changes (a colour painted by hand does not).
+
+| `regle` | Needs | Result |
+|---|---|---|
+| `superieur`, `superieur_ou_egal`, `inferieur`, `inferieur_ou_egal` | `colonne`, `valeur` | cells compared with a number, a cell such as `$H$1`, or a formula |
+| `egal`, `different` | `colonne`, `valeur` | same, and a text is accepted |
+| `entre` | `colonne`, `valeur`, `valeur2` | cells between the two values |
+| `texte_contient` | `colonne`, `valeur` | cells containing the text |
+| `doublons`, `vide` | `colonne` | repeated values, empty cells |
+| `formule` | `formule` | free formula written for the first data row (`=$D2>$C2`); without `colonne` it covers the whole table |
+| `echelle_couleurs` | `colonne` | colour gradient; `couleurs` gives 2 or 3 colours, smallest to largest (default red, yellow, green) |
+| `barres` | `colonne` | data bars |
+
+Options: `couleur` (`vert`, `rouge`, `jaune`, `orange`, `bleu`, `gris`, or a hexadecimal code; with none, the workbook accent lightened, always readable), `ligne_entiere` (colours the whole row from the column's value; not for `echelle_couleurs`, `barres`, `doublons`), `gras`. Symbols (`>`, `<=`, `=`...) are accepted as `regle`. Rules cover the data rows. At most 20 rules per sheet. A comparison to a cell is always made absolute (`h1` becomes `$H$1`); to compare with another column of the same row, use `formule`.
+
+**`listes_deroulantes`**: a list of `{colonne, valeurs}` (the choices) or `{colonne, plage}` (cells such as `Parametres!$A$2:$A$10`). The cell offers a menu and refuses other values (`autoriser_autre=true` only warns). The list also covers the 500 rows below the data, so added rows are protected, except when a totals row follows the data. `message_aide`, `titre_aide`, `message_erreur` and `titre_erreur` come from the model in the workbook language; without them Excel shows its own messages in the person's language. A list written in the cell is limited to 255 characters by Excel: a longer list, or a choice containing a comma or a quote, goes to a hidden sheet named `_listes` at the end of the workbook. If data in the column is not among the choices, a warning says so. A `plage` is checked strictly (no other workbook, no program call).
+
+**`tableau`**: `true` declares the data as a real Excel table (name `Tbl<sheet number>_<sheet name>`, style `TableStyleLight1`, header filters, rows that grow by themselves with their formulas and colours). The header colours of the workbook are kept; the alternating rows come from the table style instead of cell fills, and the usual filter is replaced by the table's own. A table needs filled, distinct headers that do not start with `=`, at least one data row, and no free cell (`cellules`) inside the data area: otherwise it is ignored with a warning and the sheet keeps its usual filter. With `totaux`, the totals row is separated from the table by one empty row, so the table can grow into that space. A table does not grow while the sheet is protected (`protection`): the combination is allowed but returns a warning.
+
+Continuation over several calls: rules and lists asked again are not duplicated, `tableau` stays on once asked. All warnings (unknown rule type, missing column, invalid colour, refused formula) are returned as `Attention` lines; a rule that fails is ignored and never makes the workbook fail.
+
+## Visual check
+
+With the final file, the server converts the workbook to PDF (LibreOffice, same conversion as Word and PowerPoint) and adds a warning when cells show `###` instead of their value (column too narrow for a number or a date) or when content touches the edge of the printed page. See [Visual check and several versions](GENERATION_CONTROLE_ET_VERSIONS.md). Formula recalculation is a separate check, described below.
 
 ## What is corrected or refused
 
@@ -70,7 +99,7 @@ In a workbook built over several calls, names and comments are merged and free c
 
 ## Tests
 
-`tests/test_generation_excel_riche.py` covers colours, formats, invalid values, formulas, charts (including scatter and area), defined names, comments, protection, continuation and the MCP tool, with no network (fake storage).
+`tests/test_generation_excel_riche.py` covers colours, formats, invalid values, formulas, charts (including scatter and area), defined names, comments, protection, continuation and the MCP tool, with no network (fake storage). `tests/test_generation_excel_avance.py` covers the colour rules, dropdown lists, tables, their continuation over several calls and the Excel visual check (with a real rendering when LibreOffice is installed).
 
 ## Formula results in files from the code runner (15 December 2026)
 

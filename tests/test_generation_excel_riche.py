@@ -700,7 +700,9 @@ class TestOutilMcp(unittest.TestCase):
     def _appel(self, **kw):
         with patch.object(docs, "stockage_r2", self.faux), patch.object(
             docs, "verifier_formules", side_effect=lambda _c: self.controle
-        ), patch.object(self.o, "_sauvegarder_generation_bibliotheque") as biblio:
+        ), patch.object(self.o, "_sauvegarder_generation_bibliotheque") as biblio, patch.object(
+            docs.controle_visuel, "analyser_fichier", return_value=None
+        ):
             texte = self.o.generer_document_excel(ctx=self.ctx, **kw)
         return texte, biblio
 

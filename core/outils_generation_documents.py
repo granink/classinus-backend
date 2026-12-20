@@ -532,6 +532,28 @@ _DOC_EXCEL = (
     "d'hypothèses, sinon la personne ne pourra pas les changer. À utiliser pour un modèle partagé ou un document "
     "fini, pas pour un tableau qu'on doit compléter librement. noms, commentaires et protection se mettent aussi "
     "dans chaque objet de feuilles.\n"
+    "mise_en_forme_conditionnelle : liste de règles qui colorent les cellules selon leur valeur, et la couleur suit "
+    "quand la valeur change : {\"regle\", \"colonne\" (en-tête), \"valeur\", \"valeur2\", \"couleur\", "
+    "\"ligne_entiere\", \"gras\"}. regle : superieur, superieur_ou_egal, inferieur, inferieur_ou_egal, egal, different "
+    "(avec valeur : un nombre, du texte pour egal et different, ou une cellule comme $H$1), entre (valeur et valeur2), "
+    "texte_contient (valeur), doublons, vide, formule (formule écrite pour la première ligne de données, "
+    "ex. \"=$C2>$D2\", sans colonne elle s'applique à tout le tableau), echelle_couleurs (couleurs : 2 ou 3 "
+    "couleurs du plus petit au plus grand, vert à rouge par défaut) et barres (barres de données). couleur : "
+    "vert, rouge, jaune, orange, bleu, gris ou un code hexadécimal ; sans couleur, l'accent du classeur éclairci. "
+    "ligne_entiere=true colore toute la ligne (pas pour echelle_couleurs, barres ni doublons). Préfère ces règles "
+    "à des couleurs écrites à la main : une couleur peinte ne suit pas la valeur.\n"
+    "listes_deroulantes : liste de {\"colonne\", \"valeurs\" (les choix) ou \"plage\" (ex. Parametres!$A$2:$A$10), "
+    "\"autoriser_autre\", \"message_aide\", \"titre_aide\", \"message_erreur\", \"titre_erreur\"}. La cellule propose un "
+    "menu de choix et refuse le reste (avertit seulement avec autoriser_autre=true). La liste couvre aussi les lignes "
+    "ajoutées plus tard. Les messages sont dans la langue du classeur ; sans eux Excel affiche les siens. Pour un "
+    "suivi (statut, priorité, catégorie), utilise-la : elle évite les fautes de frappe qui faussent les calculs. "
+    "Les données de la colonne doivent faire partie des choix.\n"
+    "tableau : true déclare les données comme un vrai tableau Excel (style, filtres, la personne ajoute une ligne "
+    "en dessous et le tableau s'agrandit avec ses formules et ses couleurs). À utiliser pour un fichier que la "
+    "personne va remplir ou agrandir (pas sur une feuille protégée : un tableau ne s'agrandit pas tant que la "
+    "feuille est protégée). Il demande des en-têtes remplis, tous différents et ne commençant pas par =. "
+    "Une ligne de totaux est alors séparée des données par une ligne vide. Ces trois clés se mettent dans chaque "
+    "objet de feuilles, ou en paramètres de l'outil pour la feuille unique.\n"
     "Les formules sont recalculées avant la livraison : si une ligne \"Attention\" signale une formule en "
     "erreur, corrige-la et rappelle l'outil avant de donner le fichier. Les valeurs calculées sont renvoyées.\n"
     "Le classeur est mis en forme automatiquement : en-têtes colorés et figés, filtres, lignes alternées, "
@@ -576,6 +598,9 @@ def generer_document_excel(
     police: str = "",
     suite_du_classeur: str = "",
     suite_a_venir: bool = False,
+    mise_en_forme_conditionnelle: list = None,
+    listes_deroulantes: list = None,
+    tableau: bool = False,
 ) -> str:
     try:
         classeur_precedent = None
@@ -589,7 +614,8 @@ def generer_document_excel(
             resultat = _generer_xlsx(
                 titre, en_tetes, lignes, options={"couleurs": couleurs, "police": police}, feuilles=feuilles,
                 formats=formats, graphiques=graphiques, classeur_precedent=classeur_precedent,
-                garder_source=suite_a_venir,
+                garder_source=suite_a_venir, mise_en_forme_conditionnelle=mise_en_forme_conditionnelle,
+                listes_deroulantes=listes_deroulantes, tableau=tableau, controler=not suite_a_venir,
             )
         except ValueError as e:
             return f"Erreur : {e}"

@@ -310,6 +310,10 @@ def generer_xlsx(
     graphiques=None,
     classeur_precedent: dict = None,
     garder_source: bool = False,
+    mise_en_forme_conditionnelle: list = None,
+    listes_deroulantes: list = None,
+    tableau: bool = False,
+    controler: bool = False,
 ) -> dict:
     """
     Génère un classeur Excel : une ou plusieurs feuilles, couleurs et police choisies par l'IA, formats de colonnes,
@@ -321,6 +325,10 @@ def generer_xlsx(
     `classeur_precedent` (voir charger_classeur_precedent) : on ajoute les données à un classeur déjà généré.
     `garder_source=True` : garde les données à côté du fichier (partie intermédiaire d'un classeur long) et saute
     la conversion PDF d'aperçu.
+    `mise_en_forme_conditionnelle`, `listes_deroulantes`, `tableau` : pour la feuille unique décrite par
+    `en_tetes` + `lignes` (avec `feuilles`, ces clés se mettent dans chaque feuille). Voir core/generation_excel_avance.py.
+    `controler=True` ajoute aux avertissements ce que le contrôle visuel du rendu a trouvé (core/controle_visuel.py :
+    cellules en ###, contenu qui touche le bord de la page imprimée).
     Le résultat porte "titre" (celui du classeur, repris de la première partie pour une suite) et une liste
     "avertissements" (valeurs corrigées, formules refusées...).
     """
@@ -331,6 +339,7 @@ def generer_xlsx(
     avertissements = []
     plan = preparer_classeur(
         titre, en_tetes, lignes, feuilles, options, classeur_precedent, avertissements, formats, graphiques,
+        mise_en_forme_conditionnelle, listes_deroulantes, tableau,
     )
     contenu = construire_classeur(plan, avertissements)
     controle = {"verifie": True, "erreurs": [], "valeurs": []}
@@ -339,6 +348,10 @@ def generer_xlsx(
         if not controle["verifie"]:
             avertissements.append("Les formules n'ont pas pu être vérifiées sur ce serveur.")
         avertissements += [f"Formule en erreur, à corriger : {erreur}" for erreur in controle["erreurs"]]
+        if controler and controle_visuel.actif():
+            analyse = controle_visuel.analyser_fichier(contenu, "excel")
+            if analyse:
+                avertissements += analyse["avertissements"]
     source = serialiser_source(plan) if garder_source else None
     resultat = _uploader_avec_apercu(contenu, "xlsx", MIME_XLSX, f"{plan['titre']}.xlsx", avec_apercu=not garder_source)
     if source is not None:
