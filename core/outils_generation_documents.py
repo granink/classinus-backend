@@ -226,6 +226,7 @@ def generer_document(
             f"Document généré : {resultat['url']}" + avertissements
             + _phrase_pages(resultat.get("pages"), pages_demandees, "generer_document")
             + _phrase_versions(resultat.get("versions"), resultat.get("avertissements"))
+            + _regarder_le_rendu(resultat["url"], "pdf")
         )
         if autres_versions and (suite or suite_a_venir):
             texte += "\nAttention : plusieurs versions sont impossibles pour un document écrit en plusieurs appels."
@@ -237,6 +238,19 @@ def generer_document(
 
 generer_document.__doc__ = _DOC_PDF.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"])) + _blocs_qualite("pdf")
 generer_document = mcp_generation.tool()(generer_document)
+
+
+def _regarder_le_rendu(url: str, genre: str) -> str:
+    """Phrase ajoutée à la réponse d'un document terminé : c'est le modèle choisi par la personne qui regarde le
+    rendu (action voir_image), aucun autre modèle n'est choisi à sa place."""
+    unite = "diapositive" if genre == "powerpoint" else "page"
+    return (
+        f"\nRegarde maintenant le rendu toi-même, avant de dire que c'est prêt : appelle gerer_execution_code avec "
+        f"action=\"voir_image\", url_fichier=\"{url}\" et page=1, puis quelques autres pages ou diapositives "
+        f"(la dernière comprise). Cherche le texte coupé ou illisible, les éléments qui se chevauchent, une image "
+        f"coupée, une formule restée en code, un grand vide ; corrige et régénère s'il y a un défaut net "
+        f"(chaque {unite} est vue à part)."
+    )
 
 
 def _formater_resultat_document(resultat: dict) -> str:
@@ -364,7 +378,7 @@ def generer_document_word(
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, mime_docx)
         texte = _formater_resultat_document(resultat) + _phrase_pages(
             resultat.get("pages"), pages_demandees, "generer_document_word"
-        ) + _phrase_versions(resultat.get("versions"), resultat.get("avertissements"))
+        ) + _phrase_versions(resultat.get("versions"), resultat.get("avertissements")) + _regarder_le_rendu(resultat["url"], "word")
         if autres_versions and (suite or suite_a_venir):
             texte += "\nAttention : plusieurs versions sont impossibles pour un document écrit en plusieurs appels."
         return texte
@@ -751,7 +765,7 @@ def generer_document_powerpoint(
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, mime_pptx)
         texte = _formater_resultat_document(resultat) + _phrase_versions(
             resultat.get("versions"), resultat.get("avertissements")
-        )
+        ) + _regarder_le_rendu(resultat["url"], "powerpoint")
         if autres_versions and (url_presentation or partie_intermediaire):
             texte += "\nAttention : plusieurs versions sont impossibles pour une présentation écrite en plusieurs appels."
         return texte

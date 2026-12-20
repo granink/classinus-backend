@@ -8,7 +8,7 @@ Deux améliorations des outils `generer_document_word`, `generer_document` (PDF)
 
 Après la fabrication d'un fichier, le serveur mesure le rendu réel des pages et ajoute des lignes `Attention : Le contrôle visuel du rendu signale ...` à la réponse de l'outil. Le modèle corrige son contenu et rappelle l'outil (une seule fois, voir la description de l'outil).
 
-Un second regard suit les mesures : un modèle de vision (Gemini) voit les pages rendues en images et signale les défauts nets que les mesures ne voient pas (texte illisible, éléments qui se chevauchent, image coupée, formule restée en code, grand vide). Ses lignes commencent par `En regardant le rendu, on voit`. Il couvre Word, PDF, PowerPoint et Excel (même réglage, donc les pages d'Excel sont aussi montrées au modèle de vision), regarde 12 pages au plus (réparties régulièrement), ne fait jamais échouer une génération et abandonne au bout de 45 secondes.
+Un second regard est fait par le modèle que la personne a choisi dans Classinus, jamais par un autre modèle choisi par le serveur : la réponse d'un fichier Word, PDF ou PowerPoint terminé demande à ce modèle de regarder lui-même les pages rendues (action `voir_image` de `gerer_execution_code`) et de corriger tout défaut net avant de dire que le fichier est prêt.
 
 Le rendu vient d'un PDF :
 
@@ -51,9 +51,6 @@ Dans la bibliothèque, les fichiers s'appellent `Titre (v1)`, `Titre (v2)`, `Tit
 |---|---|---|
 | `DOCUMENTS_CONTROLE_VISUEL` | `0` coupe le contrôle visuel | actif |
 | `DOCUMENTS_CONTROLE_PAGES_MAX` | au delà, pas de contrôle (pages ou diapositives) | 60 |
-| `DOCUMENTS_CONTROLE_VISION` | `0` coupe le regard du modèle de vision | actif |
-| `DOCUMENTS_CONTROLE_VISION_PAGES` | nombre maximal de pages ou diapositives montrées au modèle de vision | 12 |
-| `GEMINI_MODELE_CONTROLE_VISUEL` | modèle de vision de ce regard (sinon celui de l'analyse d'image) | `gemini-2.5-flash` |
 | `DOCUMENTS_VERSIONS_MAX` | nombre de versions, la première comprise | 3 |
 | `DOCUMENTS_VERSIONS_PAGES_MAX` | pages au plus pour proposer plusieurs versions (Word, PDF) | 8 |
 | `DOCUMENTS_VERSIONS_DIAPOS_MAX` | diapositives au plus pour plusieurs versions (PowerPoint) | 15 |

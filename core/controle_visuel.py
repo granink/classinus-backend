@@ -15,19 +15,9 @@ on renvoie une liste vide et le document est livré comme avant.
 Réglages (variables d'environnement, lues à chaque appel) :
     DOCUMENTS_CONTROLE_VISUEL        "0" coupe le contrôle, tout autre valeur le laisse actif
     DOCUMENTS_CONTROLE_PAGES_MAX     au delà de ce nombre de pages ou de diapositives, pas de contrôle (60)
-    DOCUMENTS_CONTROLE_VISION        "0" coupe le regard d'un modèle de vision sur les pages (voir plus bas)
-    DOCUMENTS_CONTROLE_VISION_PAGES  nombre maximal de pages ou diapositives montrées au modèle de vision (12)
-
-Deuxième regard, automatique : après les mesures, un modèle de vision (Gemini) regarde les pages rendues en images
-et signale ce qu'une mesure ne voit pas (texte illisible sur un fond, éléments qui se chevauchent, image coupée,
-formule restée en code, grand vide). Il ne remplace pas les mesures et n'échoue jamais : sans réponse du modèle
-dans le délai prévu, on garde seulement les mesures.
 """
-import json
 import logging
 import os
-import re
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as DelaiDepasse
 
 try:
     import pymupdf
@@ -49,25 +39,8 @@ PARAMETRES = {
     "mots_derniere_page_max": 20,
     "pages_max_defaut": 60,
     "avertissements_max": 6,
-    # Regard d'un modèle de vision.
-    "vision_pages_max_defaut": 12,
-    "vision_pages_par_appel": 8,
-    "vision_resolution_dpi": 72,
-    "vision_qualite_jpeg": 70,
-    "vision_delai_secondes": 45,
-    "vision_remarques_max": 6,
-    "vision_taille_remarque_max": 220,
 }
 
-CONSIGNE_VISION = (
-    "Tu contrôles le rendu de pages d'un document ({genre}) qui vient d'être généré. Chaque image est précédée de son "
-    "numéro. Signale seulement les défauts nets, visibles et à corriger : texte coupé, illisible (contraste faible, "
-    "texte sur une image sans fond lisible) ou qui sort du cadre ; éléments qui se chevauchent ; image déformée, coupée "
-    "ou cassée ; formule restée en code brut au lieu d'être mise en forme ; tableau ou graphique illisible ; grand "
-    "espace vide qui montre un défaut de mise en page. N'émets AUCUN avis de goût (couleurs, style, choix de police) "
-    "et ne signale rien dont tu n'es pas sûr. Réponds uniquement par un tableau JSON, sans autre texte : "
-    '[{{"page": numéro, "probleme": "phrase courte et précise en français"}}], ou [] s\'il n\'y a aucun défaut net.'
-)
 # Une cellule trop étroite pour son contenu affiche des dièses à la place du nombre ou de la date.
 _RE_DIESES = re.compile(r"#{3,}")
 
@@ -84,90 +57,6 @@ def pages_max() -> int:
     except ValueError:
         return PARAMETRES["pages_max_defaut"]
     return valeur if valeur > 0 else PARAMETRES["pages_max_defaut"]
-
-
-def vision_active() -> bool:
-    return os.environ.get("DOCUMENTS_CONTROLE_VISION", "1").strip() != "0"
-
-
-def vision_pages_max() -> int:
-    try:
-        valeur = int(os.environ.get("DOCUMENTS_CONTROLE_VISION_PAGES", ""))
-    except ValueError:
-        return PARAMETRES["vision_pages_max_defaut"]
-    return valeur if valeur > 0 else PARAMETRES["vision_pages_max_defaut"]
-
-
-def _pages_a_montrer(nombre: int, maximum: int) -> list:
-    """Numéros (à partir de 1) des pages montrées au modèle de vision : toutes si elles sont peu nombreuses, sinon
-    réparties régulièrement, première et dernière comprises."""
-    if nombre <= maximum:
-        return list(range(1, nombre + 1))
-    if maximum == 1:
-        return [1]
-    pas = (nombre - 1) / (maximum - 1)
-    return sorted({1 + round(i * pas) for i in range(maximum)})
-
-
-def _lire_remarques(texte: str, pages_valides: set) -> list:
-    """[(page, phrase)] extraites de la réponse du modèle de vision. Ignore tout ce qui n'est pas au bon format."""
-    if not texte:
-        return []
-    trouve = re.search(r"\[.*\]", texte, re.DOTALL)
-    if not trouve:
-        return []
-    try:
-        liste = json.loads(trouve.group(0))
-    except ValueError:
-        return []
-    remarques = []
-    for element in liste if isinstance(liste, list) else []:
-        if not isinstance(element, dict):
-            continue
-        try:
-            page = int(element.get("page"))
-        except (TypeError, ValueError):
-            continue
-        phrase = str(element.get("probleme") or "").strip()
-        if page in pages_valides and phrase:
-            remarques.append((page, phrase[: PARAMETRES["vision_taille_remarque_max"]]))
-    return remarques[: PARAMETRES["vision_remarques_max"]]
-
-
-def _regarder_lot(images: list, genre: str):
-    from core.description_multimedia import examiner_images
-
-    return examiner_images(images, CONSIGNE_VISION.format(genre="présentation" if genre == "powerpoint" else "document"))
-
-
-def regard_modele_vision(document, genre: str) -> list:
-    """Phrases pour le modèle de génération : ce que le regard du modèle de vision a trouvé sur les pages rendues.
-    `document` : PDF ouvert avec PyMuPDF. Liste vide si rien n'est signalé ou si le regard est impossible."""
-    if not vision_active() or genre not in GENRES:
-        return []
-    try:
-        numeros = _pages_a_montrer(len(document), vision_pages_max())
-        images = []
-        for numero in numeros:
-            pixels = document[numero - 1].get_pixmap(dpi=PARAMETRES["vision_resolution_dpi"])
-            mot = "Diapositive" if genre == "powerpoint" else "Page"
-            images.append((pixels.tobytes("jpeg", jpg_quality=PARAMETRES["vision_qualite_jpeg"]), "image/jpeg",
-                           f"{mot} {numero}"))
-        taille = PARAMETRES["vision_pages_par_appel"]
-        lots = [images[i:i + taille] for i in range(0, len(images), taille)]
-        remarques = []
-        with ThreadPoolExecutor(max_workers=len(lots)) as executeur:
-            futurs = [executeur.submit(_regarder_lot, lot, genre) for lot in lots]
-            for futur in futurs:
-                try:
-                    remarques += _lire_remarques(futur.result(timeout=PARAMETRES["vision_delai_secondes"]), set(numeros))
-                except DelaiDepasse:
-                    logging.warning("Contrôle visuel : le modèle de vision a mis trop de temps.")
-        mot = "Diapositive" if genre == "powerpoint" else "Page"
-        return [f"{mot} {page} : {phrase}" for page, phrase in sorted(remarques)][: PARAMETRES["vision_remarques_max"]]
-    except Exception as e:
-        logging.warning("Contrôle visuel : regard du modèle de vision impossible : %s", e)
-        return []
 
 
 def _mots_hors_numeros(mots: list) -> int:
@@ -294,9 +183,6 @@ def analyser_pdf(pdf: bytes, genre: str) -> dict:
         limite = PARAMETRES["avertissements_max"]
         resultat["avertissements"] = [
             "Le contrôle visuel du rendu signale : " + phrase for phrase in phrases[:limite]
-        ]
-        resultat["avertissements"] += [
-            "En regardant le rendu, on voit : " + phrase for phrase in regard_modele_vision(document, genre)
         ]
         return resultat
     except Exception as e:

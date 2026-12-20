@@ -137,29 +137,6 @@ def analyser_image_pour_modele(contenu: bytes, type_mime: str, question: str = "
     return texte or None
 
 
-def examiner_images(images: list, consigne: str) -> str | None:
-    """
-    Montre plusieurs images (liste de (octets, type_mime, légende)) à Gemini vision avec une consigne et renvoie sa
-    réponse texte, ou None si l'appel échoue. Sert au contrôle visuel des documents (core/controle_visuel.py).
-    Le modèle vient de GEMINI_MODELE_CONTROLE_VISUEL, sinon de celui de l'analyse d'image.
-    """
-    parties = [{"text": consigne}]
-    for contenu, type_mime, legende in images:
-        parties.append({"text": legende})
-        parties.append({"inline_data": {"mime_type": type_mime, "data": base64.b64encode(contenu).decode("utf-8")}})
-    try:
-        client_google = genai.Client(api_key=_get_secret("GOOGLE_API_KEY"))
-        reponse = client_google.models.generate_content(
-            model=_get_secret("GEMINI_MODELE_CONTROLE_VISUEL") or _get_secret("GEMINI_MODELE_ANALYSE_IMAGE") or "gemini-2.5-flash",
-            contents=[{"role": "user", "parts": parties}],
-        )
-    except Exception as e:
-        logging.error(f"ERREUR GEMINI (contrôle visuel des pages) : {type(e).__name__}")
-        return None
-    texte = (reponse.text or "").strip()
-    return texte or None
-
-
 def transcrire_audio_bibliotheque(contenu: bytes, nom_fichier: str) -> list[dict] | None:
     """
     Transcrit un audio via Whisper (Groq), pour indexation texte.
