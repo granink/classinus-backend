@@ -81,6 +81,36 @@ Dans un classeur, on ne cherche pas un texte : on désigne des cellules. Deux ro
 
 **Les formules suivent.** Les formules restent intactes. Si le classeur en a, `fullCalcOnLoad` est posé pour qu'Excel recalcule tout à l'ouverture. Les résultats déjà enregistrés dans le fichier (ceux que lit l'aperçu de Classinus) sont recalculés par LibreOffice (même exécution isolée que `core/recalcul_excel.py`, sur une copie sans résultats pour l'obliger à calculer) puis réécrits dans les cellules à formule. Sans LibreOffice, le fichier reste valide et seuls ces résultats gardent leur ancienne valeur jusqu'à l'ouverture dans Excel. Les valeurs mises en cache à l'intérieur des graphiques sont aussi rafraîchies par Excel à l'ouverture.
 
+## Éléments : images, tableaux, formes, paragraphes (19 décembre 2026)
+
+Le code vit dans `core/elements_document.py`. Deux routes de plus, chacune enregistre une **nouvelle copie** (même règles que pour un passage : l'ancien fichier reste intact, copie rangée dans la bibliothèque, aperçu compris) :
+
+| Route | Ce qu'elle fait |
+|---|---|
+| `POST /api/documents/supprimer-element` | Retire l'élément désigné par `repere` dans le document `url` (Word ou PowerPoint). |
+| `POST /api/documents/transformer-element` | Déplace et redimensionne l'élément d'une diapositive selon `boite` (fractions de la diapositive). PowerPoint seulement : sur Word, `ELEMENT_ACTION_NON_PRISE_EN_CHARGE` (422). |
+
+Les deux demandent un compte connecté et sont limitées à 20 par minute.
+
+Le `repere` dit quel élément, sans jamais deviner :
+
+| `type` | Champs | Comment le serveur le retrouve |
+|---|---|---|
+| `diapositive` | `diapositive` (à partir de 1), `index`, `boite` (x, y, l, h) | Compare `boite` à la position réelle de chaque forme de la diapositive, avec 2 % de tolérance. Si deux formes occupent la même place, `index` (rang mesuré dans l'aperçu) tranche, sinon `ELEMENT_AMBIGU` (409). Aucune forme proche : `ELEMENT_INTROUVABLE` (422). |
+| `image` | `numero`, `total` | N-ième image du corps du document. Le fichier doit en compter exactement `total`, sinon `ELEMENT_INTROUVABLE`. |
+| `tableau` | `numero`, `total` | N-ième tableau qui n'est pas dans un autre tableau, même règle sur `total`. |
+| `paragraphe` | `texte` | Paragraphe hors tableau dont le texte (blancs ignorés) est identique. Absent : `ELEMENT_INTROUVABLE`. Plusieurs : `ELEMENT_AMBIGU`. |
+
+Ce qui est fait au fichier :
+
+- **Supprimer, PowerPoint** : la forme est retirée, et le fichier d'une image n'est gardé que si une autre forme de la diapositive le cite encore.
+- **Supprimer, Word** : une image est retirée avec son paragraphe s'il ne contenait qu'elle (pas de ligne vide laissée) ; une cellule de tableau garde toujours un paragraphe ; un paragraphe qui porte un saut de section n'est pas supprimé. Le sommaire est recalculé.
+- **Déplacer et agrandir** : la boîte voulue doit garder l'élément visible et assez grand (`ELEMENT_BOITE_INVALIDE`, 400). Un titre qui hérite sa place du modèle reçoit sa propre position. Un tableau voit ses colonnes et ses lignes mises à l'échelle.
+
+Autres codes : `ELEMENT_REPERE_INVALIDE` (400, repère absent ou incohérent), plus les codes `REECRITURE_DOCUMENT_*` déjà décrits. Tous les codes `ELEMENT_*` sont dans `core/erreurs.py` (français et anglais) et dans `lib/erreurs.ts` du frontend.
+
+Tests : `tests/test_elements_document.py`.
+
 ## Réglage
 
 `CLASSINUS_REECRITURE_PASSAGE_MAX_CARACTERES` (défaut 4000) fixe la taille maximale d'un passage. Au delà : `REECRITURE_PASSAGE_TROP_LONG` (413).

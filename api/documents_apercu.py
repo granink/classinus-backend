@@ -1,12 +1,15 @@
 """
-Routes de modification d'un document Word depuis l'aperçu (18/12/2026, demande de Bourama, chantier
-generation-documents, étape 2). La logique est dans core/reecriture_passage.py.
+Routes de modification d'un document Word, PowerPoint ou Excel depuis l'aperçu (18/12/2026, demande de Bourama, chantier
+generation-documents, étape 2). La logique est dans core/reecriture_passage.py (passages de texte).
 
 - POST /api/documents/reecrire-passage : le modèle CHOISI PAR LA PERSONNE propose une réécriture (action
   prédéfinie, ou action "libre" avec la consigne que la personne a écrite). Rien n'est enregistré.
 - POST /api/documents/remplacer-passage : remplace le passage dans le document et enregistre une nouvelle
   copie. L'ancien fichier reste intact.
-
+- POST /api/documents/supprimer-element : retire l'élément désigné dans l'aperçu (image, tableau, paragraphe,
+  forme) et enregistre une nouvelle copie (19/12/2026, logique dans core/elements_document.py).
+- POST /api/documents/transformer-element : déplace et redimensionne un élément d'une diapositive (PowerPoint
+  seulement) et enregistre une nouvelle copie.
 - POST /api/documents/reecrire-cellules et /api/documents/remplacer-cellules : les mêmes deux gestes pour les
   cellules d'un classeur Excel (19/12/2026, logique dans core/reecriture_cellules.py).
 
@@ -20,6 +23,7 @@ from pydantic import BaseModel, Field
 
 from api.auth import utilisateur_courant
 from core.erreurs import erreur_api
+from core.elements_document import creer_version_element
 from core.limitation_debit import limiteur
 from core.reecriture_cellules import creer_version_classeur_modifiee, proposer_reecriture_cellules
 from core.reecriture_passage import ReecritureErreur, creer_version_modifiee, proposer_reecriture
@@ -28,6 +32,7 @@ router = APIRouter(prefix="/api/documents", tags=["documents"])
 
 _LIMITE_REECRITURE = "30/minute"
 _LIMITE_REMPLACEMENT = "20/minute"
+_LIMITE_ELEMENT = "20/minute"
 
 
 def _langue(request: Request) -> str:
@@ -152,6 +157,75 @@ async def remplacer_cellules(request: Request, payload: RemplacerCellulesPayload
             payload.url,
             payload.feuille,
             [c.model_dump() for c in payload.cellules],
+            getattr(utilisateur, "id", None),
+        )
+    except ReecritureErreur as e:
+        raise erreur_api(e.statut, e.code)
+    return RemplacerPassageReponse(**resultat)
+
+
+class BoiteElement(BaseModel):
+    """Position et taille d'un élément en fractions de la diapositive (0 à 1 pour l'étendue de la diapositive)."""
+
+    x: float
+    y: float
+    l: float
+    h: float
+
+
+class RepereElement(BaseModel):
+    """Ce que l'aperçu sait de l'élément désigné. `type` vaut diapositive (PowerPoint : numéro, rang et boîte),
+    image ou tableau (Word : numéro et total vus dans l'aperçu) ou paragraphe (Word : son texte)."""
+
+    type: str
+    diapositive: int | None = None
+    index: int | None = None
+    boite: BoiteElement | None = None
+    numero: int | None = None
+    total: int | None = None
+    texte: str | None = None
+
+
+class SupprimerElementPayload(BaseModel):
+    url: str
+    repere: RepereElement
+
+
+class TransformerElementPayload(BaseModel):
+    url: str
+    repere: RepereElement
+    boite: BoiteElement
+
+
+@router.post("/supprimer-element", response_model=RemplacerPassageReponse)
+@limiteur.limit(_LIMITE_ELEMENT)
+async def supprimer_element(request: Request, payload: SupprimerElementPayload, utilisateur=Depends(utilisateur_courant)):
+    """Retire l'élément désigné dans l'aperçu et enregistre une nouvelle copie (l'ancienne reste intacte)."""
+    try:
+        resultat = await asyncio.to_thread(
+            creer_version_element,
+            payload.url,
+            "supprimer",
+            payload.repere.model_dump(exclude_none=True),
+            None,
+            getattr(utilisateur, "id", None),
+        )
+    except ReecritureErreur as e:
+        raise erreur_api(e.statut, e.code)
+    return RemplacerPassageReponse(**resultat)
+
+
+@router.post("/transformer-element", response_model=RemplacerPassageReponse)
+@limiteur.limit(_LIMITE_ELEMENT)
+async def transformer_element(request: Request, payload: TransformerElementPayload, utilisateur=Depends(utilisateur_courant)):
+    """Déplace et redimensionne un élément d'une diapositive et enregistre une nouvelle copie."""
+    try:
+        resultat = await asyncio.to_thread(
+            creer_version_element,
+            payload.url,
+            "transformer",
+            payload.repere.model_dump(exclude_none=True),
+            payload.boite.model_dump(),
             getattr(utilisateur, "id", None),
         )
     except ReecritureErreur as e:

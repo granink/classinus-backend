@@ -81,6 +81,36 @@ In a workbook, a text is not searched for: cells are designated. Two more routes
 
 **Formulas follow.** Formulas stay intact. If the workbook has any, `fullCalcOnLoad` is set so Excel recalculates everything on opening. The results already saved in the file (the ones the Classinus preview reads) are recalculated by LibreOffice (same isolated run as `core/recalcul_excel.py`, on a copy without results to force it to calculate) and written back into the formula cells. Without LibreOffice the file stays valid and only those results keep their old value until the file is opened in Excel. Values cached inside charts are also refreshed by Excel on opening.
 
+## Elements: pictures, tables, shapes, paragraphs (19 December 2026)
+
+The code lives in `core/elements_document.py`. Two more routes, each saves a **new copy** (same rules as for a passage: the old file stays intact, the copy goes into the library, preview included):
+
+| Route | What it does |
+|---|---|
+| `POST /api/documents/supprimer-element` | Removes the element designated by `repere` in the document `url` (Word or PowerPoint). |
+| `POST /api/documents/transformer-element` | Moves and resizes a slide element according to `boite` (fractions of the slide). PowerPoint only: on Word, `ELEMENT_ACTION_NON_PRISE_EN_CHARGE` (422). |
+
+Both require a signed in account and are limited to 20 per minute.
+
+The `repere` says which element, without ever guessing:
+
+| `type` | Fields | How the server finds it |
+|---|---|---|
+| `diapositive` | `diapositive` (from 1), `index`, `boite` (x, y, l, h) | Compares `boite` to the real position of each shape on the slide, with a 2% tolerance. If two shapes sit in the same place, `index` (rank measured in the preview) decides, otherwise `ELEMENT_AMBIGU` (409). No shape close enough: `ELEMENT_INTROUVABLE` (422). |
+| `image` | `numero`, `total` | N-th picture of the document body. The file must hold exactly `total`, otherwise `ELEMENT_INTROUVABLE`. |
+| `tableau` | `numero`, `total` | N-th table that is not inside another table, same rule on `total`. |
+| `paragraphe` | `texte` | Paragraph outside tables whose text (whitespace ignored) is identical. Missing: `ELEMENT_INTROUVABLE`. Several: `ELEMENT_AMBIGU`. |
+
+What is done to the file:
+
+- **Delete, PowerPoint**: the shape is removed, and a picture's file is only kept if another shape on the slide still cites it.
+- **Delete, Word**: a picture is removed with its paragraph if it held nothing else (no empty line left); a table cell always keeps one paragraph; a paragraph carrying a section break is not deleted. The table of contents is recomputed.
+- **Move and resize**: the wanted box must keep the element visible and large enough (`ELEMENT_BOITE_INVALIDE`, 400). A title inheriting its place from the layout gets its own position. A table has its columns and rows scaled.
+
+Other codes: `ELEMENT_REPERE_INVALIDE` (400, missing or inconsistent locator), plus the `REECRITURE_DOCUMENT_*` codes already described. All `ELEMENT_*` codes are in `core/erreurs.py` (French and English) and in the frontend `lib/erreurs.ts`.
+
+Tests: `tests/test_elements_document.py`.
+
 ## Setting
 
 `CLASSINUS_REECRITURE_PASSAGE_MAX_CARACTERES` (default 4000) sets the maximum size of a passage. Beyond it: `REECRITURE_PASSAGE_TROP_LONG` (413).
