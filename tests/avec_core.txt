@@ -47,3 +47,4 @@ test_taches_fond_outils_retenus.py
 test_travail_documents.py
 test_usage_cache.py
 test_voix_bambara.py
+test_consignes_affichage.py
