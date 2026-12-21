@@ -10,3 +10,12 @@ The code blocks that Classinus writes in a message (`widget`, `animation`, `char
 - The model may choose another font when it clearly suits the request better (fixed width for code or a digital display, sans serif for a tool interface, script or strong serifs for a creative visual). It uses `font-family` in a widget and the `fontFamily` attribute of `S.texte` in an animation.
 - It is limited to fonts already on the device (Georgia, Palatino, Trebuchet MS, Verdana, Impact, Courier New, ui-monospace, system-ui, cursive). Never a font file or an external font link: the frames cannot load them.
 - Colors and backgrounds are still never written by the model: the theme provides them.
+
+## What a file, an image or a sound looks like in the chat (21 December 2026)
+
+The permanent instructions do not describe how files, images and sounds appear in the chat. Classinus learns it at the moment it needs it: when a tool has just returned a file, `core/consignes_affichage.py` adds a short text to that tool's result (hooked in `core/execution_outils.py`, next to the file detection).
+
+- Three families, recognised by the file extension: documents (card, reader on the right, stacked cards, automatic opening of the first file), images (thumbnail, mosaic when written one after another without a blank line, row when mixed with a platform video) and sounds or videos (built-in player).
+- Each family is told once per exchange: the text starts with a marker, and it is not added again while an earlier message already holds it.
+- Nothing is added to the system prompt. If the frontend changes how these appear (`composantsMarkdownRiches.tsx`, `FichierChip.tsx`, `useOuvertureAutoReponse.ts`), the texts in `core/consignes_affichage.py` must follow.
+- Test: `tests/test_consignes_affichage.py`.

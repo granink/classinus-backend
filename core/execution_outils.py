@@ -18,6 +18,7 @@ from profils_agents import _nom_lisible_appel, _action_appel, _champs_domaines_a
 from libelles_activite_ia import champs_timeline_appel
 from historique_outils import champs_historique_outil
 from core import captures_modele
+from core import consignes_affichage
 from core.ressources_ui import marquer_source, separer_ressources_ui, NOTE_POUR_LE_MODELE
 
 class _AttenteConfirmation(Exception):
@@ -809,6 +810,12 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
                     }
                 contenu_pour_modele, captures_ce_appel = captures_modele.pour_le_modele(resultat)
                 images_vision.extend(captures_ce_appel)
+                # 21/12/2026, demande de Bourama : ce que devient un fichier, une image ou un son dans le chat
+                # n'est dit au modèle qu'ici, quand un outil vient d'en renvoyer un (une fois par famille et par
+                # échange), jamais dans le prompt système. Voir core/consignes_affichage.py.
+                note_affichage = consignes_affichage.notes_a_ajouter(fichiers_generes, messages_agent)
+                if note_affichage:
+                    contenu_pour_modele = f"{contenu_pour_modele}\n\n{note_affichage}"
                 if sources:
                     # Numeros sur TOUTE la conversation (05/12/2026, demande de
                     # Bourama) : une source deja connue (meme adresse, meme repere)
