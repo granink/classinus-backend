@@ -40,7 +40,7 @@
  },
  "E5": {
   "api/agents.py": 1653,
-  "connexions/mcp_personnalises.py": 1878,
+  "connexions/mcp_personnalises.py": 1834,
   "core/boucle_agent.py": 1650,
   "core/fournisseurs_llm.py": 1652,
   "core/generation_pptx_riche.py": 1916,

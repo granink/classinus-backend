@@ -22,6 +22,7 @@ Central entry point for all Classinus backend documentation. English is the defa
 - [Technical code map](./CARTOGRAPHIE_TECHNIQUE.md)
 - [Development guide](./DEVELOPPEMENT.md)
 - [Deployment overview](./DEPLOIEMENT.md)
+- [OAuth token refresh, one at a time per connection](./RAFRAICHISSEMENT_JETONS.md)
 - [Data and security](./DONNEES_ET_SECURITE.md)
 - [AI providers and RAG](./IA_ET_RAG.md)
 - [Model capabilities](./CAPACITES_MODELES.md)

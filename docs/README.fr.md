@@ -22,6 +22,7 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 - [Cartographie technique](./CARTOGRAPHIE_TECHNIQUE.fr.md)
 - [Guide de développement](./DEVELOPPEMENT.fr.md)
 - [Vue d'ensemble du déploiement](./DEPLOIEMENT.fr.md)
+- [Rafraîchissement des jetons OAuth, un à la fois par connexion](./RAFRAICHISSEMENT_JETONS.fr.md)
 - [Données et sécurité](./DONNEES_ET_SECURITE.fr.md)
 - [Fournisseurs IA et RAG](./IA_ET_RAG.fr.md)
 - [Capacités des modèles](./CAPACITES_MODELES.fr.md)

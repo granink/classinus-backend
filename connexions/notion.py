@@ -54,6 +54,7 @@ import httpx
 from supabase import create_client, ClientOptions
 from core.client_http_supabase import nouveau_client_http_supabase
 from core.chiffrement_jetons import chiffrer_jeton, dechiffrer_jeton
+from core.rafraichissement_jetons import verrou_connexion
 
 MCP_NOTION_URL = "https://mcp.notion.com/mcp"
 DECOUVERTE_URL = "https://mcp.notion.com/.well-known/oauth-authorization-server"
@@ -386,6 +387,18 @@ def obtenir_token_valide(user_id):
     if entree is not None and entree["expire_a"] > maintenant:
         return entree["valeur"]
 
+    # Un seul rafraichissement a la fois : le refresh_token de Notion tourne, un second appel
+    # simultane recevrait une erreur et la personne apparaitrait deconnectee (voir
+    # core/rafraichissement_jetons.py).
+    with verrou_connexion(("notion", user_id)):
+        maintenant = time.time()
+        entree = _cache_token.get(user_id)
+        if entree is not None and entree["expire_a"] > maintenant:
+            return entree["valeur"]
+        return _lire_ou_rafraichir(user_id, maintenant)
+
+
+def _lire_ou_rafraichir(user_id, maintenant):
     ligne = (
         supabase.table("connexions_notion")
         .select("*")

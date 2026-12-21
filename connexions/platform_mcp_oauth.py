@@ -18,6 +18,7 @@ import httpx
 from supabase import create_client, ClientOptions
 from core.client_http_supabase import nouveau_client_http_supabase
 from core.chiffrement_jetons import chiffrer_jeton, dechiffrer_jeton, dechiffrer_ligne
+from core.rafraichissement_jetons import verrou_connexion
 
 URL_RETOUR = os.environ.get("URL_RETOUR_APP")
 MARGE_RAFRAICHISSEMENT = timedelta(minutes=5)
@@ -360,6 +361,18 @@ def obtenir_token_valide(service, user_id):
     cached = _cache.get(key)
     if cached and cached["until"] > now:
         return cached["token"]
+    # Un seul rafraichissement a la fois par connexion : le jeton de rafraichissement tourne,
+    # donc un second appel simultane recevrait "No such refresh token found" et la personne
+    # apparaitrait deconnectee (voir core/rafraichissement_jetons.py).
+    with verrou_connexion(("platform_mcp", service, user_id)):
+        now = time.time()
+        cached = _cache.get(key)
+        if cached and cached["until"] > now:
+            return cached["token"]
+        return _lire_ou_rafraichir(service, user_id, key, now)
+
+
+def _lire_ou_rafraichir(service, user_id, key, now):
     result = (
         _supabase.table("platform_mcp_oauth_connections").select("*")
         .eq("user_id", user_id).eq("service", service).execute()

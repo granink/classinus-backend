@@ -13,6 +13,7 @@ import httpx
 from supabase import create_client, ClientOptions
 from core.client_http_supabase import nouveau_client_http_supabase
 from core.chiffrement_jetons import chiffrer_jeton, dechiffrer_jeton, dechiffrer_ligne
+from core.rafraichissement_jetons import verrou_connexion
 
 MCP_URL = "https://mcp.higgsfield.ai/mcp"
 RESOURCE_METADATA_URL = "https://mcp.higgsfield.ai/.well-known/oauth-protected-resource"
@@ -217,6 +218,17 @@ def obtenir_token_valide(user_id):
     cached = _cache.get(user_id)
     if cached and cached["until"] > now:
         return cached["token"]
+    # Un seul rafraichissement a la fois : le jeton de rafraichissement tourne (voir
+    # core/rafraichissement_jetons.py).
+    with verrou_connexion(("higgsfield", user_id)):
+        now = time.time()
+        cached = _cache.get(user_id)
+        if cached and cached["until"] > now:
+            return cached["token"]
+        return _lire_ou_rafraichir(user_id, now)
+
+
+def _lire_ou_rafraichir(user_id, now):
     result = _supabase.table("higgsfield_oauth_connections").select("*").eq("user_id", user_id).execute()
     if not result.data:
         _cache[user_id] = {"token": None, "until": now + CACHE_TTL}

@@ -40,6 +40,7 @@ from connexions.mcp_reseau_securise import (
 from connexions.mcp_site_officiel import adresse_du_site_officiel, hote_de
 from core.chiffrement_jetons import chiffrer_jeton, dechiffrer_jeton, dechiffrer_ligne
 from core.suivi_progression_outil import options_progression
+from connexions import mcp_personnalises_jeton as _jeton
 from connexions.mcp_connexions_reutilisees import (
     appeler_avec_connexion_reutilisee,
     connexions_reutilisees_actives,
@@ -1437,53 +1438,8 @@ def finaliser_oauth(code: str, state: str) -> tuple[bool, str, str | None]:
 
 
 def obtenir_token_oauth(serveur_id: str, user_id: str) -> str | None:
-    maintenant = datetime.now(timezone.utc)
-    try:
-        rows = (
-            _SUPABASE.table("mcp_personnalises_oauth_connections").select("*")
-            .eq("server_id", serveur_id).eq("user_id", user_id).limit(1).execute().data or []
-        )
-    except Exception as exc:
-        logging.warning("Lecture du jeton OAuth MCP personnel impossible (%s).", type(exc).__name__)
-        return None
-    if not rows:
-        return None
-    ligne = dechiffrer_ligne(rows[0], ("access_token", "refresh_token", "client_secret"))
-    try:
-        expire = datetime.fromisoformat(ligne["expires_at"].replace("Z", "+00:00"))
-    except Exception:
-        return None
-    if maintenant + timedelta(minutes=5) >= expire:
-        refresh = ligne.get("refresh_token")
-        if not refresh:
-            return None
-        payload = {"grant_type": "refresh_token", "refresh_token": refresh, "resource": ligne["resource_url"]}
-        auth = None
-        method = ligne.get("token_auth_method") or "none"
-        if method == "client_secret_basic":
-            auth = (ligne["client_id"], ligne.get("client_secret") or "")
-        else:
-            payload["client_id"] = ligne["client_id"]
-            if method != "none" and ligne.get("client_secret"):
-                payload["client_secret"] = ligne["client_secret"]
-        try:
-            endpoint = valider_url_mcp(ligne["token_endpoint"])
-            response = requete_securisee("POST", endpoint, timeout=12, data=payload, auth=auth, headers={"Accept": "application/json"})
-            response.raise_for_status()
-            tokens = response.json()
-            if not isinstance(tokens, dict) or not tokens.get("access_token"):
-                return None
-            expire = maintenant + timedelta(seconds=max(60, int(tokens.get("expires_in", 3600))))
-            _SUPABASE.table("mcp_personnalises_oauth_connections").update({
-                "access_token": chiffrer_jeton(tokens["access_token"]), "refresh_token": chiffrer_jeton(tokens.get("refresh_token", refresh)),
-                "expires_at": expire.isoformat(), "updated_at": maintenant.isoformat(),
-            }).eq("server_id", serveur_id).eq("user_id", user_id).execute()
-            ligne["access_token"] = tokens["access_token"]
-            _invalider_cache_serveur(serveur_id)
-        except Exception as exc:
-            logging.warning("Rafraîchissement OAuth MCP personnel impossible (%s).", type(exc).__name__)
-            return None
-    return ligne.get("access_token")
+    """Jeton d'accès valide, rafraîchi une seule fois à la fois (voir connexions/mcp_personnalises_jeton.py)."""
+    return _jeton.obtenir_token_oauth(_SUPABASE, serveur_id, user_id, valider_url_mcp, requete_securisee, _invalider_cache_serveur)
 
 
 def _statut_sans_authentification(url: str) -> int | None:
