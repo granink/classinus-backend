@@ -15,6 +15,12 @@ from pathlib import PurePosixPath
 from typing import Literal
 
 from mcp.server.mcpserver import Context, MCPServer as FastMCP
+from core.execution_code_textes import (
+    _chemin_relatif_sur,
+    _message_refus,
+    _message_reseau,
+    _nom_fichier_sur,
+)
 
 mcp_execution_code = FastMCP("classinus-execution-code")
 _ROOT = "/home/user"
@@ -67,22 +73,6 @@ def _identite_interne(ctx: Context):
     return user_id, conversation_id, None
 
 
-def _chemin_relatif_sur(chemin: str) -> str:
-    if not isinstance(chemin, str):
-        raise ValueError("Le chemin doit être du texte.")
-    brut = chemin.strip().replace("\\", "/")
-    if not brut or brut.startswith("/") or brut.startswith("~") or "\x00" in brut:
-        raise ValueError("Le chemin doit être relatif au workspace.")
-    if any(ord(c) < 32 for c in brut):
-        raise ValueError("Le chemin contient un caractère de contrôle.")
-    if any(part in ("", ".", "..") for part in brut.split("/")):
-        raise ValueError("Le chemin est invalide.")
-    morceaux = PurePosixPath(brut).parts
-    if not morceaux:
-        raise ValueError("Le chemin est invalide.")
-    return "/".join(morceaux)
-
-
 def _chemin_distant(chemin: str) -> str:
     return f"{_ROOT}/{_chemin_relatif_sur(chemin)}"
 
@@ -90,13 +80,6 @@ def _chemin_distant(chemin: str) -> str:
 # Dossier du workspace où l'action importer_fichier dépose les fichiers joints du chat
 # (27/10/2026, demande Bourama). L'original reste intact dans la conversation.
 _DOSSIER_IMPORT = "fichiers_joints"
-
-
-def _nom_fichier_sur(nom) -> str:
-    """Dernier segment d'un nom de fichier, sans séparateur ni caractère interdit."""
-    base = str(nom or "").replace("\\", "/").split("/")[-1].strip()
-    base = "".join(c for c in base if c.isprintable() and c not in '<>:"|?*').strip(". ")
-    return base[:150] or "fichier"
 
 
 def _preparer_import(user_id: str, url_fichier: str, path: str):
@@ -291,25 +274,6 @@ def _autoriser_domaine(user_id: str, conversation_id: str, valeur) -> str:
         "Il est joignable dès la prochaine action dans le workspace, même s'il est déjà ouvert. "
         "L'autorisation prend fin à la fermeture du workspace."
     )
-
-
-def _message_reseau(domaines: list[str], domaines_conversation=()) -> str:
-    domaines_conversation = list(domaines_conversation or ())
-    invitation = (
-        "Pour un domaine absent de ces listes, utilise demander_acces_reseau : l'utilisateur doit confirmer."
-    )
-    if not domaines and not domaines_conversation:
-        return (
-            "Le réseau sortant du workspace est entièrement bloqué : aucun domaine n'est autorisé. "
-            + invitation
-        )
-    texte = (
-        "Réseau sortant du workspace : seuls ces domaines sont joignables, tout le reste est bloqué. "
-        "Domaines autorisés par le serveur : " + (", ".join(domaines) if domaines else "aucun") + ". "
-    )
-    if domaines_conversation:
-        texte += "Domaines autorisés par l'utilisateur pour cette conversation : " + ", ".join(domaines_conversation) + ". "
-    return texte + "La liste du serveur ne peut pas être modifiée depuis le workspace. " + invitation
 
 
 def complement_description_domaines(user_id, conversation_id) -> str:
@@ -1020,33 +984,6 @@ def _action_pour_reservation(action: str) -> str:
         # Ouvrir une image du workspace est une lecture de fichier (14/12/2026).
         "voir_image": "read_file",
     }.get(action, action)
-
-
-def _message_refus(reservation: dict) -> str:
-    raison = reservation.get("reason")
-    if raison == "daily_limit":
-        return (
-            "La limite quotidienne de temps d'exécution de code est atteinte. "
-            f"Usage estimé : {reservation.get('used_seconds', 0)} secondes sur "
-            f"{reservation.get('limit_seconds', 0)} secondes. Les nouvelles exécutions "
-            "reprendront après le renouvellement quotidien du quota."
-        )
-    if raison == "monthly_limit":
-        return (
-            "La limite mensuelle de temps d'exécution de code est atteinte. "
-            f"Usage estimé : {reservation.get('used_seconds', 0)} secondes sur "
-            f"{reservation.get('limit_seconds', 0)} secondes. Les nouvelles exécutions "
-            "reprendront après le renouvellement mensuel du quota."
-        )
-    if raison == "budget_limit":
-        return (f"Le budget mensuel du service d'exécution de code est atteint : {reservation.get('spent_usd', 0)} USD utilisés sur {reservation.get('limit_usd', 0)} USD. " "Les nouvelles exécutions sont bloquées jusqu'au renouvellement du budget.")
-    if raison == "concurrency_limit":
-        return "Toutes les places d'exécution de code sont actuellement occupées. Ferme un workspace inutilisé ou réessaie lorsqu'une place se libère."
-    if raison == "busy":
-        return "Une autre action utilise déjà le workspace de cette conversation. Attends sa fin avant de lancer une nouvelle action."
-    if raison == "invalid_action":
-        return "Cette action n'est pas autorisée dans l'espace d'exécution de code."
-    return "Le service d'exécution de code ne peut pas vérifier sa configuration ou ses quotas. Aucune exécution n'a été lancée. Réessaie dans un instant."
 
 
 def _reserver_workspace(user_id: str, conversation_id: str, action: str):
