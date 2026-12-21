@@ -597,7 +597,9 @@ def _notifier_fin_tour(tour) -> None:
     try:
         from core.notifications_push import ROUTE_CHAT_APPLI, envoyer_notification_push
 
-        envoyer_notification_push(tour.user_id, "Classinus", "La réponse est terminée.", ROUTE_CHAT_APPLI)
+        envoyer_notification_push(
+            tour.user_id, "Classinus", "La réponse est terminée.", ROUTE_CHAT_APPLI, categorie="reponse_terminee"
+        )
     except Exception as e:
         logging.error("ERREUR notification fin de tour %s : %s", tour.id, e)
 

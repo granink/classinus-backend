@@ -599,6 +599,14 @@ MESSAGES_FR: dict[str, str] = {
     "PARTAGE_VISUEL_NOM_PRIS": "Ce nom de lien est déjà pris.",
     "PARTAGE_VISUEL_FICHIER_INVALIDE": "Ce fichier ne peut pas être partagé par lien.",
     "PARTAGE_VISUEL_DOUBLON": "Un autre de tes liens actifs montre déjà exactement ce contenu. Utilise celui-là, ou arrête-le avant de mettre à jour celui-ci.",
+    # 21/12/2026, Paramètres lot E : appareils connectés et notifications par catégorie.
+    "SESSION_INTROUVABLE": "Cet appareil n'est plus connecté.",
+    "SESSION_COURANTE_NON_REVOCABLE": "Pour te déconnecter de cet appareil, utilise « Se déconnecter » sur la page d'accueil des paramètres.",
+    "ECHEC_LECTURE_SESSIONS": "Impossible de récupérer tes appareils connectés pour le moment.",
+    "ECHEC_REVOCATION_SESSION": "Impossible de déconnecter cet appareil pour le moment.",
+    "CATEGORIE_NOTIFICATION_INCONNUE": "Cette catégorie de notification n'existe pas.",
+    "ECHEC_LECTURE_NOTIFICATIONS": "Impossible de récupérer tes réglages de notifications pour le moment.",
+    "ECHEC_ENREGISTREMENT_NOTIFICATIONS": "Impossible d'enregistrer ce réglage de notifications pour le moment.",
 }
 
 
@@ -1192,6 +1200,14 @@ MESSAGES_EN: dict[str, str] = {
     "PARTAGE_VISUEL_NOM_PRIS": "This link name is already taken.",
     "PARTAGE_VISUEL_FICHIER_INVALIDE": "This file can't be shared by link.",
     "PARTAGE_VISUEL_DOUBLON": "Another of your active links already shows exactly this content. Use that one, or stop it before updating this one.",
+    # 21/12/2026, Settings batch E: connected devices and notification categories.
+    "SESSION_INTROUVABLE": "This device is no longer signed in.",
+    "SESSION_COURANTE_NON_REVOCABLE": "To sign out of this device, use \u201cSign out\u201d on the settings home page.",
+    "ECHEC_LECTURE_SESSIONS": "Unable to load your connected devices right now.",
+    "ECHEC_REVOCATION_SESSION": "Unable to sign this device out right now.",
+    "CATEGORIE_NOTIFICATION_INCONNUE": "This notification category does not exist.",
+    "ECHEC_LECTURE_NOTIFICATIONS": "Unable to load your notification settings right now.",
+    "ECHEC_ENREGISTREMENT_NOTIFICATIONS": "Unable to save this notification setting right now.",
 }
 
 def erreur_api(status_code: int, code: str, message: str | None = None, **kwargs) -> HTTPException:

@@ -125,7 +125,7 @@ def _notifier(ligne: dict, etat: str) -> None:
         creer_notification(ligne["user_id"], "action_ia_terminee", titre, corps, "/higgsfield")
         # Sur l'appareil, la langue de l'utilisateur n'est pas connue du serveur : les deux langues sont envoyees.
         envoyer_notification_push(
-            ligne["user_id"], f"{titre} · {titre_en}", f"{corps}\n{corps_en}", "/higgsfield"
+            ligne["user_id"], f"{titre} · {titre_en}", f"{corps}\n{corps_en}", "/higgsfield", categorie="generations"
         )
     except Exception as e:
         logging.error(f"ERREUR notification Higgsfield {ligne['request_id']} : {e}")

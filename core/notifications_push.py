@@ -456,7 +456,7 @@ def envoyer_action_appareil(
     return envoyes
 
 
-def envoyer_notification_push(user_id: str, titre: str, corps: str, url: str = None) -> int:
+def envoyer_notification_push(user_id: str, titre: str, corps: str, url: str = None, categorie: str | None = None) -> int:
     """
     Envoie une notification push à TOUS les canaux de user_id --
     navigateurs abonnés (Web Push) ET appareils mobiles natifs (FCM/
@@ -465,6 +465,10 @@ def envoyer_notification_push(user_id: str, titre: str, corps: str, url: str = N
     signature Lumin confirmée, vidéo prête) -- pas seulement par le
     planificateur de rappels.
 
+    `categorie` (21/12/2026, Paramètres lot E) : catégorie de notification choisie dans les réglages
+    (voir core/preferences_notifications.py). Si l'utilisateur l'a coupée, rien n'est envoyé et la
+    fonction renvoie 0. Sans catégorie, la notification part toujours (événements système).
+
     Renvoie le nombre d'appareils effectivement notifiés, tous canaux
     confondus. Un canal indisponible (clés absentes) est ignoré
     silencieusement plutôt que de faire échouer les autres -- voir
@@ -472,6 +476,12 @@ def envoyer_notification_push(user_id: str, titre: str, corps: str, url: str = N
     """
     if not un_canal_push_disponible():
         raise RuntimeError("Notifications push indisponibles : aucun canal (VAPID/FCM/APNs) configuré.")
+
+    if categorie:
+        from core.preferences_notifications import categorie_active
+
+        if not categorie_active(user_id, categorie):
+            return 0
 
     envoyes = 0
 
@@ -678,7 +688,7 @@ def traiter_rappels_echus() -> int:
     traites = 0
     for rappel in res.data or []:
         try:
-            envoyer_notification_push(rappel["user_id"], "Rappel", rappel["contenu"])
+            envoyer_notification_push(rappel["user_id"], "Rappel", rappel["contenu"], categorie="minuteurs_rappels")
             supabase.table("rappels").update({"envoye": True}).eq("id", rappel["id"]).execute()
             traites += 1
         except Exception as e:

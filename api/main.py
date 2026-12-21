@@ -87,6 +87,8 @@ from api.historique_reponses_qcm import router_historique_reponses_qcm
 from api.outils_registre import router as outils_registre_router
 from api.logos_sites import router as logos_sites_router
 from api.appareils_mobiles import router as appareils_mobiles_router
+from api.mes_sessions import router as mes_sessions_router
+from api.mes_notifications import router as mes_notifications_router
 from api.connexions import router as connexions_router
 from connexions.mcp_personnalises import router as mcp_personnalises_router
 from connexions.ressources_applications import router as ressources_applications_router
@@ -1117,6 +1119,8 @@ app.include_router(router_historique_reponses_qcm)
 app.include_router(outils_registre_router)
 app.include_router(logos_sites_router)
 app.include_router(appareils_mobiles_router)
+app.include_router(mes_sessions_router)
+app.include_router(mes_notifications_router)
 app.include_router(connexions_router)
 app.include_router(mcp_personnalises_router)
 app.include_router(ressources_applications_router)
