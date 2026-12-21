@@ -62,7 +62,7 @@ This script performs configured pre-deployment operations, including official-sk
 
 ## Strict rules and the pre-delivery check
 
-The strict rules (no error swallowed silently, no blocking call inside an `async def` function, no `print()` in application code, no double hyphen or long dash, no file longer than 1500 lines) are described at the top of `CLAUDE.md` and checked automatically:
+The strict rules (no error swallowed silently, no blocking call inside an `async def` function, no `print()` in application code, no double hyphen or long dash in visible text, no file longer than 1500 lines) are described at the top of `CLAUDE.md` and checked automatically:
 
 ```bash
 python scripts/verifier_regles.py     # rules check only

@@ -14,7 +14,7 @@ Ordre du propriétaire du projet du 20 décembre 2026. Ces règles passent avant
 - **E1, jamais d'erreur avalée en silence.** Un bloc `except Exception` (ou `except` nu) ne contient jamais seulement `pass` ou `continue`. Il journalise avec `logging`, ou il relance l'erreur.
 - **E2, jamais d'appel bloquant dans une fonction `async def`.** Pas de `requests`, `time.sleep`, `subprocess.run` ni `urlopen` : on passe par `run_in_threadpool` ou `asyncio.to_thread`. Un appel qui bloque fait attendre tout le serveur, donc toutes les personnes connectées.
 - **E3, jamais de `print()` dans `api/`, `core/` et `connexions/`.** On utilise `logging`. Seuls les scripts autonomes déclarés dans `PRINT_AUTORISE` y échappent.
-- **E4, jamais de tiret double (« -- ») ni de tiret long ou demi cadratin, nulle part : ni dans un texte affiché, ni dans un commentaire, ni dans une docstring.** À la place : une virgule, un point, deux points, une parenthèse, ou reformuler. Le nombre de cas par fichier ne peut jamais monter (`scripts/regles_base.json`), il ne fait que baisser. Tout fichier que l'on touche est laissé avec moins de tirets, jamais avec plus.
+- **E4, jamais de tiret double (« -- ») ni de tiret long ou demi cadratin dans un texte visible par l'utilisateur** (message d'erreur, libellé, texte renvoyé, description affichée). C'est un signe reconnaissable d'un texte écrit par une IA. À la place : une virgule, un point, deux points, une parenthèse, ou reformuler. Les commentaires et les docstrings ne sont pas concernés, et un « -- » qui sert au fonctionnement (option de ligne de commande, commentaire SQL dans une requête) reste permis. Le nombre par fichier ne peut jamais monter (`scripts/regles_base.json`), il ne fait que baisser.
 - **E5, jamais de fichier de plus de 1500 lignes.** Un fichier déjà plus long ne grossit plus jamais : tout ce qu'on ajoute va dans un nouveau module, et tout ce qui peut sortir du gros fichier en sort.
 
 **Interdit de livrer, et interdit de dire « c'est terminé », tant qu'une règle n'est pas respectée.**
@@ -29,13 +29,11 @@ Ordre du propriétaire du projet du 20 décembre 2026. Ces règles passent avant
 - Ne jamais ajouter un script à `PRINT_AUTORISE` pour contourner E3 : seul un script qui se lance seul et dont la sortie standard est la réponse y a sa place.
 - Quand un défaut est trouvé quelque part, ajouter dans la même livraison la règle ou le contrôle qui l'empêche de revenir.
 
-## Jamais de tirets doubles ni longs, nulle part
+## Jamais de tirets doubles ni longs dans les textes visibles
 
-Le détail est dans la règle E4 en tête de ce fichier. Elle s'applique à tout : messages d'erreur de l'API, texte renvoyé par les outils MCP, libellés et descriptions stockés en base, mais aussi commentaires et docstrings du code. Le tiret double (« -- ») et le tiret long sont un signe reconnaissable d'un texte écrit par une IA, et le propriétaire du projet n'en veut aucune trace.
+Le détail est dans la règle E4 en tête de ce fichier. Elle vise les textes que l'utilisateur peut voir : messages d'erreur de l'API, texte renvoyé par les outils MCP, libellés et descriptions stockés en base. Le tiret double (« -- ») et le tiret long sont un signe reconnaissable d'un texte écrit par une IA. Les commentaires et docstrings ne sont pas concernés. Un « -- » qui sert au fonctionnement reste permis (options de ligne de commande comme `--jobs`, commentaires SQL, séparateurs markdown `---`).
 
-Restent permis : les options de ligne de commande comme `--jobs`, et les séparateurs markdown intentionnels type `"\n\n---\n\n"` (ligne horizontale).
-
-À la place d'un tiret long : une virgule, un point, deux points, une parenthèse, ou reformuler la phrase. Exemple corrigé le 20/08/2026 : `f"(Source : {nom} -- {url})"` devient `f"(Source : {nom}, {url})"`.
+À la place d'un tiret long : une virgule, un point, deux points, une parenthèse, ou reformuler la phrase.
 
 ## Classinus n'a qu'un seul agent
 

@@ -25,12 +25,12 @@ LANGAGES = {
     "classique": {
         "resume": "titre à gauche et trait sous le titre, cartes à bande latérale, puces rondes (l'apparence d'origine)",
         "couverture": "gauche", "entete": "souligne", "decor_contenu": "aucun", "fond": "plein",
-        "cartes": "plat", "etapes": ("arrondi", "teinte"), "puces": ("•", "–"),
+        "cartes": "plat", "etapes": ("arrondi", "teinte"), "puces": ("•", "›"),
     },
     "editorial": {
         "resume": "couverture centrée entre deux filets, titres sans trait avec un petit carré, cartes cernées d'un contour, tirets",
         "couverture": "centre", "entete": "epure", "decor_contenu": "aucun", "fond": "plein",
-        "cartes": "contour", "etapes": ("droit", "contour"), "puces": ("—", "·"),
+        "cartes": "contour", "etapes": ("droit", "contour"), "puces": ("»", "·"),
     },
     "moderne": {
         "resume": "grand bandeau de couleur derrière chaque titre, couverture en deux panneaux, cartes arrondies, filet en pied",
@@ -50,17 +50,17 @@ LANGAGES = {
     "epure": {
         "resume": "très aéré : couverture encadrée, titres sans ornement, cartes en simple contour, tirets fins",
         "couverture": "cadre", "entete": "epure", "decor_contenu": "aucun", "fond": "plein",
-        "cartes": "contour", "etapes": ("droit", "contour"), "puces": ("–", "·"),
+        "cartes": "contour", "etapes": ("droit", "contour"), "puces": ("›", "·"),
     },
     "vivant": {
         "resume": "titres centrés avec un trait court, coin de couleur, fond teinté, cartes arrondies, couverture centrée",
         "couverture": "centre", "entete": "centre", "decor_contenu": "coin", "fond": "teinte",
-        "cartes": "arrondi", "etapes": ("arrondi", "teinte"), "puces": ("●", "–"),
+        "cartes": "arrondi", "etapes": ("arrondi", "teinte"), "puces": ("●", "›"),
     },
     "solennel": {
         "resume": "cadre fin autour de chaque page, titres centrés, couverture encadrée, puces en losange",
         "couverture": "cadre", "entete": "centre", "decor_contenu": "cadre", "fond": "plein",
-        "cartes": "plat", "etapes": ("droit", "teinte"), "puces": ("◆", "–"),
+        "cartes": "plat", "etapes": ("droit", "teinte"), "puces": ("◆", "›"),
     },
 }
 

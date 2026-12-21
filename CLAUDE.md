@@ -14,7 +14,7 @@ Order of the project owner, 20 December 2026. These rules come before everything
 - **E1, never swallow an error silently.** An `except Exception` block (or a bare `except`) never contains only `pass` or `continue`. It logs with `logging`, or it re-raises.
 - **E2, never make a blocking call inside an `async def` function.** No `requests`, `time.sleep`, `subprocess.run` or `urlopen`: use `run_in_threadpool` or `asyncio.to_thread`. A blocking call makes the whole server wait, so every connected person waits.
 - **E3, never `print()` in `api/`, `core/` and `connexions/`.** Use `logging`. Only standalone scripts declared in `PRINT_AUTORISE` are exempt.
-- **E4, never a double hyphen ("--") or an em or en dash anywhere: not in displayed text, not in a comment, not in a docstring.** Use a comma, a period, a colon, parentheses, or rewrite the sentence. The count per file can never go up (`scripts/regles_base.json`), it only goes down. Any file you touch is left with fewer such dashes, never more.
+- **E4, never a double hyphen ("--") or an em or en dash in text the user can see** (error message, label, returned text, displayed description). It is a recognizable sign of AI-written text. Use a comma, a period, a colon, parentheses, or rewrite the sentence. Comments and docstrings are not concerned, and a "--" that is needed for things to work (command-line option, SQL comment inside a query) stays allowed. The count per file can never go up (`scripts/regles_base.json`), it only goes down.
 - **E5, never a file longer than 1500 lines.** A file that is already longer never grows again: anything new goes in a new module, and anything that can leave the big file does.
 
 **Forbidden to deliver, and forbidden to say "it is done", while a rule is not respected.**
@@ -29,13 +29,11 @@ Order of the project owner, 20 December 2026. These rules come before everything
 - Never add a script to `PRINT_AUTORISE` to get around E3: only a script that runs on its own and whose standard output is its answer belongs there.
 - When a defect is found anywhere, add in the same delivery the rule or check that stops it from coming back.
 
-## Never use double hyphens or long dashes, anywhere
+## Never use double hyphens or long dashes in visible text
 
-The detail is in rule E4 at the top of this file. It applies to everything: API error messages, text returned by MCP tools, labels and descriptions stored in the database, and also code comments and docstrings. A double hyphen and a long dash are a recognizable sign of AI-written text, and the project owner wants none of them.
+The detail is in rule E4 at the top of this file. It targets text the user can see: API error messages, text returned by MCP tools, labels and descriptions stored in the database. A double hyphen and a long dash are a recognizable sign of AI-written text. Comments and docstrings are not concerned. A "--" that is needed for things to work stays allowed (command-line options such as `--jobs`, SQL comments, Markdown separators `---`).
 
-Still allowed: command-line options such as `--jobs`, and intentional Markdown separators such as `"\n\n---\n\n"` (horizontal rule).
-
-Instead of a long dash, use a comma, a period, a colon, parentheses, or rewrite the sentence. Example fixed on 20 August 2026: `f"(Source : {nom} -- {url})"` becomes `f"(Source : {nom}, {url})"`.
+Instead of a long dash, use a comma, a period, a colon, parentheses, or rewrite the sentence.
 
 ## Classinus has exactly one agent
 

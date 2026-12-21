@@ -60,7 +60,7 @@ Ce script effectue les opérations de pré-déploiement qui lui sont configurée
 
 ## Règles strictes et contrôle avant livraison
 
-Les règles strictes (aucune erreur avalée en silence, aucun appel bloquant dans une fonction `async def`, aucun `print()` dans le code de l'application, aucun tiret double ou long, aucun fichier de plus de 1500 lignes) sont décrites en tête de `CLAUDE.fr.md` et contrôlées automatiquement :
+Les règles strictes (aucune erreur avalée en silence, aucun appel bloquant dans une fonction `async def`, aucun `print()` dans le code de l'application, aucun tiret double ou long dans un texte visible, aucun fichier de plus de 1500 lignes) sont décrites en tête de `CLAUDE.fr.md` et contrôlées automatiquement :
 
 ```bash
 python scripts/verifier_regles.py     # contrôle seulement les règles

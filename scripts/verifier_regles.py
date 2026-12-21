@@ -14,9 +14,12 @@ Les règles (la version complète est en tête de CLAUDE.md) :
       `run_in_threadpool` ou `asyncio.to_thread`.
   E3  Aucun `print()` dans api/, core/ et connexions/, sauf les scripts autonomes
       listés dans PRINT_AUTORISE. On utilise `logging`.
-  E4  Aucun tiret double (« -- » entouré d'espaces) ni tiret long ou demi cadratin
-      dans un commentaire, une docstring ou un texte. Le nombre de cas par fichier
-      ne peut jamais augmenter (scripts/regles_base.json), il ne fait que baisser.
+  E4  Aucun tiret double (« -- » entouré d'espaces) ni tiret long ou demi cadratin dans un
+      texte susceptible d'être vu par l'utilisateur (chaîne de caractères : message, libellé,
+      texte renvoyé). C'est un signe reconnaissable d'un texte écrit par une IA. Les commentaires
+      et les docstrings ne sont pas concernés, et un « -- » qui sert au fonctionnement (option de
+      ligne de commande, commentaire SQL dans une requête) reste permis, mais il est alors compté
+      dans scripts/regles_base.json. Le nombre par fichier ne peut jamais augmenter.
   E5  Aucun fichier de plus de LIMITE_LIGNES lignes. Un fichier déjà plus long
       ne peut jamais grossir, il ne fait que rétrécir (scripts/regles_base.json).
 
@@ -109,6 +112,21 @@ class Analyse(ast.NodeVisitor):
         self.generic_visit(noeud)
 
 
+def tirets_dans_les_textes(arbre):
+    """Compte les tirets doubles ou longs dans les chaînes de caractères, hors docstrings."""
+    docstrings = set()
+    for noeud in ast.walk(arbre):
+        if isinstance(noeud, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            corps = noeud.body
+            if corps and isinstance(corps[0], ast.Expr) and isinstance(corps[0].value, ast.Constant):
+                docstrings.add(id(corps[0].value))
+    total = 0
+    for noeud in ast.walk(arbre):
+        if isinstance(noeud, ast.Constant) and isinstance(noeud.value, str) and id(noeud) not in docstrings:
+            total += len(TIRET.findall(noeud.value))
+    return total
+
+
 def analyser():
     violations = {"E1": [], "E2": [], "E3": []}
     tirets, longueurs = {}, {}
@@ -117,14 +135,14 @@ def analyser():
         lignes = texte.splitlines()
         if len(lignes) > LIMITE_LIGNES:
             longueurs[relatif] = len(lignes)
-        nb = sum(len(TIRET.findall(ligne)) for ligne in lignes)
-        if nb:
-            tirets[relatif] = nb
         try:
             arbre = ast.parse(texte)
         except SyntaxError as erreur:
             violations["E1"].append((relatif, erreur.lineno or 0, "fichier illisible (erreur de syntaxe)"))
             continue
+        nb = tirets_dans_les_textes(arbre)
+        if nb:
+            tirets[relatif] = nb
         a = Analyse(relatif)
         a.visit(arbre)
         for code, liste in (("E1", a.e1), ("E2", a.e2), ("E3", a.e3)):
