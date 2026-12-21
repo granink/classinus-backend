@@ -44,7 +44,7 @@
   "core/boucle_agent.py": 1650,
   "core/fournisseurs_llm.py": 1652,
   "core/generation_pptx_riche.py": 1916,
-  "core/generation_word_riche.py": 1656,
+  "core/generation_word_riche.py": 1582,
   "core/main.py": 2327,
   "core/outils_execution_code.py": 1593,
   "core/registre_outils.py": 2051,
