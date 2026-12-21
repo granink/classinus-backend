@@ -97,3 +97,24 @@ Avant la fabrication, le markdown est remis au propre : les environnements LaTeX
 - Tests : `python -m pytest tests/test_notes_filigrane_word.py`
 
 Tests : `python -m unittest test_document_long -v`
+
+## Langages visuels : `langage` (21 décembre 2026)
+
+Word et PDF partagent le catalogue de `core/langages_documents.py` (mêmes noms que les présentations, pour qu'une présentation, un Word et un PDF sur un même sujet puissent partager une identité). Un langage change la structure de la page, pas seulement les couleurs : titres (trait, barre verticale, bandeau, filet au dessus, centrés, sans ornement), titre du document, page de garde (d'origine, à gauche, centrée, à bandeau, encadrée), tableaux (traits fins, en-tête plein, grille, très légers), citations (barre ou fond teinté) et en-tête courant (trait ou aucun).
+
+| Langage | Ce qui change |
+|---|---|
+| `classique` | trait sous les titres, page de garde d'origine, tableaux à traits fins (l'apparence d'origine) |
+| `editorial` | filet au dessus des titres, titre centré, page de garde centrée, tableaux très légers, pas de trait d'en-tête |
+| `moderne` | titres sur un bandeau de couleur, titre du document en bandeau, page de garde à bandeau, tableaux à en-tête plein |
+| `entreprise` | barre verticale devant les titres, page de garde alignée à gauche, tableaux à en-tête plein |
+| `magazine` | titres soulignés, titre du document en bandeau, page de garde à gauche, tableaux en grille, citations sur fond |
+| `epure` | aucun ornement sur les titres, page de garde centrée, tableaux très légers |
+| `vivant` | barre devant les titres, titre centré, page de garde encadrée, tableaux à en-tête plein, citations sur fond |
+| `solennel` | titres centrés, page de garde encadrée, tableaux en grille |
+
+- **Word :** `_habiller_langage` et `_habiller_titre_de_garde` dans `core/generation_word_riche.py` écrivent de vrais styles (titres, titre, citation) et une mise en forme directe sur la page de garde : tout reste modifiable dans Word.
+- **PDF :** `core/langages_documents.py` (`css`) ajoute des règles CSS après celles d'origine. Le langage classique n'ajoute rien.
+- **Choix :** le modèle passe `langage` (`generer_document_word`, `generer_document`, `generer_document_long`). Sans lui, le serveur en tire un du titre. Une suite garde le langage gardé dans les propriétés du fichier (Word) ou dans la source stockée (PDF) ; un document fait avant cette fonction reste `classique`. Chaque version de `autres_versions` prend le langage suivant sauf si elle en nomme un.
+- **Mode libre :** seulement quand la personne veut plus de variété après une première livraison, le modèle construit le fichier lui-même dans le bac à sable. Jamais en premier.
+- **Tests :** `tests/test_langages_documents.py`.

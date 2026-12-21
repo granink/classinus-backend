@@ -32,6 +32,7 @@ from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import qn
 from docx.shared import Cm, Mm, Pt, RGBColor
 
+from core import langages_documents
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange
 from core.filigrane_word import ajouter_filigrane, texte_valide as filigrane_valide
 from core.normalisation_document import MARQUEUR_NOTE_DEBUT, MARQUEUR_NOTE_FIN, extraire_notes, normaliser_markdown
@@ -414,14 +415,125 @@ def _definir_puces(document) -> None:
             polices.getparent().remove(polices)
 
 
+def _bordures_paragraphe(proprietes, cotes: dict, espace: int = 6) -> None:
+    """Traits sur plusieurs côtés d'un paragraphe : {côté: (épaisseur, couleur)} ; un côté absent n'a pas de trait."""
+    for ancien in proprietes.findall(qn("w:pBdr")):
+        proprietes.remove(ancien)
+    bordures = _element_word("pBdr")
+    for cote in ("top", "left", "bottom", "right"):
+        if cote in cotes:
+            epaisseur, couleur = cotes[cote]
+            bordures.append(_element_word(cote, val="single", sz=epaisseur, space=espace, color=couleur))
+        else:
+            bordures.append(_element_word(cote, val="nil"))
+    proprietes.insert_element_before(bordures, *_APRES_BORDURES)
+
+
+def _effacer_fond_et_bordures(proprietes) -> None:
+    for nom in ("w:pBdr", "w:shd"):
+        for ancien in proprietes.findall(qn(nom)):
+            proprietes.remove(ancien)
+
+
+def _habiller_langage(document, theme: dict) -> None:
+    """Structure des titres, du titre du document et des citations selon le langage visuel
+    (core/langages_documents.py). Le langage classique ne change rien."""
+    nom = theme.get("langage") or langages_documents.CLASSIQUE
+    if nom == langages_documents.CLASSIQUE:
+        return
+    r = langages_documents.reglages(nom)
+    styles = document.styles
+    accent, principale = theme["couleur_accent"], theme["couleurs_titres"][0]
+    trait, bande = theme["couleur_trait_tableau"], theme["couleur_bande_tableau"]
+    blanc = langages_documents.texte_sur(principale)
+    for numero in (1, 2):
+        style = styles[f"Heading {numero}"]
+        proprietes = style.element.get_or_add_pPr()
+        genre = r["titres"]
+        if genre == "souligne":
+            continue
+        _effacer_fond_et_bordures(proprietes)
+        if genre == "barre":
+            _bordures_paragraphe(proprietes, {"left": (36 if numero == 1 else 18, accent)}, 8)
+            style.paragraph_format.left_indent = Pt(12)
+        elif genre == "filet" and numero == 1:
+            _bordures_paragraphe(proprietes, {"top": (14, accent)}, 6)
+        elif genre == "centre":
+            style.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        elif genre == "bandeau":
+            if numero == 1:
+                _bordures_paragraphe(proprietes, {c: (4, principale) for c in ("top", "left", "bottom", "right")}, 4)
+                _fond_paragraphe(proprietes, principale)
+                style.font.color.rgb = RGBColor.from_string(blanc)
+                style.paragraph_format.left_indent = Pt(6)
+                style.paragraph_format.right_indent = Pt(6)
+            else:
+                _bordure_paragraphe(proprietes, "bottom", 12, accent, 3)
+    titre = styles["Title"]
+    proprietes = titre.element.get_or_add_pPr()
+    genre = r["titre_doc"]
+    if genre == "barre":
+        _effacer_fond_et_bordures(proprietes)
+        _bordures_paragraphe(proprietes, {"left": (48, accent)}, 10)
+        titre.paragraph_format.left_indent = Pt(14)
+    elif genre == "bande":
+        _effacer_fond_et_bordures(proprietes)
+        _bordures_paragraphe(proprietes, {c: (4, principale) for c in ("top", "left", "bottom", "right")}, 8)
+        _fond_paragraphe(proprietes, principale)
+        titre.font.color.rgb = RGBColor.from_string(blanc)
+        titre.paragraph_format.left_indent = Pt(8)
+        titre.paragraph_format.right_indent = Pt(8)
+    elif genre == "centre":
+        titre.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    elif genre == "simple":
+        _effacer_fond_et_bordures(proprietes)
+    citation = styles["Quote"]
+    if r["citation"] == "fond":
+        proprietes = citation.element.get_or_add_pPr()
+        _bordure_paragraphe(proprietes, "left", 36, accent, 10)
+        _fond_paragraphe(proprietes, bande)
+
+
+def _habiller_titre_de_garde(paragraphe, genre: str, theme: dict) -> None:
+    """Titre de la page de garde (au paragraphe, par dessus le style) selon le langage visuel."""
+    if genre in ("classique", "centre") or not theme:
+        return
+    accent, principale = theme["couleur_accent"], theme["couleurs_titres"][0]
+    proprietes = paragraphe._p.get_or_add_pPr()
+    _effacer_fond_et_bordures(proprietes)
+    if genre == "gauche":
+        _bordures_paragraphe(proprietes, {"left": (60, accent)}, 14)
+        paragraphe.paragraph_format.left_indent = Pt(18)
+    elif genre == "bande":
+        _bordures_paragraphe(proprietes, {c: (4, principale) for c in ("top", "left", "bottom", "right")}, 14)
+        _fond_paragraphe(proprietes, principale)
+        paragraphe.paragraph_format.left_indent = Pt(14)
+        paragraphe.paragraph_format.right_indent = Pt(14)
+        for morceau in paragraphe.runs:
+            morceau.font.color.rgb = RGBColor.from_string(langages_documents.texte_sur(principale))
+    elif genre == "cadre":
+        _bordures_paragraphe(proprietes, {c: (24, accent) for c in ("top", "left", "bottom", "right")}, 16)
+        paragraphe.paragraph_format.left_indent = Pt(20)
+        paragraphe.paragraph_format.right_indent = Pt(20)
+
+
 def _habiller_tableau(tableau, theme: dict) -> None:
     """Traits fins teintés, pas de bordures verticales, cellules aérées."""
     fort, fin = PARAMETRES["tableau_trait_fort"], PARAMETRES["tableau_trait_fin"]
     bordures = _element_word("tblBorders")
-    for cote, epaisseur, couleur in (
+    genre = langages_documents.reglages(theme.get("langage"))["tableau"]
+    cotes = (
         ("top", fort, theme["couleur_accent"]), ("left", 0, None), ("bottom", fort, theme["couleur_accent"]),
         ("right", 0, None), ("insideH", fin, theme["couleur_trait_tableau"]), ("insideV", 0, None),
-    ):
+    )
+    if genre == "grille":
+        trait = theme["couleur_trait_tableau"]
+        cotes = tuple((c, fin, trait) for c in ("top", "left", "bottom", "right", "insideH", "insideV"))
+    elif genre == "leger":
+        trait = theme["couleur_trait_tableau"]
+        cotes = (("top", fin, trait), ("left", 0, None), ("bottom", fin, trait), ("right", 0, None),
+                 ("insideH", fin, trait), ("insideV", 0, None))
+    for cote, epaisseur, couleur in cotes:
         if couleur is None:
             bordures.append(_element_word(cote, val="nil"))
         else:
@@ -494,7 +606,12 @@ def _ajouter_tableau(document, lignes: list) -> None:
                 paragraphe.alignment = WD_ALIGN_PARAGRAPH.RIGHT
             elif alignement == "centre":
                 paragraphe.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            if entete:
+            plein = langages_documents.reglages(_theme_courant().get("langage"))["tableau"] == "plein"
+            if entete and plein:
+                _griser_cellule(cellule, _theme_courant()["couleur_accent"])
+                for morceau in paragraphe.runs:
+                    morceau.font.color.rgb = RGBColor.from_string(langages_documents.texte_sur(_theme_courant()["couleur_accent"]))
+            elif entete:
                 _griser_cellule(cellule, _theme_courant()["couleur_entete_tableau"])
             elif numero_ligne % 2 == 0:
                 _griser_cellule(cellule, _theme_courant()["couleur_bande_tableau"])
@@ -531,7 +648,7 @@ def _police_valide(nom, defaut: str) -> str:
     return next((p for p in PARAMETRES["polices"] if p.lower() == cle), defaut)
 
 
-def _resoudre_theme(couleurs, police="", police_titres="", titre="") -> dict:
+def _resoudre_theme(couleurs, police="", police_titres="", titre="", langage="") -> dict:
     """Apparence du document à partir des couleurs choisies par l'IA, lisibles sur la page blanche."""
     couleurs = couleurs if isinstance(couleurs, dict) else {}
     principale = couleur_valide(couleurs.get("principale")) or couleur_de_secours(titre)
@@ -555,6 +672,7 @@ def _resoudre_theme(couleurs, police="", police_titres="", titre="") -> dict:
         "taille_titre_document_pt": PARAMETRES["taille_titre_document_pt"],
         "tailles_titres_pt": PARAMETRES["tailles_titres_pt"],
         "choix": {"texte": texte, "principale": principale, "accent": accent},
+        "langage": langages_documents.nom_valide(langage) or langages_documents.CLASSIQUE,
     }
 
 
@@ -679,6 +797,7 @@ def _memoriser_options(
         **theme["choix"], "police": theme["police"], "titres": theme["police_titres"], "langue": langue,
         "orientation": mise_en_page["orientation"], "marge": mise_en_page["marge_cm"],
         "taille": mise_en_page["taille_police_pt"], "interligne": mise_en_page["interligne"],
+        "langage": theme.get("langage") or langages_documents.CLASSIQUE,
     }
     en_tete = _texte_pour_memoire(en_tete, PARAMETRES["en_tete_texte_max"])
     if en_tete:
@@ -698,7 +817,7 @@ def _lire_options(document) -> dict:
     options = dict.fromkeys(
         (
             "texte", "principale", "accent", "police", "titres", "langue", "orientation", "marge", "taille",
-            "interligne", "entete", "exigences",
+            "interligne", "entete", "exigences", "langage",
         ), ""
     )
     if texte.startswith(PARAMETRES["marque_options"]):
@@ -1272,13 +1391,15 @@ def _finaliser_sommaire(document, theme: dict) -> None:
         ancien.getparent().remove(ancien)
 
 
-def _ajouter_page_de_garde(document, titre, sous_titre, auteur, date) -> bool:
-    centre = WD_ALIGN_PARAGRAPH.CENTER
+def _ajouter_page_de_garde(document, titre, sous_titre, auteur, date, theme: dict = None) -> bool:
+    genre = langages_documents.reglages((theme or {}).get("langage"))["garde"]
+    centre = WD_ALIGN_PARAGRAPH.LEFT if genre in ("gauche", "bande") else WD_ALIGN_PARAGRAPH.CENTER
     ajoute = False
     if titre:
         paragraphe = document.add_heading(str(titre), level=0)
         paragraphe.alignment = centre
         paragraphe.paragraph_format.space_before = Cm(PARAMETRES["garde_espace_avant_cm"])
+        _habiller_titre_de_garde(paragraphe, genre, theme or {})
         ajoute = True
     if sous_titre and str(sous_titre).strip():
         paragraphe = document.add_paragraph(str(sous_titre).strip(), style="Subtitle")
@@ -1316,6 +1437,8 @@ def _ajouter_en_tete(document, texte: str, theme: dict, avec_page_de_garde: bool
     morceau.italic = True
     morceau.font.size = Pt(PARAMETRES["en_tete_taille_pt"])
     morceau.font.color.rgb = RGBColor.from_string(_eclaircir(couleur_texte, PARAMETRES["en_tete_part_blanc"]))
+    if langages_documents.reglages(theme.get("langage"))["en_tete"] == "aucun":
+        return
     _bordure_paragraphe(
         paragraphe._p.get_or_add_pPr(), "bottom", PARAMETRES["en_tete_trait"],
         _eclaircir(theme.get("couleur_accent") or couleur_texte, PARAMETRES["tableau_part_blanc_trait"]), 4,
@@ -1472,6 +1595,7 @@ def _preparer_document(theme: dict = None, mise_en_page: dict = None):
     theme = theme or _theme_courant()
     _appliquer_theme(document, {**theme, "taille_police_pt": mise_en_page["taille_police_pt"]})
     _habiller_styles(document, theme)
+    _habiller_langage(document, theme)
     document.styles["Normal"].paragraph_format.line_spacing = mise_en_page["interligne"]
     _definir_puces(document)
     rendu = _RENDU.get()
@@ -1501,6 +1625,7 @@ def construire_document_word(
     en_tete: str = "",
     exigences=None,
     filigrane: str = "",
+    langage: str = "",
 ) -> bytes:
     """Construit le .docx et le renvoie sous forme d'octets.
 
@@ -1522,13 +1647,17 @@ def construire_document_word(
         document = docx_lib.Document(io.BytesIO(document_existant))
         options = _lire_options(document)
         langue = _langue_valide(options["langue"])
-        theme_resolu = _resoudre_theme(options, options["police"], options["titres"], titre)
+        theme_resolu = _resoudre_theme(options, options["police"], options["titres"], titre, options["langage"])
         mise_en_page = _mise_en_page_valide(
             options["orientation"], options["marge"], options["taille"], options["interligne"]
         )
     else:
         langue = _langue_valide(langue)
-        theme_resolu = _resoudre_theme(couleurs, police, police_titres, titre)
+        # Un nouveau document a toujours un langage visuel : celui demandé, sinon un tiré du titre.
+        theme_resolu = _resoudre_theme(
+            couleurs, police, police_titres, titre,
+            langages_documents.nom_valide(langage) or langages_documents.choisir_automatiquement(titre),
+        )
         mise_en_page = _mise_en_page_valide(orientation, marges_cm, taille_police_pt, interligne)
     rendu = {
         "theme": theme_resolu, "langue": langue, "images": 0, "debut": time.monotonic(), "avertissements": [],
@@ -1543,7 +1672,7 @@ def construire_document_word(
         _memoriser_options(document, theme_resolu, langue, mise_en_page, en_tete, exigences)
         garde_ecrite = False
         if page_de_garde:
-            garde_ecrite = _ajouter_page_de_garde(document, titre, sous_titre, auteur, date)
+            garde_ecrite = _ajouter_page_de_garde(document, titre, sous_titre, auteur, date, theme_resolu)
         elif titre:
             document.add_heading(str(titre), level=0)
         _ajouter_en_tete(document, en_tete, theme_resolu, garde_ecrite)

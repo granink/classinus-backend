@@ -17,6 +17,7 @@ from core.generation_documents import (
     generer_pptx as _generer_pptx,
 )
 from core.generation_code import generer_zip_depuis_fichiers
+from core import langages_documents as _langages_documents
 from core import langages_pptx as _langages_pptx
 from core.generation_pdf_riche import (
     charger_source_precedente as _charger_source_pdf_precedente,
@@ -66,6 +67,21 @@ _BLOC_CONTROLE = (
     "« Attention : Le contrôle visuel du rendu signale ... » suit le lien, corrige ce qu'elle décrit et rappelle "
     "l'outil, une seule fois : si le même problème revient, livre le fichier et dis-le à la personne."
 )
+
+_BLOC_LANGAGE_DOCUMENT = (
+    "\n\nLangage visuel : `langage` change la STRUCTURE de la page (titres, page de garde, tableaux, citations, "
+    "en-tête courant), pas seulement les couleurs. Choisis-le TOI-MÊME selon le sujet et le public, et varie-le d'un "
+    "document à l'autre : {langages}. Sans choix, le serveur en tire un du titre ; la suite d'un document garde celui "
+    "du début et chaque version de `autres_versions` prend un autre langage sauf si elle en nomme un. "
+    "Si, après une première livraison, la personne veut encore plus de variété ou un style très particulier que ces "
+    "langages ne donnent pas, tu peux alors construire le fichier toi-même dans le bac à sable, jamais d'emblée."
+)
+
+
+def _bloc_langage_document() -> str:
+    return _BLOC_LANGAGE_DOCUMENT.replace("{langages}", " ; ".join(
+        f'"{nom}" ({r["resume"]})' for nom, r in _langages_documents.LANGAGES.items()))
+
 
 _BLOC_VERSIONS = (
     "\n\nPlusieurs versions : autres_versions = liste d'au plus {autres} styles supplémentaires, par exemple "
@@ -181,6 +197,7 @@ def generer_document(
     interligne: float = 0,
     pages_demandees: int = 0,
     autres_versions: list | None = None,
+    langage: str = "",
 ) -> str:
     try:
         source_precedente = None
@@ -204,6 +221,7 @@ def generer_document(
             "marges_cm": marges_cm,
             "taille_police_pt": taille_police_pt,
             "interligne": interligne,
+            "langage": langage,
         }
         try:
             resultat = _generer_pdf_riche(
@@ -237,7 +255,7 @@ def generer_document(
         return "Erreur : la génération du document a échoué, réessaie."
 
 
-generer_document.__doc__ = _DOC_PDF.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"])) + _blocs_qualite("pdf")
+generer_document.__doc__ = _DOC_PDF.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"])) + _bloc_langage_document() + _blocs_qualite("pdf")
 generer_document = mcp_generation.tool()(generer_document)
 
 
@@ -339,7 +357,7 @@ _BLOC_CONFORMITE = (
 
 def _description_word() -> str:
     return (
-        _DOC_WORD.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"])) + _blocs_qualite("word")
+        _DOC_WORD.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"])) + _bloc_langage_document() + _blocs_qualite("word")
         + _BLOC_CONFORMITE
     )
 
@@ -369,6 +387,7 @@ def generer_document_word(
     en_tete: str = "",
     formats: list | None = None,
     exigences: list | None = None,
+    langage: str = "",
 ) -> str:
     try:
         document_existant = None
@@ -392,6 +411,7 @@ def generer_document_word(
             "marges_cm": marges_cm,
             "taille_police_pt": taille_police_pt,
             "interligne": interligne,
+            "langage": langage,
             "en_tete": en_tete,
             "exigences": exigences,
             "filigrane": filigrane,
@@ -486,6 +506,7 @@ def generer_document_long(
     pages_totales: int = 0,
     reprise_id: str = "",
     decor: str = "",
+    langage: str = "",
     ctx: Context = None,
 ) -> str:
     try:
@@ -502,6 +523,7 @@ def generer_document_long(
                     "page_de_garde": page_de_garde, "sous_titre": sous_titre, "auteur": auteur, "date": date,
                     "sommaire": sommaire, "langue": langue, "orientation": orientation, "marges_cm": marges_cm,
                     "taille_police_pt": taille_police_pt, "interligne": interligne, "decor": decor,
+                    "langage": langage,
                 }
                 try:
                     conversation_id = ctx.request_context.request.query_params.get("conversation_id") or ""

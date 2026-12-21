@@ -22,8 +22,8 @@ PARAMETRES = {
     "diapositives_max_defaut": 15,
     # Réglages de style que le modèle peut changer d'une version à l'autre, par genre de document.
     "cles_style": {
-        "word": ("couleurs", "police", "police_titres"),
-        "pdf": ("couleurs", "police", "police_titres"),
+        "word": ("couleurs", "police", "police_titres", "langage"),
+        "pdf": ("couleurs", "police", "police_titres", "langage"),
         "powerpoint": ("couleurs", "decor", "police_titre", "police_corps", "langage"),
     },
 }

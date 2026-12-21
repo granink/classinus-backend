@@ -24,7 +24,7 @@ import uuid
 import markdown as md_lib
 from weasyprint import HTML, URLFetcher
 
-from core import controle_visuel, versions_documents
+from core import controle_visuel, langages_documents, versions_documents
 from core import generation_word_riche as _word
 from core.normalisation_document import normaliser_markdown
 from core import stockage_r2
@@ -313,7 +313,7 @@ table.formule-numerotee td.f-numero {{ text-align: right; }}
 .sommaire li.niv2 {{ margin-left: 1.2em; }} .sommaire li.niv3 {{ margin-left: 2.4em; }}
 .sommaire a {{ color: {texte}; text-decoration: none; }}
 .sommaire a::after {{ content: leader('.') target-counter(attr(href), page); color: {gris}; }}
-"""
+""" + langages_documents.css(theme)
 
 
 def _ajouter_ancres(corps: str, niveau_max: int):
@@ -374,7 +374,8 @@ def _mise_en_page_pdf(options: dict) -> dict:
 def construire_html(titre: str, contenu_markdown: str, options: dict, rendu: dict) -> str:
     """Page HTML complète du document (testable sans produire le PDF)."""
     theme = _word._resoudre_theme(
-        options.get("couleurs"), options.get("police", ""), options.get("police_titres", ""), titre
+        options.get("couleurs"), options.get("police", ""), options.get("police_titres", ""), titre,
+        options.get("langage", ""),
     )
     texte_prepare = _preparer_markdown(normaliser_markdown(contenu_markdown, "pdf"), theme, rendu)
     corps = md_lib.markdown(texte_prepare, extensions=["tables", "fenced_code", "md_in_html"])
@@ -469,6 +470,8 @@ def generer_pdf_riche(
         markdown = source_precedente["markdown"] + "\n\n" + contenu_markdown
     else:
         markdown = contenu_markdown
+        # Un nouveau document a toujours un langage : celui demandé, sinon un langage tiré du titre.
+        options["langage"] = langages_documents.nom_valide(options.get("langage")) or langages_documents.choisir_automatiquement(titre)
     if len(markdown) > PARAMETRES["source_max_caracteres"]:
         raise ValueError("Le document est trop long pour être regroupé en un seul PDF.")
     resultat = _rendre_et_stocker(titre, markdown, options, controler)
@@ -479,9 +482,10 @@ def generer_pdf_riche(
         if motif:
             resultat["avertissements"].append(motif)
         else:
-            for style in styles:
+            for rang, style in enumerate(styles, start=1):
                 try:
-                    resultat["versions"].append(_rendre_et_stocker(titre, markdown, {**options, **style}, controler))
+                    autre = {"langage": langages_documents.autre_langage(titre, options.get("langage"), rang), **style}
+                    resultat["versions"].append(_rendre_et_stocker(titre, markdown, {**options, **autre}, controler))
                 except Exception as erreur:
                     logging.error(f"ERREUR version supplémentaire PDF : {erreur}")
                     resultat["avertissements"].append("Une des autres versions n'a pas pu être fabriquée.")

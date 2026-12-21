@@ -97,3 +97,24 @@ Before building, the markdown is cleaned: LaTeX environments (`align`, `equation
 - Tests: `python -m pytest tests/test_notes_filigrane_word.py`
 
 Tests: `python -m unittest test_document_long -v`
+
+## Visual languages: `langage` (21 December 2026)
+
+Word and PDF share the catalogue of `core/langages_documents.py` (same names as the presentations, so a deck, a Word and a PDF on one subject can share an identity). A language changes the structure of the page, not only the colors: headings (rule, vertical bar, band, filet above, centered, plain), document title, cover page (original, left, centered, banded, framed), tables (thin lines, filled header, grid, very light), quotes (bar or tinted background) and the running header (rule or none).
+
+| Language | What changes |
+|---|---|
+| `classique` | rule under the headings, original cover page, thin-line tables (the original look) |
+| `editorial` | rule above headings, centered title, centered cover, very light tables, no header rule |
+| `moderne` | headings on a colored band, title band, banded cover, tables with a filled header |
+| `entreprise` | vertical bar before headings, left-aligned cover, tables with a filled header |
+| `magazine` | underlined headings, title band, left cover, grid tables, quotes on a tinted background |
+| `epure` | no ornament on headings, centered cover, very light tables |
+| `vivant` | bar before headings, centered title, framed cover, filled table headers, tinted quotes |
+| `solennel` | centered headings, framed cover, grid tables |
+
+- **Word:** `_habiller_langage` and `_habiller_titre_de_garde` in `core/generation_word_riche.py` write real styles (headings, title, quote) and direct formatting on the cover, so everything stays editable in Word.
+- **PDF:** `core/langages_documents.py` (`css`) adds CSS rules after the original ones. The classic language adds nothing.
+- **Choice:** the model passes `langage` (`generer_document_word`, `generer_document`, `generer_document_long`). Without it the server picks one from the title. A continuation keeps the language kept in the file properties (Word) or in the stored source (PDF); a document made before this feature stays `classique`. Each version of `autres_versions` takes the next language unless it names one.
+- **Free mode:** only when the person asks for more variety after a first delivery, the model builds the file itself in the sandbox. Never first.
+- **Tests:** `tests/test_langages_documents.py`.

@@ -26,7 +26,7 @@ from api.auth import supabase
 from core import stockage_r2
 from core.conversion_pdf import conversion_disponible, convertir_en_pdf
 from core.recalcul_excel import verifier_formules
-from core import conformite_documents, controle_visuel, langages_pptx, versions_documents
+from core import conformite_documents, controle_visuel, langages_documents, langages_pptx, versions_documents
 
 BUCKET = "generations"
 
@@ -292,9 +292,10 @@ def generer_docx(
         if motif:
             avertissements.append(motif)
         else:
-            for style in styles:
+            for rang, style in enumerate(styles, start=1):
                 try:
-                    versions.append(_version_word(titre, contenu_markdown, options, style, avec_controle))
+                    autre = {"langage": langages_documents.autre_langage(titre, (options or {}).get("langage"), rang), **style}
+                    versions.append(_version_word(titre, contenu_markdown, options, autre, avec_controle))
                 except Exception as e:
                     logging.error(f"ERREUR version supplémentaire Word : {e}")
                     avertissements.append("Une des autres versions n'a pas pu être fabriquée.")
