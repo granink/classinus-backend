@@ -136,7 +136,7 @@ Le fonctionnement de base dépend notamment de :
 | `GROQ_API_KEY` | fournisseur IA utilisé par le chemin principal du chat |
 | `GOOGLE_API_KEY` | Gemini et vectorisation des contenus |
 
-D’autres variables activent des fournisseurs, connecteurs, notifications et services spécialisés. La liste opérationnelle est tenue dans [docs/deployment/RAILWAY_DEPLOY.md](docs/deployment/RAILWAY_DEPLOY.md). Ne jamais publier de valeurs secrètes dans ce dépôt.
+La production et le staging sont déployés avec Coolify à partir du `Dockerfile`. D’autres variables activent des fournisseurs, connecteurs, notifications et services spécialisés. La liste opérationnelle est tenue dans [docs/deployment/RAILWAY_DEPLOY.md](docs/deployment/RAILWAY_DEPLOY.md). Ne jamais publier de valeurs secrètes dans ce dépôt.
 
 ## Documentation
 
@@ -151,7 +151,7 @@ Index complet : [English](docs/README.md) · [Français](docs/README.fr.md).
 | [MCP et connecteurs](docs/MCP_ET_CONNECTEURS.md) | serveurs MCP, OAuth et intégrations |
 | [Données et sécurité](docs/DONNEES_ET_SECURITE.md) | Supabase, migrations, authentification et secrets |
 | [Développement](docs/DEVELOPPEMENT.md) | environnement local, commandes et tests |
-| [Déploiement](docs/DEPLOIEMENT.md) | Railpack, Railway et services associés |
+| [Déploiement](docs/DEPLOIEMENT.md) | Coolify, Dockerfile et services associés |
 | [Cartographie technique](docs/CARTOGRAPHIE_TECHNIQUE.md) | inventaire transféré de l’ancien README, référence datée |
 
 ## Dépôts liés
