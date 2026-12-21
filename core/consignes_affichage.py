@@ -96,3 +96,15 @@ def notes_a_ajouter(fichiers, messages_agent):
     """
     textes = [TEXTES[fam] for fam in familles_des_fichiers(fichiers) if not _deja_dit(fam, messages_agent)]
     return "\n".join(textes)
+
+
+# Lien d'un site publié (21/12/2026, demande de Bourama). Donné au moment où publier_page vient de répondre
+# (core/publication_page_workspace.py, publier), jamais dans le prompt système. Vrai par rapport à
+# components/chat/LienSitePublie.tsx : le lien devient une ligne avec un globe, un clic l'ouvre dans le lecteur à
+# côté de la conversation quand il existe, sinon dans un nouvel onglet ; rien ne s'ouvre seul à la fin de la réponse.
+TEXTE_SITE_PUBLIE = (
+    "[Affichage du lien du site : écris le lien en [nom du site](adresse) dans ta réponse. Il s'affiche avec un "
+    "petit globe ; un clic ouvre le site dans le lecteur à côté de la conversation quand il existe, sinon dans un "
+    "nouvel onglet. Il ne s'ouvre jamais tout seul. Donne le lien une seule fois, avec une phrase qui dit ce qu'on y "
+    "trouve.]"
+)

@@ -29,7 +29,7 @@ import os
 import posixpath
 import re
 
-from core import images_sites
+from core import consignes_affichage, images_sites
 
 TAILLE_IMAGE_MAX_PAR_DEFAUT = 400_000
 PAGES_MAX_PAR_DEFAUT = 30
@@ -278,6 +278,7 @@ def publier(client, user_id: str, chemin_page: str, lire_texte, lire_octets, tit
         "adresse, sans que tu aies à rappeler publier_page. Le lien est public pour qui le possède et peut être "
         "arrêté depuis les partages.",
     ]
+    lignes.append(consignes_affichage.TEXTE_SITE_PUBLIE)
     if ignorees:
         lignes.append(f"Pages non incluses (limite de {pages_max()} pages) : " + " ; ".join(ignorees) + ".")
     if manquants:

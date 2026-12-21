@@ -19,3 +19,4 @@ Les consignes permanentes ne décrivent pas comment les fichiers, images et sons
 - Chaque famille n'est dite qu'une fois par échange : le texte commence par un repère, et il n'est pas redonné tant qu'un message précédent le contient.
 - Rien n'est ajouté au prompt système. Si le frontend change l'apparence (`composantsMarkdownRiches.tsx`, `FichierChip.tsx`, `useOuvertureAutoReponse.ts`), les textes de `core/consignes_affichage.py` doivent suivre.
 - Test : `tests/test_consignes_affichage.py`.
+- Lien d'un site publié : le même module contient `TEXTE_SITE_PUBLIE`, ajouté au résultat de `publier_page` (`core/publication_page_workspace.py`, fonction `publier`). Il dit que le lien s'écrit `[nom du site](adresse)`, s'affiche avec un petit globe, s'ouvre dans le lecteur à côté de la conversation quand il existe (sinon dans un nouvel onglet) et ne s'ouvre jamais tout seul. Il suit `components/chat/LienSitePublie.tsx`.

@@ -19,3 +19,4 @@ The permanent instructions do not describe how files, images and sounds appear i
 - Each family is told once per exchange: the text starts with a marker, and it is not added again while an earlier message already holds it.
 - Nothing is added to the system prompt. If the frontend changes how these appear (`composantsMarkdownRiches.tsx`, `FichierChip.tsx`, `useOuvertureAutoReponse.ts`), the texts in `core/consignes_affichage.py` must follow.
 - Test: `tests/test_consignes_affichage.py`.
+- Link of a published site: the same module holds `TEXTE_SITE_PUBLIE`, added to the result of `publier_page` (`core/publication_page_workspace.py`, function `publier`). It says the link is written as `[site name](address)`, shows with a small globe, opens in the reader beside the conversation when there is one (otherwise in a new tab), and never opens by itself. It follows `components/chat/LienSitePublie.tsx`.

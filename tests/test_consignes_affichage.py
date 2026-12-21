@@ -51,3 +51,14 @@ def test_les_regles_de_regroupement_disent_ce_que_fait_le_frontend():
 def test_rien_n_est_ajoute_au_prompt_systeme():
     for repere in ca.REPERES.values():
         assert repere not in INSTRUCTIONS_FORMATS_AFFICHAGE
+
+
+def test_le_lien_du_site_publie_est_dit_au_moment_de_la_publication_et_pas_dans_le_prompt():
+    # components/chat/LienSitePublie.tsx : globe, lecteur à côté ou nouvel onglet, jamais d'ouverture seule.
+    texte = ca.TEXTE_SITE_PUBLIE
+    assert texte.startswith("[Affichage du lien du site :")
+    assert "globe" in texte and "nouvel onglet" in texte and "jamais tout seul" in texte
+    assert "--" not in texte and " - " not in texte and "—" not in texte and "–" not in texte
+    assert "[Affichage du lien du site :" not in INSTRUCTIONS_FORMATS_AFFICHAGE
+    import publication_page_workspace as ppw
+    assert ppw.consignes_affichage.TEXTE_SITE_PUBLIE == texte
