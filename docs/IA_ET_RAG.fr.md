@@ -6,6 +6,8 @@
 
 `core/main.py` expose le point d’entrée du moteur de conversation. L’orchestration s’appuie sur des modules spécialisés pour la construction du prompt, l’historique, le routage des outils, les appels de modèles et la persistance.
 
+**Budget d'actions par réponse** : un tour démarre avec 5 allers-retours d'outils et en gagne 5 de plus à chaque fois qu'il les épuise, tant qu'aucun appel identique n'est répété 3 fois de suite, jusqu'à un plafond absolu. Ce plafond est la ligne `plafond_absolu` de la table Supabase `parametres_outils` (100 depuis le 21/12/2026 ; le code retombe sur 20 si la table n'est pas lisible), gardée 24 heures en cache. Quand il est atteint, le modèle rédige une réponse finale et le bouton « Continuer » reprend le travail. Les résultats d'outils d'un message renvoyés au modèle sont bornés par `CLASSINUS_CHAT_MAX_OUTILS_PAR_MESSAGE` (100 par défaut) : au-delà, le serveur garde les plus récents. Garder les deux valeurs ensemble, sinon un long tour perd ses plus anciens résultats au message suivant.
+
 Le comportement par défaut du chat et les fournisseurs premium sont deux chemins distincts. Le détail est dans `core/main.py`, `core/fournisseurs_llm.py` et les adaptateurs associés.
 
 ## Fournisseurs

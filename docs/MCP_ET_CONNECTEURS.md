@@ -48,6 +48,14 @@ Preparing on arrival: the first signed-in request of a series (the app sends abo
 
 Tests: `tests/test_decouverte_outils_parallele.py`, `tests/test_mcp_perso_sans_attente.py`.
 
+## Tool call timeout
+
+Every MCP tool call has an **idle timeout**: 60 seconds by default (`DELAI_OUTIL_DEFAUT_SECONDES`), which the model can extend itself with the optional `delai_max_secondes` parameter, up to `DELAI_OUTIL_MAX_SECONDES` (600). The code that waits for the call is `_appeler_avec_delai_et_arret` in `core/mcp_tools.py`.
+
+A server that sends MCP progress notifications (`notifications/progress`, for a call that carries a `progressToken`) resets the timer at every notification, so a long tool that reports its progress is no longer cut after 60 seconds while it is still working. The client passes a `progress_callback` to `call_tool` (`core/suivi_progression_outil.py`), for the built-in servers and for custom servers, including their reused connections. A total cap, `DELAI_OUTIL_TOTAL_MAX_SECONDES` (1800, never below the call's own timeout), still bounds the call, so a server that sends progress without ever finishing cannot hold it forever. A server that sends no progress keeps the previous behavior: the call is cut when its timeout ends. The Stop button always wins over all of this.
+
+Tests: `tests/test_delai_outils_progression.py`.
+
 ## Custom servers: authorizing non-sensitive tools at once
 
 Every tool of a server added by the user (`custommcp_` prefix) asks for confirmation, because an arbitrary external tool has no reliable read-only convention. Since 17 November 2026 the user can authorize, once per server, all of its **non-sensitive** tools, instead of clicking "Always allow" on each one (a server can expose dozens).

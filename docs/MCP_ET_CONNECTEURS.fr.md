@@ -48,6 +48,14 @@ Préparation à l’arrivée : la première requête connectée d’une série (
 
 Tests : `tests/test_decouverte_outils_parallele.py`, `tests/test_mcp_perso_sans_attente.py`.
 
+## Délai d'un appel d'outil
+
+Chaque appel d'outil MCP a un **délai d'inactivité** : 60 secondes par défaut (`DELAI_OUTIL_DEFAUT_SECONDES`), que le modèle peut allonger lui-même avec le paramètre facultatif `delai_max_secondes`, jusqu'à `DELAI_OUTIL_MAX_SECONDES` (600). Le code qui attend l'appel est `_appeler_avec_delai_et_arret` dans `core/mcp_tools.py`.
+
+Un serveur qui envoie des notifications de progression MCP (`notifications/progress`, pour un appel qui porte un `progressToken`) remet le compteur à zéro à chacune : un outil long qui signale sa progression n'est donc plus coupé au bout de 60 secondes alors qu'il travaille encore. Le client donne un `progress_callback` à `call_tool` (`core/suivi_progression_outil.py`), pour les serveurs intégrés et pour les serveurs personnalisés, connexions réutilisées comprises. Un plafond total, `DELAI_OUTIL_TOTAL_MAX_SECONDES` (1800, jamais sous le délai propre de l'appel), borne quand même l'appel : un serveur qui envoie de la progression sans jamais finir ne peut pas le tenir indéfiniment. Un serveur qui n'envoie aucune progression garde le comportement d'avant : l'appel est coupé à la fin de son délai. Le bouton Arrêter reste prioritaire sur tout cela.
+
+Tests : `tests/test_delai_outils_progression.py`.
+
 ## Serveurs personnalisés : autoriser d’un coup les outils non sensibles
 
 Tous les outils d’un serveur ajouté par l’utilisateur (préfixe `custommcp_`) demandent une confirmation, car un outil externe quelconque n’a pas de convention fiable de lecture seule. Depuis le 17 novembre 2026, la personne peut autoriser, une seule fois par serveur, tous ses outils **non sensibles**, au lieu de cliquer sur « Toujours autoriser » outil par outil (un serveur peut en exposer des dizaines).

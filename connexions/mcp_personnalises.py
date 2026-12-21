@@ -39,6 +39,7 @@ from connexions.mcp_reseau_securise import (
 )
 from connexions.mcp_site_officiel import adresse_du_site_officiel, hote_de
 from core.chiffrement_jetons import chiffrer_jeton, dechiffrer_jeton, dechiffrer_ligne
+from core.suivi_progression_outil import options_progression
 from connexions.mcp_connexions_reutilisees import (
     appeler_avec_connexion_reutilisee,
     connexions_reutilisees_actives,
@@ -460,6 +461,9 @@ async def appeler_outil_personnalise_async(
     pour ce compte et ce serveur (voir connexions/mcp_connexions_reutilisees.py). Absent, ou réutilisation
     coupée par MCP_PERSO_CONNEXIONS_REUTILISEES=0, une connexion neuve est ouverte puis fermée, comme avant.
     """
+    # Pris ICI, dans le contexte de l'appelant : la connexion gardee ouverte peut tourner dans une autre
+    # boucle, ou le contexte n'est pas transmis (voir core/suivi_progression_outil.py).
+    progression = options_progression()
     if proprietaire and all(proprietaire) and connexions_reutilisees_actives():
         async def _action(session):
             if nom_outil in _OUTILS_INTERNES_PAR_MARQUEUR:
@@ -470,7 +474,7 @@ async def appeler_outil_personnalise_async(
                 if erreurs and (not isinstance(erreurs[0], MCPError) or session_terminee(erreurs[0])):
                     raise erreurs[0]
                 return texte
-            resultat = await session.call_tool(nom_outil, arguments=arguments)
+            resultat = await session.call_tool(nom_outil, arguments=arguments, **progression)
             return texte_depuis_resultat_personnalise(resultat)
 
         return await appeler_avec_connexion_reutilisee(proprietaire, url, headers, _action)
@@ -480,7 +484,7 @@ async def appeler_outil_personnalise_async(
                 await session.initialize()
                 if nom_outil in _OUTILS_INTERNES_PAR_MARQUEUR:
                     return await _appeler_outil_interne(session, nom_outil, arguments)
-                resultat = await session.call_tool(nom_outil, arguments=arguments)
+                resultat = await session.call_tool(nom_outil, arguments=arguments, **progression)
                 return texte_depuis_resultat_personnalise(resultat)
     return ""
 

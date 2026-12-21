@@ -32,7 +32,10 @@ def _entier_positif_env(nom: str, defaut: int) -> int:
 
 
 # Nombre de pieces par message du chat (api/chat.py).
-PLAFOND_OUTILS_PAR_MESSAGE = _entier_positif_env("CLASSINUS_CHAT_MAX_OUTILS_PAR_MESSAGE", 50)
+# 21/12/2026 (demande de Bourama) : 100 au lieu de 50, en meme temps que plafond_absolu (budget d'actions par
+# reponse, table parametres_outils) passe de 50 a 100. Un tour de 100 actions renvoie ses 100 resultats : a 50,
+# le serveur gardait seulement les 50 plus recents (voir _tronquer_outils dans api/chat.py).
+PLAFOND_OUTILS_PAR_MESSAGE = _entier_positif_env("CLASSINUS_CHAT_MAX_OUTILS_PAR_MESSAGE", 100)
 PLAFOND_IMAGES_JOINTES = _entier_positif_env("CLASSINUS_CHAT_MAX_IMAGES_JOINTES", 30)
 PLAFOND_ZIPS_JOINTS = _entier_positif_env("CLASSINUS_CHAT_MAX_ZIPS_JOINTS", 20)
 

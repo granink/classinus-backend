@@ -65,16 +65,19 @@ class PlafondsDeNombre(unittest.TestCase):
         with self.assertRaises(Exception):
             self.P(message="a", **kw)
 
-    def test_outils_par_message_50(self):
-        self._accepte(historique=[{"role": "assistant", "content": "a", "outils": _outils(50)}])
-        # Correctif du 31/10/2026 : au-delà de 50, le serveur garde les 50 plus récents au lieu de
+    def test_outils_par_message_plafond(self):
+        # Le plafond vient de la configuration (100 par defaut depuis le 21/12/2026, avec plafond_absolu).
+        from core.plafonds_reglables import PLAFOND_OUTILS_PAR_MESSAGE as plafond
+
+        self._accepte(historique=[{"role": "assistant", "content": "a", "outils": _outils(plafond)}])
+        # Correctif du 31/10/2026 : au-delà du plafond, le serveur garde les plus récents au lieu de
         # refuser tout l'envoi (sinon la conversation reste bloquée à chaque message).
         from api.chat import EnvoyerMessagePayload
 
-        trop = [{"nomOutil": f"o{i}", "nomLisible": "o", "resultat": "r"} for i in range(51)]
+        trop = [{"nomOutil": f"o{i}", "nomLisible": "o", "resultat": "r"} for i in range(plafond + 1)]
         charge = EnvoyerMessagePayload(message="a", historique=[{"role": "assistant", "content": "a", "outils": trop}])
         gardes = charge.historique[0].outils
-        self.assertEqual(len(gardes), 50)
+        self.assertEqual(len(gardes), plafond)
         self.assertEqual(gardes[-1].nomOutil, trop[-1]["nomOutil"])
         self.assertEqual(gardes[0].nomOutil, trop[1]["nomOutil"])
 

@@ -219,10 +219,11 @@ class HistoriqueOutilsTropGros(unittest.TestCase):
 
     def test_trop_d_outils_tronques_pas_refuses(self):
         from api.chat import MessageHistorique
+        from core.plafonds_reglables import PLAFOND_OUTILS_PAR_MESSAGE as plafond
 
-        outils = [{"nomOutil": "o", "nomLisible": "O", "resultat": "r"} for _ in range(60)]
+        outils = [{"nomOutil": "o", "nomLisible": "O", "resultat": "r"} for _ in range(plafond + 10)]
         message = MessageHistorique(role="assistant", content="ok", outils=outils)
-        self.assertEqual(len(message.outils), 50)
+        self.assertEqual(len(message.outils), plafond)
 
     def test_libelles_trop_longs_tronques(self):
         from api.chat import MessageHistorique

@@ -53,6 +53,7 @@ from registre_outils import SERVEURS_MCP
 from core.cache_arriere_plan import CacheArrierePlan
 from core.consignes_description_tavily import complement_description_tavily
 from core.ressources_ui import adresse_widget_declaree, collecter_ressources_ui, extensions_client_ui, joindre_ressources_ui
+from core.suivi_progression_outil import SuiviProgression, definir_suivi, echeance_appel, options_progression, retirer_suivi
 from core import fonctions_desactivees
 from libelles_activite_ia import PARAMETRE_LIBELLE_OUTIL, schema_avec_libelle
 
@@ -405,6 +406,12 @@ def _entier_env(nom, defaut):
 # d'environnement.
 DELAI_OUTIL_DEFAUT_SECONDES = _entier_env("DELAI_OUTIL_DEFAUT_SECONDES", 60)
 DELAI_OUTIL_MAX_SECONDES = max(DELAI_OUTIL_DEFAUT_SECONDES, _entier_env("DELAI_OUTIL_MAX_SECONDES", 600))
+# 21/12/2026 (demande de Bourama) : le délai ci-dessus est un délai d'INACTIVITE. Un serveur MCP qui
+# envoie des notifications de progression le remet à zéro à chacune (spec MCP, voir
+# core/suivi_progression_outil.py). Ce plafond borne quand même la durée TOTALE d'un appel, pour qu'un
+# serveur qui envoie de la progression sans jamais finir ne tienne pas l'appel indéfiniment. Jamais en
+# dessous du délai de l'appel. Un serveur qui n'envoie aucune progression garde le comportement d'avant.
+DELAI_OUTIL_TOTAL_MAX_SECONDES = max(DELAI_OUTIL_MAX_SECONDES, _entier_env("DELAI_OUTIL_TOTAL_MAX_SECONDES", 1800))
 PARAMETRE_DELAI_OUTIL = "delai_max_secondes"
 
 
@@ -449,14 +456,24 @@ async def _appeler_avec_delai_et_arret(coroutine, delai, arret):
     """
     Attend l'appel en regardant toutes les 0,25 s le bouton Arrêter et l'échéance. Dans les deux
     cas la tâche est annulée proprement (la connexion au service est fermée).
+
+    `delai` est un délai d'inactivité (21/12/2026) : chaque notification de progression reçue du serveur
+    le remet à zéro, dans la limite de DELAI_OUTIL_TOTAL_MAX_SECONDES. Le suivi est posé AVANT de créer
+    la tâche : une tâche copie le contexte au moment de sa création, c'est ce qui le rend visible à
+    l'appel du client MCP (voir core/suivi_progression_outil.py).
     """
-    tache = asyncio.ensure_future(coroutine)
-    echeance = time.monotonic() + delai
+    suivi = SuiviProgression()
+    jeton = definir_suivi(suivi)
+    try:
+        tache = asyncio.ensure_future(coroutine)
+    finally:
+        retirer_suivi(jeton)
+    debut = time.monotonic()
     try:
         while not tache.done():
             if arret is not None and arret.est_demande():
                 raise _AppelAnnule()
-            if time.monotonic() >= echeance:
+            if time.monotonic() >= echeance_appel(debut, delai, suivi.derniere, DELAI_OUTIL_TOTAL_MAX_SECONDES):
                 raise TimeoutError()
             await asyncio.wait({tache}, timeout=0.25)
         return tache.result()
@@ -589,7 +606,7 @@ async def _appeler_outil_async(url, nom_outil, arguments, headers=None, adresse_
         async with streamable_http_client(url, http_client=http_client) as (read, write):
             async with ClientSession(read, write, extensions=extensions_client_ui()) as session:
                 await session.initialize()
-                resultat = await session.call_tool(nom_outil, arguments=arguments)
+                resultat = await session.call_tool(nom_outil, arguments=arguments, **options_progression())
                 texte = _texte_depuis_blocs_mcp(getattr(resultat, "content", None))
                 texte = _enveloppe_medias_higgsfield(nom_outil, texte)
                 # 04/11/2026 : les widgets MCP-UI (ressources ui://) voyagent a part du texte, qui

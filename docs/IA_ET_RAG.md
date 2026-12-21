@@ -6,6 +6,8 @@
 
 `core/main.py` exposes the entry point for the conversation engine. Orchestration uses specialized modules for prompt construction, history, tool routing, model calls, and persistence.
 
+**Action budget per answer**: a turn starts with 5 tool round trips and gains 5 more each time it runs out, as long as no identical call is repeated 3 times in a row, up to an absolute cap. That cap is the `plafond_absolu` row of the Supabase table `parametres_outils` (100 since 2026-12-21; the code falls back to 20 if the table cannot be read), cached for 24 hours. When it is reached, the model writes a final answer and the "Continue" button resumes the work. The tool results of a message that go back to the model are capped by `CLASSINUS_CHAT_MAX_OUTILS_PAR_MESSAGE` (100 by default): above it the server keeps the most recent ones. Keep both values together, otherwise a long turn loses its oldest results at the next message.
+
 The default chat path and premium providers are separate paths. Details are in `core/main.py`, `core/fournisseurs_llm.py`, and the related adapters.
 
 ## Providers
