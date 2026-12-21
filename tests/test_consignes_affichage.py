@@ -4,8 +4,13 @@ Le texte n'est donné qu'au moment où un outil renvoie un fichier de ce genre, 
 et rien n'est ajouté au prompt système (core/consignes_affichage.py).
 """
 
-from core import consignes_affichage as ca
-from profils_agents import INSTRUCTIONS_FORMATS_AFFICHAGE
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core"))
+
+from core import consignes_affichage as ca  # noqa: E402
+from profils_agents import INSTRUCTIONS_FORMATS_AFFICHAGE  # noqa: E402
 
 
 def _f(url):
