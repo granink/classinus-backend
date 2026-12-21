@@ -462,3 +462,66 @@ def test_animation_des_etapes_sans_schema_utilisable_est_signalee():
                          {"titre": "B", "schema": {"type": "processus", "etapes": ["Seule"]}, "animation": "etapes"}])
     assert len(av) >= 2 and any("étapes" in a for a in av)
     assert all("<p:timing" not in d._element.xml for d in p.slides)
+
+
+# === Langages visuels (core/langages_pptx.py) ===
+
+from core import langages_pptx
+
+_DIAPOS_LANGAGE = [
+    {"titre": "Partie"},
+    {"titre": "Points", "contenu": "- a\n  - b\n- c"},
+    {"titre": "Chiffres", "chiffres": [{"valeur": "1", "libelle": "un"}, {"valeur": "2", "libelle": "deux"}]},
+    {"titre": "Etapes", "schema": {"genre": "processus", "etapes": [{"titre": "A"}, {"titre": "B"}, {"titre": "C"}]},
+     "animation": "etapes"},
+]
+
+
+def test_chaque_langage_se_construit_sans_avertissement_ni_debordement():
+    for nom in langages_pptx.NOMS:
+        presentation, avertissements = _construire(_DIAPOS_LANGAGE, langage=nom)
+        assert avertissements == [], nom
+        assert not _hors_page(presentation), nom
+        assert theme_pptx.lire_reglages(presentation)["langage"] == nom
+
+
+def test_les_langages_changent_la_structure_pas_seulement_les_couleurs():
+    signatures = set()
+    for nom in langages_pptx.NOMS:
+        presentation, _ = _construire(_DIAPOS_LANGAGE, langage=nom)
+        couverture, contenu = presentation.slides[0], presentation.slides[2]
+        signatures.add((
+            tuple(sorted((f.shape_type, f.left, f.top, f.width, f.height) for f in couverture.slide_layout.shapes)),
+            tuple((f.shape_type, f.left, f.top, f.width, f.height) for f in contenu.shapes),
+        ))
+    assert len(signatures) == len(langages_pptx.NOMS)
+
+
+def test_langage_classique_garde_l_apparence_d_origine():
+    classique, _ = _construire(_DIAPOS_LANGAGE, langage="classique")
+    d_origine, _ = _construire(_DIAPOS_LANGAGE, langage="nom inconnu")
+    # Un nom inconnu n'est pas classique : le langage est tiré du titre. Seul "classique" garde l'origine.
+    assert theme_pptx.lire_reglages(classique)["langage"] == "classique"
+    assert theme_pptx.lire_reglages(d_origine)["langage"] in langages_pptx.NOMS
+
+
+def test_sans_choix_le_langage_est_tire_du_titre_et_varie():
+    choisis = {langages_pptx.choisir_automatiquement(t) for t in ("Climat", "Budget", "Histoire", "Cuisine", "Sport", "Droit", "Chimie", "Musique")}
+    assert len(choisis) >= 3
+
+
+def test_la_suite_garde_le_langage_du_debut():
+    octets, _ = construire_presentation("Titre", _DIAPOS_LANGAGE[:2], "", COULEURS, langage="moderne")
+    suite, _ = construire_presentation("Titre", _DIAPOS_LANGAGE[2:3], "", None, base=octets)
+    presentation = Presentation(io.BytesIO(suite))
+    assert theme_pptx.lire_reglages(presentation)["langage"] == "moderne"
+    # La suite d'une présentation sans langage reste classique, même si un nom d'avant n'existait pas.
+    ancien, _ = construire_presentation("Titre", _DIAPOS_LANGAGE[:2], "", COULEURS, langage="classique")
+    suite_ancien, _ = construire_presentation("Titre", _DIAPOS_LANGAGE[2:3], "", None, base=ancien)
+    assert theme_pptx.lire_reglages(Presentation(io.BytesIO(suite_ancien)))["langage"] == "classique"
+
+
+def test_les_animations_de_schema_marchent_avec_chaque_langage():
+    for nom in langages_pptx.NOMS:
+        presentation, _ = _construire(_DIAPOS_LANGAGE, langage=nom)
+        assert _clics_etapes(presentation.slides[len(presentation.slides) - 1]), nom

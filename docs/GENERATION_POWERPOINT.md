@@ -30,6 +30,28 @@ A slide can carry `"schema": {"type": "processus" or "cycle", "etapes": [...]}`.
 - It needs a diagram of at least two steps. Otherwise nothing is added and the model is told.
 - Only bullets and diagram steps are animated, never titles, images, tables or charts.
 
+## Visual languages: `langage` (21 December 2026)
+
+Colors and fonts were already chosen by the model, but the structure of the slides was the same everywhere. A visual language now changes the structure itself. The catalogue lives in `core/langages_pptx.py` (data and cover placement) and is drawn by `core/generation_pptx_riche.py` and `core/theme_pptx.py`.
+
+| Language | What changes |
+|---|---|
+| `classique` | title on the left with a rule under it, side-stripe cards, round bullets (the original look) |
+| `editorial` | centered cover between two rules, titles with a small square and no rule, outlined cards, dashes |
+| `moderne` | a wide color band behind every title, two-panel cover, rounded cards, a thin rule at the foot |
+| `entreprise` | a vertical bar before the title, a colored strip on the left edge, wide-band cover, square bullets |
+| `magazine` | title on a tab stuck to the edge, cover with the title low under a band, tinted background, arrow bullets |
+| `epure` | very airy: framed cover, titles without ornament, outlined cards, thin dashes |
+| `vivant` | centered titles with a short rule, colored corner, tinted background, rounded cards, centered cover |
+| `solennel` | a thin frame around every page, centered titles, framed cover, diamond bullets |
+
+- **What a language sets:** where the cover title sits and its decor, the header of every content slide (rule, band, vertical bar, tab, centered), a decor behind the text (side strip, foot strip, frame, corner), a tinted page background, the shape of key figure cards, the shape of diagram steps and the bullet symbols.
+- **Choice:** the model passes `langage`. Without it the server picks one from the title (`choisir_automatiquement`), so two decks rarely look alike. An unknown name counts as no choice.
+- **Continuation and versions:** a continuation (`url_presentation`) keeps the language of the beginning. A deck made before this feature stays `classique`. Each version of `autres_versions` takes the next language unless it names one.
+- **Template and old decks:** with a user template or a deck made before the theme existed, the language is ignored (`classique`): the template wins.
+- **Cover and background live in the layouts**, so changing the theme in PowerPoint still restyles every slide. Animations and transitions work with every language.
+- **Free mode:** only when the person, after a first delivery, asks for more variety than the languages give, the model builds the file itself in the sandbox. Never as the first step.
+
 ## What is not done
 
 - No other per-shape animation, no exit effect, no automatic timing: a presentation that moves by itself is a different feature.
@@ -37,4 +59,4 @@ A slide can carry `"schema": {"type": "processus" or "cycle", "etapes": [...]}`.
 
 ## Tests
 
-`tests/test_generation_pptx_riche.py` checks the shapes and glued arrows, the two rows, the closed cycle without overlap, the continuation, the warnings, the order of the XML elements that PowerPoint requires for transitions and animations, and that a continuation keeps the transition.
+`tests/test_generation_pptx_riche.py` also checks that every visual language builds without warning or overflow, that the structures differ, that a continuation keeps its language and that animations work with each one. It checks the shapes and glued arrows, the two rows, the closed cycle without overlap, the continuation, the warnings, the order of the XML elements that PowerPoint requires for transitions and animations, and that a continuation keeps the transition.

@@ -436,13 +436,14 @@ def _garder_mises_en_page(presentation) -> None:
             presentation.slide_layouts.remove(layout)
 
 
-def _style_zone(forme, couleur: str, gras: bool, ancrage: str | None = None, taille_pt: int | None = None) -> None:
+def _style_zone(forme, couleur: str, gras: bool, ancrage: str | None = None, taille_pt: int | None = None,
+                alignement: str = "l") -> None:
     """Style propre à une zone de mise en page (couleur, graisse, ancrage) : écrit dans sa liste de styles."""
     corps = forme._element.txBody
     ancien = corps.find(qn("a:lstStyle"))
     nouveau = etree.Element(qn("a:lstStyle"))
     niveau = etree.SubElement(nouveau, qn("a:lvl1pPr"))
-    niveau.set("algn", "l")
+    niveau.set("algn", alignement)
     niveau.set("marL", "0")
     niveau.set("indent", "0")
     etree.SubElement(niveau, qn("a:buNone"))
@@ -473,16 +474,19 @@ def _habiller_couverture(layout, style: dict, geo: dict, largeur: float, dessin,
     remplissage.solid()
     remplissage.fore_color.rgb = _rvb(style["couverture_fond"])
     dessin.decor(_Cible(layout))
-    gauche = geo["marge_po"] + geo["couverture_decalage_po"]
-    zone = largeur * geo["couverture_part_largeur"]
+    # Où se pose le texte dépend du langage visuel (core/langages_pptx.py) ; "classique" : à gauche, en bas.
+    from core import langages_pptx
+
+    place = langages_pptx.placement_couverture(style.get("langage") or "", geo, largeur, geo["hauteur_po"])
     for forme in layout.placeholders:
         genre = forme.placeholder_format.type
         if genre in (PP_PLACEHOLDER.CENTER_TITLE, PP_PLACEHOLDER.TITLE):
-            _poser(forme, gauche, geo["couverture_haut_po"], zone, geo["couverture_hauteur_po"])
-            _style_zone(forme, style["couverture_texte"], True, "b", geo["taille_titre_couverture_pt"][0])
+            _poser(forme, place["gauche"], place["haut"], place["largeur"], place["hauteur"])
+            _style_zone(forme, style["couverture_texte"], True, place["ancrage"], geo["taille_titre_couverture_pt"][0],
+                        place["alignement"])
         elif genre in (PP_PLACEHOLDER.SUBTITLE, PP_PLACEHOLDER.BODY) and avec_sous_titre:
-            _poser(forme, gauche, geo["sous_titre_haut_po"], zone, geo["sous_titre_hauteur_po"])
-            _style_zone(forme, style["couverture_texte"], False, "t", geo["taille_sous_titre_pt"])
+            _poser(forme, place["gauche"], place["haut_sous"], place["largeur"], place["hauteur_sous"])
+            _style_zone(forme, style["couverture_texte"], False, "t", geo["taille_sous_titre_pt"], place["alignement"])
 
 
 def _rvb(hexa: str):
@@ -527,6 +531,16 @@ def installer_theme(presentation, style: dict, geo: dict, dessin) -> None:
             _habiller_couverture(layout, style, geo, largeur, dessin, True)
         elif layout.name == "Section Header":
             _habiller_couverture(layout, style, geo, largeur, dessin, False)
+        elif _fond_teinte(style):
+            # Langage visuel à fond teinté : le fond est dans la mise en page, jamais écrit sur chaque diapositive.
+            layout.background.fill.solid()
+            layout.background.fill.fore_color.rgb = _rvb(melange(style["fond"], style["accent"], 0.07))
+
+
+def _fond_teinte(style: dict) -> bool:
+    from core import langages_pptx
+
+    return langages_pptx.reglages(style.get("langage") or "")["fond"] == "teinte"
 
 
 # === Taille de titre héritée d'un modèle ===

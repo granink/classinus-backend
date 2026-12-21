@@ -24,7 +24,7 @@ PARAMETRES = {
     "cles_style": {
         "word": ("couleurs", "police", "police_titres"),
         "pdf": ("couleurs", "police", "police_titres"),
-        "powerpoint": ("couleurs", "decor", "police_titre", "police_corps"),
+        "powerpoint": ("couleurs", "decor", "police_titre", "police_corps", "langage"),
     },
 }
 

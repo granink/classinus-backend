@@ -337,7 +337,7 @@ def _livrer_presentation(etat: dict) -> None:
         etat["titre"], diapositives_depuis_etat(etat), options.get("sous_titre") or "", couleurs,
         options.get("decor") or "", options.get("police_titres") or "",
         PARAMETRES["titre_sommaire"].get(etat["langue"], PARAMETRES["titre_sommaire"]["fr"]) if sommaire else "",
-        police_corps=options.get("police") or "",
+        police_corps=options.get("police") or "", langage=options.get("langage") or "",
     )
     etat["url"] = resultat["url"]
     etat["url_apercu"] = resultat.get("url_apercu")

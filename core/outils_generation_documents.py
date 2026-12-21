@@ -17,6 +17,7 @@ from core.generation_documents import (
     generer_pptx as _generer_pptx,
 )
 from core.generation_code import generer_zip_depuis_fichiers
+from core import langages_pptx as _langages_pptx
 from core.generation_pdf_riche import (
     charger_source_precedente as _charger_source_pdf_precedente,
     generer_pdf_riche as _generer_pdf_riche,
@@ -736,7 +737,7 @@ def generer_document_powerpoint(
     titre: str, diapositives: list, couleurs: dict, ctx: Context, sous_titre: str = "",
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
     police_corps: str = "", partie_intermediaire: bool = False, autres_versions: list | None = None,
-    url_modele: str = "", transition: str = "",
+    url_modele: str = "", transition: str = "", langage: str = "",
 ) -> str:
     """
     Génère une présentation PowerPoint (.pptx) 16:9 avec une page de couverture automatique
@@ -772,6 +773,14 @@ def generer_document_powerpoint(
     schéma peut avoir "animation": "etapes" (chaque étape apparaît au clic avec sa flèche, sur toutes
     les parties du schéma s'il continue sur plusieurs diapositives). Sans demande ni
     besoin de présenter, n'en mets pas.
+
+    `langage` : le langage visuel, qui change la STRUCTURE des diapositives (couverture, en-tête de chaque
+    page, cartes, puces, schémas, décor, fond), pas seulement les couleurs. À choisir TOI-MÊME selon le sujet et
+    le public, et à varier d'une présentation à l'autre : {LANGAGES_PPTX}. Sans choix, le serveur en tire un du
+    titre. Une suite (`url_presentation`) garde le langage du début.
+    Si la personne, après une première livraison, en veut encore plus de variété ou un style très particulier
+    que ces langages ne donnent pas (positions libres, formes sur mesure), tu peux alors construire le fichier
+    toi-même dans le bac à sable (voir le skill PowerPoint), jamais d'emblée.
 
     `couleurs` : à choisir TOI-MÊME pour chaque présentation, en accord avec son sujet et son
     public (et avec les couleurs demandées s'il y en a) : {"fond", "texte", "principale",
@@ -810,7 +819,7 @@ def generer_document_powerpoint(
             titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, url_presentation,
             police_corps=police_corps, partie_intermediaire=partie_intermediaire, controler=True, modele=modele,
             autres_versions=None if (url_presentation or partie_intermediaire) else autres_versions,
-            transition=transition,
+            transition=transition, langage=langage,
         )
         mime_pptx = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
         if partie_intermediaire:
@@ -834,7 +843,9 @@ def generer_document_powerpoint(
         return "Erreur : la génération de la présentation PowerPoint a échoué, réessaie."
 
 
-generer_document_powerpoint.__doc__ = generer_document_powerpoint.__doc__ + _blocs_qualite("powerpoint")
+generer_document_powerpoint.__doc__ = generer_document_powerpoint.__doc__.replace(
+    "{LANGAGES_PPTX}", " ; ".join(f'"{nom}" ({r["resume"]})' for nom, r in _langages_pptx.LANGAGES.items())
+) + _blocs_qualite("powerpoint")
 generer_document_powerpoint = mcp_generation.tool()(generer_document_powerpoint)
 
 

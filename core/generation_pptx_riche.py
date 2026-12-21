@@ -49,7 +49,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange, teinte_tournee
-from core import theme_pptx
+from core import langages_pptx, theme_pptx
 from core.formules_pptx import image_de_formule, lignes_de_formule, segments_en_ligne
 from core.theme_pptx import MODE_ANCIEN, MODE_CLASSINUS, MODE_MODELE
 
@@ -224,7 +224,7 @@ def _texte_propre(valeur) -> str:
     return "" if valeur is None else str(valeur).strip()
 
 
-def _palette(couleurs, titre: str, decor: str, police_titre: str, police_corps: str = "") -> dict:
+def _palette(couleurs, titre: str, decor: str, police_titre: str, police_corps: str = "", langage: str = "") -> dict:
     """Construit la palette à partir des couleurs choisies par l'IA, en garantissant la lisibilité."""
     couleurs = couleurs if isinstance(couleurs, dict) else {}
     choix = {cle: couleur_valide(couleurs.get(cle)) for cle in ("fond", "texte", "principale", "accent", "couverture")}
@@ -243,6 +243,7 @@ def _palette(couleurs, titre: str, decor: str, police_titre: str, police_corps: 
         "discret": lisible(melange(texte, fond, 0.4), fond), "zebre": melange(fond, accent, 0.09),
         "couverture_fond": couverture, "couverture_texte": _sur(couverture),
         "police_titre": police, "police": police_texte, "decor": decor,
+        "langage": langages_pptx.nom_valide(langage) or langages_pptx.CLASSIQUE,
         "series": [principale, accent if accent != principale else teinte_tournee(principale, 0.5),
                    teinte_tournee(principale, 0.17), teinte_tournee(principale, -0.17),
                    melange(principale, texte, 0.5), melange(principale, fond, 0.5)],
@@ -662,6 +663,10 @@ class _Dessin:
         self.bas_reserve = gabarit["bas_reserve"]
         # Avec un thème (le nôtre ou celui d'un modèle), une couleur du thème s'écrit comme telle sur la diapositive.
         self.couleurs_theme = theme_pptx.table_couleurs(theme) if self.mode != MODE_ANCIEN else {}
+        # Langage visuel (core/langages_pptx.py) : il ne s'applique qu'à une présentation faite avec notre thème.
+        nom = theme.get("langage") or langages_pptx.CLASSIQUE
+        self.struct = self.mode == MODE_CLASSINUS and nom != langages_pptx.CLASSIQUE
+        self.lang = langages_pptx.reglages(nom if self.struct else langages_pptx.CLASSIQUE)
 
     def couleur(self, objet, hexa: str, fixe: bool = False):
         """Pose une couleur : celle du thème si elle y est (elle suivra un changement de thème), sinon en RVB.
@@ -752,7 +757,7 @@ class _Dessin:
         return diapositive
 
     def titre(self, diapositive, texte, gauche, haut, largeur, hauteur, taille, couleur,
-              ancrage=MSO_ANCHOR.MIDDLE, fixe: bool = False):
+              ancrage=MSO_ANCHOR.MIDDLE, fixe: bool = False, alignement=PP_ALIGN.LEFT):
         """Écrit le titre. `gauche` None : la place vient de la mise en page. `couleur` _HERITEE : celle de la mise en page."""
         forme = diapositive.shapes.title
         if forme is None:
@@ -767,15 +772,68 @@ class _Dessin:
         cadre.text = ""
         paragraphe = cadre.paragraphs[0]
         if self.mode != MODE_MODELE:
-            paragraphe.alignment = PP_ALIGN.LEFT
+            paragraphe.alignment = alignement
             paragraphe.line_spacing = 1.0
         execution = paragraphe.add_run()
         execution.text = texte
         gras = None if self.mode == MODE_MODELE else True
         self.style(execution, taille, couleur, gras, self.theme["police_titre"], fixe)
 
+    @staticmethod
+    def _derriere(diapositive, forme) -> None:
+        """Envoie une forme au fond de la diapositive, sous le texte déjà posé."""
+        arbre = diapositive.shapes._spTree
+        arbre.remove(forme._element)
+        arbre.insert(2, forme._element)
+
+    def _contour(self, diapositive, gauche, haut, largeur, hauteur, couleur, epaisseur_pt: float = 1.5,
+                 genre=MSO_SHAPE.RECTANGLE):
+        """Forme sans remplissage, cernée d'un trait."""
+        forme = diapositive.shapes.add_shape(genre, Inches(gauche), Inches(haut), Inches(largeur), Inches(hauteur))
+        forme.fill.background()
+        forme.line.color.rgb = _couleur(couleur)
+        forme.line.width = Pt(epaisseur_pt)
+        forme.shadow.inherit = False
+        return forme
+
+    def _trait_couverture(self) -> str:
+        """Couleur d'ornement visible sur le fond de couverture : l'accent, sinon une teinte du texte."""
+        t = self.theme
+        fond, accent = t["couverture_fond"], t["accent"]
+        ecart = sum(abs(int(fond[i:i + 2], 16) - int(accent[i:i + 2], 16)) for i in (0, 2, 4))
+        return accent if ecart > 140 else melange(fond, t["couverture_texte"], 0.55)
+
+    def _decor_langage(self, diapositive, genre: str) -> None:
+        """Décor de couverture des langages visuels (core/langages_pptx.py)."""
+        t = self.theme
+        trait = self._trait_couverture()
+        clair = melange(t["couverture_fond"], t["couverture_texte"], 0.12)
+        largeur, hauteur = self.largeur, self.hauteur
+        if genre == "centre":
+            self.forme(diapositive, MSO_SHAPE.RECTANGLE, largeur / 2 - 0.9, 1.45, 1.8, 0.07, trait)
+            self.forme(diapositive, MSO_SHAPE.RECTANGLE, largeur / 2 - 0.45, hauteur - 1.1, 0.9, 0.07, trait)
+        elif genre == "cadre":
+            self._contour(diapositive, 0.4, 0.4, largeur - 0.8, hauteur - 0.8, melange(t["couverture_fond"], t["couverture_texte"], 0.55), 1.5)
+            self.forme(diapositive, MSO_SHAPE.RECTANGLE, largeur / 2 - 0.14, 0.26, 0.28, 0.28, trait)
+        elif genre == "panneau":
+            self.forme(diapositive, MSO_SHAPE.RECTANGLE, 0, 0, largeur * 0.42, hauteur, trait if trait == t["accent"] else clair)
+            self.forme(diapositive, MSO_SHAPE.OVAL, -1.3, hauteur - 3.2, 3.6, 3.6, clair if trait == t["accent"] else melange(t["couverture_fond"], t["couverture_texte"], 0.2))
+            self.forme(diapositive, MSO_SHAPE.OVAL, largeur * 0.42 - 1.0, -1.0, 2.0, 2.0, melange(t["couverture_fond"], t["couverture_texte"], 0.18))
+        elif genre == "bandeau":
+            self.forme(diapositive, MSO_SHAPE.RECTANGLE, 0, 1.7, largeur, 4.3, clair)
+            self.forme(diapositive, MSO_SHAPE.RECTANGLE, 0, 1.7, 0.5, 4.3, trait)
+        elif genre == "bas":
+            self.forme(diapositive, MSO_SHAPE.RECTANGLE, 0, 0, largeur, 1.0, trait)
+            for n in range(4):
+                self.forme(diapositive, MSO_SHAPE.RECTANGLE, largeur - 0.9 - n * 0.35, 1.3, 0.2, 0.2,
+                           trait if n == 0 else melange(t["couverture_fond"], t["couverture_texte"], 0.3))
+
     def decor(self, diapositive):
         t = self.theme
+        genre = langages_pptx.reglages(t.get("langage") or langages_pptx.CLASSIQUE)["couverture"]
+        if genre != "gauche":
+            self._decor_langage(diapositive, genre)
+            return
         if t["decor"] == "cercles":
             clair = melange(t["couverture_fond"], t["couverture_texte"], 0.16)
             self.forme(diapositive, MSO_SHAPE.OVAL, self.largeur - 3.6, -1.4, 5.0, 5.0, clair)
@@ -814,9 +872,12 @@ class _Dessin:
                            PARAMETRES["taille_sous_titre_pt"], t["couverture_texte"])
             return diapositive
         # Avec un thème, la mise en page porte le fond, le décor et la place : la diapositive n'écrit que le texte.
-        largeur = self.largeur * PARAMETRES["couverture_part_largeur"]
+        place = langages_pptx.placement_couverture(t.get("langage") if self.struct else "", PARAMETRES, self.largeur, self.hauteur)
+        largeur = place["largeur"]
         taille = next((s for s in tailles if _lignes_necessaires(titre, s, largeur, 0.55) <= 3), tailles[-1])
-        self.titre(diapositive, titre, None, None, None, None, taille, _HERITEE, None)
+        centre = place["alignement"] == "ctr"
+        self.titre(diapositive, titre, None, None, None, None, taille, _HERITEE, None,
+                   alignement=PP_ALIGN.CENTER if centre else PP_ALIGN.LEFT)
         sous_titre_ph = next((e for e in diapositive.placeholders
                               if e.placeholder_format.type == PP_PLACEHOLDER.SUBTITLE), None)
         if sous_titre_ph is not None and not sous_titre:
@@ -828,9 +889,9 @@ class _Dessin:
             execution.text = sous_titre
             self.style(execution, PARAMETRES["taille_sous_titre_pt"], _HERITEE, None, t["police"])
         elif sous_titre:
-            self.ligne(diapositive, sous_titre, self.marge + PARAMETRES["couverture_decalage_po"],
-                       PARAMETRES["sous_titre_haut_po"], largeur, PARAMETRES["sous_titre_hauteur_po"],
-                       PARAMETRES["taille_sous_titre_pt"], t["couverture_texte"], fixe=True)
+            self.ligne(diapositive, sous_titre, place["gauche"], place["haut_sous"], largeur, place["hauteur_sous"],
+                       PARAMETRES["taille_sous_titre_pt"], t["couverture_texte"], fixe=True,
+                       alignement=PP_ALIGN.CENTER if centre else None)
         return diapositive
 
     def geometrie_titre(self, titre: str) -> tuple:
@@ -842,7 +903,34 @@ class _Dessin:
         lignes = _lignes_necessaires(titre, taille, self.zone, 0.55)
         hauteur = max(self.hauteur_titre, lignes * taille * PARAMETRES["interligne"] / 72 + 0.2)
         barre = 0 if self.mode == MODE_MODELE else PARAMETRES["hauteur_barre_po"]
+        if self.struct:
+            barre = self._regles_entete()[1]
         return taille, hauteur, self.haut_titre + hauteur + barre + PARAMETRES["espace_corps_po"]
+
+    def _regles_entete(self) -> tuple:
+        """(retrait du titre à gauche, hauteur prise sous le titre) selon le langage visuel."""
+        genre = self.lang["entete"]
+        barre = PARAMETRES["hauteur_barre_po"]
+        return {"souligne": (0.0, barre), "bandeau": (0.0, 0.12), "lateral": (0.3, 0.0), "centre": (0.0, barre),
+                "epure": (0.38, 0.0), "onglet": (0.0, 0.0)}.get(genre, (0.0, barre))
+
+    def _decor_contenu(self, diapositive) -> None:
+        """Ornement autour du texte d'une diapositive de contenu, posé derrière lui."""
+        t = self.theme
+        genre = self.lang["decor_contenu"]
+        formes = []
+        if genre == "marge":
+            formes.append(self.forme(diapositive, MSO_SHAPE.RECTANGLE, 0, 0, 0.22, self.hauteur, t["accent"]))
+        elif genre == "pied":
+            formes.append(self.forme(diapositive, MSO_SHAPE.RECTANGLE, 0, self.hauteur - 0.12, self.largeur, 0.12, t["accent"]))
+        elif genre == "cadre":
+            formes.append(self._contour(diapositive, 0.18, 0.18, self.largeur - 0.36, self.hauteur - 0.36,
+                                        melange(t["fond"], t["accent"], 0.55), 1.25))
+        elif genre == "coin":
+            formes.append(self.forme(diapositive, MSO_SHAPE.RECTANGLE, self.largeur - 1.1, 0, 1.1, 0.14, t["accent"]))
+            formes.append(self.forme(diapositive, MSO_SHAPE.RECTANGLE, self.largeur - 0.14, 0, 0.14, 1.1, t["accent"]))
+        for forme in formes:
+            self._derriere(diapositive, forme)
 
     def entete(self, titre: str):
         """Nouvelle diapositive de contenu. Renvoie (diapositive, haut de la zone libre)."""
@@ -850,6 +938,8 @@ class _Dessin:
         diapositive = self.nouvelle(t["fond"])
         taille, hauteur, libre = self.geometrie_titre(titre)
         haut = self.haut_titre
+        if self.struct:
+            return self._entete_langage(diapositive, titre, taille, hauteur, libre)
         if titre:
             self.titre(diapositive, titre, self.marge, haut, self.zone, hauteur, taille, self.herite(t["principale"]))
         elif diapositive.shapes.title is not None:
@@ -858,6 +948,42 @@ class _Dessin:
         if self.mode != MODE_MODELE:
             self.forme(diapositive, MSO_SHAPE.RECTANGLE, self.marge + 0.1, haut + hauteur + 0.04,
                        PARAMETRES["largeur_barre_po"], PARAMETRES["hauteur_barre_po"], t["accent"])
+        return diapositive, libre
+
+    def _entete_langage(self, diapositive, titre: str, taille: int, hauteur: float, libre: float):
+        """En-tête d'une diapositive de contenu selon le langage visuel. Renvoie (diapositive, haut de la zone libre)."""
+        t = self.theme
+        genre = self.lang["entete"]
+        haut = self.haut_titre
+        retrait = self._regles_entete()[0]
+        gauche, largeur = self.marge + retrait, self.zone - retrait
+        couleur, alignement, fixe = self.herite(t["principale"]), PP_ALIGN.LEFT, False
+        ornements = []
+        if genre == "bandeau":
+            fond_bandeau = t["principale"]
+            ornements.append(self.forme(diapositive, MSO_SHAPE.RECTANGLE, 0, 0, self.largeur, haut + hauteur + 0.12, fond_bandeau))
+            couleur, fixe = _sur(fond_bandeau), True
+        elif genre == "lateral":
+            ornements.append(self.forme(diapositive, MSO_SHAPE.RECTANGLE, self.marge, haut + 0.08, 0.12, hauteur - 0.16, t["accent"]))
+        elif genre == "epure":
+            ornements.append(self.forme(diapositive, MSO_SHAPE.RECTANGLE, self.marge, haut + hauteur / 2 - 0.1, 0.2, 0.2, t["accent"]))
+        elif genre == "onglet":
+            ornements.append(self.forme(diapositive, MSO_SHAPE.RECTANGLE, 0, haut + 0.05, 0.3, hauteur - 0.1, t["accent"]))
+        elif genre == "centre":
+            alignement = PP_ALIGN.CENTER
+            ornements.append(self.forme(diapositive, MSO_SHAPE.RECTANGLE, self.largeur / 2 - PARAMETRES["largeur_barre_po"] / 2,
+                                        haut + hauteur + 0.04, PARAMETRES["largeur_barre_po"], PARAMETRES["hauteur_barre_po"], t["accent"]))
+        else:
+            ornements.append(self.forme(diapositive, MSO_SHAPE.RECTANGLE, self.marge + 0.1, haut + hauteur + 0.04,
+                                        PARAMETRES["largeur_barre_po"], PARAMETRES["hauteur_barre_po"], t["accent"]))
+        if titre:
+            self.titre(diapositive, titre, gauche, haut, largeur, hauteur, taille, couleur, fixe=fixe, alignement=alignement)
+        elif diapositive.shapes.title is not None:
+            element = diapositive.shapes.title._element
+            element.getparent().remove(element)
+        for forme in ornements:
+            self._derriere(diapositive, forme)
+        self._decor_contenu(diapositive)
         return diapositive, libre
 
     def hauteur_libre(self, haut: float) -> float:
@@ -922,7 +1048,7 @@ class _Dessin:
         if element["puce"] == "numero" and not element["retrait"]:
             proprietes.append(proprietes.makeelement(qn("a:buAutoNum"), {"type": "arabicPeriod", "startAt": str(numero)}))
         else:
-            symbole = "–" if element["retrait"] else "•"
+            symbole = self.lang["puces"][1 if element["retrait"] else 0] if self.struct else ("–" if element["retrait"] else "•")
             proprietes.append(proprietes.makeelement(qn("a:buChar"), {"char": symbole}))
 
     def tableau(self, diapositive, page: dict, gauche: float, haut: float, hauteur_libre: float = 0.0):
@@ -1261,6 +1387,23 @@ class _Dessin:
                 diapositive.notes_slide.notes_text_frame.text = notes
         return premiere
 
+    def _carte(self, diapositive, x, y, largeur, hauteur) -> None:
+        """Fond d'une carte de chiffre clé, dans la forme du langage visuel (plat : bande à gauche)."""
+        t = self.theme
+        teinte = melange(t["fond"], t["accent"], 0.12)
+        genre = self.lang["cartes"] if self.struct else "plat"
+        if genre == "arrondi":
+            carte = self.forme(diapositive, MSO_SHAPE.ROUNDED_RECTANGLE, x, y, largeur, hauteur, teinte)
+            carte.adjustments[0] = 0.12
+        elif genre == "contour":
+            self._contour(diapositive, x, y, largeur, hauteur, t["accent"], 1.75)
+        elif genre == "haut":
+            self.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, largeur, hauteur, teinte)
+            self.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, largeur, 0.09, t["accent"])
+        else:
+            self.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, largeur, hauteur, teinte)
+            self.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, 0.09, hauteur, t["accent"])
+
     def chiffres(self, titre: str, chiffres: list, notes: str):
         """Chiffres clés en grandes cartes. chiffres : [(valeur, libellé)]."""
         t = self.theme
@@ -1276,8 +1419,7 @@ class _Dessin:
         for rang, (valeur, libelle) in enumerate(chiffres):
             x = self.marge + (rang % par_ligne) * (largeur + ecart)
             y = debut + (rang // par_ligne) * (hauteur + ecart)
-            self.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, largeur, hauteur, melange(t["fond"], t["accent"], 0.12))
-            self.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, 0.09, hauteur, t["accent"])
+            self._carte(diapositive, x, y, largeur, hauteur)
             interieur = largeur - 0.5
             taille_valeur = next((s for s in PARAMETRES["tailles_chiffre_pt"] if _lignes_necessaires(valeur, s, interieur, 0.6) <= 1),
                                  PARAMETRES["tailles_chiffre_pt"][-1])
@@ -1327,8 +1469,10 @@ class _Dessin:
     def _etape(self, diapositive, rang: int, etape: dict, gauche, haut, largeur, hauteur, avertissements: list):
         """Une étape : rectangle arrondi avec son titre en gras et son texte. Renvoie la forme."""
         t = self.theme
-        forme = self.forme(diapositive, MSO_SHAPE.ROUNDED_RECTANGLE, gauche, haut, largeur, hauteur,
-                           melange(t["fond"], t["accent"], 0.12))
+        silhouette, remplissage = self.lang["etapes"] if self.struct else ("arrondi", "teinte")
+        forme = self.forme(diapositive, MSO_SHAPE.RECTANGLE if silhouette == "droit" else MSO_SHAPE.ROUNDED_RECTANGLE,
+                           gauche, haut, largeur, hauteur,
+                           t["fond"] if remplissage == "contour" else melange(t["fond"], t["accent"], 0.12))
         forme.name = f"classinus_schema_etape_{rang}"
         forme.line.color.rgb = _couleur(t["accent"])
         forme.line.width = Pt(1.5)
@@ -1849,7 +1993,7 @@ def _appliquer_effets(presentation, premiere: int, generale: str, plages: list, 
 def construire_presentation(
     titre: str, diapositives, sous_titre: str = "", couleurs: dict = None,
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", base: bytes = None,
-    police_corps: str = "", modele: bytes = None, transition: str = "",
+    police_corps: str = "", modele: bytes = None, transition: str = "", langage: str = "",
 ):
     """
     Construit le .pptx, ou ajoute des diapositives à la suite de `base` (un .pptx existant).
@@ -1870,6 +2014,8 @@ def construire_presentation(
         police_titre = police_titre or garde.get("police", "")
         police_corps = police_corps or garde.get("corps", "")
         transition = transition or garde.get("transition", "")
+        # Une présentation commencée avant les langages visuels garde l'apparence classique.
+        langage = langages_pptx.nom_valide(langage) or garde.get("langage", "")
     elif modele:
         presentation = theme_pptx.ouvrir_modele(modele)
         mode = MODE_MODELE
@@ -1882,14 +2028,18 @@ def construire_presentation(
         # Le modèle fournit ses couleurs et ses polices ; un choix explicite de l'IA passerait avant.
         style = theme_pptx.style_du_modele(presentation, geo)
     else:
+        if mode != MODE_CLASSINUS:
+            langage = langages_pptx.CLASSIQUE
+        elif not base:
+            langage = langages_pptx.nom_valide(langage) or langages_pptx.choisir_automatiquement(_texte_propre(titre))
         style = _palette(couleurs, _texte_propre(titre), _texte_propre(decor).lower(), _texte_propre(police_titre),
-                         _texte_propre(police_corps))
+                         _texte_propre(police_corps), langage)
     transition_generale = _lire_transition(transition, "la présentation", avertissements)
     reglages = {
         "couleurs": {"fond": style["fond"], "texte": style["texte"], "principale": style["series"][0],
                      "accent": style["accent"], "couverture": style["couverture_fond"]},
         "decor": style["decor"], "police": style["police_titre"], "corps": style["police"],
-        "transition": transition_generale,
+        "langage": style.get("langage", langages_pptx.CLASSIQUE), "transition": transition_generale,
     }
     if mode == MODE_CLASSINUS and not base:
         gabarit_nouveau = theme_pptx.gabarit_ancien(presentation, geo)

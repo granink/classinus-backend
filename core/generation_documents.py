@@ -26,7 +26,7 @@ from api.auth import supabase
 from core import stockage_r2
 from core.conversion_pdf import conversion_disponible, convertir_en_pdf
 from core.recalcul_excel import verifier_formules
-from core import conformite_documents, controle_visuel, versions_documents
+from core import conformite_documents, controle_visuel, langages_pptx, versions_documents
 
 BUCKET = "generations"
 
@@ -434,7 +434,7 @@ def generer_pptx(
     titre: str, diapositives: list, sous_titre: str = "", couleurs: dict = None,
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
     police_corps: str = "", partie_intermediaire: bool = False, autres_versions: list = None,
-    controler: bool = False, modele: bytes = None, transition: str = "",
+    controler: bool = False, modele: bytes = None, transition: str = "", langage: str = "",
 ) -> dict:
     """
     Génère une présentation PowerPoint 16:9, ou ajoute des diapositives à la présentation
@@ -455,7 +455,7 @@ def generer_pptx(
     base = lire_presentation(url_presentation) if url_presentation else None
     contenu, avertissements = construire_presentation(
         titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, base,
-        police_corps=police_corps, modele=None if base else modele, transition=transition,
+        police_corps=police_corps, modele=None if base else modele, transition=transition, langage=langage,
     )
     styles = (
         versions_documents.styles_valides(autres_versions, "powerpoint")
@@ -482,9 +482,13 @@ def generer_pptx(
                 "couleurs": couleurs, "decor": decor, "police_titre": police_titre, "police_corps": police_corps,
                 "transition": transition,
             }
-            for style in styles:
+            # Chaque autre version prend, sauf demande, un autre langage visuel que la première.
+            noms = langages_pptx.NOMS
+            depart = noms.index(langages_pptx.nom_valide(langage) or langages_pptx.choisir_automatiquement(titre))
+            for rang, style in enumerate(styles, start=1):
                 try:
-                    versions.append(_version_pptx(titre, diapositives, sous_titre, titre_sommaire, reglages, style, avec_controle))
+                    autre = {"langage": noms[(depart + rang) % len(noms)], **style}
+                    versions.append(_version_pptx(titre, diapositives, sous_titre, titre_sommaire, reglages, autre, avec_controle))
                 except Exception as e:
                     logging.error(f"ERREUR version supplémentaire PowerPoint : {e}")
                     avertissements.append("Une des autres versions n'a pas pu être fabriquée.")
@@ -504,7 +508,7 @@ def _version_pptx(
     contenu, avertissements = construire_presentation(
         titre, diapositives, sous_titre, choix.get("couleurs"), choix.get("decor") or "",
         choix.get("police_titre") or "", titre_sommaire, None, police_corps=choix.get("police_corps") or "",
-        transition=choix.get("transition") or "",
+        transition=choix.get("transition") or "", langage=choix.get("langage") or "",
     )
     if controler:
         analyse = controle_visuel.analyser_fichier(contenu, "powerpoint")

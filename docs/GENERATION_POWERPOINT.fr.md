@@ -30,6 +30,28 @@ Une diapositive peut porter `"schema": {"type": "processus" ou "cycle", "etapes"
 - Il faut un schéma d'au moins deux étapes. Sinon rien n'est ajouté et le modèle en est informé.
 - Seules les puces et les étapes d'un schéma sont animées, jamais les titres, images, tableaux ou graphiques.
 
+## Langages visuels : `langage` (21 décembre 2026)
+
+Les couleurs et les polices étaient déjà choisies par le modèle, mais la structure des diapositives était la même partout. Un langage visuel change maintenant la structure elle-même. Le catalogue est dans `core/langages_pptx.py` (données et placement de la couverture) et il est dessiné par `core/generation_pptx_riche.py` et `core/theme_pptx.py`.
+
+| Langage | Ce qui change |
+|---|---|
+| `classique` | titre à gauche et trait sous le titre, cartes à bande latérale, puces rondes (l'apparence d'origine) |
+| `editorial` | couverture centrée entre deux filets, titres sans trait avec un petit carré, cartes cernées d'un contour, tirets |
+| `moderne` | grand bandeau de couleur derrière chaque titre, couverture en deux panneaux, cartes arrondies, filet en pied |
+| `entreprise` | barre verticale devant le titre, bande de couleur au bord gauche, couverture à large bandeau, puces carrées |
+| `magazine` | titre sur un onglet collé au bord, couverture à titre en bas sous une bande, fond teinté, puces en flèche |
+| `epure` | très aéré : couverture encadrée, titres sans ornement, cartes en simple contour, tirets fins |
+| `vivant` | titres centrés avec un trait court, coin de couleur, fond teinté, cartes arrondies, couverture centrée |
+| `solennel` | cadre fin autour de chaque page, titres centrés, couverture encadrée, puces en losange |
+
+- **Ce qu'un langage règle :** la place du titre de la couverture et son décor, l'en-tête de chaque diapositive de contenu (trait, bandeau, barre verticale, onglet, centré), un décor derrière le texte (bande latérale, bande en pied, cadre, coin), un fond de page teinté, la forme des cartes de chiffres clés, celle des étapes d'un schéma et les symboles des puces.
+- **Choix :** le modèle passe `langage`. Sans lui, le serveur en tire un du titre (`choisir_automatiquement`), donc deux présentations se ressemblent rarement. Un nom inconnu compte comme aucun choix.
+- **Suite et versions :** une suite (`url_presentation`) garde le langage du début. Une présentation faite avant cette fonction reste `classique`. Chaque version de `autres_versions` prend le langage suivant sauf si elle en nomme un.
+- **Modèle et anciennes présentations :** avec un modèle de la personne, ou une présentation faite avant le thème, le langage est ignoré (`classique`) : le modèle l'emporte.
+- **La couverture et le fond sont dans les mises en page**, donc changer le thème dans PowerPoint restyle toujours chaque diapositive. Les animations et les transitions marchent avec chaque langage.
+- **Mode libre :** seulement quand la personne, après une première livraison, veut plus de variété que les langages n'en donnent, le modèle construit le fichier lui-même dans le bac à sable. Jamais comme premier geste.
+
 ## Ce qui n'est pas fait
 
 - Pas d'autre animation par forme, pas d'effet de sortie, pas de minutage automatique : une présentation qui défile seule est une autre fonction.
