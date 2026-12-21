@@ -12,6 +12,7 @@ fait uniquement depuis core/main.py, au moment de chaque échange).
 
 import json
 import logging
+import unicodedata
 import re
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -555,6 +556,71 @@ def lister_fils_pagines(
         fils=[_fil_page_depuis_ligne(ligne) for ligne in page],
         suivant=suivant,
     )
+
+
+# Recherche dans les titres de l'historique (21/12/2026, demande de Bourama). Les titres sont calculés
+# ici à partir du premier message, il n'existe donc rien à interroger en base : on relit les fils par
+# paquets, avec un plafond, et on garde ceux dont le titre contient les mots cherchés.
+PAQUETS_RECHERCHE_MAX = 20
+RESULTATS_RECHERCHE_MAX = 100
+
+
+def _sans_accents(texte: str) -> str:
+    decompose = unicodedata.normalize("NFD", texte or "")
+    return "".join(c for c in decompose if not unicodedata.combining(c)).lower()
+
+
+@router.get("/{agent_id}/fils-recherche", response_model=List[FilPage])
+def rechercher_fils(
+    agent_id: str,
+    q: str = Query(..., min_length=1, max_length=100),
+    utilisateur=Depends(utilisateur_courant),
+):
+    mots = [m for m in _sans_accents(q).split() if m]
+    if not mots:
+        return []
+    trouves: List[FilPage] = []
+    vus = set()
+
+    def garder(ligne: dict) -> None:
+        fil = _fil_page_depuis_ligne(ligne)
+        if fil.cle in vus:
+            return
+        titre = _sans_accents(fil.titre)
+        if all(m in titre for m in mots):
+            vus.add(fil.cle)
+            trouves.append(fil)
+
+    try:
+        epingles = (
+            supabase.rpc(
+                "lister_fils_historique",
+                {"p_user": utilisateur.id, "p_agent": agent_id, "p_epingles": True},
+            ).execute()
+        ).data or []
+        for ligne in epingles:
+            garder(ligne)
+        curseur: dict = {}
+        for _ in range(PAQUETS_RECHERCHE_MAX):
+            parametres = {
+                "p_user": utilisateur.id,
+                "p_agent": agent_id,
+                "p_epingles": False,
+                "p_limite": TAILLE_PAGE_MAX + 1,
+                **curseur,
+            }
+            lignes = (supabase.rpc("lister_fils_historique", parametres).execute()).data or []
+            page = lignes[:TAILLE_PAGE_MAX]
+            for ligne in page:
+                garder(ligne)
+            if len(lignes) <= TAILLE_PAGE_MAX or not page or len(trouves) >= RESULTATS_RECHERCHE_MAX:
+                break
+            derniere = page[-1]
+            curseur = {"p_avant_activite": derniere["derniere_activite"], "p_avant_cle": derniere["cle"]}
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (rechercher_fils, user_id={utilisateur.id}, agent_id={agent_id}) : {e}")
+        raise erreur_api(500, "IMPOSSIBLE_DE_CHARGER_L_HISTORIQUE")
+    return trouves[:RESULTATS_RECHERCHE_MAX]
 
 
 @router.patch("/{agent_id}/fils/{cle}")

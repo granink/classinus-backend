@@ -20,6 +20,7 @@ est listée (décision de Bourama du 10/12/2026), pour éviter les doublons.
 La règle du chat est reprise dans core/versions_affichees.py.
 """
 
+import json
 import logging
 import re
 from typing import Dict, List, Literal, Optional, Set, Tuple
@@ -177,3 +178,88 @@ def lister_creations(
 
     suivant = page + 1 if len(lignes) == REPONSES_PAR_PAGE else None
     return PageCreations(creations=creations, suivant=suivant)
+
+
+# Liste légère de tous les noms (ajout du 21/12/2026, demande de Bourama) : sert à la colonne
+# des noms et à la recherche de Mes créations, sans charger les contenus. Lue par paquets, avec un
+# plafond pour ne jamais lire un historique démesuré d'un seul coup.
+LIGNES_PAR_PAQUET_INDEX = 100
+PAQUETS_INDEX_MAX = 8
+_MOTIF_TITRE_ANIMATION = re.compile(r"titre\s*:\s*(['\"`])(?P<t>.+?)\1")
+
+
+class ElementIndex(BaseModel):
+    id: str
+    titre: Optional[str] = None
+    created_at: str
+
+
+class IndexCreations(BaseModel):
+    elements: List[ElementIndex]
+    # False quand le plafond a été atteint : il reste des créations plus anciennes non listées.
+    complet: bool = True
+
+
+def titre_creation(type_creation: str, code: str) -> Optional[str]:
+    """Le titre que la création porte elle-même, ou None si elle n'en a pas."""
+    try:
+        if type_creation == "fiche":
+            donnees = json.loads(code)
+            if isinstance(donnees, dict):
+                for cle in ("titre", "racine"):
+                    valeur = donnees.get(cle)
+                    if isinstance(valeur, str) and valeur.strip():
+                        return valeur.strip()[:120]
+            return None
+        trouve = _MOTIF_TITRE_ANIMATION.search(code or "")
+        if trouve:
+            return trouve.group("t").strip()[:120] or None
+    except Exception:
+        return None
+    return None
+
+
+@router.get("/index", response_model=IndexCreations)
+def index_creations(
+    type: TypeCreation = Query(..., description="animation ou fiche"),
+    utilisateur=Depends(utilisateur_courant),
+):
+    """Id et titre de toutes les créations de CE type (mêmes id et mêmes règles de versions que la liste)."""
+    elements: List[ElementIndex] = []
+    complet = True
+    try:
+        for paquet in range(PAQUETS_INDEX_MAX):
+            debut = paquet * LIGNES_PAR_PAQUET_INDEX
+            lignes = (
+                supabase.table("historique_conversations")
+                .select("id, content, created_at, conversation_id, agent_id")
+                .eq("user_id", utilisateur.id)
+                .eq("role", "assistant")
+                .like("content", f"%```{type}%")
+                .order("created_at", desc=True)
+                .order("id", desc=True)
+                .range(debut, debut + LIGNES_PAR_PAQUET_INDEX - 1)
+                .execute()
+                .data
+                or []
+            )
+            masques = _ids_des_versions_masquees(utilisateur.id, lignes) if lignes else set()
+            for ligne in lignes:
+                if ligne["id"] in masques:
+                    continue
+                for rang, code in enumerate(extraire_creations(ligne.get("content", ""), type)):
+                    elements.append(
+                        ElementIndex(
+                            id=f"{ligne['id']}-{rang}",
+                            titre=titre_creation(type, code),
+                            created_at=ligne["created_at"],
+                        )
+                    )
+            if len(lignes) < LIGNES_PAR_PAQUET_INDEX:
+                break
+            if paquet == PAQUETS_INDEX_MAX - 1:
+                complet = False
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (index_creations, user_id={utilisateur.id}, type={type}) : {e}")
+        raise erreur_api(500, "IMPOSSIBLE_DE_CHARGER_LES_CREATIONS")
+    return IndexCreations(elements=elements, complet=complet)
