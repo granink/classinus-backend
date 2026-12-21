@@ -137,7 +137,12 @@ def _habiller_titre_de_garde(paragraphe, genre: str, theme: dict) -> None:
     accent, principale = theme["couleur_accent"], theme["couleurs_titres"][0]
     proprietes = paragraphe._p.get_or_add_pPr()
     _effacer_fond_et_bordures(proprietes)
-    if genre == "gauche":
+    if genre == "filets":
+        # Titre centré entre deux filets, pour que la page ne ressemble pas à la classique.
+        _bordures_paragraphe(proprietes, {"top": (12, accent), "bottom": (12, accent)}, 20)
+        paragraphe.paragraph_format.left_indent = Pt(36)
+        paragraphe.paragraph_format.right_indent = Pt(36)
+    elif genre == "gauche":
         _bordures_paragraphe(proprietes, {"left": (60, accent)}, 14)
         paragraphe.paragraph_format.left_indent = Pt(18)
     elif genre == "bande":

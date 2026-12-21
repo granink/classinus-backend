@@ -474,6 +474,7 @@ def _habiller_couverture(layout, style: dict, geo: dict, largeur: float, dessin,
     remplissage.solid()
     remplissage.fore_color.rgb = _rvb(style["couverture_fond"])
     dessin.decor(_Cible(layout))
+    _marquer_formes_dessinees(layout)
     # Où se pose le texte dépend du langage visuel (core/langages_pptx.py) ; "classique" : à gauche, en bas.
     from core import langages_pptx
 
@@ -487,6 +488,14 @@ def _habiller_couverture(layout, style: dict, geo: dict, largeur: float, dessin,
         elif genre in (PP_PLACEHOLDER.SUBTITLE, PP_PLACEHOLDER.BODY) and avec_sous_titre:
             _poser(forme, place["gauche"], place["haut_sous"], place["largeur"], place["hauteur_sous"])
             _style_zone(forme, style["couverture_texte"], False, "t", geo["taille_sous_titre_pt"], place["alignement"])
+
+
+def _marquer_formes_dessinees(layout) -> None:
+    """Marque le décor d'une mise en page comme dessiné (userDrawn). PowerPoint et LibreOffice l'affichent sans cela,
+    mais l'aperçu de Classinus (pptx-preview) ne dessine d'une mise en page que les formes ainsi marquées."""
+    for forme in layout.shapes:
+        if not forme.is_placeholder:
+            forme._element.find(f"./*/{qn('p:nvPr')}").set("userDrawn", "1")
 
 
 def _rvb(hexa: str):

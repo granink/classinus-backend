@@ -18,7 +18,7 @@ choisir_automatiquement = langages_pptx.choisir_automatiquement
 
 # titres : souligne, barre, bandeau, filet, centre, simple (aucun ornement)
 # titre_doc : souligne, barre, bande, centre, simple
-# garde : classique, gauche, centre, bande, cadre
+# garde : classique, gauche, centre, filets, bande, cadre
 # tableau : fin, plein, grille, leger
 # citation : barre, fond
 # en_tete : trait, aucun
@@ -29,8 +29,8 @@ LANGAGES = {
         "citation": "barre", "en_tete": "trait",
     },
     "editorial": {
-        "resume": "filet au dessus des titres, titre centré, page de garde centrée, tableaux très légers, pas de trait d'en-tête",
-        "titres": "filet", "titre_doc": "centre", "garde": "centre", "tableau": "leger",
+        "resume": "filet au dessus des titres, titre centré, page de garde centrée entre deux filets, tableaux très légers, pas de trait d'en-tête",
+        "titres": "filet", "titre_doc": "centre", "garde": "filets", "tableau": "leger",
         "citation": "fond", "en_tete": "aucun",
     },
     "moderne": {
@@ -120,6 +120,9 @@ def css(theme: dict) -> str:
         "centre": ".garde { padding-top: 8cm; text-align: center; }"
                   " .garde-titre { border-left: none; padding-left: 0; }"
                   " .garde-sous-titre, .garde-meta { margin-left: 0; }",
+        "filets": f".garde {{ padding-top: 7cm; text-align: center; }}"
+                  f" .garde-titre {{ border-left: none; border-top: 1.5pt solid {accent}; border-bottom: 1.5pt solid {accent};"
+                  f" padding: 0.8cm 0; margin: 0 1.5cm 0.8cm; }} .garde-sous-titre, .garde-meta {{ margin-left: 0; }}",
         "bande": f".garde {{ padding-top: 0; }} .garde-titre {{ background: {principale}; color: {sur_principale};"
                  f" border-left: none; padding: 3cm 1cm 1.2cm; margin: 0 0 1cm; }}",
         "cadre": f".garde {{ padding-top: 5cm; text-align: center; }} .garde-titre {{ border: 3pt solid {accent};"

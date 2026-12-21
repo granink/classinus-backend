@@ -525,3 +525,11 @@ def test_les_animations_de_schema_marchent_avec_chaque_langage():
     for nom in langages_pptx.NOMS:
         presentation, _ = _construire(_DIAPOS_LANGAGE, langage=nom)
         assert _clics_etapes(presentation.slides[len(presentation.slides) - 1]), nom
+
+
+def test_le_decor_de_couverture_est_visible_dans_l_apercu():
+    """pptx-preview ne dessine d'une mise en page que les formes marquées userDrawn."""
+    p, _ = _construire([{"titre": "Plan", "contenu": "- Un\n- Deux"}], langage="moderne")
+    decor = [f for f in p.slides[0].slide_layout.shapes if not f.is_placeholder]
+    assert decor
+    assert all(f._element.xpath("./*/p:nvPr")[0].get("userDrawn") == "1" for f in decor)
