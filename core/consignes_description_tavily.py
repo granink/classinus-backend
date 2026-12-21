@@ -15,8 +15,17 @@ _REGLE_COMBINER = (
     "limité au site, puis tavily_extract sur la page choisie."
 )
 
+# Façon de chercher (21/12/2026, demande de Bourama) : comparaisons, recoupement, résultats vides.
+_REGLE_METHODE = (
+    "Si la demande compare plusieurs éléments, fais une recherche séparée par élément. Pour un chiffre, un "
+    "prix, une date ou un fait récent qui compte pour la réponse, vérifie avec une deuxième source, en "
+    "privilégiant la source officielle. Si les sources se contredisent, dis-le. Si tu ne trouves rien, dis-le "
+    "clairement au lieu de compléter de mémoire. Pour une question simple, une seule recherche suffit."
+)
+
 CONSIGNES_DESCRIPTION_TAVILY = {
     "tavily_search": (
+        _REGLE_METHODE + " "
         "Quand l'utilisateur te demande un document, un article ou un PDF : cherche d'abord normalement, "
         "avec les outils de recherche disponibles ce tour-ci et dans le respect du mode source actif. "
         + _REGLE_COMBINER
