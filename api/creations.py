@@ -192,6 +192,9 @@ class ElementIndex(BaseModel):
     id: str
     titre: Optional[str] = None
     created_at: str
+    # Page de la liste (api GET /api/creations?page=) où se trouve cette création : permet d'y aller
+    # directement sans lire toutes les pages d'avant.
+    page: int = 0
 
 
 class IndexCreations(BaseModel):
@@ -244,15 +247,17 @@ def index_creations(
                 or []
             )
             masques = _ids_des_versions_masquees(utilisateur.id, lignes) if lignes else set()
-            for ligne in lignes:
+            for position, ligne in enumerate(lignes):
                 if ligne["id"] in masques:
                     continue
+                page_de_la_ligne = (debut + position) // REPONSES_PAR_PAGE
                 for rang, code in enumerate(extraire_creations(ligne.get("content", ""), type)):
                     elements.append(
                         ElementIndex(
                             id=f"{ligne['id']}-{rang}",
                             titre=titre_creation(type, code),
                             created_at=ligne["created_at"],
+                            page=page_de_la_ligne,
                         )
                     )
             if len(lignes) < LIGNES_PAR_PAQUET_INDEX:
