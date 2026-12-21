@@ -31,6 +31,7 @@ Central entry point for all Classinus backend documentation. English is the defa
 - [Sign-in required in the chat](./CONNEXION_REQUISE.md)
 - [Image search](./RECHERCHE_IMAGE.md)
 - [Word document generation](./GENERATION_WORD.md)
+- [My templates (user-provided Word, PowerPoint and Excel templates)](./MODELES_UTILISATEUR.md)
 - [Editing a passage from the Word preview](./EDITION_APERCU_WORD.md)
 - [Excel and LaTeX generation](./GENERATION_EXCEL_LATEX.md)
 - [Excel workbook generation](./GENERATION_EXCEL.md)

@@ -724,6 +724,8 @@ def exporter_mes_donnees(request: Request, utilisateur=Depends(utilisateur_coura
         ("documents_bibliotheque", "documents_bibliotheque", "user_id"),
         ("dossiers_bibliotheque", "dossiers_bibliotheque", "user_id"),
         ("fichiers_uploades", "fichiers_uploades", "user_id"),
+        # 21/12/2026 : modeles Word, PowerPoint et Excel fournis (le chemin de stockage interne n'est pas exporte).
+        ("modeles_utilisateur", "modeles_utilisateur", "user_id"),
         ("notifications", "notifications", "user_id"),
         ("publications", "posts", "user_id"),
         ("commentaires_agents", "agent_comments", "user_id"),

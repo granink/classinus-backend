@@ -199,6 +199,8 @@ def etapes_base_de_donnees() -> list[dict]:
     })
     etapes.append({"op": "supprimer", "table": "skills", "col": "owner_id"})
     etapes += [{"op": "supprimer_et_lire", "table": t, "col": c, "lire": "chemin_stockage"} for t, c in _TABLES_FICHIERS]
+    # 21/12/2026 : modeles Word, PowerPoint et Excel fournis par la personne (fichiers dans R2, lus avant la suppression).
+    etapes.append({"op": "supprimer_et_lire", "table": "modeles_utilisateur", "col": "user_id", "lire": "chemin_stockage"})
     etapes += [{"op": "supprimer_par_email", "table": t, "col": c} for t, c in _TABLES_PAR_EMAIL]
     etapes.append(dict(_ACTIVATIONS_COMPORTEMENTS))
     etapes.append({"op": "supprimer", "table": "comportements_etudiants", "col": "etudiant_id"})
@@ -294,6 +296,12 @@ def _nettoyer_stockage_apres_suppression(supabase, user_id: str, lues: dict) -> 
             supprimer_stockage_si_dernier_usage(supabase, chemin)
         except Exception as e:
             logging.error(f"ERREUR purge compte (stockage {chemin} pour {user_id}) : {e}")
+
+    for chemin_modele in lues.get("modeles_utilisateur.chemin_stockage") or []:
+        try:
+            stockage_r2.from_("modeles-utilisateur").remove([chemin_modele])
+        except Exception as e:
+            logging.error(f"ERREUR purge compte (modele R2 {chemin_modele} pour {user_id}) : {e}")
 
     for cle_r2 in lues.get("skill_files.cle_stockage") or []:
         try:
