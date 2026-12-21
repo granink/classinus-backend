@@ -399,6 +399,8 @@ MESSAGES_FR: dict[str, str] = {
     # publics de programme) -- voir api/signalements.py.
     "TYPE_DE_SIGNALEMENT_INVALIDE": "Type de signalement invalide.",
     "MOTIF_REQUIS": "Précise le motif du signalement.",
+    "CONNEXION_REQUISE_SIGNALEMENT": "Connecte-toi pour signaler un problème.",
+    "MOTIF_TROP_LONG": "Ton message est trop long. Raccourcis-le un peu.",
     "COORDONNEES_PLAIGNANT_REQUISES": "Ton nom et ton email sont requis.",
     "DECLARATION_SUR_L_HONNEUR_REQUISE": "La déclaration sur l'honneur est requise.",
     "PAS_LE_DROIT_ADMIN": "Réservé aux administrateurs.",
@@ -964,6 +966,8 @@ MESSAGES_EN: dict[str, str] = {
     "NON_LIE_A_UN_CODE": "This item is not linked to any code, so it applies to you.",
     "PORTEE_INVALIDE": "Unknown recipient selection.",
     "MOTIF_REQUIS": "Specify the reason for the report.",
+    "CONNEXION_REQUISE_SIGNALEMENT": "Sign in to report a problem.",
+    "MOTIF_TROP_LONG": "Your message is too long. Please shorten it a little.",
     "COORDONNEES_PLAIGNANT_REQUISES": "Your name and email are required.",
     "DECLARATION_SUR_L_HONNEUR_REQUISE": "The declaration of good faith is required.",
     "PAS_LE_DROIT_ADMIN": "Administrators only.",

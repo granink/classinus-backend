@@ -38,7 +38,11 @@ router = APIRouter(prefix="/api/signalements", tags=["signalements"])
 # "produit_public" ajouté le 28/11/2026 (produits publics, publication immédiate puis retrait sur signalement).
 # "commentaire_produit" ajouté le 30/11/2026 (commentaire d'un produit public ; le retirer supprime le commentaire).
 # "site_publie" ajouté le 13/12/2026 (site partagé par lien ; le retirer arrête le lien).
-TYPES_SIGNALEMENT = ("bibliotheque_publique", "produit_public", "commentaire_produit", "site_publie")
+# "probleme_application" ajouté le 21/12/2026 (Paramètres, Aide : « Signaler un problème », lu par l'admin). Réservé aux
+# personnes connectées : nom et e-mail viennent du compte, pas de déclaration sur l'honneur, rien à retirer (action "traite").
+TYPE_PROBLEME_APPLICATION = "probleme_application"
+TYPES_SIGNALEMENT = ("bibliotheque_publique", "produit_public", "commentaire_produit", "site_publie", TYPE_PROBLEME_APPLICATION)
+LONGUEUR_MAX_PROBLEME = 4000
 
 
 def _exige_admin(utilisateur):
@@ -104,10 +108,21 @@ def creer_signalement(
         raise erreur_api(400, "CIBLE_DU_SIGNALEMENT_MANQUANTE")
     if not payload.motif.strip():
         raise erreur_api(400, "MOTIF_REQUIS")
-    if not payload.plaignant_nom.strip() or not payload.plaignant_email.strip():
-        raise erreur_api(400, "COORDONNEES_PLAIGNANT_REQUISES")
-    if not payload.declaration_honneur:
-        raise erreur_api(400, "DECLARATION_SUR_L_HONNEUR_REQUISE")
+    if payload.type_signalement == TYPE_PROBLEME_APPLICATION:
+        # Problème de l'application : il faut un compte, et les coordonnées sont celles du compte (jamais celles du formulaire).
+        if not utilisateur:
+            raise erreur_api(401, "CONNEXION_REQUISE_SIGNALEMENT")
+        if len(payload.motif.strip()) > LONGUEUR_MAX_PROBLEME:
+            raise erreur_api(400, "MOTIF_TROP_LONG")
+        payload.plaignant_email = (getattr(utilisateur, "email", None) or "").strip()
+        payload.plaignant_nom = payload.plaignant_nom.strip() or payload.plaignant_email
+        if not payload.plaignant_email:
+            raise erreur_api(400, "COORDONNEES_PLAIGNANT_REQUISES")
+    else:
+        if not payload.plaignant_nom.strip() or not payload.plaignant_email.strip():
+            raise erreur_api(400, "COORDONNEES_PLAIGNANT_REQUISES")
+        if not payload.declaration_honneur:
+            raise erreur_api(400, "DECLARATION_SUR_L_HONNEUR_REQUISE")
 
     produit_public_id = (payload.produit_public_id or "").strip() or None
     commentaire_id = None
@@ -195,7 +210,7 @@ def traiter_signalement(
     utilisateur=Depends(utilisateur_courant),
 ):
     _exige_admin(utilisateur)
-    if payload.action not in ("retire", "rejete"):
+    if payload.action not in ("retire", "rejete", "traite"):
         raise erreur_api(422, "ACTION_INVALIDE")
 
     res = supabase.table("signalements_bibliotheque").select("*").eq("id", signalement_id).maybe_single().execute()
@@ -205,6 +220,11 @@ def traiter_signalement(
 
     if signalement["statut"] == "traite":
         raise erreur_api(409, "SIGNALEMENT_DEJA_TRAITE")
+
+    # "traite" (problème de l'application réglé) ne vaut que pour ce type ; les autres types se retirent ou se rejettent.
+    est_probleme = signalement["type_signalement"] == TYPE_PROBLEME_APPLICATION
+    if (payload.action == "traite") != est_probleme and not (est_probleme and payload.action == "rejete"):
+        raise erreur_api(422, "ACTION_INVALIDE")
 
     if payload.action == "retire":
         if signalement["type_signalement"] == "bibliotheque_publique":
