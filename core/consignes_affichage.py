@@ -108,3 +108,22 @@ TEXTE_SITE_PUBLIE = (
     "nouvel onglet. Il ne s'ouvre jamais tout seul. Donne le lien une seule fois, avec une phrase qui dit ce qu'on y "
     "trouve.]"
 )
+
+# Carte de confirmation d'une action sensible (21/12/2026, demande de Bourama : Classinus doit connaître son
+# environnement). Donnée au retour d'une action que la personne vient de valider (core/main.py, reprise après
+# confirmation), une seule fois par échange, jamais dans le prompt système. Vrai par rapport à la carte du frontend :
+# l'application montre elle même la carte avant d'exécuter l'outil, et le modèle n'a rien à faire pour qu'elle apparaisse.
+REPERE_CONFIRMATION = "[Carte de confirmation :"
+TEXTE_CONFIRMATION = (
+    REPERE_CONFIRMATION + " la personne vient de valider cette action sur une carte que l'application lui a montrée "
+    "avant de l'exécuter. Pour une autre action sensible, appelle simplement l'outil : l'application affiche elle même "
+    "la carte, inutile de redemander la confirmation dans ton texte.]"
+)
+
+
+def note_confirmation(messages_agent):
+    """Texte à coller au résultat d'une action validée, ou "" s'il a déjà été donné dans cet échange."""
+    for message in messages_agent or []:
+        if REPERE_CONFIRMATION in str(message.get("content", "")):
+            return ""
+    return TEXTE_CONFIRMATION

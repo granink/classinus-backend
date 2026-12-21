@@ -14,6 +14,7 @@ from core.lecture_media_conversation import media_joint_present
 from core.lecture_document_conversation import document_joint_present
 from core.lecture_zip_conversation import archive_jointe_presente
 from core.ressources_ui import marquer_source, separer_ressources_ui, NOTE_POUR_LE_MODELE as NOTE_POUR_LE_MODELE_WIDGET
+from core import consignes_affichage
 from etat_connexions import bloc_prompt_pour_utilisateur as bloc_connexions_pour_utilisateur
 from comportements_etudiants import (
     lister_comportements as lister_comportements_etudiant,
@@ -607,15 +608,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # Case "autoriser tous les outils non sensibles de ce serveur" (17/11/2026) : refusée
             # si l'outil est sensible ou inconnu, et le serveur doit appartenir à la personne.
             if reprise.get("toujours_autoriser_serveur") and utilisateur_autorisations:
-                try:
-                    from connexions.mcp_personnalises import (
-                        definir_autorisation_non_sensibles, est_outil_non_sensible, serveur_id_pour_outil,
-                    )
-                    serveur_cible = serveur_id_pour_outil(appel["name"])
-                    if serveur_cible and est_outil_non_sensible(appel["name"]):
-                        definir_autorisation_non_sensibles(utilisateur_autorisations, serveur_cible, True)
-                except Exception as e:
-                    logging.error(f"ERREUR (autorisation en bloc d'un MCP personnalisé) : {type(e).__name__}")
+                from core.autorisation_serveur_mcp import autoriser_non_sensibles_du_serveur
+                autoriser_non_sensibles_du_serveur(utilisateur_autorisations, appel["name"])
             # 24/09/2026 (bug remonté par Bourama : après un clic sur Confirmer,
             # la suite était mal branchée et bloquait) : l'appel confirmé
             # doit porter les MÊMES identifiants que dans _traiter_appels
@@ -690,12 +684,17 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     yield {"type": "ressources_ui", "id_appel": appel["id"], "ressources": marquer_source(ressources_ui_approuve, appel["name"])}
                     resultat = f"{resultat}\n\n{NOTE_POUR_LE_MODELE_WIDGET}"
         else:
-            resultat = "Action annulée par l'utilisateur : cet outil n'a pas été exécuté."
+            resultat = "Action annulée par l'utilisateur sur la carte de confirmation : cet outil n'a pas été exécuté."
             yield {"type": "statut_termine", "texte": f"{_nom_lisible_appel(appel)} annulée"}
             deja_ajoute_a_messages_agent = False
 
         if not deja_ajoute_a_messages_agent:
             contenu_modele, captures_reprise = captures_modele.pour_le_modele(resultat)
+            if approuve:
+                # 21/12/2026 : ce que la personne a vu (la carte) n'est dit au modèle qu'ici, une fois par échange.
+                note_confirmation = consignes_affichage.note_confirmation(messages_agent)
+                if note_confirmation:
+                    contenu_modele = f"{contenu_modele}\n\n{note_confirmation}"
             messages_agent.append({
                 "role": "tool",
                 "tool_call_id": appel["id"],
