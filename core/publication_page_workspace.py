@@ -100,7 +100,12 @@ def assembler(html: str, chemin_page: str, lire_texte, lire_octets, taille_image
     def css(m):
         balise = m.group(0)
         rel, href = _ATTR_REL.search(balise), _ATTR_HREF.search(balise)
-        if not rel or "stylesheet" not in rel.group(1).lower() or not href:
+        if not rel or not href:
+            return balise
+        types_rel = rel.group(1)[1:-1].lower().split()
+        if "icon" in types_rel or "apple-touch-icon" in types_rel:
+            return icone(balise, href)
+        if "stylesheet" not in types_rel:
             return balise
         adresse = href.group(1)[1:-1]
         if not est_local(adresse):
@@ -112,6 +117,21 @@ def assembler(html: str, chemin_page: str, lire_texte, lire_octets, taille_image
             return balise
         inclus.append(chemin)
         return "<style>\n" + texte.replace("</style", "<\\/style") + "\n</style>"
+
+    def icone(balise, href):
+        # Logo du site (22/12/2026) : embarqué dans la page, la page publique le reprend pour le navigateur.
+        adresse = href.group(1)[1:-1]
+        if not est_local(adresse):
+            return balise
+        chemin = _resoudre(dossier, adresse)
+        octets = lire_octets(chemin)
+        if octets is None or len(octets) > taille_image_max:
+            manquants.append(chemin)
+            return balise
+        type_mime = mimetypes.guess_type(chemin)[0] or "image/x-icon"
+        inclus.append(chemin)
+        donnees = f'href="data:{type_mime};base64,{base64.b64encode(octets).decode("ascii")}"'
+        return balise[:href.start()] + donnees + balise[href.end():]
 
     def script(m):
         adresse = m.group(2)[1:-1]
