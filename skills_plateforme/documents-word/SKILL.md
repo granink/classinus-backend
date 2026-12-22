@@ -22,20 +22,21 @@ Build the file yourself in the sandbox (`gerer_execution_code`), with `python-do
 **The first page decides everything.** It must look like professional work, even seen on its own.
 - An obvious hierarchy: in one second the reader knows what the document is, then who it is from and when.
 - A deliberate composition that uses the whole page: clean alignments, grouped blocks, white space placed on purpose. A title and three lines floating in white is not a composition.
-- One strong element, not five: large typography, a block of color, an image, a grid or a well placed rule.
+- A visible intent, whatever it is: restrained or bold, dense or airy. It holds from start to finish.
 - Not every document needs a cover page. A letter, a resume, an exam or a memo starts straight with its content, with a careful header.
 
 **Throughout the document.**
 - Real heading styles, real lists, real tables, so the table of contents and navigation work.
-- A consistent type scale, two font families at most, fonts available in Word, line spacing and spacing set on the styles.
-- Few colors, each with a role, always readable.
+- Choices that agree with each other (sizes, fonts available in Word, colors, spacing set on the styles) and text that is always readable.
 - Tables with fixed widths, cell padding, a repeating header row and right aligned numbers.
 - A4 unless asked or customary otherwise, page numbers, never a heading alone at the bottom of a page.
 
-**Examples of intent.** They show the expected level and are not to be copied: invent your own.
-- An internship report can open on a large side band with the title set at the bottom, or on a very large title at the top left with the details arranged in columns at the foot.
-- A resume can read as a single, highly typographic column, or as two columns with the key facts on the left.
-- An invitation can be almost entirely typographic, a quote depends above all on the clarity of its table and total.
+**Examples of judgment.** They are about quality, never a layout to reuse.
+- Weak: the title centered a third of the way down, author and date centered below, the rest empty. Strong: every element has a place explained by the subject and the reader.
+- Weak: the same cover for a chemistry report, a fashion portfolio and a contract. Strong: the field can be guessed before reading.
+- Weak: ornaments added to look nice. Strong: every shape or color helps reading or orientation.
+
+Before writing code, picture at least three truly different directions, drop the first one that came to mind if you would use it for any subject, and keep the one that serves this document best.
 
 ## 3. Never do this
 

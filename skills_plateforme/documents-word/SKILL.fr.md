@@ -22,20 +22,21 @@ Construis le fichier toi-même dans le bac à sable (`gerer_execution_code`), av
 **La première page décide de tout.** Elle doit avoir l'air d'un travail professionnel, même vue seule.
 - Une hiérarchie évidente : on comprend en une seconde ce qu'est le document, puis de qui il vient et de quand il date.
 - Une composition voulue qui se sert de toute la page : alignements nets, blocs groupés, vide placé avec intention. Un titre et trois lignes qui flottent au milieu du blanc n'est pas une composition.
-- Un élément fort, pas cinq : une grande typographie, un aplat de couleur, une image, une grille ou un filet bien placé.
+- Une intention visible, quelle qu'elle soit : sobre ou audacieuse, dense ou aérée. Elle se tient d'un bout à l'autre.
 - Tous les documents n'ont pas besoin d'une page de garde. Une lettre, un CV, un examen ou une note commencent directement par leur contenu, avec un en tête soigné.
 
 **Dans tout le document.**
 - Vrais styles de titres, vraies listes, vrais tableaux, pour que le sommaire et la navigation fonctionnent.
-- Une échelle de tailles cohérente, deux familles de polices au plus, des polices présentes dans Word, un interligne et des espacements réglés sur les styles.
-- Peu de couleurs, chacune avec un rôle, toujours lisibles.
+- Des choix cohérents entre eux (tailles, polices présentes dans Word, couleurs, espacements réglés sur les styles) et un texte toujours lisible.
 - Tableaux aux largeurs fixées, avec marges dans les cellules, ligne d'en tête répétée et nombres alignés à droite.
 - A4 sauf demande ou usage contraire, numéros de page, un titre jamais seul en bas de page.
 
-**Exemples d'intentions.** Ils montrent le niveau attendu et ne sont pas à recopier : invente la tienne.
-- Un rapport de stage peut ouvrir sur une grande bande latérale avec le titre calé en bas, ou sur un titre très grand en haut à gauche avec les informations rangées en colonnes au pied de la page.
-- Un CV peut se lire en une colonne très typographique, ou en deux colonnes avec les repères à gauche.
-- Une invitation peut être presque entièrement typographique, un devis tient surtout à la clarté de son tableau et de son total.
+**Exemples de jugement.** Ils portent sur la qualité, jamais sur une mise en page à reprendre.
+- Faible : le titre centré au tiers de la page, l'auteur et la date centrés dessous, le reste vide. Fort : chaque élément a une place qui s'explique par le sujet et le lecteur.
+- Faible : la même page de garde pour un rapport de chimie, un dossier de mode et un contrat. Fort : on devine le domaine avant d'avoir lu.
+- Faible : des ornements ajoutés pour faire joli. Fort : chaque forme ou couleur aide à lire ou à situer.
+
+Avant de coder, imagine au moins trois directions vraiment différentes, écarte la première qui t'est venue si tu la ferais pour n'importe quel sujet, et garde celle qui sert le mieux ce document.
 
 ## 3. À éviter absolument
 
