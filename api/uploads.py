@@ -299,7 +299,7 @@ async def uploader_document_chat(
     # 26/09 : un PDF scanné peut déclencher Tesseract + Gemini vision page
     # par page (core/ocr_pages_scannees.py), bien plus lent qu'une
     # extraction de texte natif, et la conversion d'un ancien format Office
-    # attend CloudConvert. Déporté sur un thread (même pattern qu'ailleurs
+    # attend LibreOffice. Déporté sur un thread (même pattern qu'ailleurs
     # dans l'API) pour ne pas bloquer la boucle asyncio et les autres
     # requêtes en cours pendant ce traitement.
     import asyncio
@@ -361,13 +361,13 @@ async def uploader_document_chat(
     # Aperçu PDF (25/07) : uniquement pour les formats Office (voir
     # EXTENSIONS_AVEC_APERCU) -- un PDF uploadé est déjà consultable tel
     # quel, un fichier texte n'a rien à convertir. Best-effort
-    # comme le reste de cette fonction : CLOUDCONVERT_API_KEY absente ou
+    # comme le reste de cette fonction : LibreOffice absent ou
     # conversion échouée -> url_apercu reste None, le texte extrait et le
     # fichier original restent utilisables sans aperçu visuel.
     url_apercu = None
     if extension in EXTENSIONS_AVEC_APERCU and conversion_disponible():
         try:
-            pdf_bytes = convertir_en_pdf(contenu, nom_fichier)
+            pdf_bytes = await asyncio.to_thread(convertir_en_pdf, contenu, nom_fichier)
             chemin_apercu = f"apercus/{uuid.uuid4()}.pdf"
             stockage_r2.from_("images-publiques").upload(
                 chemin_apercu, pdf_bytes, {"content-type": "application/pdf"}

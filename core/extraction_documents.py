@@ -113,7 +113,7 @@ def extraire_texte_par_type_mime(contenu_bytes, type_mime):
 TYPE_MIME_PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 
 # Formats Office anciens ou voisins : pas de lecteur Python dédié, on les
-# convertit en PDF via CloudConvert (si configuré, voir core/conversion_pdf.py)
+# convertit en PDF avec LibreOffice (voir core/conversion_pdf.py)
 # puis on extrait le texte du PDF.
 EXTENSIONS_OFFICE_ANCIEN = {"doc", "xls", "ppt", "rtf", "odt", "ods", "odp"}
 
@@ -223,7 +223,7 @@ def extraire_texte_pptx(contenu_bytes):
 
 def extraire_texte_office_ancien(contenu_bytes, nom_fichier):
     """Texte d'un ancien format Office via conversion PDF. None si la
-    conversion n'est pas configurée (CLOUDCONVERT_API_KEY absente)."""
+    conversion n'est pas configurée (LibreOffice absent)."""
     try:
         from conversion_pdf import conversion_disponible, convertir_en_pdf
     except ImportError:

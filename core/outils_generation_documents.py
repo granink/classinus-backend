@@ -275,7 +275,7 @@ def _regarder_le_rendu(url: str, genre: str) -> str:
 def _formater_resultat_document(resultat: dict) -> str:
     """
     Met en forme {"url": ..., "url_apercu": ...} en texte pour l'agent.
-    url_apercu peut être None (CLOUDCONVERT_API_KEY absente, ou
+    url_apercu peut être None (LibreOffice absent, ou
     conversion échouée) -- dans ce cas on ne mentionne que le fichier
     original, pas d'aperçu à proposer.
     """

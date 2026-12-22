@@ -22,7 +22,6 @@ Le tableau ci-dessous reprend ce que l'ancien audit avait observé. Ce n'est pas
 | `GITHUB_TOKEN` | core/main.py, core/serveur_mcp_github.py |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | connexions/oauth_generique.py, core/main.py (connexion OAuth GitHub par agent) |
 | `TAVILY_API_KEY` | core/registre_outils.py (outil de recherche web) |
-| `CLOUDCONVERT_API_KEY` | core/conversion_pdf.py (aperçu PDF pour Word/Excel/PowerPoint) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY_PEM_B64` | core/notifications_push.py (générées une seule fois via `scripts/generer_cles_vapid.py`) |
 | `URL_RETOUR_APP` | connexions/notion.py, connexions/oauth_generique.py, api/agents.py — retour OAuth, doit correspondre à l'URL publique réelle du déploiement API |
 | `RAILPACK_BUILD_APT_PACKAGES` / `RAILPACK_DEPLOY_APT_PACKAGES` | config Railpack native (voir aussi `railpack.json`) |

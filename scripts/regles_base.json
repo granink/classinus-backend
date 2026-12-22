@@ -17,7 +17,6 @@
   "core/constantes_agent.py": 1,
   "core/construction_system_prompt.py": 4,
   "core/contenu_dynamique_matiere.py": 1,
-  "core/conversion_pdf.py": 1,
   "core/dossiers_catalogue_public.py": 3,
   "core/execution_outils.py": 1,
   "core/generation_images.py": 1,

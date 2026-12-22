@@ -2,8 +2,7 @@
 
 Sert à écrire les numéros de page du sommaire (core/generation_word_riche.py, renseigner_numeros_sommaire), et,
 par `pdf_du_fichier`, au contrôle visuel des documents (core/controle_visuel.py).
-Conversion locale et non CloudConvert : le quota d'aperçu (CloudConvert) ne doit pas être consommé deux fois
-par document. Même garde-fous que core/conversion_office.py : une seule conversion à la fois, durée et
+Conversion locale avec LibreOffice. Même garde-fous que core/conversion_office.py : une seule conversion à la fois, durée et
 mémoire limitées, et on renvoie None au moindre problème (le document reste valide, numéros vides).
 """
 import io
