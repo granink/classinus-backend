@@ -320,6 +320,11 @@ def publier(client, user_id: str, chemin_page: str, lire_texte, lire_octets, tit
         "arrêté depuis les partages.",
     ]
     lignes.append(consignes_affichage.TEXTE_SITE_PUBLIE)
+    lignes.append(
+        "Logo du site : s'il n'en a pas, crée favicon.svg et mets <link rel=\"icon\" href=\"favicon.svg\"> dans le head. "
+        "La personne peut le changer : avec son image, importe-la (importer_fichier) et fais pointer ce lien vers elle, "
+        "elle est mise au bon format toute seule."
+    )
     if ignorees:
         lignes.append(f"Pages non incluses (limite de {pages_max()} pages) : " + " ; ".join(ignorees) + ".")
     if manquants:

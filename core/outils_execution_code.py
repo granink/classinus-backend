@@ -1332,10 +1332,6 @@ def gerer_execution_code(
     skill (dossier avec un SKILL.md) d'un dépôt GitHub, même trouvé sur le web ou donné par un lien, ne clone
     jamais le dépôt : utilise gerer_comportement_public avec explorer_github puis consulter_github.
     download_files prépare une archive ZIP de tout le workspace, ou, si path est donné, publie CE SEUL fichier avec son propre lien direct, sans ZIP (à utiliser pour envoyer une vidéo, un son ou une image à un service extérieur qui demande un lien); close ferme le workspace;
-    Tout site à publier a son propre logo : crée un fichier favicon.svg (simple, aux couleurs du site) et mets
-    <link rel="icon" href="favicon.svg"> dans le head de la page principale.
-    La personne peut changer ce logo à tout moment : modifie favicon.svg, ou si elle envoie son image, importe-la
-    (importer_fichier) et fais pointer le lien vers elle : elle est mise au bon format toute seule.
     importer_fichier copie dans le workspace un fichier que l'étudiant a joint à la conversation
     (paramètre url_fichier : le lien réel indiqué entre crochets après le fichier, jamais inventé),
     dans fichiers_joints/<nom> ou au chemin donné dans path. L'original reste intact : travaille
