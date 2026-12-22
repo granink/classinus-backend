@@ -30,3 +30,40 @@ def test_regles_strictes_respectees(capsys):
         sys.argv = ancien
     sortie = capsys.readouterr().out
     assert code == 0, sortie
+
+
+def _analyser_texte(code, relatif="core/exemple.py"):
+    import ast
+
+    module = _charger()
+    arbre = ast.parse(code)
+    analyse = module.Analyse(relatif, module.alias_d_imports(arbre))
+    analyse.visit(arbre)
+    return analyse
+
+
+def test_e1_refuse_une_erreur_sans_trace():
+    for corps in ("pass", "continue", "return None", "x = []"):
+        code = f"for i in range(2):\n    try:\n        f()\n    except Exception:\n        {corps}\n"
+        assert _analyser_texte(code).e1, corps
+
+
+def test_e1_accepte_journal_relance_ou_usage_de_l_erreur():
+    exemples = (
+        "import logging\ntry:\n    f()\nexcept Exception:\n    logging.getLogger(__name__).warning('x', exc_info=True)\n",
+        "try:\n    f()\nexcept Exception:\n    raise\n",
+        "try:\n    f()\nexcept Exception as e:\n    resultat = str(e)\n",
+    )
+    for code in exemples:
+        assert not _analyser_texte(code).e1, code
+
+
+def test_e2_voit_un_appel_bloquant_importe_sous_un_autre_nom():
+    code = "from time import sleep\nasync def f():\n    sleep(1)\n"
+    assert _analyser_texte(code).e2
+    code = "import requests as rq\nasync def f():\n    rq.get('http://x')\n"
+    assert _analyser_texte(code).e2
+    code = "import httpx\nasync def f():\n    httpx.get('http://x')\n"
+    assert _analyser_texte(code).e2
+    code = "import time\ndef f():\n    time.sleep(1)\n"
+    assert not _analyser_texte(code).e2

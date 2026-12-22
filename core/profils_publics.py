@@ -180,6 +180,7 @@ def ajouter_github(user_id: str) -> str:
     try:
         login = str(reponse.json().get("login") or "").strip()
     except Exception:
+        logging.getLogger(__name__).warning("ajouter_github : erreur ignorée", exc_info=True)
         login = ""
     if not MOTIF_LOGIN_GITHUB.fullmatch(login):
         raise erreur_api(502, "GITHUB_PROFIL_INDISPONIBLE")

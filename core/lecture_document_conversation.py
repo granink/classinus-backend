@@ -281,6 +281,7 @@ def _rechercher_pages(lecteur, mot: str, unite: str) -> str:
         try:
             texte = lecteur.texte_natif(index)
         except Exception:
+            logging.getLogger(__name__).warning("_rechercher_pages : erreur ignorée", exc_info=True)
             texte = ""
         if not texte:
             sans_texte += 1

@@ -68,6 +68,7 @@ def extensions_client_ui():
         mime = os.environ.get("CLASSINUS_MCP_UI_MIME", "").strip() or MIME_MCP_UI_DEFAUT
         return {extension: {"mimeTypes": [mime]}}
     except Exception:
+        logging.getLogger(__name__).warning("extensions_client_ui : erreur ignorée", exc_info=True)
         return None
 
 
@@ -229,6 +230,7 @@ def joindre_ressources_ui(texte, ressources):
     try:
         return json.dumps(enveloppe, ensure_ascii=False)
     except Exception:
+        logging.getLogger(__name__).warning("joindre_ressources_ui : erreur ignorée", exc_info=True)
         return texte
 
 

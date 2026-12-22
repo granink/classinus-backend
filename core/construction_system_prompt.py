@@ -790,6 +790,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
     try:
         fuseau = ZoneInfo(fuseau_horaire) if fuseau_horaire else ZoneInfo("UTC")
     except Exception:
+        logging.getLogger(__name__).warning("_construire_system_prompt : erreur ignorée", exc_info=True)
         fuseau = ZoneInfo("UTC")
     maintenant = datetime.now(fuseau)
     jours_fr = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]

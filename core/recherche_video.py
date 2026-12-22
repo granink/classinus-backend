@@ -218,6 +218,7 @@ def _normaliser_video(item, requete, source_api):
     try:
         domaine = re.sub(r"^www\.", "", __import__("urllib.parse", fromlist=["urlparse"]).urlparse(url).hostname or "")
     except Exception:
+        logging.getLogger(__name__).warning("_normaliser_video : erreur ignorée", exc_info=True)
         domaine = ""
     return {
         "titre": titre or requete,

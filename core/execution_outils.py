@@ -59,6 +59,7 @@ def _executer_un_appel(appel, table_routage, arret=None):
     try:
         arguments = json.loads(appel["arguments"] or "{}")
     except Exception:
+        logging.getLogger(__name__).warning("_executer_un_appel : erreur ignorée", exc_info=True)
         arguments = {}
     return appeler_outil(appel["name"], arguments, table_routage, arret=arret)
 
@@ -142,6 +143,7 @@ def _sources_github_depuis_arguments(appel):
     try:
         arguments = json.loads(appel["arguments"] or "{}")
     except Exception:
+        logging.getLogger(__name__).warning("_sources_github_depuis_arguments : erreur ignorée", exc_info=True)
         return []
 
     repo = (arguments.get("repo") or "").strip()
@@ -154,6 +156,7 @@ def _sources_github_depuis_arguments(appel):
             info = requests.get(f"https://api.github.com/repos/{repo}", timeout=5)
             branche = info.json().get("default_branch", "main") if info.status_code == 200 else "main"
         except Exception:
+            logging.getLogger(__name__).warning("_sources_github_depuis_arguments : erreur ignorée", exc_info=True)
             branche = "main"
 
     if arguments.get("action") == "lire_fichier":
@@ -395,6 +398,7 @@ def _extraire_sources(appel, resultat_brut):
         try:
             action = json.loads(appel["arguments"] or "{}").get("action")
         except Exception:
+            logging.getLogger(__name__).warning("_extraire_sources : erreur ignorée", exc_info=True)
             action = None
         if action in ("explorer", "lire_fichier"):
             return _sources_github_depuis_arguments(appel)
@@ -471,6 +475,7 @@ def cle_autorisation_appel(appel):
     try:
         arguments = json.loads(appel["arguments"] or "{}")
     except Exception:
+        logging.getLogger(__name__).warning("cle_autorisation_appel : erreur ignorée", exc_info=True)
         arguments = {}
     action = arguments.get("action")
     if action and f"{appel['name']}:{action}" in OUTILS_SENSIBLES:

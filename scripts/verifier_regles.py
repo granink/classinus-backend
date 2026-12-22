@@ -7,10 +7,12 @@ Rien ne doit être fusionné dans main si ce contrôle échoue. Il tourne :
 
 Les règles (la version complète est en tête de CLAUDE.md) :
   E1  Une erreur n'est jamais avalée en silence : un bloc `except Exception` ou
-      `except` nu ne contient jamais seulement `pass` ou `continue`. Il journalise
-      (logging), ou il relance l'erreur.
-  E2  Aucun appel qui bloque le serveur (requests, time.sleep, subprocess,
-      urlopen) à l'intérieur d'une fonction `async def`. On passe par
+      `except` nu journalise (logging), relance l'erreur, ou se sert de l'erreur
+      (`except Exception as e` puis `e` utilisé : renvoyée, stockée, affichée).
+      `pass`, `continue`, `return None` ou une valeur par défaut seuls sont refusés.
+  E2  Aucun appel qui bloque le serveur (requests, httpx synchrone, time.sleep,
+      subprocess, os.system, urlopen) à l'intérieur d'une fonction `async def`,
+      même importé sous un autre nom (`from time import sleep`). On passe par
       `run_in_threadpool` ou `asyncio.to_thread`.
   E3  Aucun `print()` dans api/, core/ et connexions/, sauf les scripts autonomes
       listés dans PRINT_AUTORISE. On utilise `logging`.
@@ -51,7 +53,13 @@ APPELS_BLOQUANTS = {
     "requests.get", "requests.post", "requests.put", "requests.delete", "requests.patch",
     "requests.head", "requests.request", "time.sleep", "subprocess.run",
     "subprocess.check_output", "subprocess.check_call", "subprocess.call", "urllib.request.urlopen",
+    "os.system", "httpx.get", "httpx.post", "httpx.put", "httpx.delete", "httpx.patch",
+    "httpx.head", "httpx.request", "httpx.stream",
 }
+MODULES_SURVEILLES = {"time", "requests", "subprocess", "urllib.request", "os", "httpx"}
+# Un appel de ces noms (logging.warning, logger.error, log_erreur, signaler...) compte comme une trace.
+TRACE_OBJETS = re.compile(r"(^|\.)(logger|logging|log|_log|LOG|LOGGER|_logger|warnings|traceback)(\.|$)", re.I)
+TRACE_FONCTIONS = re.compile(r"warn|error|exception|log|capture|report|signaler|journal", re.I)
 TIRET = re.compile(r"(?<=\s)--(?=\s)|[\u2014\u2013]")
 
 
@@ -72,11 +80,55 @@ def nom_complet(noeud):
     return None
 
 
+def erreur_tracee(gestionnaire):
+    """Vrai si le bloc except relance l'erreur, la journalise ou se sert de l'erreur."""
+    corps = ast.Module(body=gestionnaire.body, type_ignores=[])
+    for noeud in ast.walk(corps):
+        if isinstance(noeud, ast.Raise):
+            return True
+        if isinstance(noeud, ast.Call):
+            nom = nom_complet(noeud.func) or ""
+            if TRACE_OBJETS.search(nom) or TRACE_FONCTIONS.search(nom.split(".")[-1]):
+                return True
+        if (
+            gestionnaire.name
+            and isinstance(noeud, ast.Name)
+            and noeud.id == gestionnaire.name
+            and isinstance(noeud.ctx, ast.Load)
+        ):
+            return True
+    return False
+
+
+def alias_d_imports(arbre):
+    """Table nom local, vrai nom, pour les modules surveillés (from time import sleep as dormir)."""
+    alias = {}
+    for noeud in ast.walk(arbre):
+        if isinstance(noeud, ast.ImportFrom) and noeud.module in MODULES_SURVEILLES:
+            for n in noeud.names:
+                alias[n.asname or n.name] = f"{noeud.module}.{n.name}"
+        elif isinstance(noeud, ast.Import):
+            for n in noeud.names:
+                if n.asname and n.name in MODULES_SURVEILLES:
+                    alias[n.asname] = n.name
+    return alias
+
+
 class Analyse(ast.NodeVisitor):
-    def __init__(self, relatif):
+    def __init__(self, relatif, alias=None):
         self.relatif = relatif
         self.pile_async = []
+        self.alias = alias or {}
         self.e1, self.e2, self.e3 = [], [], []
+
+    def nom_resolu(self, nom):
+        """Remplace un nom importé sous un autre nom par son vrai nom (sleep devient time.sleep)."""
+        if not nom:
+            return nom
+        tete = nom.split(".")[0]
+        if tete in self.alias:
+            return self.alias[tete] + nom[len(tete):]
+        return nom
 
     def visit_AsyncFunctionDef(self, noeud):
         self.pile_async.append(noeud.name)
@@ -94,7 +146,7 @@ class Analyse(ast.NodeVisitor):
         self.pile_async.pop()
 
     def visit_Call(self, noeud):
-        nom = nom_complet(noeud.func)
+        nom = self.nom_resolu(nom_complet(noeud.func))
         if self.pile_async and self.pile_async[-1] and nom in APPELS_BLOQUANTS:
             self.e2.append((noeud.lineno, f"{nom} dans async def {self.pile_async[-1]}"))
         if (
@@ -107,7 +159,7 @@ class Analyse(ast.NodeVisitor):
 
     def visit_ExceptHandler(self, noeud):
         large = noeud.type is None or ast.unparse(noeud.type) in ("Exception", "BaseException")
-        if large and len(noeud.body) == 1 and isinstance(noeud.body[0], (ast.Pass, ast.Continue)):
+        if large and not erreur_tracee(noeud):
             self.e1.append((noeud.lineno, "erreur avalée en silence"))
         self.generic_visit(noeud)
 
@@ -143,7 +195,7 @@ def analyser():
         nb = tirets_dans_les_textes(arbre)
         if nb:
             tirets[relatif] = nb
-        a = Analyse(relatif)
+        a = Analyse(relatif, alias_d_imports(arbre))
         a.visit(arbre)
         for code, liste in (("E1", a.e1), ("E2", a.e2), ("E3", a.e3)):
             for ligne, detail in liste:
@@ -158,7 +210,7 @@ def lire_base():
 
 
 CONSEILS = {
-    "E1": "Journalise l'erreur (logging.getLogger(__name__).warning(..., exc_info=True)) ou relance-la. Jamais pass ni continue seul.",
+    "E1": "Journalise l'erreur (logging.getLogger(__name__).warning(..., exc_info=True)), relance-la, ou sers-toi d'elle (except Exception as e puis e utilisé). Jamais pass, continue ou return None seul.",
     "E2": "Passe par run_in_threadpool ou asyncio.to_thread : cet appel fait attendre tout le serveur.",
     "E3": "Utilise logging, pas print(). Un script autonome se déclare dans PRINT_AUTORISE.",
 }

@@ -205,7 +205,7 @@ def _cle_url(url: str) -> str:
         p = urlparse((url or "").strip())
         return urlunparse((p.scheme.lower(), p.netloc, p.path or "/", p.params, p.query, ""))
     except Exception:
-        return url or ""
+        return logging.getLogger(__name__).warning("_cle_url : erreur ignorée", exc_info=True) or url or ""
 
 
 def _noter_capacites(url: str, resultat_initialisation) -> None:
@@ -577,7 +577,7 @@ async def _appeler_outil_interne(session, marqueur: str, arguments, erreurs: lis
             try:
                 modeles, _ = await _toutes_les_pages(session.list_resource_templates, "resource_templates")
             except Exception:
-                modeles = []  # beaucoup de serveurs n'ont pas de modèles d'adresse : sans importance
+                modeles = logging.getLogger(__name__).warning("_appeler_outil_interne : erreur ignorée", exc_info=True) or []
             lignes = []
             for r in ressources:
                 mime = getattr(r, "mimeType", None) or getattr(r, "mime_type", None)
@@ -1210,7 +1210,7 @@ def lister_outils_pour_utilisateur(user_id: str, attente_max: float = ATTENTE_MA
             logging.info("MCP personnalisé %s trop lent pour ce tour, la découverte continue en arrière-plan.", serveur.get("id"))
             outils = _lire_cache(cle, tolere_perime=True) or []
         except Exception:
-            outils = []
+            outils = logging.getLogger(__name__).warning("lister_outils_pour_utilisateur : erreur ignorée", exc_info=True) or []
         resultat.extend(_avec_routes(serveur, user_id, outils))
     return resultat
 
@@ -1467,7 +1467,7 @@ def _autorisation_en_un_clic_possible(url: str) -> bool:
             return False
         return bool(_metadata_serveur_autorisation(emetteurs[0]).get("registration_endpoint"))
     except Exception:
-        return False
+        return logging.getLogger(__name__).warning("_autorisation_en_un_clic_possible : erreur ignorée", exc_info=True) or False
 
 
 def _sonder_reseau(url: str) -> dict:

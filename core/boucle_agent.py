@@ -85,7 +85,7 @@ def _nom_affiche(nom_outil):
             from connexions.mcp_personnalises import nom_reel_pour_outil
             return nom_reel_pour_outil(nom_outil) or nom_outil
         except Exception:
-            return nom_outil
+            return logging.getLogger(__name__).warning("_nom_affiche : erreur ignorée", exc_info=True) or nom_outil
     return nom_outil
 
 
@@ -97,7 +97,7 @@ def _serveur_pour_case_non_sensibles(nom_outil):
         from connexions.mcp_personnalises import est_outil_non_sensible, nom_serveur_pour_outil
         return (nom_serveur_pour_outil(nom_outil) or "") if est_outil_non_sensible(nom_outil) else None
     except Exception:
-        return None
+        return logging.getLogger(__name__).warning("_serveur_pour_case_non_sensibles : erreur ignorée", exc_info=True)
 
 
 # Debut de la consigne qui relance un modele dont la reflexion a ete coupee (voir
@@ -121,7 +121,7 @@ def _evenement_confirmation(attente, messages_agent, outils_mcp, table_routage, 
     try:
         arguments_dict = json.loads(appel["arguments"] or "{}")
     except Exception:
-        arguments_dict = {}
+        arguments_dict = logging.getLogger(__name__).warning("_evenement_confirmation : erreur ignorée", exc_info=True) or {}
     # Le délai choisi par le modèle est un réglage technique, pas une donnée à approuver.
     arguments_dict.pop(PARAMETRE_DELAI_OUTIL, None)
     # La phrase de la timeline est un texte d'affichage, pas une donnée à approuver.
@@ -460,7 +460,7 @@ def _tokens_de_sortie(usage):
     try:
         normalise = normaliser_usage(usage)
     except Exception:
-        return None
+        return logging.getLogger(__name__).warning("_tokens_de_sortie : erreur ignorée", exc_info=True)
     return normalise["sortie"] if normalise else None
 
 

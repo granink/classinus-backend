@@ -271,6 +271,7 @@ def retenir(sandbox, chemin_page: str, rapport: dict) -> bool:
         else:
             deja = int(contenu or 0)
     except Exception:
+        logging.getLogger(__name__).warning("retenir : erreur ignorée", exc_info=True)
         deja, derniere = 0, ""
     bloquants = rapport["bloquants"]
     empreinte = _empreinte(bloquants) if bloquants else ""

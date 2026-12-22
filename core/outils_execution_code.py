@@ -45,7 +45,7 @@ def _rpc_objet(nom: str, parametres: dict) -> dict:
         try:
             resultat = __import__("json").loads(resultat)
         except Exception:
-            return {}
+            return logging.getLogger(__name__).warning("_rpc_objet : erreur ignorée", exc_info=True) or {}
     if isinstance(resultat, list):
         if len(resultat) != 1 or not isinstance(resultat[0], dict):
             return {}
@@ -65,7 +65,7 @@ def _identite_interne(ctx: Context):
         user_id = requete.query_params.get("user_id")
         conversation_id = requete.query_params.get("conversation_id")
     except Exception:
-        return None, None, "Erreur : impossible d'authentifier la demande d'exécution de code."
+        return logging.getLogger(__name__).warning("_identite_interne : erreur ignorée", exc_info=True) or None, None, "Erreur : impossible d'authentifier la demande d'exécution de code."
     if not attendu or not recu or not hmac.compare_digest(attendu, recu):
         return None, None, "Erreur : demande d'exécution de code non autorisée."
     if not user_id or not conversation_id or len(conversation_id) > 200:
@@ -437,7 +437,7 @@ def _fichiers_workspace(sandbox, configuration: dict) -> str:
             total += taille_octets
         except Exception:
             ignores += 1
-            continue
+            logging.getLogger(__name__).warning("_fichiers_workspace : fichier ignoré", exc_info=True)
     if not fichiers:
         return "Aucun fichier exportable dans le workspace. Les fichiers trop volumineux ou indisponibles sont ignorés."
     from core.generation_code import generer_zip_depuis_fichiers

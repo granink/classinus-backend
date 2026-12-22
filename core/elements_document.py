@@ -90,6 +90,7 @@ def _boite_de_la_forme(forme, largeur_diapo: int, hauteur_diapo: int):
     try:
         gauche, haut, largeur, hauteur = forme.left, forme.top, forme.width, forme.height
     except Exception:
+        logging.getLogger(__name__).warning("_boite_de_la_forme : erreur ignorée", exc_info=True)
         return None
     if None in (gauche, haut, largeur, hauteur) or not largeur_diapo or not hauteur_diapo:
         return None

@@ -599,6 +599,7 @@ def _enveloppe_medias_higgsfield(nom_outil, resultat):
     try:
         return json.dumps(enveloppe, ensure_ascii=False)
     except Exception:
+        logging.getLogger(__name__).warning("_enveloppe_medias_higgsfield : erreur ignorée", exc_info=True)
         return resultat
 
 

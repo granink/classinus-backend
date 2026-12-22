@@ -518,6 +518,7 @@ def generer_document_long(
         try:
             user_id = ctx.request_context.request.query_params.get("user_id") or ""
         except Exception:
+            logging.getLogger(__name__).warning("generer_document_long : erreur ignorée", exc_info=True)
             user_id = ""
         try:
             if (reprise_id or "").strip():
@@ -533,6 +534,7 @@ def generer_document_long(
                 try:
                     conversation_id = ctx.request_context.request.query_params.get("conversation_id") or ""
                 except Exception:
+                    logging.getLogger(__name__).warning("generer_document_long : erreur ignorée", exc_info=True)
                     conversation_id = ""
                 # Le modèle que la personne a choisi dans le sélecteur écrit le document.
                 modele, effort = _modele_du_tour.lire(user_id, conversation_id)
@@ -740,6 +742,7 @@ def _lire_modele_powerpoint(url_modele: str, ctx: Context):
     try:
         user_id = ctx.request_context.request.query_params.get("user_id") if ctx is not None else None
     except Exception:
+        logging.getLogger(__name__).warning("_lire_modele_powerpoint : erreur ignorée", exc_info=True)
         user_id = None
     if not user_id:
         return "Erreur : impossible de retrouver le fichier modèle (utilisateur non identifié). Fais la présentation sans url_modele."

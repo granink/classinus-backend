@@ -31,7 +31,7 @@ l'app mais pas encore a CET outil POUR CET AGENT) -> pas de bloc if/else
 a ecrire ici.
 """
 
-import os
+import logging, os
 
 from connexions.notion import obtenir_token_valide
 from connexions.higgsfield_mcp import obtenir_token_valide as obtenir_token_higgsfield
@@ -1891,7 +1891,7 @@ def outils_de_la_categorie(nom_categorie, outils_candidats):
         try:
             from connexions.mcp_personnalises import categorie_pour_outil
         except Exception:
-            return []
+            return logging.getLogger(__name__).warning("outils_de_la_categorie : erreur ignorée", exc_info=True) or []
         return [o for o in outils_candidats if categorie_pour_outil(o["function"]["name"]) == nom_categorie]
     noms_fixes = set(CATEGORIES_OUTILS.get(nom_categorie, []))
     prefixe = CATEGORIES_OUTILS_PAR_PREFIXE.get(nom_categorie)

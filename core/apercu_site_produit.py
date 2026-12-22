@@ -192,12 +192,14 @@ def _ouvrir_image_site(octets: bytes) -> Image.Image | None:
     try:
         format_lu = (Image.open(io.BytesIO(octets)).format or "").upper()
     except Exception:
+        logging.getLogger(__name__).warning("_ouvrir_image_site : erreur ignorée", exc_info=True)
         return None
     if format_lu not in cfg.FORMATS_IMAGE_SITE:
         return None
     try:
         return _ouvrir(octets)
     except Exception:
+        logging.getLogger(__name__).warning("_ouvrir_image_site : erreur ignorée", exc_info=True)
         return None
 
 

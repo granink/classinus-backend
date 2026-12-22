@@ -21,6 +21,7 @@ Règles de la base posée ici :
 - Les phrases ne sont jamais passées par la table de traduction : l'IA les écrit déjà
   dans la bonne langue.
 """
+import logging
 import json
 import re
 
@@ -157,6 +158,7 @@ def libelle_ia_de_l_appel(appel):
     try:
         arguments = json.loads(appel.get("arguments") or "{}")
     except Exception:
+        logging.getLogger(__name__).warning("libelle_ia_de_l_appel : erreur ignorée", exc_info=True)
         return None
     if not isinstance(arguments, dict):
         return None
@@ -172,6 +174,7 @@ def arguments_sans_libelle(arguments_json):
     try:
         arguments = json.loads(arguments_json or "{}")
     except Exception:
+        logging.getLogger(__name__).warning("arguments_sans_libelle : erreur ignorée", exc_info=True)
         return arguments_json
     if not isinstance(arguments, dict) or PARAMETRE_LIBELLE_OUTIL not in arguments:
         return arguments_json

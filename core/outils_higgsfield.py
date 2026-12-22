@@ -41,6 +41,7 @@ def _id_utilisateur(ctx):
     try:
         return ctx.request_context.request.query_params.get("user_id")
     except Exception:
+        logging.getLogger(__name__).warning("_id_utilisateur : erreur ignorée", exc_info=True)
         return None
 
 
@@ -333,6 +334,7 @@ def lister_capacites_higgsfield(ctx: Context = None) -> str:
             try:
                 outils_mcp = lister_outils_partages()
             except Exception:
+                logging.getLogger(__name__).warning("lister_capacites_higgsfield : erreur ignorée", exc_info=True)
                 outils_mcp = []
         noms_mcp = {o["nom"] for o in outils_mcp}
         lignes = []

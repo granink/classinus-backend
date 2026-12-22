@@ -655,6 +655,7 @@ def deballer_appels_appeler_outil(appels, outils_mcp, outils_obtenus, table_rout
         try:
             contenu = json.loads(appel["arguments"] or "{}")
         except Exception:
+            logging.getLogger(__name__).warning("deballer_appels_appeler_outil : erreur ignorée", exc_info=True)
             contenu = None
         if not isinstance(contenu, dict):
             refus[appel["id"]] = "Appel illisible. Format : appeler_outil(nom, arguments), arguments etant un objet."
@@ -665,6 +666,7 @@ def deballer_appels_appeler_outil(appels, outils_mcp, outils_obtenus, table_rout
             try:
                 arguments = json.loads(arguments or "{}")
             except Exception:
+                logging.getLogger(__name__).warning("deballer_appels_appeler_outil : erreur ignorée", exc_info=True)
                 arguments = None
         if not isinstance(arguments, dict):
             refus[appel["id"]] = f"Les arguments de {nom} doivent etre un objet (ou {{}} sans argument)."
@@ -719,6 +721,7 @@ def _preparer_demander_outils(outils_mcp, catalogue_complet, table_routage_compl
             from connexions.mcp_personnalises import categories_pour_utilisateur
             categories_perso = categories_pour_utilisateur(user_id)
         except Exception:
+            logging.getLogger(__name__).warning("_preparer_demander_outils : erreur ignorée", exc_info=True)
             categories_perso = []
     return (outils_mcp or []) + [_outil_demander_outils(categories_perso), _outil_appeler_outil()]
 

@@ -138,6 +138,7 @@ def _recuperer_sous_titres(id_video):
     try:
         transcription = liste.find_transcript(["fr", "en"])
     except Exception:
+        logging.getLogger(__name__).warning("_recuperer_sous_titres : erreur ignorée", exc_info=True)
         transcription = next(iter(liste))  # première langue disponible
 
     morceaux = []

@@ -174,6 +174,7 @@ def mettre_a_jour_profil_utilisateur(champs_json: str, ctx: Context) -> str:
         try:
             patch = json.loads(champs_json)
         except Exception:
+            logging.getLogger(__name__).warning("mettre_a_jour_profil_utilisateur : erreur ignorée", exc_info=True)
             return "Erreur : champs_json doit être un objet JSON valide."
         if not isinstance(patch, dict):
             return "Erreur : champs_json doit être un objet JSON (pas une liste ou une valeur simple)."

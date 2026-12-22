@@ -116,6 +116,7 @@ def gerer_entree_catalogue_public(
             try:
                 contenu_fichier = base64.b64decode(contenu_base64_val, validate=True)
             except Exception:
+                logging.getLogger(__name__).warning("gerer_entree_catalogue_public : erreur ignorée", exc_info=True)
                 return "Erreur : contenu_base64 invalide (doit être du base64 valide)."
         try:
             entree = _publier_fichier_public(

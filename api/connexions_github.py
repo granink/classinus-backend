@@ -55,6 +55,7 @@ def depots_github(utilisateur=Depends(utilisateur_courant)):
         try:
             detail = (reponse.json().get("message") or "")[:200]
         except Exception:
+            logging.getLogger(__name__).warning("depots_github : erreur ignorée", exc_info=True)
             detail = ""
         logging.error(f"ERREUR DEPOTS GITHUB : statut {reponse.status_code} ({detail})")
         raise erreur_api(502, "GITHUB_DEPOTS_INDISPONIBLE")

@@ -225,6 +225,7 @@ def _mise_en_page_geometrie(forme) -> tuple | None:
             return None
         return tuple(valeur / Inches(1) for valeur in (forme.left, forme.top, forme.width, forme.height))
     except Exception:
+        logging.getLogger(__name__).warning("_mise_en_page_geometrie : erreur ignorée", exc_info=True)
         return None
 
 

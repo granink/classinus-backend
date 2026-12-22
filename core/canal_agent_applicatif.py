@@ -468,6 +468,7 @@ async def a_app_systeme_connecte(user_id: str) -> bool:
         async with _verrou_connexions:
             return any(cle[0] == user_id for cle in _relais_systeme)
     except Exception:
+        logging.getLogger(__name__).warning("a_app_systeme_connecte : erreur ignorée", exc_info=True)
         return False
 
 
@@ -490,6 +491,7 @@ async def a_app_telephone_connectee(user_id: str) -> bool:
                 for cle in _connexions
             )
     except Exception:
+        logging.getLogger(__name__).warning("a_app_telephone_connectee : erreur ignorée", exc_info=True)
         return False
 
 

@@ -415,6 +415,7 @@ class Navigateur:
         try:
             texte = page.inner_text("body", timeout=3000)
         except Exception:
+            logging.getLogger(__name__).warning("etat : erreur ignorée", exc_info=True)
             texte = ""
         retour = {
             "ok": True, "url": page.url, "titre": page.title()[:200],
@@ -464,6 +465,7 @@ def demon() -> None:
                 taille = int(self.headers.get("Content-Length", "0"))
                 demande = json.loads(self.rfile.read(taille) or b"{}")
             except Exception:
+                logging.getLogger(__name__).warning("do_POST : erreur ignorée", exc_info=True)
                 demande = {}
             if demande.get("action") == "fermer":
                 dernier["fin"] = True

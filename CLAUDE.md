@@ -11,8 +11,8 @@ Order of the project owner, 20 December 2026. These rules come before everything
 2. Run `python scripts/verifier_regles.py` to learn the real state of the repository.
 
 **Automatic rules (checked by `scripts/verifier_regles.py`):**
-- **E1, never swallow an error silently.** An `except Exception` block (or a bare `except`) never contains only `pass` or `continue`. It logs with `logging`, or it re-raises.
-- **E2, never make a blocking call inside an `async def` function.** No `requests`, `time.sleep`, `subprocess.run` or `urlopen`: use `run_in_threadpool` or `asyncio.to_thread`. A blocking call makes the whole server wait, so every connected person waits.
+- **E1, never swallow an error silently.** An `except Exception` block (or a bare `except`) logs with `logging`, re-raises, or uses the error (`except Exception as e` then `e` returned, stored or displayed). `pass`, `continue`, `return None` or a default value alone are refused.
+- **E2, never make a blocking call inside an `async def` function.** No `requests`, synchronous `httpx`, `time.sleep`, `subprocess.run`, `os.system` or `urlopen`, even imported under another name (`from time import sleep`): use `run_in_threadpool` or `asyncio.to_thread`. A blocking call makes the whole server wait, so every connected person waits.
 - **E3, never `print()` in `api/`, `core/` and `connexions/`.** Use `logging`. Only standalone scripts declared in `PRINT_AUTORISE` are exempt.
 - **E4, never a double hyphen ("--") or an em or en dash in text the user can see** (error message, label, returned text, displayed description). It is a recognizable sign of AI-written text. Use a comma, a period, a colon, parentheses, or rewrite the sentence. Comments and docstrings are not concerned, and a "--" that is needed for things to work (command-line option, SQL comment inside a query) stays allowed. The count per file can never go up (`scripts/regles_base.json`), it only goes down.
 - **E5, never a file longer than 1500 lines.** A file that is already longer never grows again: anything new goes in a new module, and anything that can leave the big file does.
@@ -21,7 +21,8 @@ Order of the project owner, 20 December 2026. These rules come before everything
 - Before any reply that says a piece of work is finished, run `python scripts/avant_de_livrer.py`. It runs the rules check and then the full test suite. Only the message `LIVRAISON AUTORISÉE` allows saying it is done, and the verdict is quoted in the report.
 - A rule that is not respected (in this block or in any other section of this file) means: no push, no merge, no "it is done". Fix it. If it is truly impossible, say exactly what remains and why, without presenting it as finished.
 - This is not a question to ask the project owner and not a choice: never ask whether delivering despite a broken rule is allowed.
-- Nothing is merged into `main` while the "Règles strictes" CI check is not green. That check must be marked required in the `main` branch protection on GitHub.
+- Nothing is merged into `main` while the "Règles strictes" CI check is not green. That check is required in the `main` branch protection, and the protection also applies to the owner and to administrators. It is never switched off, not even for a moment.
+- **How to deliver into `main`, without a pull request:** first push the work to a branch named `livraison/<subject>`, wait until "Règles strictes" and the tests are green on that exact commit (say so, with the link to the check), then push exactly the same commit to `main`. GitHub refuses a direct push to `main` of a commit that has not passed the check. If the check is red, fix it on the branch, never by forcing.
 
 **The rules are never loosened to get a piece of work through.**
 - Never edit `scripts/verifier_regles.py`, `scripts/avant_de_livrer.py`, `tests/test_regles_strictes.py` or the "Règles strictes" workflow to make them more permissive, unless the project owner gives a precise written order.

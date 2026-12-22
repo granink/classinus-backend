@@ -71,6 +71,7 @@ def lister_outils_application(groupe, user_id, get_secret):
         try:
             return _nom_lisible_appel({"name": nom, "arguments": arguments}) or nom
         except Exception:
+            logging.getLogger(__name__).warning("libelle : erreur ignorée", exc_info=True)
             return nom
 
     return classer_outils_application(groupe, noms, OUTILS_SENSIBLES, libelle)

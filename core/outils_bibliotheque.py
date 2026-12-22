@@ -453,6 +453,7 @@ def gerer_document_bibliotheque(
                 profs_autorises=profs_autorises, origine=origine,
             )
         except Exception:
+            logging.getLogger(__name__).warning("gerer_document_bibliotheque : erreur ignorée", exc_info=True)
             return "Erreur : la recherche dans la bibliothèque a échoué, réessaie."
         resultats = recherche["resultats"]
         indice_autres = _phrase_autres_origines(recherche["autres"])
@@ -484,6 +485,7 @@ def gerer_document_bibliotheque(
                 niveau=niveau, categorie=categorie, classe=classe, specialite=specialite,
             )
         except Exception:
+            logging.getLogger(__name__).warning("gerer_document_bibliotheque : erreur ignorée", exc_info=True)
             return "Erreur : la recherche dans le catalogue public a échoué, réessaie."
         if not resultats:
             return "Rien de pertinent trouvé dans le catalogue public pour cette question."
@@ -710,6 +712,7 @@ def gerer_document_bibliotheque(
             try:
                 contenu_fichier = base64.b64decode(contenu_base64_val, validate=True)
             except Exception:
+                logging.getLogger(__name__).warning("gerer_document_bibliotheque : erreur ignorée", exc_info=True)
                 return "Erreur : contenu_base64 invalide (doit être du base64 valide)."
         if len(contenu_fichier) == 0:
             return "Erreur : fichier vide."

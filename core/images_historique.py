@@ -167,6 +167,7 @@ class DepotCaptures:
                 if not tache.result(timeout=DELAI_MAX_ATTENTE):
                     echecs.add(chemin)
             except Exception:
+                logging.getLogger(__name__).warning("terminer : erreur ignorée", exc_info=True)
                 echecs.add(chemin)
         if not echecs or not isinstance(meta, dict):
             return 0

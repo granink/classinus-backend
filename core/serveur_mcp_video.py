@@ -74,6 +74,7 @@ def _installer_compat_fastmcp():
             try:
                 annotations = get_type_hints(fonction, include_extras=True)
             except Exception:
+                logging.getLogger(__name__).warning("_creer_schema : erreur ignorée", exc_info=True)
                 annotations = {}
             champs = {}
             for parametre in inspect.signature(fonction).parameters.values():

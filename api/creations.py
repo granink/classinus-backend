@@ -218,6 +218,7 @@ def titre_creation(type_creation: str, code: str) -> Optional[str]:
         if trouve:
             return trouve.group("t").strip()[:120] or None
     except Exception:
+        logging.getLogger(__name__).warning("titre_creation : erreur ignorée", exc_info=True)
         return None
     return None
 

@@ -389,6 +389,7 @@ def _nom_de_la_presentation(contenu: bytes) -> str:
                     titre = forme.text_frame.text.strip()
                 break
     except Exception:
+        logging.getLogger(__name__).warning("_nom_de_la_presentation : erreur ignorée", exc_info=True)
         titre = ""
     titre = re.sub(r"[\\/:*?\"<>|\x00-\x1f]", " ", titre)
     titre = _RE_ESPACES.sub(" ", titre).strip()[:80]
@@ -405,6 +406,7 @@ def _nom_du_document(contenu: bytes) -> str:
             # Les documents générés par Classinus portent leur titre dans le premier paragraphe, style Title.
             titre = next((p.text.strip() for p in document.paragraphs if p.style.name == "Title" and p.text.strip()), "")
     except Exception:
+        logging.getLogger(__name__).warning("_nom_du_document : erreur ignorée", exc_info=True)
         titre = ""
     titre = re.sub(r"[\\/:*?\"<>|\x00-\x1f]", " ", titre)
     titre = _RE_ESPACES.sub(" ", titre).strip()[:80]

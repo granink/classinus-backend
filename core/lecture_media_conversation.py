@@ -297,6 +297,7 @@ def _retrouver_fichier_genere(url_fichier: str, user_id: str, supabase, stockage
         try:
             contenu = stockage_r2.from_(bucket).download(chemin)
         except Exception:
+            logging.getLogger(__name__).warning("_retrouver_fichier_genere : erreur ignorée", exc_info=True)
             return None
         res = (
             supabase.table("fichiers_uploades")

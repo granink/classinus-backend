@@ -140,6 +140,7 @@ def _adresse_valide(texte):
     try:
         analyse = urlparse(texte)
     except Exception:
+        logging.getLogger(__name__).warning("_adresse_valide : erreur ignorée", exc_info=True)
         return None
     if analyse.scheme not in ("http", "https") or not analyse.hostname:
         return None

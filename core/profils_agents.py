@@ -145,6 +145,7 @@ def _action_appel(appel):
     try:
         arguments = json.loads(appel["arguments"] or "{}")
     except Exception:
+        logging.getLogger(__name__).warning("_action_appel : erreur ignorée", exc_info=True)
         return None
     return arguments.get("action")
 
@@ -163,6 +164,7 @@ def _champs_domaines_appel(appel):
     try:
         arguments = json.loads(appel["arguments"] or "{}")
     except Exception:
+        logging.getLogger(__name__).warning("_champs_domaines_appel : erreur ignorée", exc_info=True)
         arguments = {}
     champs = {}
     domaines = domaines_de_l_appel(appel["name"], arguments)
@@ -183,6 +185,7 @@ def _nom_lisible_appel(appel):
         try:
             arguments = json.loads(appel["arguments"] or "{}")
         except Exception:
+            logging.getLogger(__name__).warning("_nom_lisible_appel : erreur ignorée", exc_info=True)
             arguments = {}
         domaines = domaines_de_l_appel(appel["name"], arguments)
         if domaines:
@@ -193,6 +196,7 @@ def _nom_lisible_appel(appel):
         try:
             arguments = json.loads(appel["arguments"] or "{}")
         except Exception:
+            logging.getLogger(__name__).warning("_nom_lisible_appel : erreur ignorée", exc_info=True)
             arguments = {}
         cible = (
             str(arguments.get("text") or "").strip()

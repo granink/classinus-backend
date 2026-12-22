@@ -28,6 +28,7 @@ def session_du_jeton(jeton: str | None) -> str | None:
         session_id = valeur.get("session_id")
         return session_id if isinstance(session_id, str) else None
     except Exception:
+        logging.getLogger(__name__).warning("session_du_jeton : erreur ignorée", exc_info=True)
         return None
 
 

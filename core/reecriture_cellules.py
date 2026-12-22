@@ -423,6 +423,7 @@ def _nom_du_classeur(contenu: bytes) -> str:
         classeur = load_workbook(io.BytesIO(contenu), read_only=True)
         titre = (classeur.properties.title or "").strip() or (classeur.sheetnames[0] if classeur.sheetnames else "")
     except Exception:
+        logging.getLogger(__name__).warning("_nom_du_classeur : erreur ignorée", exc_info=True)
         titre = ""
     titre = re.sub(r"[\\/:*?\"<>|\x00-\x1f]", " ", titre)
     titre = _RE_ESPACES.sub(" ", titre).strip()[:80]

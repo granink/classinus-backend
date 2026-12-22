@@ -131,5 +131,6 @@ def generer_fichier_latex(titre: str, contenu_latex: str, accepter_erreurs: bool
         try:
             url_apercu = _televerser(f"{base}_apercu.pdf", pdf, "application/pdf")
         except Exception:
+            logging.getLogger(__name__).warning("generer_fichier_latex : erreur ignorée", exc_info=True)
             avertissements.append("L'aperçu PDF n'a pas pu être enregistré.")
     return {"url": url, "url_apercu": url_apercu, "avertissements": avertissements}
