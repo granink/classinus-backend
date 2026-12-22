@@ -7,10 +7,14 @@ PDF (core/compilation_latex.py).
 """
 
 import asyncio
+from urllib.parse import unquote, urlparse
 
 from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile
 
+from pydantic import BaseModel, Field
+
 from api.auth import utilisateur_courant
+from core import config_skills, stockage_r2
 from core.compilation_latex import compilation_disponible, compiler
 from core.conversion_medias import (
     TAILLE_MAX_DJVU,
@@ -33,6 +37,38 @@ CODES_STATUT = {
     "CONVERSION_OFFICE_ECHEC": 422,
     "CONVERSION_OFFICE_INDISPONIBLE": 503,
 }
+
+
+class DemandeLienWord(BaseModel):
+    url: str = Field(..., min_length=1, max_length=2000)
+
+
+def _lire_fichier_du_stockage(url: str) -> bytes:
+    """Octets d'un fichier servi par /fichiers/r2/ (mêmes fichiers que la route publique, skills exclus).
+    Seul le chemin de l'adresse est utilisé : aucune requête n'est envoyée vers l'adresse reçue."""
+    bucket, _, chemin = unquote(urlparse(url).path).partition("/fichiers/r2/")[2].partition("/")
+    if not bucket or not chemin or bucket == config_skills.BUCKET:
+        raise erreur_api(404, "FICHIER_INTROUVABLE")
+    try:
+        return stockage_r2.from_(bucket).download(chemin)
+    except Exception:
+        raise erreur_api(404, "FICHIER_INTROUVABLE")
+
+
+@router.post("/word-en-pdf-lien")
+@limiteur.limit("30/minute")
+async def route_word_en_pdf_lien(request: Request, demande: DemandeLienWord, utilisateur=Depends(utilisateur_courant)):
+    """Même PDF que /word-en-pdf, mais le serveur lit lui-même le document dans le stockage : le navigateur
+    n'a plus à renvoyer le fichier qu'il vient de télécharger (22/12/2026, lecteur Word trop lent)."""
+    contenu = await asyncio.to_thread(_lire_fichier_du_stockage, demande.url)
+    if len(contenu) > TAILLE_MAX_OCTETS:
+        raise erreur_api(413, "CONVERSION_OFFICE_TROP_LOURD")
+    if not contenu.startswith(b"PK"):
+        raise erreur_api(400, "CONVERSION_OFFICE_FORMAT_INCONNU")
+    pdf = await asyncio.to_thread(pdf_du_fichier, contenu, "docx")
+    if pdf is None:
+        raise erreur_api(503, "CONVERSION_OFFICE_INDISPONIBLE")
+    return Response(content=pdf, media_type="application/pdf", headers={"Cache-Control": "no-store"})
 
 
 @router.post("/convertir-office")
