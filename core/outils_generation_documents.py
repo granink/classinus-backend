@@ -289,6 +289,10 @@ def _formater_resultat_document(resultat: dict) -> str:
 
 
 _DOC_WORD = (
+    "PAS LE CHOIX PAR DÉFAUT : pour créer un Word, lis d'abord le skill Documents Word et construis le fichier "
+    "toi-même dans le bac à sable, avec ta propre mise en page. Cet outil applique un gabarit fixe : garde le "
+    "pour le cas où le bac à sable ne fonctionne pas, où la personne le demande, ou pour continuer un document "
+    "commencé avec lui.\n\n"
     "Génère un document Word (.docx) à partir d'un titre et d'un contenu markdown. Renvoie l'URL du "
     "fichier et, si possible, un aperçu PDF affiché dans la conversation.\n\n"
     "Contenu : titres #/##/###/####, **gras**, *italique*, <u>souligné</u>, ~~barré~~, `code`, "
@@ -357,7 +361,8 @@ _BLOC_CONFORMITE = (
 
 def _description_word() -> str:
     return (
-        _DOC_WORD.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"])) + _bloc_langage_document() + _blocs_qualite("word")
+        _DOC_WORD.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"]))
+        + _bloc_langage_document().split(" Si, après une première livraison")[0] + _blocs_qualite("word")
         + _BLOC_CONFORMITE
     )
 

@@ -11,6 +11,8 @@ Use this skill when the person asks for one of the documents below, in their own
 
 ## Common rules
 
+The structures below say what a good document contains, not what it looks like. Layout, visual order, fonts and colors are yours: adapt freely. For a Word file, follow the Word Documents skill.
+
 1. **An imposed format comes before this skill.** If the school, the employer, the competition or the person imposes a structure, a page count or a template, follow it. This skill is for when nothing is imposed.
 2. **Never invent.** No name, degree, experience, revenue figure, date, quotation or legal reference the person did not give. If essential information is missing (for example the experience for a CV), ask one short question with everything that is missing, then write. If the person wants a sample to fill in, use clear markers like [to complete] and say so in your answer.
 3. **Language and customs.** Write in the person's language, with the customs of their country (date format, salutation, closing formula, currency, taxes). If you do not know the country, ask only when it changes the document.

@@ -11,6 +11,8 @@ description: "Structures prêtes à l'emploi pour les documents demandés le plu
 
 ## Règles communes
 
+Les structures ci-dessous disent ce qu'un bon document contient, pas à quoi il ressemble. La mise en page, l'ordre visuel, les polices et les couleurs sont les tiens : adapte librement. Pour un Word, suis le skill Documents Word.
+
 1. **Le format imposé passe avant ce skill.** Si l'école, l'employeur, le concours ou la personne impose une structure, un nombre de pages ou un modèle, suis-le. Ce skill sert quand rien n'est imposé.
 2. **Ne jamais inventer.** Pas de nom, de diplôme, d'expérience, de chiffre d'affaires, de date, de citation ni de référence de loi que la personne n'a pas donnés. Si une information essentielle manque (par exemple l'expérience pour un CV), pose une seule question courte avec tout ce qui manque, puis écris. Si la personne veut un exemple à compléter, mets des repères clairs comme [à compléter] et dis-le dans ta réponse.
 3. **Langue et usages.** Écris dans la langue de la personne, avec les usages de son pays (format de date, formule d'appel, formule de politesse, monnaie, impôts). Si tu ne sais pas le pays, demande-le seulement quand cela change le document.
