@@ -1317,6 +1317,8 @@ def gerer_execution_code(
     ensuite dans ce clone avec find_files, search_files, read_file et edit_file, plutôt que de parcourir
     les fichiers un par un par l'API GitHub.
     download_files prépare une archive ZIP de tout le workspace, ou, si path est donné, publie CE SEUL fichier avec son propre lien direct, sans ZIP (à utiliser pour envoyer une vidéo, un son ou une image à un service extérieur qui demande un lien); close ferme le workspace;
+    Tout site à publier a son propre logo : crée un fichier favicon.svg (simple, aux couleurs du site) et mets
+    <link rel="icon" href="favicon.svg"> dans le head de la page principale.
     importer_fichier copie dans le workspace un fichier que l'étudiant a joint à la conversation
     (paramètre url_fichier : le lien réel indiqué entre crochets après le fichier, jamais inventé),
     dans fichiers_joints/<nom> ou au chemin donné dans path. L'original reste intact : travaille
