@@ -7,12 +7,17 @@ sait pas les afficher, ne doit jamais les voir.
 
 import json
 import re
+from pathlib import Path
 from unittest.mock import patch
 
 import construction_system_prompt as csp
+from core import outils_comportements_publics as outils
+from core.outils_comportements_publics import NOTE_BLOC_SKILLS
 from profils_agents import INSTRUCTIONS_FORMATS_AFFICHAGE
 
 BLOCS = ("meteo", "produits", "etapes", "skills")
+# Syntaxe dans le skill officiel « Product and weather cards » (22/12/2026), plus dans le prompt.
+CARTES = ("meteo", "produits")
 
 # Retirés des consignes le 16/12/2026 (libérer du prompt système) : le frontend sait toujours les afficher,
 # pour ne pas casser les messages déjà générés. Le modèle ne doit plus les écrire.
@@ -27,8 +32,15 @@ CHAMPS_ATTENDUS = {
 }
 
 
-def _ligne_du_bloc(nom):
-    for ligne in INSTRUCTIONS_FORMATS_AFFICHAGE.splitlines():
+SKILL_CARTES = Path(__file__).resolve().parent.parent / "skills_plateforme" / "cartes"
+
+
+def _ligne_du_bloc(nom, fichier="SKILL.fr.md"):
+    """Syntaxe d'un bloc, là où le modèle la lit : prompt (etapes), skill Cartes, ou résultat de recherche."""
+    if nom == "skills":
+        return NOTE_BLOC_SKILLS
+    textes = (SKILL_CARTES / fichier).read_text(encoding="utf-8") if nom in CARTES else INSTRUCTIONS_FORMATS_AFFICHAGE
+    for ligne in textes.splitlines():
         if ligne.startswith("- ```%s``` :" % nom):
             return ligne
     return ""
@@ -37,15 +49,23 @@ def _ligne_du_bloc(nom):
 def test_chaque_bloc_est_decrit_au_modele():
     for nom in BLOCS:
         ligne = _ligne_du_bloc(nom)
-        assert ligne, "bloc %s absent des consignes d'affichage" % nom
+        assert ligne, "bloc %s non décrit" % nom
         for champ in CHAMPS_ATTENDUS[nom]:
             assert champ in ligne, "%s : champ %s non décrit" % (nom, champ)
 
 
-def test_les_blocs_sont_dans_la_section_formats_enrichis():
+def test_le_skill_publie_en_anglais_decrit_les_memes_champs():
+    anglais = (SKILL_CARTES / "SKILL.md").read_text(encoding="utf-8")
+    for nom in CARTES:
+        for champ in CHAMPS_ATTENDUS[nom]:
+            assert champ in anglais, "%s : champ %s absent de SKILL.md" % (nom, champ)
+
+
+def test_les_blocs_restent_annonces_dans_la_section_formats_enrichis():
     section = INSTRUCTIONS_FORMATS_AFFICHAGE.split("<formats_enrichis>")[1].split("</formats_enrichis>")[0]
-    for nom in BLOCS:
-        assert "- ```%s``` :" % nom in section
+    assert "```produits``` et ```meteo```" in section
+    assert "Product and weather cards" in section
+    assert "- ```etapes``` :" in section
 
 
 def test_les_consignes_ajoutees_n_ont_pas_de_double_tiret():
@@ -56,6 +76,7 @@ def test_les_consignes_ajoutees_n_ont_pas_de_double_tiret():
 def test_les_chiffres_et_adresses_ne_viennent_jamais_de_la_memoire_du_modele():
     assert "jamais de ta mémoire" in _ligne_du_bloc("meteo")
     assert "jamais de ta mémoire" in _ligne_du_bloc("produits")
+    assert "jamais de ta mémoire" in INSTRUCTIONS_FORMATS_AFFICHAGE
 
 
 def test_un_comparatif_demande_deux_produits_au_moins():
@@ -81,8 +102,15 @@ def _prompt(**kwargs):
 
 def test_le_site_recoit_les_nouveaux_blocs():
     prompt = _prompt(client=None)
-    for nom in BLOCS:
+    for nom in ("meteo", "produits", "etapes"):
         assert "```%s```" % nom in prompt
+
+
+def test_la_syntaxe_skills_arrive_avec_les_resultats_de_recherche():
+    with patch.object(outils.skills_publics, "chercher", return_value=[{"id": "x", "nom": "n"}]):
+        assert NOTE_BLOC_SKILLS in outils._chercher("u1", "maths")
+    with patch.object(outils.skills_publics, "chercher", return_value=[]):
+        assert NOTE_BLOC_SKILLS not in outils._chercher("u1", "maths")
 
 
 def test_le_client_thonny_ne_recoit_pas_les_nouveaux_blocs():

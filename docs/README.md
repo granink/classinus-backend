@@ -69,6 +69,7 @@ These are not general project guides. Their locations are required by the skill 
 
 - [Animations skill](../skills_plateforme/animations/SKILL.md)
 - [Widgets skill](../skills_plateforme/widgets/SKILL.md)
+- [Product and weather cards skill](../skills_plateforme/cartes/SKILL.md)
 - [Interface design skill](../skills_plateforme/conception-interface/SKILL.md)
 - [Skill creation skill](../skills_plateforme/creation-skills/SKILL.md)
 - [Excel document skill](../skills_plateforme/documents-excel/SKILL.md)

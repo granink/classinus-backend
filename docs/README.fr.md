@@ -69,6 +69,7 @@ Ce ne sont pas des guides généraux. Leur emplacement est requis par le synchro
 
 - [Compétence Animations](../skills_plateforme/animations/SKILL.fr.md)
 - [Compétence Widgets](../skills_plateforme/widgets/SKILL.fr.md)
+- [Compétence Cartes produits et météo](../skills_plateforme/cartes/SKILL.fr.md)
 - [Compétence Conception d'interface](../skills_plateforme/conception-interface/SKILL.fr.md)
 - [Compétence Création de skills](../skills_plateforme/creation-skills/SKILL.fr.md)
 - [Compétence Documents Excel](../skills_plateforme/documents-excel/SKILL.fr.md)

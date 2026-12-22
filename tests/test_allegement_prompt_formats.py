@@ -114,5 +114,23 @@ class TestBaliseBaseConnaissances(unittest.TestCase):
         self.assertEqual(INSTRUCTIONS_FORMATS_AFFICHAGE.count("\n</base_connaissances_classinus>"), 1)
 
 
+class TestCartesEtSkillsALaDemande(unittest.TestCase):
+    def test_le_prompt_garde_une_consigne_courte_pour_les_cartes(self):
+        self.assertIn("Product and weather cards", INSTRUCTIONS_FORMATS_AFFICHAGE)
+        self.assertNotIn('"humidite"', INSTRUCTIONS_FORMATS_AFFICHAGE)
+        self.assertNotIn('"inconvenients"', INSTRUCTIONS_FORMATS_AFFICHAGE)
+        self.assertNotIn("```skills```", INSTRUCTIONS_FORMATS_AFFICHAGE)
+        self.assertIn("```qcm```", INSTRUCTIONS_FORMATS_AFFICHAGE)
+
+    def test_le_skill_cartes_porte_la_syntaxe(self):
+        from scripts.synchroniser_skills_plateforme import lire_dossier_skill
+        dossier = os.path.join(os.path.dirname(DOSSIER_ANIMATIONS), "cartes")
+        payload, slug = lire_dossier_skill(__import__("pathlib").Path(dossier))
+        self.assertEqual((slug, payload.nom), ("cartes", "Product and weather cards"))
+        contenu = "".join(f.contenu for f in payload.fichiers)
+        self.assertIn('"humidite"', contenu)
+        self.assertIn('"inconvenients"', contenu)
+
+
 if __name__ == "__main__":
     unittest.main()

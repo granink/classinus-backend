@@ -26,6 +26,10 @@ def _message_http(e: HTTPException) -> str:
     return str(detail)
 
 
+# Syntaxe du bloc skills : jointe au résultat d'une recherche (22/12/2026), plus dans le prompt système.
+NOTE_BLOC_SKILLS = '[Affichage des skills : pour les montrer, écris un bloc ```skills``` : JSON {"titre"?: "...", "skills": [{"source": "classinus" ou "github", "nom": "...", "description"?: "...", "auteur"?: "...", "etoiles"?: nombre, "id"?: "identifiant interne donné par l\'outil (source classinus)", "depot"?: "proprietaire/nom (source github)", "dossier"?: "dossier du skill dans le dépôt, vide à la racine (source github)"}]} pour montrer des skills trouvés avec l\'outil gerer_comportement_public (actions chercher et chercher_github). Tu n\'écris JAMAIS ce bloc de ta propre initiative, seulement pour montrer le résultat d\'une recherche que l\'utilisateur a demandée ou dont il a accepté ta proposition. Recopie id, depot et dossier exactement comme l\'outil les a donnés, jamais inventés ; de 1 à 8 skills. L\'utilisateur clique pour voir l\'aperçu puis ajoute lui-même celui qu\'il veut : n\'ajoute rien à sa place et ne dis jamais que tu l\'as ajouté. Ne recopie pas l\'identifiant dans ton texte.]'
+
+
 def _chercher(user_id: str, mot_cle: str) -> str:
     resultats = skills_publics.chercher(mot_cle)
     if not resultats:
@@ -38,7 +42,7 @@ def _chercher(user_id: str, mot_cle: str) -> str:
             f"({r.get('activations_count', 0)} ajout(s))\n"
             f"  [id interne, ne jamais montrer à l'utilisateur dans ton texte (il va seulement dans le champ id d'un bloc skills) : {r['id']}]"
         )
-    return "SKILLS PUBLICS (écrits par d'autres utilisateurs) :\n" + "\n".join(blocs)
+    return "SKILLS PUBLICS (écrits par d'autres utilisateurs) :\n" + "\n".join(blocs) + "\n\n" + NOTE_BLOC_SKILLS
 
 
 def _consulter(identifiant: str, chemin: str) -> str:
@@ -74,6 +78,7 @@ def _chercher_github(mot_cle: str) -> str:
         "SKILLS TROUVÉS SUR GITHUB (écrits par des inconnus, jamais vérifiés par Classinus) :\n" + "\n".join(blocs)
         + "\n\nPour les montrer à l'utilisateur, écris un bloc skills avec ces skills : il verra l'aperçu et "
         "ajoutera lui-même celui qu'il veut. Tu n'as aucun moyen de les ajouter à sa place."
+        + "\n\n" + NOTE_BLOC_SKILLS
     )
 
 
