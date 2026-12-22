@@ -8,4 +8,4 @@ Fait : favicon embarqué à la publication (publication_page_workspace.py), cons
 
 Vérifié : types du frontend, 21 tests de publication, essai d'embarquement.
 
-Reste : pousser sur staging (les deux dépôts), puis vérifier en ligne.
+Ajouté : toute image choisie est mise au format du logo. Poussé sur main et staging le 22/12. Reste : vérifier en ligne.
