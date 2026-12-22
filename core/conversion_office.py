@@ -29,9 +29,10 @@ import threading
 import zipfile
 
 from core.bac_a_sable import enfermer
+from core.plafonds_reglables import DUREE_MAX_CONVERSION_OFFICE_SECONDES
 
 TAILLE_MAX_OCTETS = 25 * 1024 * 1024
-DUREE_MAX_SECONDES = 60
+DUREE_MAX_SECONDES = DUREE_MAX_CONVERSION_OFFICE_SECONDES
 # Une seule conversion à la fois : une conversion prend plusieurs centaines de Mo de mémoire. Les autres
 # attendent, mais pas plus longtemps que cette durée : mieux vaut répondre « occupé » que bloquer l'appel.
 ATTENTE_MAX_SECONDES = 30

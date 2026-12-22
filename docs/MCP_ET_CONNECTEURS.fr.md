@@ -56,6 +56,8 @@ Un serveur qui envoie des notifications de progression MCP (`notifications/progr
 
 Tests : `tests/test_delai_outils_progression.py`.
 
+L'appel vers l'exécution de code et le navigateur a son propre délai de transport (300 secondes par défaut, `CLASSINUS_EXECUTION_CODE_DELAI_APPEL_SECONDES`) : la boîte peut mettre 60 secondes à démarrer, puis la commande peut durer 180 secondes. Les autres durées des outils internes sont dans `docs/GENERATION_EXCEL_LATEX.fr.md`.
+
 ## Serveurs personnalisés : autoriser d’un coup les outils non sensibles
 
 Tous les outils d’un serveur ajouté par l’utilisateur (préfixe `custommcp_`) demandent une confirmation, car un outil externe quelconque n’a pas de convention fiable de lecture seule. Depuis le 17 novembre 2026, la personne peut autoriser, une seule fois par serveur, tous ses outils **non sensibles**, au lieu de cliquer sur « Toujours autoriser » outil par outil (un serveur peut en exposer des dizaines).

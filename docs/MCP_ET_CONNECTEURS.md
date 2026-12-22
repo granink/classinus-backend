@@ -56,6 +56,8 @@ A server that sends MCP progress notifications (`notifications/progress`, for a 
 
 Tests: `tests/test_delai_outils_progression.py`.
 
+The call to code execution and the browser has its own transport delay (300 seconds by default, `CLASSINUS_EXECUTION_CODE_DELAI_APPEL_SECONDES`): the box can take 60 seconds to start and the command can then run for 180 seconds. The other internal tool durations are listed in `docs/GENERATION_EXCEL_LATEX.md`.
+
 ## Custom servers: authorizing non-sensitive tools at once
 
 Every tool of a server added by the user (`custommcp_` prefix) asks for confirmation, because an arbitrary external tool has no reliable read-only convention. Since 17 November 2026 the user can authorize, once per server, all of its **non-sensitive** tools, instead of clicking "Always allow" on each one (a server can expose dozens).

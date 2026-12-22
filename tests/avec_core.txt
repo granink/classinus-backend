@@ -9,6 +9,7 @@ test_configuration_etudiant.py
 test_correction_liens.py
 test_decouverte_outils_parallele.py
 test_delai_outils_progression.py
+test_delais_outils_internes.py
 test_editeur_etat_chat.py
 test_environnement_chat.py
 test_etat_connexions_sans_attente.py

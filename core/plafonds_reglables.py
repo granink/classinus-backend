@@ -197,3 +197,21 @@ DELAI_LECTURE_RESSOURCE_UI_SECONDES = _entier_positif_env("CLASSINUS_MCP_UI_DELA
 # un effort eleve. 64000 est la moitie de la limite publiee de 128K pour Opus 5.5, Sonnet 5.5 et
 # Haiku 5.5, donc aucun modele ne refuse l'appel. Seuls les tokens reellement generes sont factures.
 MAX_TOKENS_SORTIE_CLAUDE = _entier_positif_env("CLASSINUS_CLAUDE_MAX_TOKENS_SORTIE", 64000)
+
+
+# Durees des outils internes, reglables sans toucher au code (lot E, 21/12/2026, demande de Bourama).
+# Les valeurs par defaut sont celles d'avant : rien ne change tant qu'une variable n'est pas posee.
+# Les tailles maximales (5 Mo pour le recalcul Excel, 25 Mo pour la conversion Office) restent dans leurs
+# modules : elles sont ecrites dans le message d'erreur montre a la personne.
+#
+# Compilation LaTeX (core/compilation_latex.py) : duree de pdflatex, aussi utilisee comme limite de
+# temps de calcul du processus.
+DUREE_MAX_COMPILATION_LATEX_SECONDES = _entier_positif_env("CLASSINUS_LATEX_DUREE_MAX_SECONDES", 45)
+# Recalcul d'un classeur Excel par LibreOffice (core/recalcul_excel.py).
+DUREE_MAX_RECALCUL_EXCEL_SECONDES = _entier_positif_env("CLASSINUS_EXCEL_RECALCUL_DUREE_MAX_SECONDES", 45)
+# Conversion d'un document Office par LibreOffice (core/conversion_office.py). La limite de temps de
+# calcul du processus est le double de cette duree.
+DUREE_MAX_CONVERSION_OFFICE_SECONDES = _entier_positif_env("CLASSINUS_OFFICE_DUREE_MAX_SECONDES", 60)
+# Delai de transport de l'appel MCP vers l'execution de code et le navigateur (core/mcp_tools.py) :
+# demarrage de la boite 60 s, commande jusqu'a 180 s, plus une marge.
+DELAI_APPEL_EXECUTION_CODE_SECONDES = _entier_positif_env("CLASSINUS_EXECUTION_CODE_DELAI_APPEL_SECONDES", 300)

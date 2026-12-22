@@ -16,8 +16,9 @@ import threading
 from openpyxl import load_workbook
 
 from core.conversion_office import _executable, _limiter_ressources
+from core.plafonds_reglables import DUREE_MAX_RECALCUL_EXCEL_SECONDES
 
-DUREE_MAX_SECONDES = 45
+DUREE_MAX_SECONDES = DUREE_MAX_RECALCUL_EXCEL_SECONDES
 TAILLE_MAX_OCTETS = 5 * 1024 * 1024
 ERREURS_MAX = 10
 VALEURS_MAX = 20

@@ -53,6 +53,7 @@ from registre_outils import SERVEURS_MCP
 from core.cache_arriere_plan import CacheArrierePlan
 from core.consignes_description_tavily import complement_description_tavily
 from core.ressources_ui import adresse_widget_declaree, collecter_ressources_ui, extensions_client_ui, joindre_ressources_ui
+from core.plafonds_reglables import DELAI_APPEL_EXECUTION_CODE_SECONDES
 from core.suivi_progression_outil import SuiviProgression, definir_suivi, echeance_appel, options_progression, retirer_suivi
 from core import fonctions_desactivees
 from libelles_activite_ia import PARAMETRE_LIBELLE_OUTIL, schema_avec_libelle
@@ -1148,8 +1149,8 @@ def _appeler_outil_telephone_via_app(nom_outil, arguments, route, delai, arret):
 
 
 # Délai de transport de l'appel MCP vers l'exécution de code et le navigateur (04/12/2026 : 180 -> 300 s,
-# la commande peut maintenant durer 180 s en plus du démarrage de la boîte).
-DELAI_APPEL_EXECUTION_CODE_SECONDES = 300
+# la commande peut maintenant durer 180 s en plus du démarrage de la boîte). Réglable : voir
+# DELAI_APPEL_EXECUTION_CODE_SECONDES dans core/plafonds_reglables.py.
 
 
 def appeler_outil(nom_outil, arguments, table_routage, arret=None):
