@@ -168,3 +168,12 @@ Order of the project owner, 19 December 2026. Standing rule, not a question: nev
 - If a fix truly cannot keep the feature, stop, tell the project owner exactly what would be lost, and wait for his decision. Never decide it alone.
 - A feature removed this way earlier is a defect to repair, not a decision to respect.
 - In a report, never say a problem is solved when something a person used to see or do is gone.
+
+## The knowledge base and the Documentation pages are part of the work
+
+Order of the project owner, 22 December 2026. Standing rule, never wait to be asked.
+
+- Any change a person can see (feature, button, screen, name, limit) updates, in the same delivery, the knowledge base article (table `documents`) and the matching Documentation page (table `articles_blog`, French and English). The three agree: repository, article, page, section by section. The repository is the reference.
+- After editing an article in `documents`, its search embedding is recomputed.
+- Every product article has a `page_doc` pointing to a published page. A new section gets both. Articles about the history of the project have no page.
+- Until this is done, the work is not finished and must not be reported as finished.

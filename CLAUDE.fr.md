@@ -206,3 +206,12 @@ Ordre du propriétaire du projet, 19 décembre 2026. Règle permanente, pas une 
 - Si un correctif ne peut vraiment pas garder la fonctionnalité, s'arrêter, dire au propriétaire du projet exactement ce qui serait perdu, et attendre sa décision. Ne jamais la prendre seul.
 - Une fonctionnalité retirée ainsi plus tôt est un défaut à réparer, pas une décision à respecter.
 - Dans un compte rendu, ne jamais dire qu'un problème est réglé quand quelque chose que la personne voyait ou faisait a disparu.
+
+## La base de connaissance et les pages de Documentation font partie du travail
+
+Ordre du propriétaire du projet, 22 décembre 2026. Règle permanente, sans attendre qu'on le demande.
+
+- Tout changement qu'une personne peut voir (fonction, bouton, écran, nom, limite) met à jour, dans la même livraison, la fiche de la base de connaissance (table `documents`) et la page de Documentation qui lui correspond (table `articles_blog`, français et anglais). Les trois sont d'accord : dépôt, fiche, page, section par section. Le dépôt fait foi.
+- Après la modification d'une fiche de `documents`, son index de recherche est recalculé.
+- Chaque fiche sur le produit a un `page_doc` qui pointe vers une page publiée. Une nouvelle section reçoit les deux. Les fiches sur l'histoire du projet n'ont pas de page.
+- Tant que ce n'est pas fait, le travail n'est pas terminé et ne doit pas être annoncé comme terminé.

@@ -8,6 +8,7 @@ import logging
 import re
 import concurrent.futures
 import requests
+from core import pages_documentation
 from core import document_long
 from core.sources_conversation import CompteurSources
 from core import sources_recherche_approfondie
@@ -397,6 +398,9 @@ def _extraire_sources(appel, resultat_brut):
             action = None
         if action in ("explorer", "lire_fichier"):
             return _sources_github_depuis_arguments(appel)
+
+    if appel["name"] == "gerer_base_connaissance":
+        return pages_documentation.sources_depuis_texte(resultat_brut)
 
     if appel["name"] == "gerer_document_bibliotheque":
         return _sources_bibliotheque_depuis_texte(resultat_brut)
