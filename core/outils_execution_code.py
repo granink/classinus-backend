@@ -1320,7 +1320,7 @@ def gerer_execution_code(
     Tout site à publier a son propre logo : crée un fichier favicon.svg (simple, aux couleurs du site) et mets
     <link rel="icon" href="favicon.svg"> dans le head de la page principale.
     La personne peut changer ce logo à tout moment : modifie favicon.svg, ou si elle envoie son image, importe-la
-    (importer_fichier), réduis-la en carré sous 400 Ko et fais pointer le lien vers elle.
+    (importer_fichier) et fais pointer le lien vers elle : elle est mise au bon format toute seule.
     importer_fichier copie dans le workspace un fichier que l'étudiant a joint à la conversation
     (paramètre url_fichier : le lien réel indiqué entre crochets après le fichier, jamais inventé),
     dans fichiers_joints/<nom> ou au chemin donné dans path. L'original reste intact : travaille

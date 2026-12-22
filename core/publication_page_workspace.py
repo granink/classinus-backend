@@ -22,6 +22,7 @@ Republier avec le même partage_id met à jour la même adresse. Les liens sont 
   page au même lien (republier_conversation), sans que le modèle ait à le demander.
 """
 import base64
+import io
 import json
 import logging
 import mimetypes
@@ -55,6 +56,20 @@ def _resoudre(dossier_page: str, adresse: str) -> str:
     if chemin.startswith("..") or chemin.startswith("/") or chemin == ".":
         raise ErreurPublication(f"La ressource {adresse} sort du workspace, elle ne peut pas être incluse.")
     return chemin
+
+
+def _reduire_logo(octets: bytes):
+    """N'importe quelle image choisie devient un logo carré léger (PNG 192 px, sans la déformer). None si illisible."""
+    try:
+        from PIL import Image, ImageOps
+
+        image = ImageOps.exif_transpose(Image.open(io.BytesIO(octets))).convert("RGBA")
+        sortie = io.BytesIO()
+        ImageOps.pad(image, (192, 192), color=(0, 0, 0, 0)).save(sortie, "PNG")
+        return sortie.getvalue()
+    except Exception as e:
+        logging.warning("Logo de site illisible : %s", type(e).__name__)
+        return None
 
 
 def assembler(html: str, chemin_page: str, lire_texte, lire_octets, taille_image_max: int = TAILLE_IMAGE_MAX_PAR_DEFAUT):
@@ -91,10 +106,17 @@ def assembler(html: str, chemin_page: str, lire_texte, lire_octets, taille_image
             return balise
         chemin = _resoudre(dossier, adresse)
         octets = lire_octets(chemin)
-        if octets is None or len(octets) > taille_image_max:
+        if octets is None:
             manquants.append(chemin)
             return balise
         type_mime = mimetypes.guess_type(chemin)[0] or "image/x-icon"
+        if type_mime != "image/svg+xml":
+            reduit = _reduire_logo(octets)
+            if reduit is not None:
+                octets, type_mime = reduit, "image/png"
+        if len(octets) > taille_image_max:
+            manquants.append(chemin)
+            return balise
         inclus.append(chemin)
         donnees = f'href="data:{type_mime};base64,{base64.b64encode(octets).decode("ascii")}"'
         return balise[:href.start()] + donnees + balise[href.end():]
