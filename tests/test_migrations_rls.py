@@ -21,6 +21,21 @@ class MigrationsRlsTests(unittest.TestCase):
         texte = (DOSSIER / "2026_12_07_securite_rls_et_droits.sql").read_text(encoding="utf-8")
         self.assertIn("create event trigger classinus_rls_automatique", texte)
 
+    def test_politiques_recentes_utilisent_select_auth_uid(self):
+        """Depuis le 22/12/2026, une politique RLS écrit (select auth.uid()) et non auth.uid() nu."""
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        from ordre_migrations import date_migration
+        fautifs = []
+        for p in sorted(DOSSIER.glob("*.sql")):
+            d = date_migration(p.name)
+            if d is None or d < (2026, 12, 22):
+                continue
+            sans_commentaires = re.sub(r"--[^\n]*", "", p.read_text(encoding="utf-8"))
+            if re.search(r"(?<!select )auth\.uid\(\)", sans_commentaires, re.I):
+                fautifs.append(p.name)
+        self.assertEqual(fautifs, [], "auth.uid() nu dans : " + ", ".join(fautifs))
+
 
 if __name__ == "__main__":
     unittest.main()

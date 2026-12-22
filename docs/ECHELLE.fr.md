@@ -22,6 +22,8 @@ Chaque module crée son propre client via `core/client_http_supabase.py` (HTTP/1
 
 Pas de table de suivi : l'application est vérifiée à la main par environnement. L'ordre réel (deux formats de nom) est donné par `python scripts/ordre_migrations.py`. Voir `migrations/LISEZ_MOI.md`.
 
+Depuis le 22/12/2026 : toute nouvelle clé étrangère reçoit son index (la migration `2026_12_22_performance_index_et_politiques.sql` a créé tous ceux qui manquaient), et les politiques RLS écrivent `(select auth.uid())`, jamais `auth.uid()` nu. Un test (`tests/test_migrations_rls.py`) vérifie la seconde règle pour les migrations à partir de cette date.
+
 ## Builds reproductibles
 
 `requirements.txt` garde des versions libres. `constraints.txt` fige les versions résolues le 08/12/2026 et est utilisé par les Dockerfile (Coolify, Render staging). Railpack (production Railway) lit `requirements.txt` seul : pour figer la production aussi, remplacer le contenu de `requirements.txt` par celui de `constraints.txt`, décision à prendre. Régénérer avec `scripts/regenerer_constraints.sh`.
