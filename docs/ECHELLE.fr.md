@@ -23,6 +23,7 @@ Chaque module crée son propre client via `core/client_http_supabase.py` (HTTP/1
 Pas de table de suivi : l'application est vérifiée à la main par environnement. L'ordre réel (deux formats de nom) est donné par `python scripts/ordre_migrations.py`. Voir `migrations/LISEZ_MOI.md`.
 
 Depuis le 22/12/2026 : toute nouvelle clé étrangère reçoit son index (la migration `2026_12_22_performance_index_et_politiques.sql` a créé tous ceux qui manquaient), et les politiques RLS écrivent `(select auth.uid())`, jamais `auth.uid()` nu. Un test (`tests/test_migrations_rls.py`) vérifie la seconde règle pour les migrations à partir de cette date.
+ Les tables de sauvegarde (copies faites avant une reprise de données) gardent une clé primaire et aucun droit pour `anon` ou `authenticated` (`2026_12_22b_sauvegardes_cle_primaire_et_droits.sql`).
 
 ## Builds reproductibles
 
