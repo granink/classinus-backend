@@ -1334,6 +1334,8 @@ def gerer_execution_code(
     download_files prépare une archive ZIP de tout le workspace, ou, si path est donné, publie CE SEUL fichier avec son propre lien direct, sans ZIP (à utiliser pour envoyer une vidéo, un son ou une image à un service extérieur qui demande un lien); close ferme le workspace;
     Tout site à publier a son propre logo : crée un fichier favicon.svg (simple, aux couleurs du site) et mets
     <link rel="icon" href="favicon.svg"> dans le head de la page principale.
+    La personne peut changer ce logo à tout moment : modifie favicon.svg, ou si elle envoie son image, importe-la
+    (importer_fichier), réduis-la en carré sous 400 Ko et fais pointer le lien vers elle.
     importer_fichier copie dans le workspace un fichier que l'étudiant a joint à la conversation
     (paramètre url_fichier : le lien réel indiqué entre crochets après le fichier, jamais inventé),
     dans fichiers_joints/<nom> ou au chemin donné dans path. L'original reste intact : travaille
