@@ -26,7 +26,7 @@ choisir_automatiquement = langages_pptx.choisir_automatiquement
 # en_tete : trait, aucun
 LANGAGES = {
     "classique": {
-        "resume": "trait sous les titres, page de garde d'origine, tableaux à traits fins (l'apparence d'origine)",
+        "resume": "trait sous les titres, page de garde à filet épais, tableaux à traits fins (l'apparence d'origine)",
         "titres": "souligne", "titre_doc": "souligne", "garde": "classique", "tableau": "fin",
         "citation": "barre", "en_tete": "trait",
     },

@@ -100,11 +100,11 @@ Tests : `python -m unittest test_document_long -v`
 
 ## Langages visuels : `langage` (21 décembre 2026)
 
-Word et PDF partagent le catalogue de `core/langages_documents.py` (mêmes noms que les présentations, pour qu'une présentation, un Word et un PDF sur un même sujet puissent partager une identité). Un langage change la structure de la page, pas seulement les couleurs : titres (trait, barre verticale, bandeau, filet au dessus, centrés, sans ornement), titre du document, page de garde (d'origine, à gauche, centrée, à bandeau, encadrée), tableaux (traits fins, en-tête plein, grille, très légers), citations (barre ou fond teinté) et en-tête courant (trait ou aucun).
+Word et PDF partagent le catalogue de `core/langages_documents.py` (mêmes noms que les présentations, pour qu'une présentation, un Word et un PDF sur un même sujet puissent partager une identité). Un langage change la structure de la page, pas seulement les couleurs : titres (trait, barre verticale, bandeau, filet au dessus, centrés, sans ornement), titre du document, page de garde (à filet épais, à gauche, centrée, à bandeau, encadrée), tableaux (traits fins, en-tête plein, grille, très légers), citations (barre ou fond teinté) et en-tête courant (trait ou aucun).
 
 | Langage | Ce qui change |
 |---|---|
-| `classique` | trait sous les titres, page de garde d'origine, tableaux à traits fins (l'apparence d'origine) |
+| `classique` | trait sous les titres, page de garde à filet épais, tableaux à traits fins (l'apparence d'origine) |
 | `editorial` | filet au dessus des titres, titre centré, page de garde centrée, tableaux très légers, pas de trait d'en-tête |
 | `moderne` | titres sur un bandeau de couleur, titre du document en bandeau, page de garde à bandeau, tableaux à en-tête plein |
 | `entreprise` | barre verticale devant les titres, page de garde alignée à gauche, tableaux à en-tête plein |
@@ -118,3 +118,10 @@ Word et PDF partagent le catalogue de `core/langages_documents.py` (mêmes noms 
 - **Choix :** le modèle passe `langage` (`generer_document_word`, `generer_document`, `generer_document_long`). Sans lui, le serveur en tire un du titre. Une suite garde le langage gardé dans les propriétés du fichier (Word) ou dans la source stockée (PDF) ; un document fait avant cette fonction reste `classique`. Chaque version de `autres_versions` prend le langage suivant sauf si elle en nomme un.
 - **Mode libre :** seulement quand la personne veut plus de variété après une première livraison, le modèle construit le fichier lui-même dans le bac à sable. Jamais en premier.
 - **Tests :** `tests/test_langages_documents.py`.
+
+## Page de garde, tableaux et sommaire
+
+- **Page de garde** (`core/page_de_garde_word.py`) : titre en grand dans le tiers haut, sous-titre, auteur et date en bas de page. Le langage visuel choisit la composition. Uniquement des paragraphes, pour que le texte reste modifiable.
+- **Tableaux** (`core/tableaux_word.py`) : toute la largeur utile, chaque colonne selon son contenu.
+- **Encadré « info »** : couleur d'accent du document. Les encadrés astuce, succès, attention et danger gardent leur couleur.
+- **Sommaire** : jusqu'à 8 entrées, il partage sa page avec le début du texte.
