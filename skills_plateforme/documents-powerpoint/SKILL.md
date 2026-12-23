@@ -9,62 +9,29 @@ Use this skill when the user wants a PowerPoint file created or modified. If the
 
 [English version] · [Français](SKILL.fr.md)
 
-## 1. The rule: you design the presentation
+## 1. Prepare the sandbox
 
-Classinus imposes no layout, no structure, no font, no color and no decoration. You decide them from the subject, the room and the purpose of the presentation, with your own designer's judgment. There is no house template to reproduce: two presentations, like two AI models, must be able to give clearly different results. Classinus only gives you good practices and what to avoid.
+Use the `gerer_execution_code` tool.
 
-Build the file yourself in the sandbox (`gerer_execution_code`), with `python-pptx` or the Node library `pptxgenjs`, going down to PowerPoint XML when needed. Before writing code, decide in a few lines who will watch, what the room must remember, and which visual direction you take. Do not keep the library's default look, and do not reach by reflex for the layout you would make for any subject.
+1. Check the library: `python -c "import pptx; print(pptx.__version__)"`.
+2. If it is missing: `pip install python-pptx`. If installation fails because there is no network, call the network action, then use `demander_acces_reseau` for `pypi.org` if needed. If pip refuses because the environment is managed, create a virtual environment: `python -m venv /home/user/venv`, then `/home/user/venv/bin/pip install python-pptx`.
+3. If nothing works, explain that and offer the simple `generer_document_powerpoint` tool (bullets, speaker notes, tables and charts, no images).
 
-`generer_document_powerpoint` stays available in two cases: the sandbox does not work, or the person asks for this simple template.
+Limits: each command may run for at most 3 minutes; `run_command` accepts up to 10,000 characters; a file or script must not exceed 1 MB. Embedded images count toward this limit: reduce them with Pillow (maximum width 1600 px, JPEG) before inserting them.
 
-## 2. Good practices
+## 2. Build the presentation
 
-**The cover decides everything.** Seen alone, it states the subject and announces an intention.
+- Use 16:9 format: `prs.slide_width = Inches(13.333)` and `prs.slide_height = Inches(7.5)`. python-pptx defaults to 4:3.
+- Use the blank layout (`prs.slide_layouts[6]`) and place text areas and shapes manually. Default template layouts are designed for 4:3 and will be misaligned in 16:9.
+- One idea per slide. The title should state the conclusion (eight words maximum), not just the topic. Keep body text to about 30 words maximum. Use three to five short bullets or one visual.
+- Font sizes: title 32–40 pt, body 18–24 pt, never below 14 pt. If text does not fit, split the slide in two instead of shrinking the font.
+- Use one palette: one dominant color, one accent color, and high-contrast text. Use one font family. Keep the same margins (0.6 inch) and title positions on every slide.
+- Include an opening slide (title and subtitle), one slide per idea, and a conclusion with next steps. Do not add an empty "Thank you" slide.
+- Use native charts: `CategoryChartData` and `slide.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, ...)`, with readable titles and legends. A native chart remains editable by the user, unlike an image.
+- Use images only when provided by the user or when they support the content. Never use decorative images. Preserve their aspect ratio.
+- Add speaker notes when useful: `slide.notes_slide.notes_text_frame.text = "..."`.
 
-**On every slide.**
-- One idea. The title states the conclusion, not the section name.
-- Little text: the slide supports the speaker, it does not replace them. Detail goes into the notes.
-- Form follows content: a comparison, a sequence, a proportion, a hierarchy or a figure are not shown the same way. A bullet list is the last resort.
-- The composition uses the whole slide, with clean alignment and intentional empty space.
-
-**From start to end.**
-- One direction held throughout (sizes, fonts available in PowerPoint, colors, margins), with compositions that change with what each slide says.
-- 16:9, text readable from the back of the room, strong contrast.
-- Native charts, native tables and real shapes, so the person can edit them.
-
-**Examples of judgment.** They are about quality, never a layout to copy.
-- Weak: "Results" followed by six bullets. Strong: the title gives the result and a visual proves it.
-- Weak: the same deck for a biology class, a pitch and a financial review. Strong: you can guess the field before reading.
-- Weak: the same composition repeated ten times. Strong: the rhythm follows the story.
-
-**Break your reflexes.** Without effort, a model produces the same presentation every time. Before coding, write down the choices that came to you first: cover background, page background, title font family, colors, title position, way of showing figures. These are your reflexes: change them, except those the subject or the request specifically justifies. Then pick a direction drawn from this subject, this place and this audience (their objects, materials, documents), one that would not fit another subject as it is.
-
-## 3. Never do this
-
-**Signs of AI.** Em dashes and double hyphens, decorative emojis, hollow phrases, lists always in threes, bold scattered everywhere, titles all built the same way, a colored line under every title, rows of identical cards by reflex, icons with no reason, an empty "Thank you" slide.
-
-**Anything false.** No invented name, figure, date, quote or reference. What is missing is asked for, or clearly marked "[to be completed]".
-
-**Layout faults.** The library's default theme, text that overflows or leaves the slide, shapes overlapping by accident, body text under 14 pt, hand typed bullets, visible Markdown marks, a rainbow of colors, stretched images.
-
-## 4. Motion, notes and formulas
-
-- Motion only if the person asks for it or presents live. For a diagram explained aloud, each step can appear on click with its arrow (the slide's `p:timing` XML element, which you write yourself). Check that the file still opens afterwards.
-- Speaker notes: `slide.notes_slide.notes_text_frame.text`.
-- Formulas never stay as LaTeX code: draw them as images (for example with matplotlib) or write real PowerPoint equations.
-- A template provided by the person (.pptx or .potx): import it into the sandbox and keep its theme and layouts.
-
-## 5. Check before delivering
-
-Reopen the file and check by code that every shape stays inside the slide and that no text overflows its box. If the sandbox can convert the file to images, look at them and fix. Otherwise say that the layout was not checked by eye.
-
-Technically: set `slide_width = Inches(13.333)` and `slide_height = Inches(7.5)`, a command lasts 3 minutes at most, run_command accepts 10000 characters, long content goes into several files. If the library is missing, install it with pip, after `demander_acces_reseau` for pypi.org if the network is closed.
-
-## 6. Deliver
-
-`download_files` with `path` to the single .pptx file: it gets its link. End with one sentence on the thread of the presentation and what the person should check.
-
-## 7. Modify an existing presentation
+## 3. Modify an existing presentation
 
 Choose the simplest method that fits:
 
@@ -74,3 +41,15 @@ Choose the simplest method that fits:
 1. Copy the attached file into the sandbox with `importer_fichier` (use the real `url_fichier` link shown after the attachment; never invent one).
 2. Open it with `Presentation(path)`, preserve its layouts and theme, and change only what was requested.
 3. Save under a new name. Leave the original unchanged.
+
+## 4. Verify before delivery
+
+You cannot inspect the visual rendering in this sandbox, so verify dimensions instead. Reopen the output and, for every slide, check that each shape remains inside the slide bounds (`left + width <= slide_width`, `top + height <= slide_height)). Count words and flag slides that exceed 40 words or contain an overflowing shape.
+
+Proofread the text. Be transparent if you could not visually inspect the rendered slides.
+
+## 5. Deliver
+
+Use the `download_files` action with the path to this file only. If the file exceeds the download size limit, say so.
+
+Finish with one sentence stating the number of slides, presentation storyline, and design choices.

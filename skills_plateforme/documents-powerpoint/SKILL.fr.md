@@ -9,62 +9,29 @@ description: "Méthode officielle Classinus pour créer ou modifier une présent
 
 À utiliser quand l'utilisateur veut un fichier PowerPoint, à créer ou à modifier. Pour un plan de présentation à lire dans la réponse, ne fabrique pas de fichier.
 
-## 1. La règle : c'est toi qui conçois la présentation
+## 1. Préparer le bac à sable
 
-Classinus n'impose aucune mise en page, aucune structure, aucune police, aucune couleur, aucun décor. Tu les décides d'après le sujet, la salle et l'usage de la présentation, avec ton propre jugement de designer. Il n'y a pas de modèle maison à reproduire : deux présentations, comme deux modèles d'IA, doivent pouvoir donner des résultats nettement différents. Classinus te donne seulement les bonnes pratiques et ce qu'il faut éviter.
+Travaille avec l'outil gerer_execution_code.
 
-Construis le fichier toi-même dans le bac à sable (`gerer_execution_code`), avec `python-pptx` ou la bibliothèque `pptxgenjs` de Node, en descendant au XML de PowerPoint quand c'est nécessaire. Avant d'écrire le code, décide en quelques lignes qui va regarder, ce que la salle doit retenir, et quelle direction visuelle tu prends. Ne garde pas l'apparence par défaut de la bibliothèque, et ne ressors pas par réflexe la mise en page que tu ferais pour n'importe quel sujet.
+1. Vérifie la bibliothèque : `python -c "import pptx; print(pptx.__version__)"`.
+2. Si elle manque : `pip install python-pptx`. Si l'installation échoue faute de réseau, appelle l'action network, puis demander_acces_reseau pour pypi.org si besoin. Si pip refuse à cause d'un environnement géré, crée un environnement virtuel : `python -m venv /home/user/venv` puis `/home/user/venv/bin/pip install python-pptx`.
+3. Si rien ne marche, dis-le et propose l'outil simple generer_document_powerpoint (puces, notes de l'orateur, tableaux et graphiques, sans images).
 
-`generer_document_powerpoint` reste disponible dans deux cas : le bac à sable ne fonctionne pas, ou la personne demande ce gabarit simple.
+Limites : une commande dure 3 minutes au plus, run_command accepte 10000 caractères, un fichier ou un script ne dépasse pas 1 Mo. Les images embarquées comptent dans cette taille : réduis-les (Pillow, largeur 1600 px au plus, JPEG) avant de les insérer.
 
-## 2. Bonnes pratiques
+## 2. Construire la présentation
 
-**La couverture décide de tout.** Vue seule, elle dit le sujet et annonce une intention.
+- Format 16:9 : `prs.slide_width = Inches(13.333)` et `prs.slide_height = Inches(7.5)`. Le modèle par défaut de python-pptx est en 4:3.
+- Utilise la mise en page vide (`prs.slide_layouts[6]`) et place toi-même les zones de texte et les formes : les mises en page du modèle par défaut sont dessinées pour le 4:3 et se décalent en 16:9.
+- Une idée par diapositive. Le titre dit la conclusion (8 mots au plus), pas le sujet. Environ 30 mots de corps au plus. Trois à cinq puces courtes, ou un visuel.
+- Tailles : titre 32 à 40 pt, corps 18 à 24 pt, jamais sous 14 pt. Si le texte ne tient pas, coupe la diapositive en deux, ne réduis pas la police.
+- Une palette : une couleur dominante, une couleur d'accent, du texte à fort contraste sur le fond. Une seule famille de police. Mêmes marges (0,6 pouce) et mêmes positions de titre sur toutes les diapositives.
+- Diapositive d'ouverture (titre, sous-titre), une diapositive par idée, une conclusion avec la suite à donner. Pas de diapositive "Merci" vide.
+- Graphiques natifs : `CategoryChartData` et `slide.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, ...)`, avec titre et légende lisibles. Un graphique natif reste modifiable par l'utilisateur, contrairement à une image.
+- Images : seulement celles que l'utilisateur fournit ou qui servent le propos, jamais décoratives. Conserve les proportions.
+- Notes de l'orateur quand c'est utile : `slide.notes_slide.notes_text_frame.text = "..."`.
 
-**Sur chaque diapositive.**
-- Une seule idée. Le titre dit la conclusion, pas la rubrique.
-- Peu de texte : la diapositive accompagne l'orateur, elle ne le remplace pas. Le détail va dans les notes.
-- La forme suit le contenu : une comparaison, une suite, une proportion, une hiérarchie ou un chiffre ne se montrent pas de la même façon. Une liste de puces est le dernier recours.
-- La composition se sert de toute la diapositive, avec des alignements nets et un vide placé avec intention.
-
-**D'un bout à l'autre.**
-- Une direction tenue (tailles, polices présentes dans PowerPoint, couleurs, marges), avec des compositions qui changent selon ce que chaque diapositive dit.
-- 16:9, texte lisible du fond de la salle, contraste franc.
-- Graphiques natifs, tableaux natifs et vraies formes, pour que la personne puisse les modifier.
-
-**Exemples de jugement.** Ils portent sur la qualité, jamais sur une mise en page à reprendre.
-- Faible : « Résultats » suivi de six puces. Fort : le titre donne le résultat et un visuel le prouve.
-- Faible : la même présentation pour un cours de biologie, un pitch et un bilan financier. Fort : on devine le domaine avant d'avoir lu.
-- Faible : la même composition répétée dix fois. Fort : le rythme suit le récit.
-
-**Sors de tes réflexes.** Sans effort, un modèle redonne toujours la même présentation. Avant de coder, écris les choix qui te sont venus en premier : fond de la couverture, fond des pages, famille de police des titres, couleurs, place du titre, manière de montrer les chiffres. Ce sont tes réflexes : change les, sauf ceux que le sujet ou la demande justifient précisément. Puis choisis une direction tirée de ce sujet, de ce lieu et de ce public (leurs objets, leurs matières, leurs documents), qui n'irait pas telle quelle à un autre sujet.
-
-## 3. À éviter absolument
-
-**Les signes d'une IA.** Tirets longs et doubles tirets, emojis décoratifs, formules creuses, énumérations toujours par trois, gras semé partout, titres tous bâtis sur le même moule, trait de couleur sous chaque titre, rangées de cartes identiques par réflexe, icônes posées sans raison, diapositive « Merci » vide.
-
-**Le faux.** Aucun nom, chiffre, date, citation ou référence inventé. Ce qui manque se demande, ou se marque clairement « [à compléter] ».
-
-**Les défauts de mise en page.** Thème par défaut de la bibliothèque, texte qui déborde ou sort de la diapositive, formes qui se chevauchent sans le vouloir, corps sous 14 pt, puces tapées à la main, signes Markdown restés visibles, arc en ciel de couleurs, image déformée.
-
-## 4. Mouvement, notes et formules
-
-- Du mouvement seulement si la personne le demande ou présente en direct. Pour un schéma expliqué à l'oral, chaque étape peut apparaître au clic avec sa flèche (élément XML `p:timing` de la diapositive, à écrire toi-même). Vérifie que le fichier s'ouvre toujours après l'ajout.
-- Notes de l'orateur : `slide.notes_slide.notes_text_frame.text`.
-- Les formules ne restent jamais en code LaTeX : dessine les en image (par exemple avec matplotlib) ou écris de vraies équations PowerPoint.
-- Modèle fourni par la personne (.pptx ou .potx) : importe le dans le bac à sable, garde son thème et ses mises en page.
-
-## 5. Vérifier avant de livrer
-
-Rouvre le fichier et contrôle par le code que chaque forme reste dans la diapositive et qu'aucun texte ne déborde de sa zone. Si le bac à sable permet de convertir le fichier en images, regarde les et corrige. Sinon dis que la mise en page n'a pas été vérifiée à l'œil.
-
-Techniquement : règle `slide_width = Inches(13.333)` et `slide_height = Inches(7.5)`, une commande dure 3 minutes au plus, run_command accepte 10000 caractères, un long contenu s'écrit dans plusieurs fichiers. Si la bibliothèque manque, installe la avec pip, après `demander_acces_reseau` pour pypi.org si le réseau est fermé.
-
-## 6. Livrer
-
-`download_files` avec `path` vers le seul fichier .pptx : il reçoit son lien. Termine par une phrase sur le fil de la présentation et ce que la personne doit vérifier.
-
-## 7. Modifier une présentation existante
+## 3. Modifier une présentation existante
 
 Choisis la méthode la plus simple qui convient :
 
@@ -74,3 +41,11 @@ Choisis la méthode la plus simple qui convient :
 1. Copie le fichier joint dans le bac à sable avec importer_fichier (url_fichier : le lien réel indiqué après le fichier, jamais inventé).
 2. Ouvre-le avec `Presentation(chemin)`, garde ses mises en page et son thème, et modifie seulement ce qui est demandé.
 3. Enregistre sous un nouveau nom. L'original reste intact.
+
+## 4. Vérifier avant de livrer
+
+Tu ne peux pas voir le rendu dans ce bac à sable : vérifie par les mesures. Rouvre le fichier et, pour chaque diapositive, contrôle que chaque forme reste dans les limites de la diapositive (`left + width <= slide_width`, `top + height <= slide_height`), compte les mots, et signale celles qui dépassent 40 mots ou dont une forme déborde. Relis le texte pour les fautes. Dis honnêtement à l'utilisateur que tu n'as pas pu contrôler le rendu à l'œil si c'est le cas.
+
+## 5. Livrer
+
+Utilise l'action download_files avec path vers ce seul fichier. Si le fichier dépasse la limite de taille de téléchargement, dis-le. Termine par une phrase : le nombre de diapositives, le fil de la présentation et les choix de design.
