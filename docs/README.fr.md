@@ -59,6 +59,7 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 - [Skills publics (publier, chercher, ajouter, mettre à jour)](./chantiers/skills-publics/README.fr.md)
 - [Skills trouvés sur GitHub (recherche, aperçu, ajout)](./chantiers/skills-github/README.fr.md)
 - [OpenRouter : un interrupteur par fournisseur](./OPENROUTER.fr.md)
+- [La route de chaque modèle](./ROUTES_MODELES.fr.md)
 
 ## Historique et travaux archivés
 

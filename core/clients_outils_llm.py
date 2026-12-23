@@ -14,9 +14,10 @@ l'appelant retombe alors sur le chemin texte seul, comme avant.
 
 try:
     import fournisseurs_llm
+    import routes_llm
     from efforts_modeles import DISTRIBUTEURS_AVEC_ADAPTATEUR, distributeur_du_modele
 except ImportError:
-    from core import fournisseurs_llm
+    from core import fournisseurs_llm, routes_llm
     from core.efforts_modeles import DISTRIBUTEURS_AVEC_ADAPTATEUR, distributeur_du_modele
 
 
@@ -26,6 +27,9 @@ def modele_a_des_outils(modele_id):
     ou Claude, GPT, Gemini, Grok et Meta (adaptateurs), à condition que la clé API du fournisseur existe.
     Sans clé, le modèle retombe sur le chemin texte seul.
     """
+    route = routes_llm.route_active(modele_id)
+    if route and route != "directe":
+        return True
     # Modele servi uniquement par Baseten (Muse Spark Open, 30/10/2026) : sa seule cle est celle de Baseten.
     if fournisseurs_llm.info_baseten_seul(modele_id):
         return fournisseurs_llm.cle_baseten_disponible() or bool(fournisseurs_llm.slug_openrouter_route(modele_id))
@@ -44,6 +48,14 @@ def modele_a_des_outils(modele_id):
 
 def client_avec_outils(modele_id):
     """Client avec outils pour un modèle Claude, GPT, Gemini, Grok ou Meta, ou None (DeepSeek : voir core/main.py)."""
+    route = routes_llm.route_active(modele_id)
+    # DeepSeek "non seul" garde son chemin (creer_client_deepseek lit aussi la route).
+    if route and (
+        distributeur_du_modele(modele_id) != "deepseek"
+        or fournisseurs_llm.info_vultr_seul(modele_id)
+        or fournisseurs_llm.info_baseten_seul(modele_id)
+    ):
+        return routes_llm.client_pour_route(modele_id, route, lambda: _origine_sans_route(modele_id))
     # Modele servi uniquement par Baseten (Muse Spark Open, 30/10/2026) : client Baseten, sans repli direct.
     if fournisseurs_llm.info_baseten_seul(modele_id):
         return fournisseurs_llm.envelopper_route_openrouter(modele_id, fournisseurs_llm.creer_client_baseten_seul(modele_id))
@@ -62,6 +74,17 @@ def client_avec_outils(modele_id):
     if fournisseurs_llm.slug_openrouter_route(modele_id):
         return fournisseurs_llm.envelopper_route_openrouter(modele_id, origine)
     return origine
+
+
+def _origine_sans_route(modele_id):
+    """Client de la route d'origine (repli d'une route reglee), ou None si le modele n'en a pas."""
+    if fournisseurs_llm.info_baseten_seul(modele_id):
+        return fournisseurs_llm.creer_client_baseten_seul(modele_id)
+    if fournisseurs_llm.info_vultr_seul(modele_id):
+        return fournisseurs_llm.creer_client_vultr_generique(distributeur_du_modele(modele_id), modele_id)
+    if fournisseurs_llm.info_openrouter_seul(modele_id):
+        return None
+    return _client_d_origine(modele_id)
 
 
 def _client_d_origine(modele_id):

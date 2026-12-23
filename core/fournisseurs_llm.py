@@ -339,6 +339,9 @@ def creer_client_deepseek(modele_id):
     d'origine (Vultr, Baseten ou direct, voir _creer_client_deepseek_origine) si OpenRouter refuse.
     Sinon rend la route d'origine telle quelle, comme avant.
     """
+    route = _routes().route_active(modele_id)
+    if route:
+        return _routes().client_pour_route(modele_id, route, lambda: _creer_client_deepseek_origine(modele_id))
     origine = _creer_client_deepseek_origine(modele_id)
     return envelopper_route_openrouter(modele_id, origine)
 
@@ -721,6 +724,15 @@ def _lire_abonnements(client):
     return abonnements or _abonnements_de_repli()
 
 
+def _routes():
+    """core/routes_llm.py, importe a la demande : ce module s'appuie sur celui-ci."""
+    try:
+        import routes_llm
+    except ImportError:
+        from core import routes_llm
+    return routes_llm
+
+
 def _rangs_en_dict(valeur):
     """Rang du modele dans chaque specialite (colonne rangs_specialites, 1 = le plus fort) ; vide si absent ou illisible."""
     if not isinstance(valeur, dict):
@@ -829,7 +841,7 @@ def _lire_config_modeles_supabase():
     textes = {}
     for ligne in lignes_textes:
         textes.setdefault(ligne["cle"], {})[ligne["langue"]] = ligne["texte"]
-    return {
+    config = {
         "distributeurs": [ligne["distributeur"] for ligne in lignes_fournisseurs],
         "fournisseurs": fournisseurs,
         # Du plus leger (5) au plus puissant (1).
@@ -840,6 +852,7 @@ def _lire_config_modeles_supabase():
         "acces_anticipe": _lire_acces_anticipe(client),
         "deblocages_modeles": _lire_deblocages_modeles(client),
     }
+    return _routes().completer_config(config, client, lignes_modeles)
 
 
 def _lire_et_garder_config_modeles():
@@ -1145,7 +1158,7 @@ def modeles_disponibles_pour_agent(distributeur_debloque, palier_debloque, email
                 if not cle_vultr_disponible():
                     continue
             elif info.get("openrouter_seul"):
-                if not cle_openrouter_disponible():
+                if not (cle_openrouter_disponible() or _routes().route_active(info["id"])):
                     continue
             elif not (fournisseur_ouvert or (debloque_a_la_main and cle_disponible)):
                 continue
@@ -1505,15 +1518,17 @@ def _stream_vultr(modele_id, system_prompt, messages, distributeur=None, effort=
             yield delta.content
 
 
-def _stream_openrouter(modele_id, system_prompt, messages, distributeur=None, effort=None, repli=None):
+def _stream_openrouter(modele_id, system_prompt, messages, distributeur=None, effort=None, repli=None, client=None):
     # Routeur gratuit conserve de staging ; modele "openrouter seul" et routes de remplacement
     # utilisent le client generique. Repli texte seul uniquement si l'ouverture refuse.
-    if info_openrouter_seul(modele_id):
-        client = creer_client_openrouter_seul(modele_id)
-    elif distributeur == "openrouter" or modele_id == "openrouter/free":
-        client = creer_client_openrouter_avec_adaptateur()
-    else:
-        client = envelopper_route_openrouter(modele_id, None)
+    impose = client is not None
+    if not impose:
+        if info_openrouter_seul(modele_id):
+            client = creer_client_openrouter_seul(modele_id)
+        elif distributeur == "openrouter" or modele_id == "openrouter/free":
+            client = creer_client_openrouter_avec_adaptateur()
+        else:
+            client = envelopper_route_openrouter(modele_id, None)
     if client is None:
         raise RuntimeError(f"{modele_id} : cle OpenRouter absente")
     messages_openai = ([{"role": "system", "content": system_prompt}] if system_prompt else []) + messages
@@ -1538,7 +1553,7 @@ def _stream_openrouter(modele_id, system_prompt, messages, distributeur=None, ef
         logging.warning(f"OpenRouter refuse {modele_id} (texte seul), repli sur la route d'origine : {erreur}")
         yield from repli()
         return
-    modele_reel_signale = False
+    modele_reel_signale = impose  # Route reglee : l'ecran garde le nom du modele choisi.
     for morceau in flux:
         # Le routeur nomme le modele gratuit qu'il a choisi (12/12/2026) : signale une seule fois, pour
         # que l'ecran l'affiche sous la reponse a la place du nom du routeur (voir core/modele_reel_openrouter.py).
@@ -1556,37 +1571,10 @@ def _stream_openrouter(modele_id, system_prompt, messages, distributeur=None, ef
             yield delta.content
 
 
-def _stream_gemini(modele_id, system_prompt, messages, effort=None):
-    # Reutilise le client google-genai deja initialise ailleurs dans le
-    # projet (voir core/main.py) -- instancie ici localement pour garder
-    # ce module independant, cout negligeable (pas d'appel reseau a la
-    # construction du client).
-    from google import genai
-    from google.genai import types
-    client = genai.Client(api_key=get_secret("GOOGLE_API_KEY"))
-    contenu = []
-    for m in messages:
-        role = "model" if m["role"] == "assistant" else "user"
-        contenu.append({"role": role, "parts": [{"text": m["content"]}]})
-    # Effort choisi (22/11/2026) : thinking_level, meme correspondance que core/adaptateur_gemini.py
-    # (low, medium, high ; Gemini 3 et 4 reflechissent toujours, pas de "aucun").
-    niveaux = {"low": types.ThinkingLevel.LOW, "medium": types.ThinkingLevel.MEDIUM, "high": types.ThinkingLevel.HIGH}
-    niveau = niveaux.get(effort_a_envoyer(modele_id, effort, "gemini"))
-    configuration = None
-    if system_prompt or niveau:
-        configuration = types.GenerateContentConfig(
-            system_instruction=system_prompt or None,
-            thinking_config=types.ThinkingConfig(thinking_level=niveau) if niveau else None,
-        )
-    flux = client.models.generate_content_stream(
-        model=modele_id,
-        contents=contenu,
-        config=configuration,
-    )
-    for morceau in flux:
-        if morceau.text:
-            yield morceau.text
-
+try:
+    from flux_gemini import _stream_gemini
+except ImportError:
+    from core.flux_gemini import _stream_gemini
 
 _STREAMERS_PAR_DISTRIBUTEUR = {
     "claude": _stream_claude,
@@ -1623,6 +1611,10 @@ def generer_reponse_premium(modele_id, system_prompt, messages, effort=None):
     distributeur = distributeur_pour_modele_id(modele_id)
     if distributeur is None:
         raise ValueError(f"modele_id inconnu : {modele_id}")
+    route = _routes().route_active(modele_id)
+    if route:
+        yield from _routes().flux_route(modele_id, route, system_prompt, messages, distributeur, effort)
+        return
     # Modeles servis par Baseten ou Vultr seulement : si l'interrupteur OpenRouter du fournisseur est allume
     # (18/12/2026), OpenRouter passe d'abord, avec repli sur Baseten ou Vultr si OpenRouter refuse.
     if info_baseten_seul(modele_id) or info_vultr_seul(modele_id):

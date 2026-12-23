@@ -59,6 +59,7 @@ Central entry point for all Classinus backend documentation. English is the defa
 - [Public skills (publish, search, add, update)](./chantiers/skills-publics/README.md)
 - [Skills found on GitHub (search, preview, add)](./chantiers/skills-github/README.md)
 - [OpenRouter: one switch per provider](./OPENROUTER.md)
+- [The route of each model](./ROUTES_MODELES.md)
 
 ## Project history and archived work
 

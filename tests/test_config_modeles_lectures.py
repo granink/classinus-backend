@@ -71,12 +71,12 @@ class NombreDeLectures(unittest.TestCase):
                 patch.object(fournisseurs_llm, "_client_supabase_config_modeles", return_value=faux):
             return fournisseurs_llm._lire_config_modeles_supabase()
 
-    def test_six_lectures_au_lieu_de_treize(self):
+    def test_sept_lectures_au_lieu_de_treize(self):
         faux = FauxClientCompteur()
         self.lire(faux)
         self.assertEqual(
             faux.lectures,
-            ["fournisseurs_llm", "modeles_llm", "textes_modeles_llm", "abonnements", "acces_anticipe_modeles", "deblocages_modeles"],
+            ["fournisseurs_llm", "modeles_llm", "textes_modeles_llm", "abonnements", "acces_anticipe_modeles", "deblocages_modeles", "routes_llm"],
         )
 
     def test_les_colonnes_ajoutees_par_migration_arrivent_dans_la_config(self):
