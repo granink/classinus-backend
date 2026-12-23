@@ -1,19 +1,27 @@
 import ast, asyncio, logging, os, time, threading
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "core"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from core.suivi_progression_outil import SuiviProgression, definir_suivi, echeance_appel, retirer_suivi
+from libelles_activite_ia import PARAMETRE_LIBELLE_OUTIL
 src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "core", "mcp_tools.py"), encoding="utf-8").read()
 arbre = ast.parse(src)
-voulus = {"_entier_env","DELAI_OUTIL_DEFAUT_SECONDES","DELAI_OUTIL_MAX_SECONDES","PARAMETRE_DELAI_OUTIL","_AppelAnnule","_delai_demande","_schema_avec_delai","_appeler_avec_delai_et_arret","appeler_outil"}
+voulus = {"_entier_env","DELAI_OUTIL_TOTAL_MAX_SECONDES","DELAI_OUTIL_DEFAUT_SECONDES","DELAI_OUTIL_MAX_SECONDES","PARAMETRE_DELAI_OUTIL","_AppelAnnule","_delai_demande","_schema_avec_delai","_appeler_avec_delai_et_arret","appeler_outil"}
 noeuds=[]
 for n in arbre.body:
     nom = getattr(n,"name",None) or (n.targets[0].id if isinstance(n,ast.Assign) else None)
     if nom in voulus: noeuds.append(n)
-ns={"asyncio":asyncio,"logging":logging,"os":os,"time":time}
+ns={"asyncio":asyncio,"logging":logging,"os":os,"time":time,"PARAMETRE_LIBELLE_OUTIL":PARAMETRE_LIBELLE_OUTIL}
 # faux serveur MCP : dort `duree` secondes puis répond
 etat={"duree":0.1,"args":None}
 async def faux(url,nom,arguments,headers=None):
     etat["args"]=dict(arguments)
     await asyncio.sleep(etat["duree"]); return "ok"
 ns["_appeler_outil_async"]=faux
+ns.update(SuiviProgression=SuiviProgression, definir_suivi=definir_suivi, echeance_appel=echeance_appel,
+          retirer_suivi=retirer_suivi)
 ns["_message_erreur_technique_outil"]=lambda n:"erreur technique"
+ns["_reveiller_si_recent_non_tente"]=lambda url:None
 exec(compile(ast.Module(body=noeuds,type_ignores=[]),"mcp_tools_extrait","exec"),ns)
 os.environ.pop("DELAI_OUTIL_DEFAUT_SECONDES",None)
 ao=ns["appeler_outil"]; table={"x":{"url":"u"}}
