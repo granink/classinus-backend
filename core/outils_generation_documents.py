@@ -291,10 +291,6 @@ def _formater_resultat_document(resultat: dict) -> str:
 
 
 _DOC_WORD = (
-    "PAS LE CHOIX PAR DÉFAUT : pour créer un Word, lis d'abord le skill Documents Word et construis le fichier "
-    "toi-même dans le bac à sable, avec ta propre mise en page. Cet outil applique un gabarit fixe : garde le "
-    "pour le cas où le bac à sable ne fonctionne pas, où la personne le demande, ou pour continuer un document "
-    "commencé avec lui.\n\n"
     "Génère un document Word (.docx) à partir d'un titre et d'un contenu markdown. Renvoie l'URL du "
     "fichier et, si possible, un aperçu PDF affiché dans la conversation.\n\n"
     "Contenu : titres #/##/###/####, **gras**, *italique*, <u>souligné</u>, ~~barré~~, `code`, "
@@ -363,8 +359,7 @@ _BLOC_CONFORMITE = (
 
 def _description_word() -> str:
     return (
-        _DOC_WORD.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"]))
-        + _bloc_langage_document().split(" Si, après une première livraison")[0] + _blocs_qualite("word")
+        _DOC_WORD.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"])) + _bloc_langage_document() + _blocs_qualite("word")
         + _BLOC_CONFORMITE
     )
 
@@ -772,11 +767,6 @@ def generer_document_powerpoint(
     url_modele: str = "", transition: str = "", langage: str = "",
 ) -> str:
     """
-    PAS LE CHOIX PAR DÉFAUT : pour créer une présentation, lis d'abord le skill Documents PowerPoint et construis le
-    fichier toi-même dans le bac à sable, avec ta propre mise en page. Cet outil applique un gabarit fixe : garde le
-    pour le cas où le bac à sable ne fonctionne pas, où la personne le demande, ou pour continuer une présentation
-    commencée avec lui.
-
     Génère une présentation PowerPoint (.pptx) 16:9 avec une page de couverture automatique
     (`titre`, `sous_titre` facultatif) et une diapositive par élément de `diapositives`.
     Chaque élément est un dict avec : "titre" ; "contenu" (markdown : puces, sous-puces, **gras**,
@@ -815,6 +805,9 @@ def generer_document_powerpoint(
     page, cartes, puces, schémas, décor, fond), pas seulement les couleurs. À choisir TOI-MÊME selon le sujet et
     le public, et à varier d'une présentation à l'autre : {LANGAGES_PPTX}. Sans choix, le serveur en tire un du
     titre. Une suite (`url_presentation`) garde le langage du début.
+    Si la personne, après une première livraison, en veut encore plus de variété ou un style très particulier
+    que ces langages ne donnent pas (positions libres, formes sur mesure), tu peux alors construire le fichier
+    toi-même dans le bac à sable (voir le skill PowerPoint), jamais d'emblée.
 
     `couleurs` : à choisir TOI-MÊME pour chaque présentation, en accord avec son sujet et son
     public (et avec les couleurs demandées s'il y en a) : {"fond", "texte", "principale",

@@ -9,63 +9,113 @@ description: "Méthode officielle Classinus pour créer ou modifier un document 
 
 À utiliser quand l'utilisateur veut un fichier Word, à créer ou à modifier. Pour un texte à lire dans la réponse, ne fabrique pas de fichier.
 
-## 1. La règle : c'est toi qui conçois le document
+## 1. Créer un nouveau document : utilise generer_document_word
 
-Classinus n'impose aucune mise en page, aucune structure, aucune police, aucune couleur. Tu les décides d'après le sujet, le lecteur et l'usage du document, avec ton propre jugement de designer. Il n'y a pas de modèle maison à reproduire : deux documents, comme deux modèles d'IA, doivent pouvoir donner des résultats nettement différents. Classinus te donne seulement les bonnes pratiques, des exemples et ce qu'il faut éviter.
+C'est la façon normale de créer un document Word. Aucun bac à sable et aucune installation ne sont nécessaires. Choisis des couleurs et des polices qui conviennent au contenu, aucun thème n'est imposé. L'outil gère les titres, les listes, les tableaux, les formules LaTeX en vraies équations Word, les images par adresse publique, la page de garde, le sommaire cliquable, les pages A4 numérotées et les longs documents construits en plusieurs appels. Pour un document de plus de 1500 mots environ, appelle-le d'abord avec le titre, les options et les premières sections (`suite_a_venir=true`), puis rappelle-le avec `suite_du_document` égal à l'URL renvoyée, autant de fois que nécessaire, et mets `suite_a_venir=false` seulement au dernier appel.
 
-Construis le fichier toi-même dans le bac à sable (`gerer_execution_code`), avec `python-docx` ou la bibliothèque `docx` de Node, en descendant au XML de Word quand c'est nécessaire. Avant d'écrire le code, décide en quelques lignes qui va lire, pour quoi faire, et quelle direction visuelle tu prends. Ne garde pas l'apparence par défaut de la bibliothèque, et ne ressors pas par réflexe la mise en page que tu ferais pour n'importe quel sujet.
+**Documents très longs (plus de 15 pages environ, un nombre de pages précis, un livre, un cours complet, un mémoire) : utilise `generer_document_long`.** Tu n'écris que le plan : une liste de chapitres `{titre, pages, consigne}` dont les pages font le total demandé (100 pages = par exemple 12 chapitres d'environ 8 pages), et un `brief` (public, ton, contraintes). Le serveur rédige les chapitres un par un, compte les pages réelles du fichier, ajoute du contenu s'il en manque, puis assemble le fichier Word, PDF ou Markdown. Chaque appel travaille environ 3 minutes et renvoie l'avancement (« 4 chapitres sur 12 ») : rappelle-le tout de suite avec `reprise_id` jusqu'au lien final. Préviens l'utilisateur en une phrase que cela prend plusieurs minutes. Si la réponse dit que le nombre visé n'est pas atteint, dis-le ; n'annonce jamais un nombre de pages que le fichier n'a pas.
 
-`generer_document_word` reste disponible dans trois cas : le bac à sable ne fonctionne pas, la personne demande ce gabarit rapide, ou un document commencé avec cet outil doit être continué. Au delà de 15 pages environ ou pour un nombre de pages exact, utilise `generer_document_long`.
+**Mise en page que l'outil maîtrise** (Word et PDF) : `orientation` (portrait ou paysage), `marges_cm`, `taille_police_pt`, `interligne`, `page_de_garde`, `sommaire` ; et dans le markdown : `:::info`, `:::astuce`, `:::attention`, `:::danger`, `:::succes`, `:::definition`, `:::exemple` ou `:::encadre 2F6FB3` pour un bloc encadré à fond coloré, `:::bandeau` pour un bandeau plein, `:::theoreme` pour un théorème, `:::colonnes 2` pour du texte en plusieurs colonnes (il coule seul d'une colonne à l'autre ; `|||` sert seulement à forcer un changement de colonne), chaque bloc fermé par `:::`, et `\newpage`. Autres réglages : `en_tete` (texte écrit en haut de chaque page, sauf sur la page de garde, à donner au premier appel), `\tag{1.4}` à la fin d'une formule affichée pour la numéroter à droite, `formats` (`["docx", "pdf"]`) pour livrer aussi un PDF fait à partir du même Word, et `exigences` (voir plus bas). Si l'utilisateur veut un nombre de pages exact dans un document normal, passe `pages_demandees` au dernier appel : le serveur compte les pages et te dit ce qui manque.
 
-## 2. Bonnes pratiques
+**Rien ne reste en code brut.** Le LaTeX (`$x^2$`, `$$...$$`, `\begin{align}`, `\textbf{}`), le HTML (`<br>`, `<sub>`, `<sup>`), les listes de tâches (`- [ ]`) et le surlignage `==texte==` sont convertis, y compris dans les titres, le gras et les tableaux. Écris les formules en LaTeX entre dollars, jamais en texte simple.
 
-**La première page décide de tout.** Elle doit avoir l'air d'un travail professionnel, même vue seule.
-- Une hiérarchie évidente : on comprend en une seconde ce qu'est le document, puis de qui il vient et de quand il date.
-- Une composition voulue qui se sert de toute la page : alignements nets, blocs groupés, vide placé avec intention. Un titre et trois lignes qui flottent au milieu du blanc n'est pas une composition.
-- Une intention visible, quelle qu'elle soit : sobre ou audacieuse, dense ou aérée. Elle se tient d'un bout à l'autre.
-- Tous les documents n'ont pas besoin d'une page de garde. Une lettre, un CV, un examen ou une note commencent directement par leur contenu, avec un en tête soigné.
+**Notes de bas de page et filigrane.** Pour une vraie note de bas de page Word, mets `[^nom]` dans le texte à l'endroit de l'appel et `[^nom]: texte de la note` sur sa propre ligne (n'importe où, souvent à la fin de la section ou du document). Word numérote seul les notes en bas de page, et le texte de la note peut contenir du gras, de l'italique, des liens et des formules. Un nom par note ; chaque appel doit avoir sa définition et chaque définition son appel, sinon l'outil le signale. À utiliser pour les sources et références d'un document académique, juridique ou sourcé. Dans un PDF, la même écriture donne des numéros en exposant avec la liste des notes à la fin. `filigrane` (Word seulement) pose un mot en diagonale derrière le texte de toutes les pages, comme « Brouillon » ou « Confidentiel » (40 caractères au plus) ; à donner au premier appel, il est gardé quand le document continue ; à laisser vide sauf demande de l'utilisateur.
 
-**Dans tout le document.**
-- Vrais styles de titres, vraies listes, vrais tableaux, pour que le sommaire et la navigation fonctionnent.
-- Des choix cohérents entre eux (tailles, polices présentes dans Word, couleurs, espacements réglés sur les styles) et un texte toujours lisible.
-- Tableaux aux largeurs fixées, avec marges dans les cellules, ligne d'en tête répétée et nombres alignés à droite.
-- A4 sauf demande ou usage contraire, numéros de page, un titre jamais seul en bas de page.
+**Langage visuel.** Choisis toi-même le `langage` du document, selon le sujet et le public, et varie-le d'un document à l'autre : il change la STRUCTURE de la page (titres, page de garde, tableaux, citations, en-tête courant), pas seulement les couleurs. `classique` (trait sous les titres, page de garde d'origine, tableaux à traits fins (l'apparence d'origine)), `editorial` (filet au dessus des titres, titre centré, page de garde centrée, tableaux très légers, pas de trait d'en-tête), `moderne` (titres sur un bandeau de couleur, titre du document en bandeau, page de garde à bandeau, tableaux à en-tête plein), `entreprise` (barre verticale devant les titres, page de garde alignée à gauche, tableaux à en-tête plein), `magazine` (titres soulignés, titre du document en bandeau, page de garde à gauche, tableaux en grille, citations sur fond), `epure` (aucun ornement sur les titres, page de garde centrée, tableaux très légers), `vivant` (barre devant les titres, titre centré, page de garde encadrée, tableaux à en-tête plein, citations sur fond), `solennel` (titres centrés, page de garde encadrée, tableaux en grille). Sans choix, le serveur en tire un du titre. Une suite garde le langage du début, et chaque version de `autres_versions` prend un autre langage sauf si elle en nomme un. Mode libre : seulement quand la personne, après une première livraison, veut encore plus de variété ou un style très particulier que ces langages ne donnent pas, construis alors le fichier toi-même dans le bac à sable. Jamais d'emblée.
 
-**Exemples de jugement.** Ils portent sur la qualité, jamais sur une mise en page à reprendre.
-- Faible : le titre centré au tiers de la page, l'auteur et la date centrés dessous, le reste vide. Fort : chaque élément a une place qui s'explique par le sujet et le lecteur.
-- Faible : la même page de garde pour un rapport de chimie, un dossier de mode et un contrat. Fort : on devine le domaine avant d'avoir lu.
-- Faible : des ornements ajoutés pour faire joli. Fort : chaque forme ou couleur aide à lire ou à situer.
+**Contrôle visuel et plusieurs versions.** Après chaque fabrication, le serveur regarde le rendu réel des pages. Une ligne « Attention : Le contrôle visuel du rendu signale ... » veut dire qu'un contenu touche le bord, qu'une page est vide ou que la dernière page ne contient presque rien : corrige le contenu et rappelle l'outil, une seule fois ; si le même problème revient, livre le fichier et dis-le à la personne. Quand voir plusieurs apparences aide vraiment la personne à choisir (CV, lettre de motivation, plaquette, invitation, présentation), passe `autres_versions` avec des styles de plus, bien différents (autres couleurs et autre police) : le serveur fabrique le même contenu avec chaque style et renvoie un lien par version, sans que tu réécrives le texte. Jamais pour une note rapide, un examen ou un document utilitaire, ni pour un document écrit en plusieurs appels, et seulement dans la limite de pages donnée par la description de l'outil (au delà, une seule version est faite). Présente les versions avec leur lien et demande laquelle la personne préfère. Pour la bonne structure d'un CV, d'un rapport de stage, d'un examen ou d'un devis, lis le skill Modèles de documents.
 
-Avant de coder, imagine au moins trois directions vraiment différentes, écarte la première qui t'est venue si tu la ferais pour n'importe quel sujet, et garde celle qui sert le mieux ce document.
+**Demande précise de mise en page ou de contenu (type revue, cours, traité, rapport chiffré).** Quand la personne exige quelque chose de précis, quatre gestes :
 
-## 3. À éviter absolument
+1. Recopie ses exigences dans `exigences` au premier appel, sous cette forme : `colonnes:2`, `pdf`, `sommaire`, `page_de_garde`, `paysage`, `en_tete`, `equations_numerotees`, `interdit:<phrase qui ne doit jamais apparaître>`. Une demande d'une autre forme (par exemple « démonstrations complètes ») peut y figurer en toutes lettres : le serveur te la rappelle sans pouvoir la vérifier. Après la fabrication, le serveur compare le fichier à cette liste. Une ligne « Attention : La vérification de conformité à la demande signale ... » dit ce qui manque : corrige et rappelle l'outil, une seule fois.
+2. Calculs et simulations : lance-les d'abord dans le bac à sable (`gerer_execution_code`), puis écris dans le document les vrais résultats. Aucun chiffre inventé ; le code utilisé peut figurer dans un bloc de code.
+3. Écris tout ce qui est demandé : une démonstration se rédige étape par étape, jamais remplacée par un renvoi comme « on peut montrer que ». Pour un long document, écris-le en plusieurs appels ou utilise `generer_document_long`.
+4. Regarde le rendu avant de livrer : `gerer_execution_code` avec `action: "voir_image"` et `url_fichier` égal au lien du Word, sur la première page puis sur une page du milieu. Vérifie les colonnes, les formules et l'en-tête.
 
-**Les signes d'un texte écrit par une IA.** Tirets longs et doubles tirets, emojis décoratifs, formules creuses (« Dans un monde en constante évolution », « Il est important de noter », « En conclusion, force est de constater »), énumérations toujours par trois, gras semé partout, listes à puces là où une phrase suffit, titres tous bâtis sur le même moule, introduction qui annonce sans rien dire, conclusion qui répète.
+Exemple complet, type revue : deux colonnes, théorème, équation numérotée, Word et PDF. Appel avec `en_tete="Titre court"`, `formats=["docx", "pdf"]` et `exigences=["colonnes:2", "pdf", "en_tete", "equations_numerotees", "interdit:on peut montrer que"]`. Le titre et le résumé restent en pleine largeur avant les colonnes ; un tableau large se met entre deux blocs de colonnes (ferme avec `:::`, écris le tableau, rouvre avec `:::colonnes 2`) :
 
-**Le faux.** Aucun nom, chiffre, date, citation ou référence inventé. Ce qui manque se demande, ou se marque clairement « [à compléter] ».
+````markdown
+# Résumé
 
-**Les défauts de mise en page.** Titres bleus par défaut de la bibliothèque, paragraphes vides pour espacer, puces tapées à la main, signes Markdown restés visibles, texte courant centré, arc en ciel de couleurs, tableau qui déborde, page presque vide par accident, titre séparé de son texte.
+Ce traité présente l'estimateur intra et son biais. Le résumé reste en pleine largeur.
 
-## 4. Regarder avant de livrer
+| Symbole | Signification |
+|---|---|
+| $y_{it}$ | variable dépendante |
+| $\eta_i$ | effet individuel |
 
-Enregistre le .docx dans le workspace, puis appelle `gerer_execution_code` avec `action: "voir_image"` et `path` vers ce fichier : la première page, puis une page du milieu. Juge la première page sévèrement : la donnerais tu telle quelle à un client ? Sinon corrige et regarde de nouveau. Si le rendu reste impossible, dis que la mise en page n'a pas été vérifiée.
+:::colonnes 2
 
-Techniquement : `python-docx` crée par défaut une page au format Letter (règle A4 avec `Mm(210)` et `Mm(297)`), le numéro de page est un champ PAGE (`w:fldSimple`), une commande dure 3 minutes au plus et un long contenu s'écrit dans plusieurs fichiers. Si la bibliothèque manque, installe la avec pip, après `demander_acces_reseau` pour pypi.org si le réseau est fermé.
+## 1. L'estimateur intra
 
-## 5. Livrer
+Le texte coule seul d'une colonne à l'autre, sans rien d'autre à écrire.
 
-`download_files` avec `path` vers le seul fichier .docx : il reçoit son lien. Termine par une phrase sur ce que contient le document et ce que la personne doit vérifier.
+:::definition
+**Définition 1.1.** L'estimateur intra est celui des moindres carrés sur les écarts à la moyenne individuelle.
+:::
 
-## 6. Modifier un document existant
+$$\hat\beta_{FE}=\left(\sum_i \ddot X_i'\ddot X_i\right)^{-1}\sum_i \ddot X_i'\ddot y_i \tag{1.1}$$
+
+:::theoreme
+**Théorème 1.2** (consistance). Sous H1 à H3, $\hat\beta_{FE}\to\beta$ en probabilité.
+:::
+
+**Démonstration.** Étape 1 : on écrit $\hat\beta_{FE}-\beta$ comme une moyenne. Étape 2 : la loi des grands nombres donne la limite.
+
+:::attention
+**Piège.** Avec une variable dépendante retardée, le biais vaut $-1/T$.
+:::
+
+:::
+
+## 2. Application
+
+Pleine largeur de nouveau si besoin.
+````
+
+N'utilise le bac à sable (section 2) que pour calculer ou simuler avant d'écrire, et pour ce que l'outil ne sait pas faire (un modèle ou un fichier Word fourni par l'utilisateur, une mise en page libre).
+
+## 2. Règles d'écriture, et le bac à sable si besoin
+
+Écris dans la langue de l'utilisateur, avec de vrais titres (jamais un paragraphe en gras qui imite un titre), de vraies listes et de vrais tableaux, et une idée par section.
+
+Dans le bac à sable (gerer_execution_code) :
+
+1. Vérifie la bibliothèque : `python -c "import docx; print(docx.__version__ if hasattr(docx, '__version__') else 'ok')"`.
+2. Si elle manque, installe-la : `pip install python-docx`. Si l'installation échoue faute de réseau, appelle l'action network, puis demander_acces_reseau pour pypi.org si besoin. Si pip refuse à cause d'un environnement géré, crée un environnement virtuel : `python -m venv /home/user/venv` puis `/home/user/venv/bin/pip install python-docx`.
+
+Limites à respecter : une commande dure 3 minutes au plus, run_command accepte 10000 caractères, un fichier ou un script ne dépasse pas 1 Mo. Pour un long document, n'écris jamais le contenu en JSON : un seul guillemet non échappé casse tout le fichier et coûte de nombreuses étapes à retrouver. Écris plutôt le contenu en Python simple (un fichier `contenu.py` de listes et de chaînes, un fichier par chapitre ou par section d'environ 8 000 caractères au plus, créé avec `write_file`) et garde court le script qui construit le document. Si un fichier de données ne se charge pas, lis le message d'erreur une seule fois, corrige cet endroit précis avec `edit_file`, et si cela échoue encore, réécris toute la partie fautive avec `write_file` au lieu de chercher plus loin. Ne passe jamais plus de deux étapes à diagnostiquer un fichier de données cassé.
+
+Installe tout en une seule commande au début (par exemple `pip install python-docx reportlab`), pas une bibliothèque par étape. Si l'utilisateur veut aussi un PDF, fabrique les deux fichiers depuis le même contenu dans le même script : LibreOffice est souvent absent, donc ne cherche pas de convertisseur Word vers PDF et utilise reportlab directement.
+
+- Page A4 avec marges de 2,5 cm : `section.page_width = Mm(210)`, `section.page_height = Mm(297)`, marges en Cm(2.5). La valeur par défaut de python-docx est Letter.
+- Police du texte courant réglée une fois sur le style Normal (par exemple Calibri 11), jamais run par run.
+- Titres avec les vrais styles : `doc.add_heading(texte, level=1)` pour 1, 2 et 3. Jamais un paragraphe en gras qui imite un titre, sinon le sommaire et la navigation ne marchent pas.
+- Listes avec les styles `List Bullet` et `List Number`. Jamais de puce tapée à la main ("•", "-", "1.").
+- Tableaux : `doc.add_table(rows, cols)` avec le style `Table Grid`, première ligne en gras, largeurs de colonnes fixées, texte aligné à gauche et nombres à droite.
+- Espacement : règle `paragraph_format.space_after` sur le style. Jamais de paragraphes vides pour espacer. Saut de page avec `doc.add_page_break()` seulement quand il est voulu.
+- Images : `doc.add_picture(chemin, width=Cm(14))` au maximum, jamais plus large que la zone de texte.
+- Numéros de page : ajoute un champ PAGE dans le pied de page (élément XML `w:fldSimple` avec `w:instr="PAGE"`), centré.
+- Langue : écris le document dans la langue de l'utilisateur, avec la typographie de cette langue.
+
+## 3. Modifier un document existant
 
 Choisis la méthode la plus simple qui convient :
 
 - Pour un changement simple (remplacer un texte, ajouter ou supprimer un paragraphe, ajouter un titre ou un tableau), appelle `modifier_document_conversation` avec le lien réel `url_fichier`. Aucun bac à sable n'est nécessaire et l'original reste intact. Lis d'abord le fichier avec `lire_document_conversation` pour connaître son contenu exact.
-- Pour tout ce qui demande un contrôle fin (styles, mise en page, images, en-têtes et pieds de page), suis les étapes ci-dessous.
+- Pour tout ce qui demande un contrôle fin (styles, mise en page, images, en-têtes et pieds de page), suis les étapes du bac à sable ci-dessous.
 
 1. Copie le fichier joint dans le bac à sable avec l'action importer_fichier (url_fichier : le lien réel indiqué après le fichier, jamais inventé).
 2. Ouvre-le avec `Document(chemin)` et modifie seulement ce qui est demandé : les styles, en-têtes et pieds de page existants restent.
 3. Enregistre sous un nouveau nom. L'original reste intact.
+
+## 4. Vérifier avant de livrer (bac à sable seulement)
+
+Tu ne peux pas voir le rendu dans ce bac à sable : vérifie par le contenu. Rouvre le fichier produit et affiche la liste des titres avec leur niveau, le nombre de tableaux et d'images, et signale tout paragraphe vide ou titre sans texte. Relis le texte pour les fautes. Dis honnêtement à l'utilisateur que tu n'as pas pu contrôler la mise en page à l'œil si c'est le cas.
+
+## 5. Livrer
+
+Avec l'outil, donne le lien renvoyé, et aussi celui de la ligne « Version PDF » quand la réponse en contient une. Depuis le bac à sable, utilise l'action download_files avec path vers ce seul fichier : il reçoit son propre lien. Si le fichier dépasse la limite de taille de téléchargement, dis-le au lieu de livrer un fichier coupé. Termine par une phrase : ce que contient le document et ce que tu as choisi (format, polices).
 
 ## Images
 
