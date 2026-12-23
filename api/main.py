@@ -20,6 +20,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from core.limitation_debit import limiteur, gestionnaire_limite_depassee
+from api.requetes_groupees import router as requetes_groupees_router
 from api.auth import utilisateur_courant, supabase
 from api.agents import router as agents_router
 from api.profiles import router as profiles_router
@@ -1014,7 +1015,7 @@ class GZipSaufChat:
         self._app_gzip = GZipMiddleware(app, minimum_size=500)
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] == "http" and scope["path"].startswith(("/api/chat", "/fichiers/")):
+        if scope["type"] == "http" and scope["path"].startswith(("/api/chat", "/api/lot", "/fichiers/")):
             await self._app_brut(scope, receive, send)
         else:
             await self._app_gzip(scope, receive, send)
@@ -1152,6 +1153,7 @@ app.include_router(fichiers_archive_router)  # 09/10/2026, relais des PDF Intern
 app.include_router(fichiers_externes_router)  # 10/10/2026, relais des fichiers de sites externes
 app.include_router(apercu_lien_router)
 app.include_router(rendu_animation_router)  # 07/10/2026, vidéo d'une animation du chat
+app.include_router(requetes_groupees_router)  # lectures d'ouverture regroupées
 
 
 @app.get("/health")
