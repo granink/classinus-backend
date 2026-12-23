@@ -23,6 +23,7 @@ from pydantic import BaseModel
 
 from api.auth import utilisateur_courant, supabase
 from core.erreurs import erreur_api
+from core.fichiers_fil import adresse, appliquer_choix, lister_fichiers
 
 router = APIRouter(prefix="/api/historique", tags=["historique"])
 
@@ -752,17 +753,38 @@ def ordonner_epingles(
     return {"ok": True}
 
 
+class ChoixFichiers(BaseModel):
+    garder: List[str] = []
+
+
+@router.get("/{agent_id}/fils/{cle}/fichiers")
+def fichiers_du_fil(agent_id: str, cle: str, utilisateur=Depends(utilisateur_courant)):
+    """Fichiers que la suppression de ce fil peut effacer, pour laisser la personne choisir."""
+    _verifier_cle_fil(cle)
+    lignes = lister_fichiers(supabase, utilisateur.id, agent_id, cle)
+    uniques = {l["chemin"]: l for l in lignes}
+    return {"fichiers": [{"chemin": c, "nom": l["nom"], "url": adresse(c)} for c, l in uniques.items()]}
+
+
 @router.delete("/{agent_id}/fils/{cle}")
-def supprimer_fil(agent_id: str, cle: str, utilisateur=Depends(utilisateur_courant)):
+def supprimer_fil(
+    agent_id: str, cle: str, choix: Optional[ChoixFichiers] = None, utilisateur=Depends(utilisateur_courant)
+):
     """
     Supprime DEFINITIVEMENT un fil : tous ses messages (les retours
     feedback_messages liés partent avec, ON DELETE CASCADE), les reponses
     de QCM de ce fil et sa ligne de metadonnees. Irreversible.
     Les signalements aux enseignants (table signalements) ne sont PAS
     touches : ils servent a la supervision pedagogique.
+    Sans corps de requete (anciennes applications, extensions), aucun fichier
+    n'est efface. Avec `garder`, les autres fichiers du fil le sont.
     """
     _verifier_cle_fil(cle)
     try:
+        if choix is not None:
+            fichiers = lister_fichiers(supabase, utilisateur.id, agent_id, cle)
+            if appliquer_choix(supabase, utilisateur.id, agent_id, fichiers, set(choix.garder)):
+                raise erreur_api(502, "FICHIERS_NON_EFFACES")
         supprimes = (
             _filtrer_fil(
                 supabase.table("historique_conversations")
