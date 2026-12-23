@@ -11,4 +11,4 @@ et changer l'ordre des filtres (Rapide au quotidien en premier).
 
 ## Reste à faire
 - Vérification par Bourama sur le site en ligne.
-- Les modèles en vitrine (lib/modelesVitrine.ts, main du frontend) ne sont pas classés.
+- Les modèles en vitrine (lib/modelesVitrine.ts, main du frontend) n'ont pas de classement par spécialité. Tous ont un groupe de puissance depuis le 17/12 (Sonar en Standard).

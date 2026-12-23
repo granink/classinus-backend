@@ -26,6 +26,7 @@ from api.journal import journaliser
 from api.permissions_hierarchie import _est_admin
 from core import communaute_produits, produits_publics
 from core.erreurs import erreur_api
+from core.partages_visuels import ErreurPartageVisuel, obtenir_partage_public
 # Fonctionnalité "Programme" désactivée et isolée le 29/08/2026 (demande
 # Bourama) -- voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
 # from core.bibliotheque_programme import declasser_document_admin
@@ -38,7 +39,12 @@ router = APIRouter(prefix="/api/signalements", tags=["signalements"])
 # l'admin mais ne peuvent plus être "retirés" via cet endpoint (voir plus bas).
 # "produit_public" ajouté le 28/11/2026 (produits publics, publication immédiate puis retrait sur signalement).
 # "commentaire_produit" ajouté le 30/11/2026 (commentaire d'un produit public ; le retirer supprime le commentaire).
-TYPES_SIGNALEMENT = ("bibliotheque_publique", "produit_public", "commentaire_produit")
+# "site_publie" ajouté le 13/12/2026 (site partagé par lien ; le retirer arrête le lien).
+# "probleme_application" ajouté le 21/12/2026 (Paramètres, Aide : « Signaler un problème », lu par l'admin). Réservé aux
+# personnes connectées : nom et e-mail viennent du compte, pas de déclaration sur l'honneur, rien à retirer (action "traite").
+TYPE_PROBLEME_APPLICATION = "probleme_application"
+TYPES_SIGNALEMENT = ("bibliotheque_publique", "produit_public", "commentaire_produit", "site_publie", TYPE_PROBLEME_APPLICATION)
+LONGUEUR_MAX_PROBLEME = 4000
 
 
 def _exige_admin(utilisateur):
@@ -51,6 +57,7 @@ class CreerSignalementPayload(BaseModel):
     bibliotheque_publique_id: str | None = None
     produit_public_id: str | None = None
     commentaire_id: str | None = None
+    partage_visuel_id: str | None = None
     fichier_id: str | None = None
     type_emplacement: str | None = None
     emplacement_id: str | None = None
@@ -68,6 +75,7 @@ class SignalementReponse(BaseModel):
     bibliotheque_publique_id: str | None = None
     produit_public_id: str | None = None
     commentaire_id: str | None = None
+    partage_visuel_id: str | None = None
     fichier_id: str | None = None
     type_emplacement: str | None = None
     emplacement_id: str | None = None
@@ -102,10 +110,21 @@ def creer_signalement(
         raise erreur_api(400, "CIBLE_DU_SIGNALEMENT_MANQUANTE")
     if not payload.motif.strip():
         raise erreur_api(400, "MOTIF_REQUIS")
-    if not payload.plaignant_nom.strip() or not payload.plaignant_email.strip():
-        raise erreur_api(400, "COORDONNEES_PLAIGNANT_REQUISES")
-    if not payload.declaration_honneur:
-        raise erreur_api(400, "DECLARATION_SUR_L_HONNEUR_REQUISE")
+    if payload.type_signalement == TYPE_PROBLEME_APPLICATION:
+        # Problème de l'application : il faut un compte, et les coordonnées sont celles du compte (jamais celles du formulaire).
+        if not utilisateur:
+            raise erreur_api(401, "CONNEXION_REQUISE_SIGNALEMENT")
+        if len(payload.motif.strip()) > LONGUEUR_MAX_PROBLEME:
+            raise erreur_api(400, "MOTIF_TROP_LONG")
+        payload.plaignant_email = (getattr(utilisateur, "email", None) or "").strip()
+        payload.plaignant_nom = payload.plaignant_nom.strip() or payload.plaignant_email
+        if not payload.plaignant_email:
+            raise erreur_api(400, "COORDONNEES_PLAIGNANT_REQUISES")
+    else:
+        if not payload.plaignant_nom.strip() or not payload.plaignant_email.strip():
+            raise erreur_api(400, "COORDONNEES_PLAIGNANT_REQUISES")
+        if not payload.declaration_honneur:
+            raise erreur_api(400, "DECLARATION_SUR_L_HONNEUR_REQUISE")
 
     produit_public_id = (payload.produit_public_id or "").strip() or None
     commentaire_id = None
@@ -123,11 +142,22 @@ def creer_signalement(
         # Le produit concerné est celui du commentaire, pas celui annoncé par l'écran.
         produit_public_id = commentaire["element_id"]
 
+    partage_visuel_id = None
+    if payload.type_signalement == "site_publie":
+        partage_visuel_id = (payload.partage_visuel_id or "").strip()
+        if not partage_visuel_id:
+            raise erreur_api(400, "CIBLE_DU_SIGNALEMENT_MANQUANTE")
+        try:
+            partage_visuel_id = obtenir_partage_public(supabase, partage_visuel_id)["id"]
+        except ErreurPartageVisuel as e:
+            raise erreur_api(404 if e.code == "PARTAGE_VISUEL_INTROUVABLE" else 503, e.code)
+
     ligne = {
         "type_signalement": payload.type_signalement,
         "bibliotheque_publique_id": payload.bibliotheque_publique_id,
         "produit_public_id": produit_public_id,
         "commentaire_id": commentaire_id,
+        "partage_visuel_id": partage_visuel_id,
         "fichier_id": payload.fichier_id,
         "type_emplacement": payload.type_emplacement,
         "emplacement_id": payload.emplacement_id,
@@ -151,7 +181,7 @@ def creer_signalement(
         action="signalement.cree",
         user_id=utilisateur.id if utilisateur else None,
         cible_type=payload.type_signalement,
-        cible_id=payload.bibliotheque_publique_id or commentaire_id or payload.produit_public_id or payload.fichier_id,
+        cible_id=payload.bibliotheque_publique_id or partage_visuel_id or commentaire_id or payload.produit_public_id or payload.fichier_id,
         details={"motif": payload.motif.strip()},
         request=request,
     )
@@ -182,7 +212,7 @@ def traiter_signalement(
     utilisateur=Depends(utilisateur_courant),
 ):
     _exige_admin(utilisateur)
-    if payload.action not in ("retire", "rejete"):
+    if payload.action not in ("retire", "rejete", "traite"):
         raise erreur_api(422, "ACTION_INVALIDE")
 
     res = supabase.table("signalements_bibliotheque").select("*").eq("id", signalement_id).maybe_single().execute()
@@ -192,6 +222,11 @@ def traiter_signalement(
 
     if signalement["statut"] == "traite":
         raise erreur_api(409, "SIGNALEMENT_DEJA_TRAITE")
+
+    # "traite" (problème de l'application réglé) ne vaut que pour ce type ; les autres types se retirent ou se rejettent.
+    est_probleme = signalement["type_signalement"] == TYPE_PROBLEME_APPLICATION
+    if (payload.action == "traite") != est_probleme and not (est_probleme and payload.action == "rejete"):
+        raise erreur_api(422, "ACTION_INVALIDE")
 
     if payload.action == "retire":
         if signalement["type_signalement"] == "bibliotheque_publique":
@@ -216,6 +251,14 @@ def traiter_signalement(
                 except Exception as e:
                     logging.error(f"ERREUR SUPABASE (retrait commentaire {signalement['commentaire_id']}) : {e}")
                     raise erreur_api(500, "ERREUR_INCONNUE")
+        elif signalement["type_signalement"] == "site_publie":
+            # Le lien est arrêté tout de suite (même effet que l'arrêt par son propriétaire).
+            try:
+                supabase.table("partages_visuels").update({"retire_a": "now()"}).eq(
+                    "id", signalement["partage_visuel_id"]).is_("retire_a", "null").execute()
+            except Exception as e:
+                logging.error(f"ERREUR SUPABASE (retrait site {signalement['partage_visuel_id']}) : {e}")
+                raise erreur_api(500, "ERREUR_INCONNUE")
         else:
             # "document_programme" désactivé le 29/08/2026 -- ne peut plus
             # être retiré via cet endpoint (voir

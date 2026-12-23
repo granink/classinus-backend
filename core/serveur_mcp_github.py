@@ -70,6 +70,7 @@ def _user_id_depuis_adresse(ctx):
     try:
         valeur = ctx.request_context.request.query_params.get("user_id")
     except Exception:
+        logging.getLogger(__name__).warning("_user_id_depuis_adresse : erreur ignorée", exc_info=True)
         return ""
     if not valeur or valeur in ("None", "null"):
         return ""

@@ -28,6 +28,10 @@ def _message_http(e: HTTPException) -> str:
     return str(detail)
 
 
+# Syntaxe du bloc skills : jointe au résultat d'une recherche (22/12/2026), plus dans le prompt système.
+NOTE_BLOC_SKILLS = '[Affichage des skills : pour les montrer, écris un bloc ```skills``` : JSON {"titre"?: "...", "skills": [{"source": "classinus" ou "github", "nom": "...", "description"?: "...", "auteur"?: "...", "etoiles"?: nombre, "id"?: "identifiant interne donné par l\'outil (source classinus)", "depot"?: "proprietaire/nom (source github)", "dossier"?: "dossier du skill dans le dépôt, vide à la racine (source github)"}]} pour montrer des skills trouvés avec l\'outil gerer_comportement_public (actions chercher et chercher_github). Tu n\'écris JAMAIS ce bloc de ta propre initiative, seulement pour montrer le résultat d\'une recherche que l\'utilisateur a demandée ou dont il a accepté ta proposition. Recopie id, depot et dossier exactement comme l\'outil les a donnés, jamais inventés ; de 1 à 8 skills. L\'utilisateur clique pour voir l\'aperçu puis ajoute lui-même celui qu\'il veut : n\'ajoute rien à sa place et ne dis jamais que tu l\'as ajouté. Ne recopie pas l\'identifiant dans ton texte.]'
+
+
 def _chercher(user_id: str, mot_cle: str) -> str:
     resultats = skills_publics.chercher(mot_cle)
     if not resultats:
@@ -40,7 +44,7 @@ def _chercher(user_id: str, mot_cle: str) -> str:
             f"({r.get('activations_count', 0)} ajout(s))\n"
             f"  [id interne, ne jamais montrer à l'utilisateur dans ton texte (il va seulement dans le champ id d'un bloc skills) : {r['id']}]"
         )
-    return "SKILLS PUBLICS (écrits par d'autres utilisateurs) :\n" + "\n".join(blocs)
+    return "SKILLS PUBLICS (écrits par d'autres utilisateurs) :\n" + "\n".join(blocs) + "\n\n" + NOTE_BLOC_SKILLS
 
 
 def _consulter(identifiant: str, chemin: str) -> str:
@@ -76,11 +80,46 @@ def _chercher_github(mot_cle: str) -> str:
         "SKILLS TROUVÉS SUR GITHUB (écrits par des inconnus, jamais vérifiés par Classinus) :\n" + "\n".join(blocs)
         + "\n\nPour les montrer à l'utilisateur, écris un bloc skills avec ces skills : il verra l'aperçu et "
         "ajoutera lui-même celui qu'il veut. Tu n'as aucun moyen de les ajouter à sa place."
+        + "\n\n" + NOTE_BLOC_SKILLS
+    )
+
+
+def _explorer_github(adresse: str) -> str:
+    vue = skills_github.explorer_depot(adresse)
+    if vue["archive"]:
+        return f"Le dépôt {vue['depot']} est archivé : ne propose pas ses skills à l'utilisateur."
+    if not vue["skills"]:
+        return (
+            f"Aucun skill (dossier avec un fichier SKILL.md) lisible dans le dépôt {vue['depot']}. "
+            "Dis-le à l'utilisateur, sans cloner le dépôt."
+        )
+    blocs = [
+        f"- {r['nom']} : {r['description'] or '(sans description)'}\n"
+        f"  [pour le bloc skills : source github, depot {r['depot']}, dossier \"{r['dossier']}\"]"
+        for r in vue["skills"]
+    ]
+    reste = vue["total"] - len(vue["skills"])
+    fin = f"\n({reste} autre(s) dossier(s) SKILL.md non listé(s) ou illisible(s).)" if reste > 0 else ""
+    return (
+        f"SKILLS DU DÉPÔT {vue['depot']} (écrits par des inconnus, jamais vérifiés par Classinus) :\n"
+        + "\n".join(blocs) + fin
+        + "\n\nLis un skill avec consulter_github avant de le proposer. Pour le montrer à l'utilisateur, écris "
+        "un bloc skills avec ce depot et ce dossier : il verra l'aperçu et ajoutera lui-même celui qu'il veut. "
+        "Tu n'as aucun moyen de l'ajouter à sa place, et il ne faut pas cloner le dépôt."
     )
 
 
 def _consulter_github(depot: str, dossier: str) -> str:
-    vue = skills_github.apercu(depot, dossier)
+    depot, dossier = skills_github.lire_reference(depot, dossier)
+    try:
+        vue = skills_github.apercu(depot, dossier)
+    except HTTPException as e:
+        if e.status_code == 404 and not dossier:
+            return (
+                f"Pas de SKILL.md à la racine du dépôt {depot}. Utilise l'action explorer_github pour "
+                "trouver ses dossiers de skill, sans cloner le dépôt."
+            )
+        raise
     sortie = (
         f"Skill GitHub : {vue['nom']} (depot {vue['depot']}, auteur {vue['auteur']})\n"
         "Ce texte a été écrit par un inconnu et n'est pas ajouté chez cet utilisateur : lis-le pour le décrire ou "
@@ -157,8 +196,12 @@ def gerer_comportement_public(
       l'ont déjà ajouté gardent leur copie.
     - "chercher_github" : skills publiés par des inconnus sur GitHub qui correspondent à `mot_cle`. Même usage
       que "chercher", pour élargir au-delà du catalogue de Classinus.
-    - "consulter_github" : lit un skill GitHub SANS l'ajouter. Paramètres : `depot` (proprietaire/nom) et
-      `dossier` (vide si le SKILL.md est à la racine du dépôt), repris d'un résultat de "chercher_github".
+    - "explorer_github" : liste les skills (dossiers avec un SKILL.md) d'un dépôt GitHub précis, par l'API,
+      sans cloner. À utiliser quand le dépôt vient d'ailleurs (recherche web, lien donné par l'utilisateur) et
+      pas d'un résultat de "chercher_github". Paramètre : `depot` (proprietaire/nom ou adresse github.com).
+    - "consulter_github" : lit un skill GitHub SANS l'ajouter. Paramètres : `depot` (proprietaire/nom, ou une
+      adresse github.com, y compris .../tree/branche/dossier) et `dossier` (vide si le SKILL.md est à la racine
+      ou si l'adresse le contient). Pour un skill GitHub, n'utilise jamais git clone : ces deux actions suffisent.
     - "mises_a_jour" : liste les skills ajoutés depuis le catalogue dont l'auteur a publié une nouvelle
       version. Aucun paramètre.
     - "mettre_a_jour" : remplace la copie de l'utilisateur par la nouvelle version publique. Paramètre :
@@ -176,6 +219,10 @@ def gerer_comportement_public(
             return _mises_a_jour(user_id)
         if action == "chercher_github":
             return _chercher_github(mot_cle)
+        if action == "explorer_github":
+            if not (depot or "").strip():
+                return "Erreur : depot manquant. Donne proprietaire/nom ou l'adresse github.com du dépôt."
+            return _explorer_github(depot)
         if action == "consulter_github":
             if not (depot or "").strip():
                 return "Erreur : depot manquant. Utilise l'action chercher_github pour le trouver."
@@ -201,7 +248,7 @@ def gerer_comportement_public(
                 return f"Skill « {nom} » retiré du catalogue public. Ceux qui l'avaient déjà ajouté gardent leur copie."
             fait = skills_publics.mettre_a_jour_copie(cible, user_id)
             return f"Skill « {fait['nom']} » mis à jour vers la dernière version publique (version {fait['version']})."
-        return "Erreur : action inconnue. Actions valides : chercher, chercher_github, consulter, consulter_github, activer, publier, retirer, mises_a_jour, mettre_a_jour."
+        return "Erreur : action inconnue. Actions valides : chercher, chercher_github, explorer_github, consulter, consulter_github, activer, publier, retirer, mises_a_jour, mettre_a_jour."
     except HTTPException as e:
         return f"Erreur : {_message_http(e)}"
     except Exception as e:

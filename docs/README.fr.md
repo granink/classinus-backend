@@ -17,20 +17,34 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 
 - [API Classinus](./API.fr.md)
 - [Architecture du backend](./ARCHITECTURE.fr.md)
+- [Affichages riches : consignes données au modèle](./AFFICHAGES_RICHES.fr.md)
+- [Vidéos longues explicatives avec Manim](./VIDEO_LONGUE.fr.md)
 - [Cartographie technique](./CARTOGRAPHIE_TECHNIQUE.fr.md)
 - [Guide de développement](./DEVELOPPEMENT.fr.md)
 - [Vue d'ensemble du déploiement](./DEPLOIEMENT.fr.md)
+- [Rafraîchissement des jetons OAuth, un à la fois par connexion](./RAFRAICHISSEMENT_JETONS.fr.md)
 - [Données et sécurité](./DONNEES_ET_SECURITE.fr.md)
 - [Fournisseurs IA et RAG](./IA_ET_RAG.fr.md)
+- [Capacités des modèles](./CAPACITES_MODELES.fr.md)
 - [MCP et connecteurs](./MCP_ET_CONNECTEURS.fr.md)
 - [Permissions des outils](./PERMISSIONS_OUTILS.fr.md)
+- [Connexion requise dans le chat](./CONNEXION_REQUISE.fr.md)
 - [Recherche d'image](./RECHERCHE_IMAGE.fr.md)
+- [Génération de documents Word](./GENERATION_WORD.fr.md)
+- [Modifier un passage depuis l'aperçu Word](./EDITION_APERCU_WORD.fr.md)
+- [Génération Excel et LaTeX](./GENERATION_EXCEL_LATEX.fr.md)
+- [Génération de classeurs Excel](./GENERATION_EXCEL.fr.md)
+- [Schémas, transitions et animations PowerPoint](./GENERATION_POWERPOINT.fr.md)
+- [Contrôle visuel et plusieurs versions des documents](./GENERATION_CONTROLE_ET_VERSIONS.fr.md)
+- [Numéros d'équation, en-tête, PDF avec le Word et conformité à la demande](./GENERATION_CONFORMITE.fr.md)
 
 ## Exploitation et état du projet
 
+- [class-tech est désactivé volontairement](./CLASS_TECH_DESACTIVE.fr.md)
 - [Instantané historique de configuration Railway](./deployment/RAILWAY_DEPLOY.fr.md)
 - [Liste d'attente des modèles « Bientôt »](./chantiers/LISTE_ATTENTE_MODELES.fr.md)
 - [Déblocage de palier par personne (et règle de l'agent unique)](./chantiers/DEBLOCAGE_PALIERS.fr.md)
+- [Classement des modèles par groupe et abonnements (Free, Pro, Max, Ultra)](./chantiers/CLASSEMENT_MODELES_PAR_GROUPE.fr.md)
 - [Interrupteur d'exposition externe des outils](./chantiers/OUTILS_EXTERNES_INTERRUPTEUR.fr.md)
 - [Déblocage d'un modèle pour tout le monde ou une liste d'adresses](./chantiers/DEBLOCAGE_MODELES.fr.md)
 - [Sources du chat numérotées sur toute la conversation](./chantiers/SOURCES_CONVERSATION.fr.md)
@@ -44,6 +58,8 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 - [Fournisseur facultatif de sandbox Docker (Vultr/Coolify)](../boites_service/README.fr.md)
 - [Skills publics (publier, chercher, ajouter, mettre à jour)](./chantiers/skills-publics/README.fr.md)
 - [Skills trouvés sur GitHub (recherche, aperçu, ajout)](./chantiers/skills-github/README.fr.md)
+- [OpenRouter : un interrupteur par fournisseur](./OPENROUTER.fr.md)
+- [La route de chaque modèle](./ROUTES_MODELES.fr.md)
 
 ## Historique et travaux archivés
 
@@ -53,9 +69,13 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 
 Ce ne sont pas des guides généraux. Leur emplacement est requis par le synchroniseur de compétences ou permet de conserver les avertissements près du code désactivé qu'ils protègent. Ne pas les déplacer dans ce dossier de documentation.
 
+- [Compétence Animations](../skills_plateforme/animations/SKILL.fr.md)
+- [Compétence Widgets](../skills_plateforme/widgets/SKILL.fr.md)
+- [Compétence Cartes produits et météo](../skills_plateforme/cartes/SKILL.fr.md)
 - [Compétence Conception d'interface](../skills_plateforme/conception-interface/SKILL.fr.md)
 - [Compétence Création de skills](../skills_plateforme/creation-skills/SKILL.fr.md)
 - [Compétence Documents Excel](../skills_plateforme/documents-excel/SKILL.fr.md)
+- [Compétence Modèles de documents](../skills_plateforme/documents-modeles/SKILL.fr.md)
 - [Compétence Documents PDF](../skills_plateforme/documents-pdf/SKILL.fr.md)
 - [Compétence Documents PowerPoint](../skills_plateforme/documents-powerpoint/SKILL.fr.md)
 - [Compétence Documents Word](../skills_plateforme/documents-word/SKILL.fr.md)

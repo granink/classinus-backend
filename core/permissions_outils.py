@@ -23,7 +23,7 @@ migrations/2026_11_24_permissions_outils.sql. Une ligne par réglage explicite ;
 
 Ce module ne dépend d'aucun serveur ni d'aucun client réseau au chargement : la base est atteinte
 seulement dans les fonctions qui la lisent ou l'écrivent, ce qui permet de tester toute la logique
-hors ligne (test_permissions_outils.py).
+hors ligne (tests/test_permissions_outils.py).
 """
 
 import logging

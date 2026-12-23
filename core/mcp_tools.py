@@ -44,7 +44,7 @@ try:
     sys.modules.setdefault("mcp_tools", _this_mcp)
     sys.modules.setdefault("core.mcp_tools", _this_mcp)
 except Exception:
-    pass
+    logging.getLogger(__name__).debug("Erreur ignorée au chargement du module", exc_info=True)
 
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client, create_mcp_http_client
@@ -53,7 +53,10 @@ from client_http_supabase import nouveau_client_http_supabase
 
 from registre_outils import SERVEURS_MCP
 from core.cache_arriere_plan import CacheArrierePlan
+from core.consignes_description_tavily import complement_description_tavily
 from core.ressources_ui import adresse_widget_declaree, collecter_ressources_ui, extensions_client_ui, joindre_ressources_ui
+from core.plafonds_reglables import DELAI_APPEL_EXECUTION_CODE_SECONDES
+from core.suivi_progression_outil import SuiviProgression, definir_suivi, echeance_appel, options_progression, retirer_suivi
 from core import fonctions_desactivees
 from libelles_activite_ia import PARAMETRE_LIBELLE_OUTIL, schema_avec_libelle
 
@@ -382,7 +385,11 @@ async def _lister_outils_async(url, headers=None):
             # 12/12/2026 : on annonce au serveur qu'on sait afficher ses widgets (MCP Apps), sinon il peut
             # ne pas les declarer sur ses outils (voir core/ressources_ui.py::extensions_client_ui).
             async with ClientSession(read, write, extensions=extensions_client_ui()) as session:
-                await session.initialize()
+                resultat_init = await session.initialize()
+                # 10/12/2026 : on retient si l'application déclare des ressources, pour ne proposer
+                # les outils de lecture des ressources qu'à celles qui en ont (voir plus bas).
+                from connexions.ressources_applications import noter_capacite_ressources
+                noter_capacite_ressources(url, resultat_init)
                 reponse = await session.list_tools()
                 return reponse.tools
 
@@ -402,6 +409,12 @@ def _entier_env(nom, defaut):
 # d'environnement.
 DELAI_OUTIL_DEFAUT_SECONDES = _entier_env("DELAI_OUTIL_DEFAUT_SECONDES", 60)
 DELAI_OUTIL_MAX_SECONDES = max(DELAI_OUTIL_DEFAUT_SECONDES, _entier_env("DELAI_OUTIL_MAX_SECONDES", 600))
+# 21/12/2026 (demande de Bourama) : le délai ci-dessus est un délai d'INACTIVITE. Un serveur MCP qui
+# envoie des notifications de progression le remet à zéro à chacune (spec MCP, voir
+# core/suivi_progression_outil.py). Ce plafond borne quand même la durée TOTALE d'un appel, pour qu'un
+# serveur qui envoie de la progression sans jamais finir ne tienne pas l'appel indéfiniment. Jamais en
+# dessous du délai de l'appel. Un serveur qui n'envoie aucune progression garde le comportement d'avant.
+DELAI_OUTIL_TOTAL_MAX_SECONDES = max(DELAI_OUTIL_MAX_SECONDES, _entier_env("DELAI_OUTIL_TOTAL_MAX_SECONDES", 1800))
 PARAMETRE_DELAI_OUTIL = "delai_max_secondes"
 
 
@@ -446,14 +459,24 @@ async def _appeler_avec_delai_et_arret(coroutine, delai, arret):
     """
     Attend l'appel en regardant toutes les 0,25 s le bouton Arrêter et l'échéance. Dans les deux
     cas la tâche est annulée proprement (la connexion au service est fermée).
+
+    `delai` est un délai d'inactivité (21/12/2026) : chaque notification de progression reçue du serveur
+    le remet à zéro, dans la limite de DELAI_OUTIL_TOTAL_MAX_SECONDES. Le suivi est posé AVANT de créer
+    la tâche : une tâche copie le contexte au moment de sa création, c'est ce qui le rend visible à
+    l'appel du client MCP (voir core/suivi_progression_outil.py).
     """
-    tache = asyncio.ensure_future(coroutine)
-    echeance = time.monotonic() + delai
+    suivi = SuiviProgression()
+    jeton = definir_suivi(suivi)
+    try:
+        tache = asyncio.ensure_future(coroutine)
+    finally:
+        retirer_suivi(jeton)
+    debut = time.monotonic()
     try:
         while not tache.done():
             if arret is not None and arret.est_demande():
                 raise _AppelAnnule()
-            if time.monotonic() >= echeance:
+            if time.monotonic() >= echeance_appel(debut, delai, suivi.derniere, DELAI_OUTIL_TOTAL_MAX_SECONDES):
                 raise TimeoutError()
             await asyncio.wait({tache}, timeout=0.25)
         return tache.result()
@@ -578,6 +601,7 @@ def _enveloppe_medias_higgsfield(nom_outil, resultat):
     try:
         return json.dumps(enveloppe, ensure_ascii=False)
     except Exception:
+        logging.getLogger(__name__).warning("_enveloppe_medias_higgsfield : erreur ignorée", exc_info=True)
         return resultat
 
 
@@ -586,7 +610,7 @@ async def _appeler_outil_async(url, nom_outil, arguments, headers=None, adresse_
         async with streamable_http_client(url, http_client=http_client) as (read, write):
             async with ClientSession(read, write, extensions=extensions_client_ui()) as session:
                 await session.initialize()
-                resultat = await session.call_tool(nom_outil, arguments=arguments)
+                resultat = await session.call_tool(nom_outil, arguments=arguments, **options_progression())
                 texte = _texte_depuis_blocs_mcp(getattr(resultat, "content", None))
                 texte = _enveloppe_medias_higgsfield(nom_outil, texte)
                 # 04/11/2026 : les widgets MCP-UI (ressources ui://) voyagent a part du texte, qui
@@ -672,7 +696,54 @@ def _decouvrir_serveurs_en_parallele(serveurs, get_secret, user_id, agent_id, co
     return [(serveur, decouverte, erreur) for serveur, (decouverte, erreur) in zip(serveurs, resultats)]
 
 
-def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, conversation_id=None, origine=None, contexte_video=False, client=None):
+def _outils_ressources_application(nom_serveur, url, headers, prefixe, table_routage):
+    """Outils de lecture des ressources et des prompts d'une de nos applications (10/12/2026, prompts 11/12/2026).
+
+    lister_ressources et lire_ressource si son serveur déclare des ressources ; lister_prompts et
+    obtenir_prompt s'il déclare des prompts. Renvoie une liste de (outil au format du LLM, nom exposé,
+    route). Vide si l'application n'est pas de celles dont on lit ces éléments ou si son serveur n'en
+    déclare aucun. Ne lève jamais : une erreur ici ne doit jamais retirer les autres outils de l'application.
+    """
+    try:
+        from connexions.ressources_applications import (
+            application_a_des_prompts,
+            application_a_des_ressources,
+            serveur_application,
+        )
+
+        if serveur_application(nom_serveur) is None:
+            return []
+        declare = {"resources": application_a_des_ressources(url), "prompts": application_a_des_prompts(url)}
+        if not any(declare.values()):
+            return []
+        from connexions.mcp_personnalises import _OUTILS_INTERNES
+
+        # Les applications sans préfixe (GitHub, Notion, Drive) prennent leur nom comme préfixe.
+        prefixe_ressources = prefixe or f"{nom_serveur}_"
+        resultat = []
+        for interne in _OUTILS_INTERNES:
+            if not declare.get(interne["capacite"]):
+                continue
+            nom_expose = f"{prefixe_ressources}{interne['nom_affiche']}"
+            if nom_expose in table_routage:
+                continue
+            outil = {
+                "type": "function",
+                "function": {
+                    "name": nom_expose,
+                    "description": interne["description"],
+                    "parameters": schema_avec_libelle(_schema_avec_delai(interne["schema"])),
+                },
+            }
+            route = {"url": url, "headers": headers, "nom_reel": interne["marqueur"], "ressource_application": True, "serveur_id": nom_serveur}
+            resultat.append((outil, nom_expose, route))
+        return resultat
+    except Exception as e:
+        logging.warning("Outils de ressources de l'application %s ignorés (%s).", nom_serveur, type(e).__name__)
+        return []
+
+
+def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, conversation_id=None, origine=None, contexte_video=False, client=None, recherche_approfondie=None):
     """
     Se connecte a chaque serveur MCP du registre actif cote plateforme et
     retourne :
@@ -794,6 +865,8 @@ def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, 
                         from core.outils_execution_code import complement_description_domaines
                         complement_domaines = complement_description_domaines(user_id, conversation_id)
                     description_outil += complement_domaines
+                # 17/12/2026 : consignes d'usage de Tavily, sorties du prompt système (core/consignes_description_tavily.py).
+                description_outil += complement_description_tavily(outil.name)
                 outils_pour_llm.append({
                     "type": "function",
                     "function": {
@@ -831,6 +904,14 @@ def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, 
                     route["via_app_telephone"] = True
                     route["user_id"] = user_id
                 table_routage[f"{prefixe}{outil.name}"] = route
+            # 10/12/2026 : ressources de l'application (lister_ressources, lire_ressource) et, depuis le
+            # 11/12/2026, prompts (lister_prompts, obtenir_prompt), seulement si son serveur en déclare.
+            # Même exécution que pour les serveurs personnalisés.
+            for outil_ressources, nom_ressources, route_ressources in _outils_ressources_application(
+                nom, url, headers, prefixe, table_routage
+            ):
+                outils_pour_llm.append(outil_ressources)
+                table_routage[nom_ressources] = route_ressources
         except Exception as e:
             logging.error(f"ERREUR MCP listing ({nom}): {e}")
             # 21/10/2026 (demande de Bourama) : le message ci-dessus reste vague quand
@@ -870,7 +951,34 @@ def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, 
     outils_pour_llm, table_routage = filtrer_catalogue_par_client(outils_pour_llm, table_routage, client)
     # Parties masquees (28/11/2026) : leurs outils ne sont proposes a personne, sur aucun appareil.
     # 02/12/2026 : le mode pédagogique de l'utilisateur rouvre le bureau, les codes et les modes du chat pour lui seul.
-    return fonctions_desactivees.filtrer_catalogue(outils_pour_llm, table_routage, user_id)
+    outils_pour_llm, table_routage = fonctions_desactivees.filtrer_catalogue(outils_pour_llm, table_routage, user_id)
+    # Recherche approfondie (17/12/2026) : le modele ne la lance jamais seul. Elle n'existe pour lui que quand la
+    # personne a clique sur le bouton (True). None : appel qui n'est pas un message du chat, rien n'est retire.
+    from core.recherche_approfondie import filtrer_catalogue_recherche_approfondie
+    return filtrer_catalogue_recherche_approfondie(outils_pour_llm, table_routage, recherche_approfondie)
+
+
+# Marqueurs internes des outils de lecture, par genre d'élément joint au message (voir core/contexte_ajoute.py).
+_MARQUEURS_OUTILS_CONTEXTE = {
+    "prompts": {"__classinus_lister_prompts", "__classinus_obtenir_prompt"},
+    "ressources": {"__classinus_lister_ressources", "__classinus_lire_ressource"},
+}
+
+
+def _developper_jetons_outils_serveur(outils_forces, table_routage):
+    """Remplace chaque jeton « connecteur du contexte » par les noms réels des outils de ce connecteur."""
+    from core.contexte_ajoute import PREFIXE_JETON_OUTILS_SERVEUR
+
+    noms = {n for n in outils_forces if not str(n).startswith(PREFIXE_JETON_OUTILS_SERVEUR)}
+    for jeton in outils_forces:
+        if not str(jeton).startswith(PREFIXE_JETON_OUTILS_SERVEUR):
+            continue
+        genre, _, serveur_id = str(jeton)[len(PREFIXE_JETON_OUTILS_SERVEUR):].partition(":")
+        marqueurs = _MARQUEURS_OUTILS_CONTEXTE.get(genre, set())
+        for nom, route in (table_routage or {}).items():
+            if isinstance(route, dict) and route.get("serveur_id") == serveur_id and route.get("nom_reel") in marqueurs:
+                noms.add(nom)
+    return noms
 
 
 def filtrer_catalogue_par_outil_force(outils_pour_llm, table_routage, outil_force=None):
@@ -903,7 +1011,7 @@ def filtrer_catalogue_par_outil_force(outils_pour_llm, table_routage, outil_forc
     redemande un fichier envoyé, tavily_search automatique sur une
     question d'actualité) tant que rien n'est sélectionné.
     """
-    outils_forces = set(outil_force or [])
+    outils_forces = _developper_jetons_outils_serveur(list(outil_force or []), table_routage)
     if outils_forces:
         outils_pour_llm = [o for o in outils_pour_llm if o["function"]["name"] in outils_forces]
         table_routage = {k: v for k, v in table_routage.items() if k in outils_forces}
@@ -1044,8 +1152,8 @@ def _appeler_outil_telephone_via_app(nom_outil, arguments, route, delai, arret):
 
 
 # Délai de transport de l'appel MCP vers l'exécution de code et le navigateur (04/12/2026 : 180 -> 300 s,
-# la commande peut maintenant durer 180 s en plus du démarrage de la boîte).
-DELAI_APPEL_EXECUTION_CODE_SECONDES = 300
+# la commande peut maintenant durer 180 s en plus du démarrage de la boîte). Réglable : voir
+# DELAI_APPEL_EXECUTION_CODE_SECONDES dans core/plafonds_reglables.py.
 
 
 def appeler_outil(nom_outil, arguments, table_routage, arret=None):
@@ -1103,7 +1211,13 @@ def appeler_outil(nom_outil, arguments, table_routage, arret=None):
     # fenetre -- jamais avant les outils telephone, executes sur le PC.
     _reveiller_si_recent_non_tente(route.get("reveil_url"))
     try:
-        if route.get("custom_mcp"):
+        if route.get("ressource_application"):
+            # 10/12/2026 : lister ou lire les ressources d'une de nos applications.
+            from connexions.ressources_applications import appeler_outil_ressource_application_async
+            appel = appeler_outil_ressource_application_async(
+                route["url"], route["nom_reel"], arguments, route.get("headers")
+            )
+        elif route.get("custom_mcp"):
             # Serveur ajouté par l'utilisateur : adresse et jeton relus à l'instant de l'appel,
             # connexion sans redirection et sur une adresse publique vérifiée.
             from connexions.mcp_personnalises import preparer_appel_personnalise, appeler_outil_personnalise_async

@@ -53,7 +53,7 @@ Stars, comments and shares use the shared catalog routes with `type_element = "p
 - **Counters.** `etoiles_count`, `commentaires_count`, `partages_count` on the product, `likes_count` and `dislikes_count` on the comment. Database triggers keep them up to date, including on account deletion; the code never recounts them. Deleting a product deletes its stars and comments.
 - **Sorting.** `GET /api/produits-publics?tri=` `recent` (default), `etoiles`, `visites` or `commentaires`; the most recent breaks ties.
 - **Reporting a comment.** `POST /api/signalements`, type `commentaire_produit`, field `commentaire_id`; the server attaches the product itself. Treating it with `retire` deletes the comment, never the product; the report stays with its reason.
-- **Code.** `core/communaute_produits.py`, tests `test_produits_publics_communaute.py`.
+- **Code.** `core/communaute_produits.py`, tests `tests/test_produits_publics_communaute.py`.
 
 ## Code map
 
@@ -63,7 +63,7 @@ Stars, comments and shares use the shared catalog routes with `type_element = "p
 - `api/produits_publics.py`: routes. `api/signalements.py`: new report type.
 - `migrations/2026_11_28_produits_publics.sql`: table `produits_publics` and column `produit_public_id` on the reports. `migrations/2026_11_29_produits_publics_pays.sql`: column `pays`.
 - `migrations/2026_11_30_produits_publics_communaute.sql`: counters, `produit` type, reactions table, `commentaire_id` on reports, triggers.
-- Tests: `test_produits_publics.py`, `test_produits_publics_communaute.py`.
+- Tests: `tests/test_produits_publics.py`, `tests/test_produits_publics_communaute.py`.
 
 ## Account deletion and export
 

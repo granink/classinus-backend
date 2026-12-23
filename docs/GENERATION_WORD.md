@@ -1,0 +1,120 @@
+# Word document generation
+
+**English version** · [Version française](GENERATION_WORD.fr.md)
+
+The `generer_document_word` tool builds a `.docx` file from a title and markdown text. The code lives in `core/generation_word_riche.py` (file construction), `core/generation_documents.py` (storage, PDF preview, reloading a previous document) and `core/outils_generation_documents.py` (MCP tool and the description given to the model).
+
+## What the markdown can contain
+
+| Element | Syntax |
+|---|---|
+| Headings | `#` to `####` |
+| Text | `**bold**`, `*italic*`, `<u>underlined</u>`, `~~strikethrough~~`, `` `code` ``, `[link](https://...)` |
+| Lists | bullets (`- `) and numbered (`1. `), sub-levels by indentation |
+| Tables, quotes, code, separators | `\| a \| b \|`, `> `, ```` ``` ```` blocks, `---` |
+| Formulas | `$x^2$` inside a sentence, `$$...$$` or `\[...\]` on their own lines, `\(...\)` |
+| Images | `![caption](https://public-link)` alone on its line |
+| Page break | a line `\newpage` (or `\pagebreak`, `<pagebreak>`, `[page break]`) |
+| Alignment | `:::center` (or `:::right`, `:::justify`), paragraphs, then `:::` |
+
+LaTeX formulas are converted into real Word equations (editable in Word) with the `latex2mathml` and `mathml2omml` libraries. If a formula cannot be converted, its LaTeX text stays as is in the document. An amount such as `5$ then 10$` is never mistaken for a formula.
+
+## Tool options
+
+- `couleurs`: `{"principale", "accent", "texte"}`. No theme is imposed: the AI chooses colours to suit the content. Text that would be unreadable on the white page is adjusted automatically. With no colour, a hue is derived from the title.
+- `police`, `police_titres`: one of the fonts in `PARAMETRES["polices"]`.
+- `page_de_garde` (cover page, with `sous_titre`, `auteur`, `date`), `sommaire` (table of contents), `langue` (`fr` or `en`: language of the labels added to the document).
+- `en_tete`: text written at the top of every page (except the cover page, which keeps its page number), given on the first call.
+- `\tag{1.4}` at the end of a displayed formula: the number is written on the right, the formula stays centred. `formats` (`["docx", "pdf"]`) also delivers a PDF made from the same Word file. `exigences` lists what the person asked for and that the server checks on the finished file. These three settings are described in [Equation numbers, header, PDF with the Word file and compliance](./GENERATION_CONFORMITE.md).
+- The table of contents is a clickable list of headings (levels 1 to 3) with a dotted leader and the real page number. The server converts the finished file with LibreOffice (`core/pagination_word.py`), finds the page of each heading and writes it in the page-number field (`PAGEREF`). A title it cannot find (for example one containing a formula) keeps an empty number, never an invented one. Word recalculates the numbers by itself (F9 or printing), and they can differ slightly from LibreOffice's pagination. For a document written in several calls, the numbers are filled in at the last call.
+
+## Long documents
+
+A single tool call is limited by the model's reply length, so a long document is written over several calls:
+
+1. First call: title, options and first sections, with `suite_a_venir=true`. No PDF preview is converted and nothing is stored in the library.
+2. Following calls: `suite_du_document` receives the link returned by the previous call, and `contenu_markdown` holds only the new sections. The theme, language, cover page and table of contents from the start are kept, and the table of contents is rebuilt with all headings.
+3. Last call: `suite_a_venir=false`. It delivers the final document and its PDF preview, and saves it in the person's library.
+
+Heading colours are written twice: on each heading style (`Title`, `Subtitle`, `Heading 1` to `Heading 9`) and on its linked character style (`Heading1Char`, `TitleChar`...). Word ignores the linked style, but other readers apply it on top of the heading, among them `docx-preview`, the engine of the Classinus reader: left alone, it kept the blue of the base Word template and every heading looked blue. `_aligner_styles_lies` (`core/generation_word_riche.py`) copies each heading style into its linked style, and `TestStylesDeTitresSansBleuDuModele` fails if a heading ever turns back to the template blue.\n\nTheme, colour and language are stored in the file properties (comments) so the continuation keeps the same style. Intermediate files stay in storage (`documents/<identifier>.docx`) without being added to the library.
+
+## Texts written by the server in the document
+
+The words the server adds on its own (the heading of the table of contents, the placeholder for an unavailable image) are not in the code. They are read from the Supabase table `textes_documents` (columns `cle`, `langue`, `texte`, primary key `cle` + `langue`), one row per text and per language. Today: `sommaire` (`Sommaire` / `Table of contents`) and `image_indisponible` (with `{alt}` replaced by the image caption). To change a word or add a language, edit the table: no deployment is needed.
+
+- Reading goes through `core/textes_documents.py`: one query for the whole table, kept in the server memory and refreshed in the background (`TEXTES_DOCUMENTS_CACHE_SECONDS`, 300 by default). A document never waits for a refresh.
+- Every new key carries its English version and its French version, in the same change.
+- If the database is unreachable, the fallback values in `PARAMETRES["libelles"]` are used and the error goes to the logs, so a document is never blocked by a text.
+- Migration: `migrations/2026_12_12_textes_documents.sql`.
+
+## Security
+
+- Images are downloaded by the server: every address goes through `core/securite_url.py` (internal addresses refused) and then `core/requests_externe_sur.py` (the address actually reached is checked, redirects included). Limits are in `PARAMETRES`: 8 MB and 40 million pixels per image, 10 seconds per image, 20 images and 60 seconds in total per call.
+- `suite_du_document` only accepts the link of a `documents/<identifier>.docx` file in our own storage. Any other address is refused before any download.
+- A problematic image or setting never makes the document fail: a placeholder text is inserted and a warning is returned to the model.
+
+## Tests
+
+`python -m unittest test_generation_word_riche -v`
+
+## Tables, language
+
+The first row of every table repeats at the top of each page, and a row never splits across two pages. The file declares its language (`fr-FR` or `en-US` from the `langue` option) so Word's spell checker uses the right dictionary.
+
+## Document appearance
+
+- Tables: thin lines tinted with the accent colour, no vertical borders, roomier cells, every other row lightly shaded.
+- Spaced headings, a rule under level 1 headings, a left bar on quotes and code blocks, light grey background for code.
+- Bullets use the `•` character in the text font: the Symbol font of the base Word template is missing on many devices.
+- All these settings live in `PARAMETRES`. Colours are still chosen by the AI.
+
+## Formulas and viewers
+
+The Classinus viewer (`docx-preview`) displays neither `<m:limUpp>` nor `<m:acc>`. After conversion, accents on a single letter become combining marks, bars become `<m:bar>`, free annotations (`\overset`) become two stacked lines, limits become a Word function, and subscripts with several elements are grouped. One viewer limitation remains: an arrow over several letters (`\overrightarrow{AB}`) is shown below them there, while Word puts it above.
+
+## Long documents, layout and nothing left as raw code (17/12/2026)
+
+### `generer_document_long` (core/document_long.py)
+For documents of 20 to 300 pages (Word, PDF or Markdown), and for long presentations of 30 to 300 slides (`format: "powerpoint"`: a chapter is a section, `pages` is its number of slides, a section title slide is added automatically, the slides are written as `## Title` plus short bullets, and the real slide count of the .pptx file is read back). The chat AI only supplies the plan (chapters with target pages and a short instruction). The server then:
+1. writes each chapter with a writing model, in replies of at most about 1300 words, until the chapter reaches its target length (a premature end marker does not close a chapter that is under 75% of its target);
+2. assembles the file (a page break between chapters) and **counts the real pages** (LibreOffice conversion for Word, the renderer for PDF);
+3. if the file has fewer than 92% of the pages wanted, reopens every chapter with extra words and starts again (at most 2 times), then delivers and states the real page count.
+
+One call works about 200 seconds (`duree_appel_secondes`, at least one step) and returns the progress. State (plan, text written) is saved in storage under `documents-longs/<id>.json`, only readable with the right `user_id`; the AI calls the tool again with `reprise_id`. The writing model is the one the person chose in the model picker, with the chosen effort (`core/modele_du_tour.py` notes it in memory per conversation when a message arrives; the tool copies it into the saved state, so every call of the same document uses it). When no model was chosen, the `CLASSINUS_MODELE_DOCUMENT_LONG` environment variable is the fallback (a model identifier from the catalogue), then the main Groq model. Limits: 40 chapters, 25 pages per chapter, 300 pages. After each call, the chat timeline shows the progress (for example "Long document: chapter 4 of 12").
+
+### Page count in the normal tools
+`generer_document_word` and `generer_document` accept `pages_demandees`: on the final call the server counts the real pages and tells the AI how many are missing.
+
+### Layout
+Options `orientation`, `marges_cm`, `taille_police_pt`, `interligne` (kept when a document is continued). Markdown blocks closed by `:::`: coloured boxes (`:::info`, `:::astuce`, `:::attention`, `:::danger`, `:::succes`, `:::definition`, `:::exemple`, `:::encadre <hex colour>`), full band (`:::bandeau`), columns (`:::colonnes 2|3` with `|||` between columns). In Word, columns are continuous sections and boxes are paragraph shading with a left bar.
+
+### Nothing left as raw code (core/normalisation_document.py)
+Before building, the markdown is cleaned: LaTeX environments (`align`, `equation`, `gather`...) become display formulas, LaTeX text commands (`\textbf`, `\section`, `\item`) become markdown, task lists, `==highlight==` and common HTML (`<br>`, `<sub>`, `<sup>`, `<div>`, `<b>`) are converted. Formulas now also work inside headings, bold and italic text. Code blocks are never touched.
+
+### Real footnotes and watermark (20/12/2026)
+- **Footnotes** (`core/notes_bas_de_page_word.py`, `extraire_notes` in `core/normalisation_document.py`): `[^name]` in the text and `[^name]: text` on its own line become real Word footnotes (`word/footnotes.xml`, styles `footnote text` and `footnote reference`, separators declared in the settings). Word numbers them by itself. A name used twice (one `[^1]` per chapter in a long document) binds each call to the nearest definition that follows it, otherwise the last one before it. A call without definition stays as typed, a definition without call is dropped, and the tool reports both. When a document is continued, new notes continue the ids of the existing part. Code blocks and inline code are never touched. PDF and Markdown keep superscript numbers with the list at the end.
+- **Watermark** (`core/filigrane_word.py`, option `filigrane` of `generer_document_word`): a text shape in the header of the first section, diagonal and behind the text, as Word's Insert > Watermark does. Later sections share that header, so every page has it, cover page included. 40 characters at most. Given on the first call only, kept when the document is continued. Settings in `PARAMETRES["filigrane"]` (color, opacity, rotation, size). Not available in `generer_document_long` for now.
+- Tests: `python -m pytest tests/test_notes_filigrane_word.py`
+
+Tests: `python -m unittest test_document_long -v`
+
+## Visual languages: `langage` (21 December 2026)
+
+Word and PDF share the catalogue of `core/langages_documents.py` (same names as the presentations, so a deck, a Word and a PDF on one subject can share an identity). A language changes the structure of the page, not only the colors: headings (rule, vertical bar, band, filet above, centered, plain), document title, cover page (original, left, centered, banded, framed), tables (thin lines, filled header, grid, very light), quotes (bar or tinted background) and the running header (rule or none).
+
+| Language | What changes |
+|---|---|
+| `classique` | rule under the headings, original cover page, thin-line tables (the original look) |
+| `editorial` | rule above headings, centered title, centered cover, very light tables, no header rule |
+| `moderne` | headings on a colored band, title band, banded cover, tables with a filled header |
+| `entreprise` | vertical bar before headings, left-aligned cover, tables with a filled header |
+| `magazine` | underlined headings, title band, left cover, grid tables, quotes on a tinted background |
+| `epure` | no ornament on headings, centered cover, very light tables |
+| `vivant` | bar before headings, centered title, framed cover, filled table headers, tinted quotes |
+| `solennel` | centered headings, framed cover, grid tables |
+
+- **Word:** `_habiller_langage` and `_habiller_titre_de_garde` in `core/generation_word_riche.py` write real styles (headings, title, quote) and direct formatting on the cover, so everything stays editable in Word.
+- **PDF:** `core/langages_documents.py` (`css`) adds CSS rules after the original ones. The classic language adds nothing.
+- **Choice:** the model passes `langage` (`generer_document_word`, `generer_document`, `generer_document_long`). Without it the server picks one from the title. A continuation keeps the language kept in the file properties (Word) or in the stored source (PDF); a document made before this feature stays `classique`. Each version of `autres_versions` takes the next language unless it names one.
+- **Free mode:** only when the person asks for more variety after a first delivery, the model builds the file itself in the sandbox. Never first.
+- **Tests:** `tests/test_langages_documents.py`.

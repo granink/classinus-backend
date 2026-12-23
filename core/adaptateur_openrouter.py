@@ -35,6 +35,22 @@ Deux usages, meme adaptateur :
 
 Aucun identifiant n'est invente : le slug de la colonne modele_id_openrouter part tel quel, et
 c'est la reponse de OpenRouter qui dit ce qui ne va pas.
+
+Partie modele gratuit (11 et 12/12/2026) :
+Adaptateur OpenRouter pour le modele openrouter/free (11/12/2026, demande Bourama) : le routeur de
+modeles gratuits d'OpenRouter.
+
+openrouter/free choisit au hasard un modele gratuit du catalogue OpenRouter, apres avoir filtre ceux
+qui savent faire ce que la requete demande (images, appels d'outils, sorties structurees). L'API est
+compatible OpenAI (Chat Completions), seule l'adresse change. Meme appel que le SDK OpenAI
+(client.chat.completions.create), comme les autres adaptateurs : la boucle d'agent (outils, memoire,
+confirmations, bouton Arreter) n'y voit aucune difference.
+
+Choix du modele (12/12/2026) : le routeur n'expose aucun effort et tire au hasard, y compris des modeles qui
+ne redigent pas (Decider de Perplexity, Toolcall). On choisit donc nous-memes un modele gratuit de
+conversation, adapte a l'effort demande s'il y en a un (core/modeles_gratuits_openrouter.py). Si ce
+modele refuse l'appel (limite gratuite atteinte, par exemple), on passe au suivant, puis en dernier au
+routeur openrouter/free.
 """
 
 import logging
@@ -276,19 +292,19 @@ def est_erreur_repli_openrouter(erreur):
     return classer_erreur_openrouter(erreur) is not None
 
 
-def noter_ecart_openrouter(slug, erreur):
+def noter_ecart_openrouter(slug, erreur, prefixe=""):
     """Met de cote tout OpenRouter ou ce seul modele, selon l'erreur. Rien pour un simple repli."""
     classe = classer_erreur_openrouter(erreur)
     if classe == "global":
-        _ecarts["*"] = time.time() + DELAI_ECART_OPENROUTER_SECONDES
+        _ecarts[f"{prefixe}*"] = time.time() + DELAI_ECART_OPENROUTER_SECONDES
     elif classe == "modele":
-        _ecarts[slug] = time.time() + DELAI_ECART_OPENROUTER_SECONDES
+        _ecarts[f"{prefixe}{slug}"] = time.time() + DELAI_ECART_OPENROUTER_SECONDES
 
 
-def ecart_ouvert_openrouter(slug):
+def ecart_ouvert_openrouter(slug, prefixe=""):
     """True tant que OpenRouter (ou ce modele) est mis de cote apres un refus recent."""
     maintenant = time.time()
-    return _ecarts.get("*", 0) > maintenant or _ecarts.get(slug, 0) > maintenant
+    return _ecarts.get(f"{prefixe}*", 0) > maintenant or _ecarts.get(f"{prefixe}{slug}", 0) > maintenant
 
 
 def _en_dictionnaire(valeur):
@@ -353,6 +369,14 @@ class ClientOpenRouter(ClientCompatible):
     preferences_fournisseur : {identifiant du selecteur: preferences de fournisseur OpenRouter}.
     """
 
+    # Reglages qu'une autre passerelle compatible change (core/routes_llm.py).
+    nom = "OpenRouter"
+    prefixe_ecart = ""
+    lit_le_catalogue = True
+
+    def merite_repli(self, erreur):
+        return est_erreur_repli_openrouter(erreur)
+
     def __init__(self, correspondance_modeles, client_openrouter, client_repli=None, preferences_fournisseur=None):
         super().__init__()
         self._correspondance = dict(correspondance_modeles or {})
@@ -390,7 +414,8 @@ class ClientOpenRouter(ClientCompatible):
         supplements = dict(envoyes.pop("extra_body", None) or {})
         # Catalogue : lu deja au demarrage, relu en arriere-plan ensuite (jamais attendu ici
         # sauf toute premiere lecture sans catalogue connu).
-        _lire_catalogue(self._client_openrouter)
+        if self.lit_le_catalogue:
+            _lire_catalogue(self._client_openrouter)
         effort_envoye = effort_a_envoyer_openrouter(slug, effort)
         if effort_envoye:
             supplements["reasoning"] = {"effort": effort_envoye}
@@ -429,7 +454,7 @@ class ClientOpenRouter(ClientCompatible):
                 try:
                     fermer()
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Erreur ignorée dans _suivre_flux", exc_info=True)
 
     def _repondre_par_repli(self, arguments, modele_id, motif):
         logging.warning(f"[ROUTE OPENROUTER] route d'origine a repondu ({modele_id}), motif : {motif}")
@@ -446,8 +471,8 @@ class ClientOpenRouter(ClientCompatible):
             if avec_repli:
                 return self._repondre_par_repli(arguments, modele_id, "modele sans slug OpenRouter")
             slug = modele_id
-        if avec_repli and (self._client_openrouter is None or ecart_ouvert_openrouter(slug)):
-            return self._repondre_par_repli(arguments, modele_id, "OpenRouter mis de cote (refus recent)")
+        if avec_repli and (self._client_openrouter is None or ecart_ouvert_openrouter(slug, self.prefixe_ecart)):
+            return self._repondre_par_repli(arguments, modele_id, f"{self.nom} mis de cote (refus recent)")
         envoyes = self._arguments_openrouter(arguments, modele_id, slug)
         # Sans route d'origine, le delai court de la cascade (10 s) couperait la reponse net quand
         # le premier mot tarde : meme patience que les fournisseurs sans repli.
@@ -456,13 +481,13 @@ class ClientOpenRouter(ClientCompatible):
         try:
             reponse = ouvrir_flux_avec_usage(self._client_openrouter.chat.completions.create, envoyes)
         except Exception as erreur:
-            if not avec_repli or not est_erreur_repli_openrouter(erreur):
+            if not avec_repli or not self.merite_repli(erreur):
                 raise
-            noter_ecart_openrouter(slug, erreur)
-            logging.warning(f"OpenRouter refuse {modele_id} ({slug}), repli sur la route d'origine : {erreur}")
-            return self._repondre_par_repli(arguments, modele_id, "repli apres refus OpenRouter")
+            noter_ecart_openrouter(slug, erreur, self.prefixe_ecart)
+            logging.warning(f"{self.nom} refuse {modele_id} ({slug}), repli sur la route d'origine : {erreur}")
+            return self._repondre_par_repli(arguments, modele_id, f"repli apres refus {self.nom}")
         # En warning car le niveau info n'apparait pas dans les logs de Railway.
-        logging.warning(f"[ROUTE OPENROUTER] OpenRouter a repondu ({modele_id}, slug {slug})")
+        logging.warning(f"[ROUTE {self.nom.upper()}] {self.nom} a repondu ({modele_id}, slug {slug})")
         if arguments.get("stream"):
             return Flux(self._suivre_flux(reponse, slug))
         return reponse
@@ -485,14 +510,16 @@ class ClientOpenRouterGratuit(ClientCompatible):
         # pour Baseten et Vultr.
         arguments_openrouter = {**arguments, "timeout": DELAI_APPEL_FOURNISSEUR_SECONDES}
         effort = arguments_openrouter.pop("reasoning_effort", None)
-        essais = []
-        if effort:
-            essais = modeles_gratuits_openrouter.candidats(
-                str(self._client_openrouter.base_url),
-                effort,
-                outils=bool(arguments.get("tools")),
-                images=_contient_une_image(arguments.get("messages")),
-            )[:ESSAIS_MAXIMUM]
+        # 12/12/2026, demande de Bourama : on choisit toujours nous-memes le modele gratuit, avec ou sans
+        # effort, parce que le routeur openrouter/free tire au hasard y compris des modeles qui ne
+        # redigent pas (Decider, Toolcall) et donne alors des reponses vides ou bizarres. Le routeur
+        # ne sert plus que de dernier recours (catalogue illisible, ou tous les essais refuses).
+        essais = modeles_gratuits_openrouter.candidats(
+            str(self._client_openrouter.base_url),
+            effort,
+            outils=bool(arguments.get("tools")),
+            images=_contient_une_image(arguments.get("messages")),
+        )[:ESSAIS_MAXIMUM]
         for modele, envoye in essais:
             try:
                 return self._appeler({**arguments_openrouter, "model": modele}, envoye)

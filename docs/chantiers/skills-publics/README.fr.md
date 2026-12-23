@@ -18,7 +18,7 @@ Chantier du 24 novembre 2026, demandé par Bourama : publier un skill publiqueme
 - `api/skills_publics.py` : routes. `api/skills.py` : hausse de version à la modification.
 - `migrations/2026_11_24_skills_publics.sql` : nouvelles colonnes et `skill_activations`.
 - `scripts/migrer_skills_vers_r2.py` : déplace les anciennes lignes et relie les anciennes activations (simulation par défaut, `--executer` pour écrire).
-- Tests : `test_skills_publics.py`, `test_migration_skills.py`.
+- Tests : `tests/test_skills_publics.py`, `tests/test_migration_skills.py`.
 
 ## Suppression du compte et export
 

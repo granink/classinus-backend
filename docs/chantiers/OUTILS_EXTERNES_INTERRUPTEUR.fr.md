@@ -67,4 +67,4 @@ La table est séparée de `registre_outils_plateforme` à dessein : l'insertion 
 
 ## Tests
 
-`test_exposition_externe.py` : tout fermé par défaut, panne de la base, ouverture et fermeture à chaud, même schéma que l'outil interne, identité tirée du jeton et jamais de l'appelant, outils non exposables, priorité des outils écrits à la main. Sans réseau.
+`tests/test_exposition_externe.py` : tout fermé par défaut, panne de la base, ouverture et fermeture à chaud, même schéma que l'outil interne, identité tirée du jeton et jamais de l'appelant, outils non exposables, priorité des outils écrits à la main. Sans réseau.

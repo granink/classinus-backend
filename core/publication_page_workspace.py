@@ -4,8 +4,7 @@
 Publier une page du workspace avec un lien (04/12/2026, demande de Bourama : Classinus doit pouvoir faire exactement
 comme Claude).
 
-Avant, le seul moyen d'avoir un lien en ligne passait par deployer_site, qui dépend d'UNE clé Vercel de la plateforme
-(VERCEL_API_TOKEN) : sans elle, l'outil n'était même pas proposé. Ici, la page est servie par Classinus lui-même, par
+La page est servie par Classinus lui-même (seul moyen de mise en ligne depuis le 13/12/2026), par
 le partage par lien déjà en place (core/partages_visuels.py, page /partage/<id> du frontend, iframe isolée sans accès
 au compte de personne). Aucune clé de plateforme, aucun compte tiers.
 
@@ -32,6 +31,8 @@ import os
 import posixpath
 import re
 
+from core import consignes_affichage, images_sites
+
 TAILLE_IMAGE_MAX_PAR_DEFAUT = 400_000
 PAGES_MAX_PAR_DEFAUT = 30
 
@@ -45,6 +46,37 @@ _ATTR_REL = re.compile(r"\brel\s*=\s*(\"[^\"]*\"|'[^']*')", re.IGNORECASE)
 
 class ErreurPublication(Exception):
     """Message destiné au modèle, déjà rédigé."""
+
+
+# 17/12/2026, demande de Bourama : une image trop lourde est réduite au lieu d'être écartée (image cassée en ligne).
+_COTES_REDUCTION = (1600, 1200, 900, 600, 400, 240)
+_QUALITES_REDUCTION = (82, 68, 52)
+# Limites par image essayées tour à tour quand la page entière dépasse la taille d'un lien.
+_PALIERS_IMAGE = (150_000, 80_000, 40_000, 20_000, 10_000)
+
+
+def reduire_image(octets: bytes, limite: int):
+    """WebP sous la limite (transparence gardée), ou None : fichier illisible, image animée ou impossible à réduire."""
+    try:
+        from PIL import Image, ImageOps
+
+        with Image.open(io.BytesIO(octets)) as source:
+            if getattr(source, "is_animated", False):
+                return None
+            image = ImageOps.exif_transpose(source)
+            transparente = image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info
+            image = image.convert("RGBA" if transparente else "RGB")
+        for cote in _COTES_REDUCTION:
+            essai = image.copy()
+            essai.thumbnail((cote, cote), Image.LANCZOS)
+            for qualite in _QUALITES_REDUCTION:
+                sortie = io.BytesIO()
+                essai.save(sortie, format="WEBP", quality=qualite)
+                if sortie.tell() <= limite:
+                    return sortie.getvalue()
+    except Exception as e:
+        logging.warning("PUBLICATION : image impossible à réduire : %s", type(e).__name__)
+    return None
 
 
 def est_local(adresse: str) -> bool:
@@ -74,7 +106,8 @@ def _reduire_logo(octets: bytes):
         return None
 
 
-def assembler(html: str, chemin_page: str, lire_texte, lire_octets, taille_image_max: int = TAILLE_IMAGE_MAX_PAR_DEFAUT):
+def assembler(html: str, chemin_page: str, lire_texte, lire_octets, taille_image_max: int = TAILLE_IMAGE_MAX_PAR_DEFAUT,
+              heberger=None):
     """Fond les ressources locales dans le HTML. lire_texte(chemin) et lire_octets(chemin) lisent le workspace et
     renvoient None si le fichier n'existe pas. Renvoie (html, fichiers_inclus, manquants)."""
     dossier = posixpath.dirname(chemin_page)
@@ -147,10 +180,22 @@ def assembler(html: str, chemin_page: str, lire_texte, lire_octets, taille_image
         if octets is None:
             manquants.append(chemin)
             return m.group(0)
-        if len(octets) > taille_image_max:
-            manquants.append(f"{chemin} (image trop grosse : {len(octets)} octets, limite {taille_image_max})")
-            return m.group(0)
         type_mime = mimetypes.guess_type(chemin)[0] or "application/octet-stream"
+        if heberger:
+            # Image déposée à part : réduite seulement si elle est vraiment très lourde.
+            grande, mime_grand = octets, type_mime
+            if len(grande) > images_sites.OCTETS_MAX:
+                grande, mime_grand = reduire_image(octets, images_sites.OCTETS_MAX), "image/webp"
+            adresse_image = heberger(grande, mime_grand) if grande else None
+            if adresse_image:
+                inclus.append(chemin)
+                return f'{m.group(1)}"{adresse_image}"'
+        if len(octets) > taille_image_max:
+            reduite = reduire_image(octets, taille_image_max)
+            if reduite is None:
+                manquants.append(f"{chemin} (image trop grosse : {len(octets)} octets, limite {taille_image_max})")
+                return m.group(0)
+            octets, type_mime = reduite, "image/webp"
         inclus.append(chemin)
         return f'{m.group(1)}"data:{type_mime};base64,{base64.b64encode(octets).decode("ascii")}"'
 
@@ -186,7 +231,7 @@ def _page_liee(dossier_page: str, adresse: str):
 
 
 def assembler_site(chemin_page: str, lire_texte, lire_octets, taille_image_max: int = TAILLE_IMAGE_MAX_PAR_DEFAUT,
-                   limite_pages: int | None = None):
+                   limite_pages: int | None = None, heberger=None):
     """Assemble la page et toutes les pages .html qu'elle atteint par ses liens (ressources locales fondues dans chacune).
     Renvoie (code, inclus, manquants, nombre_de_pages, ignorees) : `code` est la page principale, suivie d'une balise
     JSON #dj-pages avec les autres pages quand il y en a. Lève ErreurPublication si la page principale n'existe pas."""
@@ -206,7 +251,7 @@ def assembler_site(chemin_page: str, lire_texte, lire_octets, taille_image_max: 
         if len(pages) >= limite:
             ignorees.append(chemin)
             continue
-        code, inc, manq = assembler(html, chemin, lire_texte, lire_octets, taille_image_max)
+        code, inc, manq = assembler(html, chemin, lire_texte, lire_octets, taille_image_max, heberger)
         pages[chemin] = code
         inclus.extend(inc)
         manquants.extend(manq)
@@ -228,6 +273,27 @@ def assembler_site(chemin_page: str, lire_texte, lire_octets, taille_image_max: 
     return principal, inclus, manquants, len(pages), ignorees
 
 
+def assembler_site_ajuste(chemin_page: str, lire_texte, lire_octets, taille_image_max: int = TAILLE_IMAGE_MAX_PAR_DEFAUT,
+                          heberger=None):
+    """assembler_site, avec des images de plus en plus réduites tant que la page dépasse la taille d'un lien."""
+    from core.partages_visuels import taille_max_code
+
+    lus: dict = {}
+
+    def lire_une_fois(chemin):
+        if chemin not in lus:
+            lus[chemin] = lire_octets(chemin)
+        return lus[chemin]
+
+    resultat = assembler_site(chemin_page, lire_texte, lire_une_fois, taille_image_max, heberger=heberger)
+    for palier in _PALIERS_IMAGE:
+        if len(resultat[0]) <= taille_max_code() or "data:image/" not in resultat[0]:
+            break
+        if palier < taille_image_max:
+            resultat = assembler_site(chemin_page, lire_texte, lire_une_fois, palier, heberger=heberger)
+    return resultat
+
+
 def publier(client, user_id: str, chemin_page: str, lire_texte, lire_octets, titre: str = "", partage_id: str = "",
             taille_image_max: int = TAILLE_IMAGE_MAX_PAR_DEFAUT, conversation_id: str = "") -> str:
     """Crée ou met à jour le lien de la page. Renvoie le texte pour le modèle. Lève ErreurPublication ou
@@ -236,8 +302,8 @@ def publier(client, user_id: str, chemin_page: str, lire_texte, lire_octets, tit
 
     if not chemin_page.lower().endswith((".html", ".htm")):
         raise ErreurPublication("Le fichier à publier doit être une page .html du workspace.")
-    code, inclus, manquants, nb_pages, ignorees = assembler_site(
-        chemin_page, lire_texte, lire_octets, taille_image_max)
+    code, inclus, manquants, nb_pages, ignorees = assembler_site_ajuste(
+        chemin_page, lire_texte, lire_octets, taille_image_max, images_sites.hebergeur(client, user_id))
     if partage_id.strip():
         resultat = mettre_a_jour_partage(client, user_id, partage_id.strip(), code, titre)
         identifiant, verbe = resultat["id"], "mis à jour (même adresse)"
@@ -255,6 +321,7 @@ def publier(client, user_id: str, chemin_page: str, lire_texte, lire_octets, tit
         "adresse, sans que tu aies à rappeler publier_page. Le lien est public pour qui le possède et peut être "
         "arrêté depuis les partages.",
     ]
+    lignes.append(consignes_affichage.TEXTE_SITE_PUBLIE)
     lignes.append(
         "Logo du site : s'il n'en a pas, crée favicon.svg et mets <link rel=\"icon\" href=\"favicon.svg\"> dans le head. "
         "La personne peut le changer : avec son image, importe-la (importer_fichier) et fais pointer ce lien vers elle, "
@@ -280,7 +347,8 @@ def republier_conversation(client, user_id: str, conversation_id: str, lire_text
         if not chemin:
             continue
         try:
-            code, _, _, _, _ = assembler_site(chemin, lire_texte, lire_octets, taille_image_max)
+            code, _, _, _, _ = assembler_site_ajuste(
+                chemin, lire_texte, lire_octets, taille_image_max, images_sites.hebergeur(client, user_id))
             resultat = mettre_a_jour_partage(client, user_id, partage["id"], code)
             if not resultat.get("inchange"):
                 mises_a_jour.append(adresse_publique(partage.get("slug") or partage["id"]))

@@ -15,6 +15,7 @@ le choix de l'utilisateur dans le sélecteur de modèles. Le bloc est donc posé
 chaque appel de modèle (voir core/main.py), jamais une fois pour toutes dans
 _construire_system_prompt, qui ne sait pas encore quel modèle va répondre.
 """
+import logging
 
 # Nom de repli de chaque fournisseur du sélecteur de modèles (clé = distributeur de la
 # table fournisseurs_llm). Le nom réellement utilisé se règle dans Supabase, colonne
@@ -67,8 +68,8 @@ def _depuis_configuration_selecteur(modele_id):
         except ImportError:
             from core import fournisseurs_llm
         config = fournisseurs_llm._config_modeles()
-        for distributeur, paliers in config["modeles"].items():
-            for info in paliers.values():
+        for distributeur, par_groupe in config["modeles"].items():
+            for info in par_groupe.values():
                 if info["id"] == modele_id:
                     # Nom réglé dans Supabase (colonne nom_affiche de fournisseurs_llm),
                     # sinon le nom de repli du code.
@@ -78,6 +79,7 @@ def _depuis_configuration_selecteur(modele_id):
     except Exception:
         # La configuration est illisible : on retombe sur le bloc sans nom plutôt que de
         # faire échouer la réponse.
+        logging.getLogger(__name__).warning("_depuis_configuration_selecteur : erreur ignorée", exc_info=True)
         return None
     return None
 

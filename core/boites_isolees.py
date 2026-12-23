@@ -158,7 +158,7 @@ class BoiteDocker:
             try:
                 cls.kill(boite.sandbox_id)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Erreur ignorée dans create", exc_info=True)
             raise
         return boite
 

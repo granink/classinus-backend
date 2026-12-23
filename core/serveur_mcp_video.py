@@ -32,6 +32,7 @@ from mcp.server.mcpserver import MCPServer as FastMCP, Context
 
 from core.import_fichier_montage import importer_fichier_conversation
 from core.montage_file_attente import AttenteTropLongue, liberer_place, prendre_place
+from core import video_longue
 from core.remotion_prepare import preparer_node_modules
 from core.video_workspaces import (
     EXTENSIONS_SOURCES,
@@ -75,6 +76,7 @@ def _installer_compat_fastmcp():
             try:
                 annotations = get_type_hints(fonction, include_extras=True)
             except Exception:
+                logging.getLogger(__name__).warning("_creer_schema : erreur ignorée", exc_info=True)
                 annotations = {}
             champs = {}
             for parametre in inspect.signature(fonction).parameters.values():
@@ -230,7 +232,7 @@ def _schema(tool: Any) -> dict:
         try:
             return model.model_json_schema()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Erreur ignorée dans _schema", exc_info=True)
     return {"type": "object", "properties": {}}
 
 
@@ -606,7 +608,7 @@ def _chemins_sortie(value: Any, root: Path) -> list[Path]:
                 if sorties in path.parents and path.is_file() and path.suffix.lower() in EXTENSIONS_SORTIE:
                     trouves.append(path)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Erreur ignorée dans parcourir", exc_info=True)
     parcourir(_serialiser(value))
     return list(dict.fromkeys(trouves))
 
@@ -728,3 +730,116 @@ def video_executer_outil(ctx: Context, nom_outil: str, arguments: dict[str, Any]
         return {"success": False, "outil": nom_outil, "error": str(exc)}
     finally:
         liberer_place()
+
+
+# ---------------------------------------------------------------------------
+# Videos longues en Manim (17/12/2026, demande de Bourama) : voir core/video_longue.py.
+# Le modele travaille scene par scene ; le chat montre chaque appel, donc la progression.
+# ---------------------------------------------------------------------------
+
+def _executer_video_longue(ctx: Context, travail, *, lourd: bool, publier: bool = False) -> dict[str, Any]:
+    """Cadre commun : acces interne, place dans la file, espace de travail restaure puis sauvegarde."""
+    user_id, conversation_id, root = _context_owner(ctx)
+    if lourd:
+        try:
+            prendre_place()
+        except AttenteTropLongue as exc:
+            return {"success": False, "error": str(exc)}
+    try:
+        restaurer_workspace(user_id, conversation_id, root=root)
+        resultat = travail(root)
+        synchroniser_workspace(user_id, conversation_id, root=root)
+        if publier:
+            fichiers = resultat.pop("fichiers", [])
+            resultat["liens_telechargement"] = _publier_sorties(fichiers, user_id)
+        return {"success": True, "resultat": resultat}
+    except video_longue.ErreurVideoLongue as exc:
+        return {"success": False, "error": str(exc)}
+    except Exception as exc:
+        logging.exception("Échec outil vidéo longue")
+        return {"success": False, "error": f"Erreur inattendue : {exc}"}
+    finally:
+        if lourd:
+            liberer_place()
+
+
+@mcp_video.tool()
+def video_longue_creer(
+    ctx: Context, titre: str, scenes: list[dict[str, Any]], sous_titres: bool = True,
+) -> dict[str, Any]:
+    """Étape 1 d'une vidéo explicative LONGUE (plusieurs minutes), rendue avec Manim : pose le storyboard.
+
+    À utiliser quand la personne veut une vraie vidéo explicative de plus de 2 minutes (cours, démonstration,
+    explication pas à pas), jusqu'à 5 minutes par défaut. Pour une courte animation, utilise le bloc animation.
+
+    Durée : une durée demandée = du contenu réel pour cette durée (plus de scènes, plus d'explications). Ne ralentis,
+    n'étire, ne boucle ni ne remplis jamais avec des pauses vides pour l'atteindre, sauf demande explicite de
+    ralenti. Si le sujet ne la remplit pas honnêtement, dis la durée réelle.
+
+    titre: titre de la vidéo.
+    scenes: liste ordonnée, une entrée par scène : {"titre": "...", "legende": "...", "duree_prevue_s": 20}.
+    La légende est la phrase affichée en sous-titre pendant la scène (220 caractères au plus). Prévois des scènes
+    de 10 à 40 secondes, jamais plus de 90, et un total qui tient dans la durée maximale renvoyée.
+    sous_titres: true (défaut) incruste la légende dans la vidéo ; un fichier .srt est de toute façon produit.
+
+    Renvoie projet_id, à passer aux autres outils video_longue_*. Il n'y a pas de voix : tout passe par l'image
+    et les sous-titres, donc la scène doit se comprendre seule. Ensuite : video_longue_rendre_scene pour chaque
+    scène, puis video_longue_assembler.
+    """
+    return _executer_video_longue(
+        ctx, lambda root: video_longue.creer_projet(root, titre, scenes, sous_titres), lourd=False,
+    )
+
+
+@mcp_video.tool()
+def video_longue_rendre_scene(
+    ctx: Context, projet_id: str, numero: int, code: str, legende: str | None = None,
+) -> dict[str, Any]:
+    """Étape 2 : rend UNE scène d'une vidéo longue à partir de son code Manim (Manim Community, Python).
+
+    Appelle cet outil avec delai_max_secondes=300 : un rendu peut durer plusieurs dizaines de secondes.
+
+    projet_id: celui de video_longue_creer. numero: numéro de la scène (1, 2, 3...), dans l'ordre du storyboard.
+    code: un fichier Python complet. Il commence par `from manim import *` et définit exactement
+    `class SceneVideo(Scene):` (ou MovingCameraScene, ThreeDScene) avec `def construct(self):`.
+    legende: facultatif, remplace la légende du storyboard pour cette scène.
+
+    Règles du code :
+    - Imports permis : manim, numpy, math, random, itertools, functools, colorsys, typing, fractions, decimal,
+      statistics, cmath, collections, copy, enum, dataclasses. Pas de fichier, de réseau ni d'image externe
+      (ImageMobject, SVGMobject, Code et open sont refusés) : dessine tout avec les formes et textes de Manim.
+    - Fond noir par défaut, image 1280 x 720 (largeur 14,2 unités, hauteur 8). Garde les objets dans le cadre
+      et laisse libre le bas de l'image, où s'affiche la légende.
+    - Texte : Text("...") pour du texte, MathTex(r"...") pour une formule simple. Pas de commande LaTeX de fichier.
+    - Rythme : self.play(...) pour animer, self.wait(secondes) pour laisser lire. La durée de la scène est celle
+      des animations et des attentes ; elle doit rester sous 90 secondes et dans le total restant.
+    - Une scène = une idée. Pas de dépendance à une autre scène : chacune est rendue seule.
+
+    En cas d'échec, le message de Manim est renvoyé : corrige le code et rappelle avec le même numéro.
+    Renvoie l'avancement (scenes_pretes sur scenes_total, duree_restante_s, prochaine_scene).
+    """
+    return _executer_video_longue(
+        ctx, lambda root: video_longue.rendre_scene(root, projet_id, numero, code, legende), lourd=True,
+    )
+
+
+@mcp_video.tool()
+def video_longue_assembler(ctx: Context, projet_id: str) -> dict[str, Any]:
+    """Étape 3 : assemble toutes les scènes rendues en un seul MP4 et un fichier de sous-titres .srt.
+
+    Appelle cet outil avec delai_max_secondes=300, seulement quand toutes les scènes sont prêtes.
+    Renvoie liens_telechargement. Pour montrer la vidéo, écris dans ta réponse le lien du MP4 sur sa propre
+    ligne sous la forme [titre](lien) : le lecteur vidéo s'affiche dans la conversation. Donne aussi le lien .srt.
+    """
+    return _executer_video_longue(
+        ctx, lambda root: video_longue.assembler(root, projet_id), lourd=True, publier=True,
+    )
+
+
+@mcp_video.tool()
+def video_longue_etat(ctx: Context, projet_id: str) -> dict[str, Any]:
+    """Donne l'état d'un projet de vidéo longue : scènes prêtes, durée utilisée et restante, prochaine scène.
+
+    Utile pour reprendre un projet après une interruption ou une erreur.
+    """
+    return _executer_video_longue(ctx, lambda root: video_longue.etat_projet(root, projet_id), lourd=False)

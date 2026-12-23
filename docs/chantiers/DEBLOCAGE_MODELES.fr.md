@@ -7,15 +7,14 @@ Ajouté le 26 novembre 2026 à la demande de Bourama. Un administrateur peut ouv
 ## Ce que fait un déblocage de modèle
 
 Le modèle devient **choisissable** (et accepté par le chat) pour les personnes visées, même s'il est :
-- au-dessus de leur palier (il n'est plus grisé avec le verrou), ou
+- plus puissant que ce que leur abonnement ouvre (il n'est plus grisé avec le verrou), ou
 - marqué « Bientôt », que ce soit le modèle ou son fournisseur.
 
 Ce qui reste exigé, rien d'autre n'est contourné :
 - **La clé API** du fournisseur (ou celle de Vultr / Baseten pour les modèles servis seulement par eux). Sans clé, le modèle reste fermé.
 - **Le fournisseur doit être ouvert par l'agent unique** (`distributeur_debloque`).
-- **Le palier `specialise` (accès anticipé) ne s'ouvre jamais** par ce moyen : il reste réservé à la table `acces_anticipe_modeles`.
 
-Un déblocage de modèle ne donne que ce modèle : les autres modèles du même fournisseur ou du même palier restent comme avant.
+Un déblocage de modèle ne donne que ce modèle : les autres modèles du même fournisseur ou du même groupe restent comme avant.
 
 ## Table `deblocages_modeles`
 
@@ -57,7 +56,7 @@ La table contient des adresses e-mail. À la suppression d'un compte, les lignes
 - `core/deblocage_modeles.py` : écriture et lecture de la table.
 - `api/deblocage_modeles.py` : la couche HTTP.
 - `migrations/2026_11_26_deblocages_modeles.sql` : la table.
-- `test_deblocage_modeles.py` : tests sans accès au réseau.
+- `tests/test_deblocage_modeles.py` : tests sans accès au réseau.
 
 ## Limites connues
 

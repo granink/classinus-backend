@@ -29,6 +29,7 @@ simplement le dire à l'étudiant sans rien inventer.
 Les limites (taille, durée, images) viennent de core/limites_media.py.
 """
 
+import hashlib
 import json
 import logging
 import os
@@ -260,11 +261,68 @@ def media_joint_present(message_utilisateur, historique) -> bool:
     return any(marqueur in texte for texte in textes for marqueur in MARQUEURS_MEDIA_JOINT)
 
 
+# Origines qu'un outil du chat peut relire : ce que la personne a joint à la conversation, et ce
+# que Classinus a généré pour elle (20/12/2026, demande de Bourama : modifier ou relire un fichier
+# généré plus tôt au lieu de le refaire de zéro, pour tous les types de fichiers).
+ORIGINES_RETROUVABLES = ("chat", "ia_generee")
+
+# Dossiers de stockage où l'IA dépose ses générations et dont elle donne le lien à la personne
+# (documents : "generations", images, audio, vidéo : "images-publiques"). Liste fermée : on ne
+# télécharge jamais un chemin pris dans un dossier qui n'est pas listé ici.
+BUCKETS_GENERATIONS = ("generations", "images-publiques")
+
+
+def _retrouver_fichier_genere(url_fichier: str, user_id: str, supabase, stockage_r2) -> tuple[dict, bytes] | None:
+    """
+    Cas d'un fichier généré par l'IA dont on ne connaît que le lien de génération.
+
+    À la génération, le fichier est déposé dans un dossier public (documents/<uuid>.ext) puis une
+    COPIE est rangée dans la bibliothèque de la personne, sous un autre chemin donc avec un autre
+    lien (core/outils_generation_commun.py:_sauvegarder_generation_bibliotheque). Le lien que
+    l'IA a sous les yeux est celui de la génération, celui de la copie lui est inconnu.
+
+    On relie les deux par le contenu : même empreinte sha256 que celle écrite à l'enregistrement
+    (core/dedoublonnage_stockage.py:calculer_hash). Le fichier n'est rendu que si CETTE personne
+    possède dans sa bibliothèque une copie "ia_generee" de ces octets : un lien d'un autre compte,
+    ou inventé, ne renvoie rien. Aucune nouvelle colonne, donc rien de plus à purger ni à exporter.
+    """
+    if not url_fichier:
+        return None
+    for bucket in BUCKETS_GENERATIONS:
+        prefixe = stockage_r2.from_(bucket).get_public_url("")
+        if not url_fichier.startswith(prefixe):
+            continue
+        chemin = url_fichier[len(prefixe):]
+        # Seul un chemin simple est accepté : pas de remontée de dossier, pas de paramètres d'adresse.
+        if not chemin or chemin.startswith("/") or ".." in chemin or "?" in chemin or "#" in chemin:
+            return None
+        try:
+            contenu = stockage_r2.from_(bucket).download(chemin)
+        except Exception:
+            logging.getLogger(__name__).warning("_retrouver_fichier_genere : erreur ignorée", exc_info=True)
+            return None
+        res = (
+            supabase.table("fichiers_uploades")
+            .select("chemin_stockage,nom_fichier,type_mime,taille_octets")
+            .eq("hash_contenu", hashlib.sha256(contenu).hexdigest())
+            .eq("user_id", user_id)
+            .eq("origine", "ia_generee")
+            .limit(1)
+            .execute()
+        )
+        if not res.data:
+            return None
+        return res.data[0], contenu
+    return None
+
+
 def retrouver_fichier(url_fichier: str, user_id: str) -> tuple[dict, bytes] | None:
     """
     Retrouve un fichier de CONVERSATION de cet utilisateur par son lien réel et
-    relit ses octets. Scope strict sur user_id et sur l'origine "chat" : un lien
-    inventé ou appartenant à un autre compte ne renvoie rien (même règle que
+    relit ses octets : un fichier qu'il a joint (origine "chat") ou un fichier que
+    Classinus a généré pour lui (origine "ia_generee", par le lien de la bibliothèque
+    ou par le lien de génération). Scope strict sur user_id : un lien inventé ou
+    appartenant à un autre compte ne renvoie rien (même règle que
     core/bibliotheque_fichiers.py:renommer_fichier_par_url).
     """
     from core import stockage_r2
@@ -275,12 +333,12 @@ def retrouver_fichier(url_fichier: str, user_id: str) -> tuple[dict, bytes] | No
         .select("chemin_stockage,nom_fichier,type_mime,taille_octets")
         .eq("url_publique", url_fichier)
         .eq("user_id", user_id)
-        .eq("origine", "chat")
+        .in_("origine", list(ORIGINES_RETROUVABLES))
         .limit(1)
         .execute()
     )
     if not res.data:
-        return None
+        return _retrouver_fichier_genere(url_fichier, user_id, supabase, stockage_r2)
     ligne = res.data[0]
     chemin = ligne["chemin_stockage"]
     try:

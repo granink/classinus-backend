@@ -39,7 +39,7 @@ Le skill PDF (`documents-pdf`) suit le même partage : les quatre outils PDF pou
 
 ## Limites
 
-- Seulement les fichiers joints au chat par l'utilisateur (même règle que `lire_document_conversation` : périmètre strict sur le compte et sur les fichiers du chat). Un fichier généré plus tôt par l'IA ne se modifie pas avec ces outils.
+- Les fichiers que l'utilisateur a joints à la conversation, et ceux que Classinus a générés pour lui (Word, Excel, PowerPoint, PDF, image, audio, vidéo), par le lien de la bibliothèque comme par le lien de génération (20/12/2026). Le périmètre reste strict sur le compte : un lien inventé, venant d'un autre compte, ou d'un fichier que la personne n'a pas reçu ne renvoie rien. La recherche est dans `retrouver_fichier` (`core/lecture_media_conversation.py`) et sert donc aussi à la lecture des documents, des archives zip, des audios et des vidéos. Chaque modification crée un nouveau fichier, l'original n'est jamais écrasé.
 - Les anciens formats Office (.doc, .xls, .ppt) ne se modifient pas. Un PDF protégé par mot de passe ne s'ouvre pas.
 - Seuls les formulaires PDF standard (AcroForm) sont remplis, pas les formulaires XFA ni les documents à plat.
 - Taille maximale d'un fichier : 25 Mo, modifiable par la variable d'environnement `DOCUMENT_TRAVAIL_TAILLE_MAX_MO` (`core/limites_media.py`).
@@ -54,7 +54,7 @@ Le skill PDF (`documents-pdf`) suit le même partage : les quatre outils PDF pou
 | `core/outils_travail_documents.py` | Les cinq outils MCP : retrouver le fichier joint, publier le résultat, l'enregistrer dans la bibliothèque. |
 | `core/lecture_document_conversation.py` | Le nouveau mode de lecture `tableaux`. |
 | `migrations/2026_11_21_outils_travail_documents.sql` | Déclare les cinq outils comme disponibles côté plateforme. |
-| `test_travail_documents.py`, `test_outils_travail_documents.py` | Tests avec de vrais fichiers Word, Excel, PowerPoint et PDF. |
+| `tests/test_travail_documents.py`, `tests/test_outils_travail_documents.py` | Tests avec de vrais fichiers Word, Excel, PowerPoint et PDF. |
 
 Branchement : libellé et icône dans `core/registre_outils.py` (`REGISTRE_AFFICHAGE_OUTILS`), libellés anglais dans `core/libelles_outils_anglais.py`, catégories `generation_documents` et `document_joint`, et `core/main.py` donne les outils au modèle dès qu'un document est joint.
 

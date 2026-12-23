@@ -19,6 +19,7 @@ Les numéros de page, de diapositive, de ligne et de feuille sont comptés à pa
 de 1, comme à l'écran.
 """
 
+import logging
 import copy
 import io
 import re
@@ -26,7 +27,7 @@ import re
 FAMILLES_MODIFIABLES = ("docx", "xlsx", "pptx")
 
 # Excel interdit ces caractères dans un nom de feuille (même liste que
-# core/generation_documents.py:_nom_feuille_excel, qui, lui, nettoie au lieu de refuser).
+# core/generation_excel_riche.py:nom_feuille, qui, lui, nettoie au lieu de refuser).
 _INTERDITS_NOM_FEUILLE = ":\\/?*[]"
 
 
@@ -176,7 +177,7 @@ def _operation_docx(document, operation: dict) -> str:
         try:
             tableau.style = "Table Grid"
         except Exception:
-            pass  # le style n'existe pas dans ce document : le tableau reste sans bordures
+            logging.getLogger(__name__).debug("Erreur ignorée dans _operation_docx", exc_info=True)
         for index, texte in enumerate(en_tetes):
             tableau.rows[0].cells[index].text = str(texte)
         for ligne in lignes:
@@ -303,6 +304,15 @@ def _diapositive_pptx(presentation, operation: dict, cle: str = "numero"):
 
 def _layout_titre_et_contenu(presentation):
     """Une mise en page du fichier lui-même avec un titre et une zone de texte, sinon la première."""
+    # Une mise en page de couverture a aussi un titre (indice 0) et un sous-titre (indice 1) : on cherche d'abord
+    # celle dont la zone 1 est un vrai corps de texte, pour qu'une diapositive ajoutée ne ressemble pas à une couverture.
+    from pptx.enum.shapes import PP_PLACEHOLDER
+
+    corps = (PP_PLACEHOLDER.OBJECT, PP_PLACEHOLDER.BODY)
+    for layout in presentation.slide_layouts:
+        genres = {p.placeholder_format.idx: p.placeholder_format.type for p in layout.placeholders}
+        if 0 in genres and genres.get(1) in corps:
+            return layout
     for layout in presentation.slide_layouts:
         indices = {p.placeholder_format.idx for p in layout.placeholders}
         if 0 in indices and 1 in indices:

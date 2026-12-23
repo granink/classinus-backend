@@ -176,6 +176,7 @@ def mettre_a_jour_profil_utilisateur(champs_json: str, ctx: Context) -> str:
         try:
             patch = json.loads(champs_json)
         except Exception:
+            logging.getLogger(__name__).warning("mettre_a_jour_profil_utilisateur : erreur ignorée", exc_info=True)
             return "Erreur : champs_json doit être un objet JSON valide."
         if not isinstance(patch, dict):
             return "Erreur : champs_json doit être un objet JSON (pas une liste ou une valeur simple)."
@@ -245,7 +246,7 @@ if un_canal_push_disponible():
 # nécessaire pour qu'il relaie une erreur de destinataire ambigu/introuvable
 # à l'utilisateur.
 #
-# TESTÉ le 2026-08-04 (tâche E) : voir test_envoyer_message_manuel.py,
+# TESTÉ le 2026-08-04 (tâche E) : voir tests/test_envoyer_message_manuel.py,
 # qui construit une vraie requête Starlette (même mécanisme que
 # mcp/server/_streamable_http_modern.py) pour confirmer que
 # ctx.request_context.request.query_params est bien accessible en mode

@@ -13,6 +13,7 @@ on choisit nous-memes un modele gratuit :
 """
 
 import logging
+import os
 import random
 import time
 
@@ -26,8 +27,21 @@ except ImportError:
 DUREE_CACHE_SECONDES = 600
 DUREE_CACHE_ECHEC_SECONDES = 60
 DELAI_CATALOGUE_SECONDES = 5
-# Modeles de moderation : ils classent un texte, ils ne repondent pas.
-MOTS_EXCLUS = ("guard", "safety", "moderation")
+# Modeles qui ne sont pas faits pour discuter : ils ne redigent pas de texte de reponse. Un mot de cette
+# liste dans l'identifiant ou dans le nom du catalogue ecarte le modele.
+#   guard, safety, moderation : modeles de moderation, ils classent un texte.
+#   decider : les "Decider" de Perplexity decident et classent, ils ne redigent pas.
+#   toolcall : "Toolcall" (ScaleDown) ne produit que des appels d'outils.
+# 12/12/2026, demande de Bourama : des reponses bizarres sont sorties parce que le routeur openrouter/free
+# tirait ces modeles. Pour ajouter un mot sans toucher au code : variable d'environnement
+# OPENROUTER_MOTS_EXCLUS (mots separes par des virgules).
+MOTS_EXCLUS_DE_BASE = ("guard", "safety", "moderation", "decider", "toolcall")
+
+
+def mots_exclus():
+    """Mots de base plus ceux de la variable OPENROUTER_MOTS_EXCLUS, en minuscules."""
+    supplementaires = [m.strip().lower() for m in os.environ.get("OPENROUTER_MOTS_EXCLUS", "").split(",") if m.strip()]
+    return MOTS_EXCLUS_DE_BASE + tuple(supplementaires)
 
 _cache = {"adresse": None, "expire": 0.0, "modeles": []}
 
@@ -76,9 +90,14 @@ def effort_pour(modele, effort):
     return (3, ORDRE_EFFORTS.index(acceptes[0])), acceptes[0]
 
 
+def est_modele_de_conversation(modele):
+    """Faux pour un modele qui ne redige pas de reponse (moderation, Decider, Toolcall...)."""
+    texte = f"{modele.get('id', '')} {modele.get('name', '')}".lower()
+    return not any(mot in texte for mot in mots_exclus())
+
+
 def _convient(modele, outils, images):
-    identifiant = modele["id"].lower()
-    if any(mot in identifiant for mot in MOTS_EXCLUS):
+    if not est_modele_de_conversation(modele):
         return False
     architecture = modele.get("architecture") or {}
     if "text" not in (architecture.get("output_modalities") or ["text"]):
@@ -89,12 +108,16 @@ def _convient(modele, outils, images):
 
 
 def candidats(adresse, effort, outils=False, images=False):
-    """Liste de (identifiant du modele, effort a envoyer ou None), du mieux adapte au moins adapte."""
+    """
+    Liste de (identifiant du modele, effort a envoyer ou None), du mieux adapte au moins adapte.
+    Sans effort (effort None) : tous les modeles de conversation conviennent, au hasard, et aucun
+    effort n'est envoye (le modele garde son reglage par defaut).
+    """
     classes = []
     for modele in catalogue_gratuit(adresse):
         if not _convient(modele, outils, images):
             continue
-        rang, envoye = effort_pour(modele, effort)
+        rang, envoye = ((0, 0), None) if not effort else effort_pour(modele, effort)
         # Au hasard a rang egal : la limite gratuite ne tombe pas toujours sur le meme modele.
         classes.append((rang, random.random(), modele["id"], envoye))
     return [(identifiant, envoye) for _, _, identifiant, envoye in sorted(classes)]

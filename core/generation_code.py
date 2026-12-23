@@ -17,6 +17,7 @@ import zipfile
 
 from api.auth import supabase
 from core import stockage_r2
+from core.recalcul_excel import completer_classeurs
 from core.securite_chemins import chemin_relatif_sur
 
 BUCKET = "generations"
@@ -59,6 +60,7 @@ def generer_zip_depuis_fichiers(nom_projet: str, fichiers: dict[str, str | bytes
     d'erreur que generation_documents.py : les exceptions remontent
     telles quelles.
     """
+    fichiers = completer_classeurs(fichiers)  # résultats des formules des .xlsx enregistrés avant publication
     if len(fichiers) == 1 and not toujours_zip:
         chemin_fichier, contenu = next(iter(fichiers.items()))
         # CORRECTIF 2026-07-30 (audit sécurité, voir securite_chemins.py) :

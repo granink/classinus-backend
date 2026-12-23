@@ -7,15 +7,14 @@ Added on 26 November 2026 at Bourama's request. An administrator can open **one 
 ## What a model unlock does
 
 The model becomes **selectable** (and accepted by the chat) for the targeted people, even if it is:
-- above their plan (it is no longer greyed out with the lock), or
+- more powerful than what their plan opens (it is no longer greyed out with the lock), or
 - marked "Coming soon", whether the model or its provider.
 
 What is still required, nothing else is bypassed:
 - **The API key** of the provider (or the Vultr / Baseten one for models served only by them). Without a key the model stays closed.
 - **The provider must be opened by the single agent** (`distributeur_debloque`).
-- **The `specialise` plan (early access) is never opened** this way: it stays reserved to the `acces_anticipe_modeles` table.
 
-A model unlock gives that model only: the other models of the same provider or plan stay as before.
+A model unlock gives that model only: the other models of the same provider or group stay as before.
 
 ## Table `deblocages_modeles`
 
@@ -57,7 +56,7 @@ The table holds email addresses. When an account is deleted, the rows of its add
 - `core/deblocage_modeles.py`: writing and reading the table.
 - `api/deblocage_modeles.py`: the HTTP layer.
 - `migrations/2026_11_26_deblocages_modeles.sql`: the table.
-- `test_deblocage_modeles.py`: tests with no network access.
+- `tests/test_deblocage_modeles.py`: tests with no network access.
 
 ## Known limits
 

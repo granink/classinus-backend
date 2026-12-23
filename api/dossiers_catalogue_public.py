@@ -23,6 +23,7 @@ from core.dossiers_catalogue_public import (
     lister_demandes_en_attente,
     lister_dossiers,
     lister_fichiers_ids_dossier,
+    lister_fichiers_ids_par_dossier,
     lister_sous_dossiers,
     modifier_description_dossier,
     modifier_filtres_dossier,
@@ -134,8 +135,11 @@ def lister(request: Request, utilisateur=Depends(utilisateur_optionnel)):
     # l'utilisateur remontent en tête de liste (voir core/geolocalisation_pays.py).
     dossiers = lister_dossiers(pays_prioritaire=pays_utilisateur(request))
     mes_etoiles = etoiles_utilisateur("dossier", [d["id"] for d in dossiers], utilisateur.id if utilisateur else None)
+    # 23/12/2026 : une lecture groupée au lieu d'une requête par dossier
+    # (voir lister_fichiers_ids_par_dossier dans le module core).
+    fichier_ids_par_dossier = lister_fichiers_ids_par_dossier([d["id"] for d in dossiers])
     for d in dossiers:
-        d["fichier_ids"] = lister_fichiers_ids_dossier(d["id"])
+        d["fichier_ids"] = fichier_ids_par_dossier.get(d["id"], [])
         d["mon_etoile"] = d["id"] in mes_etoiles
     return dossiers
 

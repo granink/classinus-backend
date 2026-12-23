@@ -56,6 +56,11 @@ EFFORTS_PAR_FOURNISSEUR = {
     # modele gratuit est choisi selon l'effort, et s'il ne l'a pas on prend le niveau en dessous
     # (core/modeles_gratuits_openrouter.py).
     "openrouter": ("none", "minimal", "low", "medium", "high", "xhigh", "max"),
+    # Mistral par OpenRouter (20/12/2026) : Mistral 5 Flash, Mistral 5 Nano (reflexion toujours active, niveaux
+    # au choix selon la fiche OpenRouter) et Mistral Large 4. Les niveaux exacts viennent du catalogue
+    # OpenRouter (adaptateur_openrouter.efforts_du_catalogue, reasoning.supported_efforts), lu au demarrage ;
+    # cette liste prudente ne sert que tant que le catalogue n'est pas lu, pour ne jamais retirer le reglage.
+    "mistral": ("low", "medium", "high"),
 }
 
 # Règles précises, par début d'identifiant de modèle. La première qui correspond gagne.
@@ -74,14 +79,20 @@ EFFORTS_PAR_PREFIXE_MODELE = (
     # Gemini 4 (doc Google verifiee le 08/12/2026) : Hydrogen et Neon vont jusqu'a xhigh, Carbon
     # reste a low, medium, high (liste du fournisseur). Gemini 3.5 Flash-Lite (masque) propose
     # aussi minimal.
+    # Gemini Helium (23/12/2026) : cinq niveaux, de minimal a xhigh.
+    ("gemini-helium", ("minimal", "low", "medium", "high", "xhigh")),
     ("gemini-4-hydrogen", ("low", "medium", "high", "xhigh")),
     ("gemini-4-neon", ("low", "medium", "high", "xhigh")),
     ("gemini-3.5-flash-lite", ("minimal", "low", "medium", "high")),
     # Qwen 3.8 (doc Alibaba verifiee le 08/12/2026) : les trois niveaux d'entrainement du modele sont
     # low, medium, xhigh (high et max retombent sur xhigh, minimal sur low).
     ("qwen3.8", ("low", "medium", "xhigh")),
-    ("claude-sonnet-5-5", ("low", "medium", "high", "xhigh", "max")),
-    ("claude-opus-5-5", ("low", "medium", "high", "xhigh", "max")),
+    ("claude-sonnet-5-6", ("low", "medium", "high", "xhigh", "max")),
+    ("claude-opus-5-6", ("low", "medium", "high", "xhigh", "max")),
+    # GPT-6.3 Astra (15/12/2026, demande de Bourama ; doc OpenAI developers.openai.com/api/docs/models/gpt-6.3-astra
+    # consultee le 15/12/2026) : low, medium, high, xhigh, max ; "none" n'est pas liste. Le defaut n'est pas
+    # documente : le plus leger (low) est donc envoye quand rien de valide n'est demande (effort_defaut).
+    ("gpt-6.3-astra", ("low", "medium", "high", "xhigh", "max")),
     # GPT-6.2 Astra et Sol (sortis le 17/11/2026, doc OpenAI verifiee le 21/11/2026) : low a max,
     # "none" refuse par l'API (erreur 400). Les anciennes regles gpt-6-astra et gpt-6.1-sol restent plus bas.
     ("gpt-6.2-astra", ("low", "medium", "high", "xhigh", "max")),
@@ -106,7 +117,7 @@ EFFORTS_PAR_PREFIXE_MODELE = (
 
 # Fournisseurs dont les modèles passent par un adaptateur d'outils (voir
 # core/clients_outils_llm.py). DeepSeek garde son propre chemin.
-DISTRIBUTEURS_AVEC_ADAPTATEUR = ("claude", "gpt", "gemini", "grok", "meta", "zai", "alibaba", "nvidia", "openrouter")
+DISTRIBUTEURS_AVEC_ADAPTATEUR = ("claude", "gpt", "gemini", "grok", "meta", "zai", "alibaba", "nvidia", "openrouter", "mistral")
 
 # Effort choisi quand rien de valide n'a été demandé : le plus rapide qui existe, comme le
 # défaut historique de DeepSeek (DEEPSEEK_REASONING_EFFORT = "low").

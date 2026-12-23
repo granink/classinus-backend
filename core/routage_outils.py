@@ -11,7 +11,8 @@ from constantes_agent import get_secret, supabase, MODELE_ROUTEUR_OUTILS, MODELE
 from taches_fond import lancer_en_fond_ordonne
 from core.cache_arriere_plan import CacheArrierePlan
 from core.mcp_tools import lister_outils_autorises_pour_agent
-from registre_outils import NOMS_CATEGORIES_PROPOSEES_A_L_IA, INDEX_CATEGORIES_OUTILS, OUTILS_TOUJOURS_PRESENTS
+from registre_outils import NOMS_CATEGORIES_PROPOSEES_A_L_IA, INDEX_CATEGORIES_OUTILS, OUTILS_TOUJOURS_PRESENTS, SERVEURS_MCP
+from core.erreurs import MESSAGES_EN, MESSAGES_FR
 from libelles_activite_ia import (
     PARAMETRE_LIBELLE_OUTIL, schema_avec_libelle, libelle_ia_de_l_appel, nettoyer_commentaire, outils_avec_libelle,
 )
@@ -278,6 +279,29 @@ def _texte_categories_perso(categories_perso):
         return ""
     listes = ", ".join(f"{c['categorie']} (serveur « {c['nom']} » de l'utilisateur)" for c in categories_perso)
     return f"Serveurs MCP ajoutés par l'utilisateur, une catégorie chacun : {listes}. "
+
+
+def note_outils_reserves_aux_comptes():
+    """
+    Note ajoutée à la réponse de demander_outils quand la recherche ne trouve rien et que la
+    personne n'a pas de compte connecté.
+
+    Pour un visiteur, les serveurs réservés aux comptes (connecteurs, exécution de code) sont
+    retirés du catalogue : sans cette note, le modèle lirait « aucun outil n'existe » et le
+    dirait tel quel. La liste vient du registre (necessite_utilisateur), jamais écrite à la
+    main. La phrase à dire existe en français et en anglais (core/erreurs.py), le modèle
+    reprend celle de la langue de la personne.
+    """
+    noms = ", ".join(s["nom"] for s in SERVEURS_MCP if s.get("necessite_utilisateur"))
+    return (
+        " Cette personne n'a pas de compte connecté. Certains outils de Classinus ne fonctionnent "
+        f"qu'avec un compte ({noms}). Si sa demande en a besoin, ne tente rien d'autre : dis-lui que tu "
+        "ne peux pas le faire sans compte et qu'elle doit se connecter, en reprenant mot pour mot la "
+        "phrase de sa langue. "
+        f"Français : « {MESSAGES_FR['CONNEXION_REQUISE_POUR_OUTIL']} » "
+        f"English : « {MESSAGES_EN['CONNEXION_REQUISE_POUR_OUTIL']} » "
+        "Si sa demande n'a aucun rapport avec ces outils, ignore cette note."
+    )
 
 
 def _outil_demander_outils(categories_perso=None):
@@ -633,6 +657,7 @@ def deballer_appels_appeler_outil(appels, outils_mcp, outils_obtenus, table_rout
         try:
             contenu = json.loads(appel["arguments"] or "{}")
         except Exception:
+            logging.getLogger(__name__).warning("deballer_appels_appeler_outil : erreur ignorée", exc_info=True)
             contenu = None
         if not isinstance(contenu, dict):
             refus[appel["id"]] = "Appel illisible. Format : appeler_outil(nom, arguments), arguments etant un objet."
@@ -643,6 +668,7 @@ def deballer_appels_appeler_outil(appels, outils_mcp, outils_obtenus, table_rout
             try:
                 arguments = json.loads(arguments or "{}")
             except Exception:
+                logging.getLogger(__name__).warning("deballer_appels_appeler_outil : erreur ignorée", exc_info=True)
                 arguments = None
         if not isinstance(arguments, dict):
             refus[appel["id"]] = f"Les arguments de {nom} doivent etre un objet (ou {{}} sans argument)."
@@ -697,6 +723,7 @@ def _preparer_demander_outils(outils_mcp, catalogue_complet, table_routage_compl
             from connexions.mcp_personnalises import categories_pour_utilisateur
             categories_perso = categories_pour_utilisateur(user_id)
         except Exception:
+            logging.getLogger(__name__).warning("_preparer_demander_outils : erreur ignorée", exc_info=True)
             categories_perso = []
     return (outils_mcp or []) + [_outil_demander_outils(categories_perso), _outil_appeler_outil()]
 
@@ -764,7 +791,8 @@ def _catalogue_pour_demander_outils(user_id, agent_id, outils_mcp, conversation_
     """
     if not outils_mcp or not any(o["function"]["name"] == NOM_OUTIL_DEMANDER_OUTILS for o in outils_mcp):
         return None, None
-    return lister_outils_autorises_pour_agent(get_secret, user_id, agent_id, conversation_id)
+    # Recherche approfondie (17/12/2026) : jamais reintroduite ici, elle n'existe que pour un message du bouton.
+    return lister_outils_autorises_pour_agent(get_secret, user_id, agent_id, conversation_id, recherche_approfondie=False)
 
 
 def _router_outils(message_utilisateur, outils_disponibles, historique=None):

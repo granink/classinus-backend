@@ -12,6 +12,7 @@ from typing import Any
 LIBELLES_OUTILS_EN: dict[str, str] = {
     "Génération d'un PDF/texte": "Generate a PDF or text document",
     "Génération d'un Word": "Generate a Word document",
+    "Rédaction d'un long document": "Write a long document",
     "Génération d'un Excel": "Generate an Excel spreadsheet",
     "Génération d'un PowerPoint": "Generate a PowerPoint presentation",
     "Génération d'un document LaTeX": "Generate a LaTeX document",
@@ -41,6 +42,19 @@ LIBELLES_OUTILS_EN: dict[str, str] = {
     "Génération d'une image": "Generate an image",
     "Génération audio": "Generate audio",
     "Génération d'une vidéo": "Generate a video",
+    "Transformation d'une vidéo": "Transform a video",
+    "Annulation d'une génération": "Cancel a generation",
+    "Suivi d'une image": "Image status",
+    "Estimation du coût": "Cost estimate",
+    "État du MCP Higgsfield": "Higgsfield MCP status",
+    "Fonction Higgsfield via MCP": "Higgsfield feature via MCP",
+    "Capacités Higgsfield": "Higgsfield capabilities",
+    "Montage vidéo": "Video editing",
+    "Recherche des capacités vidéo": "Look up video capabilities",
+    "Storyboard de la vidéo longue": "Long video storyboard",
+    "Rendu d'une scène de la vidéo longue": "Render a long video scene",
+    "Assemblage de la vidéo longue": "Assemble the long video",
+    "État de la vidéo longue": "Long video status",
     "Génération d'un modèle 3D": "Generate a 3D model",
     "Envoi pour signature": "Send for signature",
     "Statut d'une génération": "Generation status",
@@ -55,6 +69,7 @@ LIBELLES_OUTILS_EN: dict[str, str] = {
     "Recherche approfondie": "Deep research",
     "Recherche d'image": "Image search",
     "Recherche de vidéo": "Video search",
+    "Recherche de vidéo libre": "Free video search",
     "Lecture d'une vidéo": "Watch a video",
     "Recherche de document": "Document search",
     "Lecture d'un document": "Read a document",
@@ -255,6 +270,12 @@ def traduire_libelle_outil(texte: Any) -> Any:
     exact = STATUTS_EN.get(texte) or LIBELLES_OUTILS_EN.get(texte)
     if exact:
         return exact
+
+    avancement = re.fullmatch(r"Long document : (chapitre|section) (\d+) sur (\d+)", texte)
+    if avancement:
+        unite, finis, total = avancement.groups()
+        unite_en = "chapter" if unite == "chapitre" else "section"
+        return f"Long document: {unite_en} {finis} of {total}"
 
     suffixes = (
         (" a échoué", " failed"),

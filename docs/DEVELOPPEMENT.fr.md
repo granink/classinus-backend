@@ -58,6 +58,17 @@ python scripts/predeploiement.py
 
 Ce script effectue les opérations de pré-déploiement qui lui sont configurées, dont la synchronisation des skills officiels et une vérification Gemini Live. Il ne remplace pas les tests complets ni la validation des migrations.
 
+## Règles strictes et contrôle avant livraison
+
+Les règles strictes (aucune erreur avalée en silence, aucun appel bloquant dans une fonction `async def`, aucun `print()` dans le code de l'application, aucun tiret double ou long dans un texte visible, aucun fichier de plus de 1500 lignes) sont décrites en tête de `CLAUDE.fr.md` et contrôlées automatiquement :
+
+```bash
+python scripts/verifier_regles.py     # contrôle seulement les règles
+python scripts/avant_de_livrer.py     # règles puis toute la suite de tests
+```
+
+Le CI refait ce contrôle à chaque push (workflow « Règles strictes »). Rien ne doit être fusionné dans `main` ni annoncé comme terminé tant que `avant_de_livrer.py` n'affiche pas `LIVRAISON AUTORISÉE`. Les chiffres tolérés pour les tirets et les fichiers trop longs sont dans `scripts/regles_base.json` : ils ne font que baisser.
+
 ## Modifier le schéma
 
 Les changements PostgreSQL doivent être décrits dans un fichier SQL versionné sous `migrations/`. Appliquer la migration sur l’environnement ciblé, puis vérifier le comportement des routes et des règles RLS avant de déployer le code qui en dépend.

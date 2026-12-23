@@ -27,8 +27,8 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 from typing import Dict, List, Optional, Literal
 
-from api.auth import utilisateur_optionnel, supabase
-from core.erreurs import erreur_api
+from api.auth import utilisateur_optionnel, session_refusee_par_supabase, supabase
+from core.erreurs import erreur_api, MESSAGES_EN, MESSAGES_FR
 from core.chrono_etapes import ChronoEtapes
 from core.video_workspaces import chemin_video, lire_metadonnees_video, workspace_dir
 from core.arret_tour import autres_tours_en_cours, demander_arret_utilisateur, fermer_arret, ouvrir_arret
@@ -38,6 +38,7 @@ from core.canal_agent_applicatif import (
 )
 from core.plafond_outils_tour import retirer_plafond_tour
 from core import tours_detaches
+from core import recherche_approfondie
 from core.persistance_tours import PersistanceTour, dernier_tour_persiste, lire_tour_persiste
 from core.limitation_debit import limiteur
 from core.plafonds_reglables import (
@@ -48,10 +49,9 @@ from main import chat as chat_generateur  # core/main.py:chat()
 from core.contexte_ajoute import ElementContexte, NOMBRE_MAX_ELEMENTS
 from erreur_tour import classer_erreur
 from core.libelles_outils_anglais import traduire_libelle_outil
-from fournisseurs_llm import modele_id_est_autorise
-from core.deblocage_paliers import palier_pour_modeles  # 25/11/2026, palier de la personne
-from core.reglages_agent import lire_reglage_agent  # 02/12/2026, reglages de l'agent gardes en memoire
+from fournisseurs_llm import distributeur_pour_modele_id
 from core.outils_page_bambara import effort_reflexion_page
+from core import modele_du_tour
 
 logging.basicConfig(level=logging.INFO)
 
@@ -250,6 +250,9 @@ class EnvoyerMessagePayload(BaseModel):
     # Bouton « Forcer une recherche web » : le serveur lance la recherche avant la réponse du
     # modèle pour CE message, voir core/recherche_imposee.py.
     recherche_forcee: Optional[bool] = None
+    # Bouton « Recherche approfondie » du menu + (17/12/2026) : le modele est force de lancer tavily_research
+    # une fois pour CE message. Compte dans le quota du mois, voir core/recherche_approfondie.py.
+    recherche_approfondie: Optional[bool] = None
     # Bouton "Outils" (2026-07-25, étendu à la MULTI-sélection le 26/07 --
     # voir core/mcp_tools.py:lister_tous_les_outils) : liste des outils
     # sélectionnés manuellement côté frontend (BarreDeSaisie.tsx), zéro,
@@ -327,6 +330,10 @@ class EnvoyerMessagePayload(BaseModel):
     # message "user" EXISTANT sous lequel la nouvelle reponse devient une
     # version alternative de l'ancienne (au lieu d'une suite).
     parent_id: Optional[int] = None
+    # Question modifiee (13/12/2026) : id de l'ancienne version, la nouvelle prend sa place.
+    version_de: Optional[int] = None
+    # Bouton Continuer (14/12/2026) : id de la reponse a completer.
+    suite_de: Optional[int] = None
     regenerer: Optional[bool] = False
     # Vraie question a ranger dans l'historique quand `message` contient en plus des consignes ou du
     # contexte du client (plugin Thonny, 14/10/2026, demande Bourama : sinon le titre de la
@@ -356,36 +363,23 @@ class EnvoyerMessagePayload(BaseModel):
         return valeurs
 
 
-_REGLAGE_ABSENT = object()
-
-
 def _resoudre_modele_force(agent_id, modele_demande, email=None, user_id=None):
     """
-    Revalide `modele_demande` (envoye par le frontend) contre ce que
-    l'agent `agent_id` a REELLEMENT debloque en base (distributeur_debloque/
-    palier_debloque, voir api/agents.py et core/fournisseurs_llm.py) --
-    jamais de confiance aveugle dans un modele_id venu du client, sinon
-    n'importe qui pourrait forcer Claude/GPT sur un agent qui n'a rien
-    debloque. Retourne None (repli silencieux sur la cascade Groq
-    habituelle) si `modele_demande` est absent, si l'agent est introuvable,
-    ou si le modele n'est pas dans la liste autorisee pour CET agent.
+    Modele choisi par la personne avec le bouton du chat (envoye par le frontend).
+
+    15/12/2026, ordre de Bourama : le chat ne verifie plus rien avant d'appeler le modele, plus jamais
+    (regle "le chat n'attend rien"). Le bouton informe du modele choisi et ce choix part tel quel avec le
+    message, il prend donc effet tout de suite. Seul controle gratuit : l'identifiant doit etre un modele
+    connu (simple lecture de la configuration deja en memoire, jamais de base), sinon on ne saurait pas
+    quel fournisseur appeler. Un identifiant inconnu ou absent donne None : repli silencieux sur la cascade
+    habituelle. Les modeles verrouilles restent grises dans le selecteur du frontend.
     """
-    if not modele_demande or not agent_id:
+    if not modele_demande:
         return None
-    # 02/12/2026, regle "le chat n'attend rien" (CLAUDE.md) : le reglage de l'agent est garde
-    # en memoire du serveur, jamais relu en bloquant le message (core/reglages_agent.py).
-    # Agent introuvable ou lecture impossible : None, repli silencieux comme avant.
-    distributeur = lire_reglage_agent(agent_id, "distributeur_debloque", defaut=_REGLAGE_ABSENT)
-    if distributeur is _REGLAGE_ABSENT:
+    if distributeur_pour_modele_id(modele_demande) is None:
+        logging.error(f"Modele '{modele_demande}' demande mais inconnu, ignore.")
         return None
-    ligne = {"distributeur_debloque": distributeur}
-    # 25/11/2026 : le palier est celui de la PERSONNE (un seul agent), pas celui de l'agent.
-    if modele_id_est_autorise(modele_demande, ligne.get("distributeur_debloque"), palier_pour_modeles(user_id), email):
-        return modele_demande
-    logging.error(
-        f"Modele '{modele_demande}' demande mais non debloque pour l'agent {agent_id} -- ignore, repli sur Groq."
-    )
-    return None
+    return modele_demande
 
 
 def _reprise_pour_chat(reprise: RepriseConfirmation) -> dict:
@@ -443,6 +437,7 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
                 agent_id=payload.agent_id,
                 conversation_id=payload.conversation_id,
                 parent_id=payload.parent_id,
+                suite_de=payload.suite_de,
                 arret_tour=arret,
                 langue_interface=langue_interface,
                 erreurs_typees=bool(payload.erreurs_typees),
@@ -450,6 +445,8 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
         else:
             chrono_avant_chat = ChronoEtapes("avant_chat")
             modele_force_tour = _resoudre_modele_force(payload.agent_id, payload.modele, email_utilisateur, user_id)
+            # Le long document (outil du chat) écrit avec ce même modèle : simple note en mémoire.
+            modele_du_tour.noter(user_id, payload.conversation_id, modele_force_tour, payload.effort_reflexion)
             chrono_avant_chat.marquer("modele_force")
             chrono_avant_chat.ecrire()
             generateur = chat_generateur(
@@ -466,6 +463,7 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
                 images_base64=payload.images_base64,
                 zips_en_attente=payload.zips_en_attente,
                 recherche_forcee=payload.recherche_forcee,
+                recherche_approfondie=bool(payload.recherche_approfondie),
                 outil_force=payload.outil_force,
                 ignorer_suggestion_outils=payload.ignorer_suggestion_outils or False,
                 modele_force=modele_force_tour,
@@ -477,6 +475,7 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
                 etat_editeur=payload.etat_editeur,
                 message_automatique=payload.message_automatique or False,
                 parent_id=payload.parent_id,
+                version_de=payload.version_de,
                 # Un reessai n'a de sens que si la question existe deja en base
                 # (parent_id connu). Sans parent_id, par exemple apres un echec
                 # qui n'a rien enregistre, c'est un envoi normal : la question
@@ -549,6 +548,16 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
     yield "data: [DONE]\n\n"
 
 
+def _evenement_session_refusee(texte: str, erreurs_typees: bool):
+    """Jeton refusé par Supabase. Le chat du site reçoit une erreur typée « session » : il affiche
+    « Se connecter » et referme proprement la session locale. Les autres clients gardent le texte."""
+    if erreurs_typees:
+        yield f"data: {json.dumps({'type': 'erreur_tour', 'code': 'session', 'etat_reprise': None})}\n\n"
+        yield "data: [DONE]\n\n"
+    else:
+        yield from _evenement_bloque(texte)
+
+
 def _evenement_bloque(texte: str):
     """Même forme d'événement que le message d'erreur générique de
     _evenements_sse ci-dessus -- le frontend l'affiche déjà comme un
@@ -590,7 +599,9 @@ def _notifier_fin_tour(tour) -> None:
     try:
         from core.notifications_push import ROUTE_CHAT_APPLI, envoyer_notification_push
 
-        envoyer_notification_push(tour.user_id, "Classinus", "La réponse est terminée.", ROUTE_CHAT_APPLI)
+        envoyer_notification_push(
+            tour.user_id, "Classinus", "La réponse est terminée.", ROUTE_CHAT_APPLI, categorie="reponse_terminee"
+        )
     except Exception as e:
         logging.error("ERREUR notification fin de tour %s : %s", tour.id, e)
 
@@ -709,7 +720,12 @@ async def arreter_tour(
 
 @router.post("")
 @limiteur.limit("20/minute")
-def envoyer_message(request: Request, payload: EnvoyerMessagePayload, utilisateur=Depends(utilisateur_optionnel)):
+def envoyer_message(
+    request: Request,
+    payload: EnvoyerMessagePayload,
+    utilisateur=Depends(utilisateur_optionnel),
+    session_refusee: bool = Depends(session_refusee_par_supabase),
+):
     """
     Limite : 20 messages/minute par utilisateur connecté (ou par IP pour
     un visiteur anonyme) -- voir core/limitation_debit.py. Empêche le
@@ -735,6 +751,19 @@ def envoyer_message(request: Request, payload: EnvoyerMessagePayload, utilisateu
     email_utilisateur = getattr(utilisateur, "email", None)
     valeur_langue = request.headers.get("accept-language", "fr").split(",", 1)[0].strip().lower()
     langue_interface = "en" if valeur_langue == "en" or valeur_langue.startswith("en-") else "fr"
+    if session_refusee:
+        # Un jeton envoyé mais refusé par Supabase (session supprimée, par exemple après une
+        # déconnexion sur un autre appareil) ne doit pas passer en visiteur anonyme : le chat
+        # répondrait sans mémoire ni connecteurs ni exécution de code, sans prévenir. Message
+        # fixe, aucun appel au modèle. Un vrai visiteur (aucun jeton) et une panne de Supabase
+        # ne passent jamais par ici.
+        logging.info("Chat refusé : session refusée par Supabase, message de reconnexion envoyé.")
+        messages_session = MESSAGES_EN if langue_interface == "en" else MESSAGES_FR
+        return StreamingResponse(
+            _evenement_session_refusee(messages_session["SESSION_EXPIREE"], bool(payload.erreurs_typees)),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     # Le montage vidéo est réservé aux comptes connectés et aux sources déposées
     # dans CETTE conversation. Ne jamais accepter le chemin absolu fourni par le client.
@@ -769,6 +798,12 @@ def envoyer_message(request: Request, payload: EnvoyerMessagePayload, utilisateu
         contexte.duree_secondes = duree_reelle
         contexte.source_path = source.relative_to(racine).as_posix()
 
+    if payload.recherche_approfondie and payload.reprise is None:
+        # Quota du mois verifie et compte AVANT de lancer le tour : aucun appel au modele si la limite est atteinte.
+        try:
+            recherche_approfondie.consommer(user_id)
+        except recherche_approfondie.ErreurRechercheApprofondie as erreur:
+            raise erreur_api(erreur.statut_http, erreur.code, **erreur.parametres) from None
     if user_id and acces_chat_bloque_pour_mineur(user_id):
         return StreamingResponse(
             _evenement_bloque(

@@ -10,7 +10,7 @@ from taches_fond import lancer_avec_resultat
 from profils_agents import _mettre_a_jour_profil_utilisateur_si_besoin
 from modele_reel_openrouter import completer_modele_reel
 
-def _parent_effectif(user_id, agent_id, conversation_id, parent_id):
+def _parent_effectif(user_id, agent_id, conversation_id, parent_id, version_de=None):
     """
     Parent reel de la prochaine ligne "user" d'un fil (31/10/2026, bug
     remonte par Bourama : dernier echange invisible a la reouverture).
@@ -45,6 +45,20 @@ def _parent_effectif(user_id, agent_id, conversation_id, parent_id):
         return requete.is_("conversation_id", "null")
 
     try:
+        # Question modifiee (13/12/2026) : la nouvelle version prend exactement la place de
+        # l'ancienne (meme parent, y compris aucun pour le premier message). Sans cela, la
+        # reparation ci-dessous la rangeait a la fin du fil, et la discussion rouverte etait
+        # melangee.
+        if version_de is not None:
+            res_modifiee = (
+                _dans_le_fil(supabase.table("historique_conversations").select("id, role, parent_id"))
+                .eq("id", version_de)
+                .limit(1)
+                .execute()
+            )
+            modifiees = res_modifiee.data or []
+            if modifiees and modifiees[0].get("role") == "user":
+                return modifiees[0].get("parent_id")
         if parent_id is not None:
             res_parent = (
                 _dans_le_fil(supabase.table("historique_conversations").select("id, role"))
@@ -94,7 +108,7 @@ def _parent_effectif(user_id, agent_id, conversation_id, parent_id):
         return parent_id
 
 
-def _enregistrer_question(user_id, agent_id, message_utilisateur, conversation_id=None, parent_id=None, meta_utilisateur=None):
+def _enregistrer_question(user_id, agent_id, message_utilisateur, conversation_id=None, parent_id=None, meta_utilisateur=None, version_de=None):
     """
     Enregistre la question de l'utilisateur DES SON ARRIVEE (15/11/2026, bug remonte par
     Bourama : derniers messages et certains messages perdus).
@@ -110,8 +124,27 @@ def _enregistrer_question(user_id, agent_id, message_utilisateur, conversation_i
     """
     if not user_id or not (message_utilisateur or "").strip():
         return None
+    # Meme question renvoyee alors que la precedente n'a toujours aucune reponse (Reessayer ou
+    # nouvel envoi apres un echec) : on garde la ligne existante, sinon la discussion rouverte
+    # affiche la question deux fois l'une sous l'autre (13/12/2026).
+    if conversation_id and version_de is None:
+        try:
+            res_fin = (
+                supabase.table("historique_conversations")
+                .select("id, role, content")
+                .eq("user_id", user_id).eq("agent_id", agent_id).eq("conversation_id", conversation_id)
+                .order("created_at", desc=True)
+                .order("id", desc=True)
+                .limit(1)
+                .execute()
+            )
+            fin = res_fin.data or []
+            if fin and fin[0].get("role") == "user" and fin[0].get("content") == message_utilisateur:
+                return fin[0]["id"]
+        except Exception as e:
+            logging.error(f"ERREUR SUPABASE (recherche d'une question deja enregistree) : {e}")
     try:
-        parent_effectif = _parent_effectif(user_id, agent_id, conversation_id, parent_id)
+        parent_effectif = _parent_effectif(user_id, agent_id, conversation_id, parent_id, version_de)
         res = (
             supabase.table("historique_conversations")
             .insert({
@@ -127,7 +160,7 @@ def _enregistrer_question(user_id, agent_id, message_utilisateur, conversation_i
         return None
 
 
-def _enregistrer_question_en_fond(user_id, agent_id, message_utilisateur, conversation_id=None, parent_id=None, meta_utilisateur=None):
+def _enregistrer_question_en_fond(user_id, agent_id, message_utilisateur, conversation_id=None, parent_id=None, meta_utilisateur=None, version_de=None):
     """
     Meme travail que _enregistrer_question, mais en arriere-plan (01/12/2026, ordre de Bourama :
     la reponse du chat n'attend jamais ce dont elle n'a pas besoin). La voie du message ne fait
@@ -138,7 +171,7 @@ def _enregistrer_question_en_fond(user_id, agent_id, message_utilisateur, conver
     enregistrements d'une meme conversation passent l'un apres l'autre.
     """
     return lancer_avec_resultat(
-        _enregistrer_question, user_id, agent_id, message_utilisateur, conversation_id, parent_id, meta_utilisateur,
+        _enregistrer_question, user_id, agent_id, message_utilisateur, conversation_id, parent_id, meta_utilisateur, version_de,
         cle=conversation_id or f"{user_id}:{agent_id}", nom="enregistrement_question",
     )
 
@@ -218,7 +251,19 @@ def _question_du_dernier_echange(user_id, agent_id, conversation_id):
         return None
 
 
-def _sauvegarder_suite_reponse(user_id, agent_id, question_id, texte, conversation_id=None, modele=None, meta_assistant=None):
+def _marquer_coupee(meta_assistant, reponse_accumulee):
+    """
+    Reponse coupee par une erreur (13/12/2026) : ce qui etait deja affiche est garde et marque
+    "interrompue", pour que la discussion rouverte montre la meme chose que le direct. Rien
+    d'affiche : meta rendue telle quelle, rien n'est ajoute en base.
+    """
+    meta = meta_assistant if meta_assistant is not None else {}
+    if "".join(reponse_accumulee).strip() or meta.get("segments"):
+        meta["interrompue"] = True
+    return meta
+
+
+def _sauvegarder_suite_reponse(user_id, agent_id, question_id, texte, conversation_id=None, modele=None, meta_assistant=None, reponse_id=None):
     """
     Enregistre la SUITE d'une reponse deja commencee (15/11/2026, apres la confirmation d'un
     outil) : avant, cette suite n'etait jamais ecrite, donc perdue au rechargement.
@@ -228,21 +273,35 @@ def _sauvegarder_suite_reponse(user_id, agent_id, question_id, texte, conversati
     l'ensemble reste un seul message comme a l'ecran, et non une "autre version". Sinon une
     reponse est creee sous la question. Renvoie les identifiants pour l'evenement "meta".
     """
-    if not user_id or not question_id or not (texte or "").strip():
+    coupee = bool((meta_assistant or {}).get("interrompue"))
+    if not user_id or not (question_id or reponse_id) or not ((texte or "").strip() or coupee):
         return None
     # Vrai modele gratuit du routeur openrouter/free (12/12/2026) : decrit avant l'ecriture, sans reseau.
     completer_modele_reel(meta_assistant)
     try:
-        res = (
-            supabase.table("historique_conversations")
-            .select("id, content, meta, created_at")
-            .eq("parent_id", question_id).eq("role", "assistant")
-            .order("created_at", desc=True)
-            .order("id", desc=True)
-            .limit(1)
-            .execute()
-        )
-        lignes = res.data or []
+        lignes = []
+        # La reponse que l'utilisateur continue, meme si ce n'est pas la derniere version
+        # ecrite (14/12/2026) : sinon la suite partait dans une autre version.
+        if reponse_id:
+            lignes = (
+                supabase.table("historique_conversations")
+                .select("id, parent_id, content, meta, created_at")
+                .eq("id", reponse_id).eq("user_id", user_id).eq("agent_id", agent_id).eq("role", "assistant")
+                .limit(1)
+                .execute()
+            ).data or []
+            if lignes:
+                question_id = lignes[0].get("parent_id") or question_id
+        if not lignes and question_id:
+            lignes = (
+                supabase.table("historique_conversations")
+                .select("id, content, meta, created_at")
+                .eq("parent_id", question_id).eq("role", "assistant")
+                .order("created_at", desc=True)
+                .order("id", desc=True)
+                .limit(1)
+                .execute()
+            ).data or []
         if not lignes:
             return _sauvegarder_echange(
                 user_id, agent_id, "", texte, conversation_id, modele=modele, meta_assistant=meta_assistant,
@@ -250,6 +309,8 @@ def _sauvegarder_suite_reponse(user_id, agent_id, question_id, texte, conversati
             )
         existante = lignes[0]
         meta_fusionnee = dict(existante.get("meta") or {})
+        # La suite est arrivee au bout : la reponse n'est plus interrompue.
+        meta_fusionnee.pop("interrompue", None)
         for cle, valeur in (meta_assistant or {}).items():
             ancienne = meta_fusionnee.get(cle)
             if isinstance(valeur, list) and isinstance(ancienne, list):
@@ -260,7 +321,8 @@ def _sauvegarder_suite_reponse(user_id, agent_id, question_id, texte, conversati
         if isinstance((meta_assistant or {}).get("modele_reel"), dict):
             meta_fusionnee["modele_reel"] = meta_assistant["modele_reel"]
         debut = (existante.get("content") or "").rstrip()
-        contenu = f"{debut}\n\n{texte.lstrip()}" if debut else texte
+        suite = (texte or "").lstrip()
+        contenu = f"{debut}\n\n{suite}" if debut and suite else debut or suite
         (
             supabase.table("historique_conversations")
             .update({"content": contenu, "meta": meta_fusionnee or None})
@@ -345,13 +407,17 @@ def _sauvegarder_echange(user_id, agent_id, message_utilisateur, reponse_finale,
     # comportement (question et reponse ecrites ensemble).
     ids_historique = None  # renvoyé à l'appelant pour l'indexation du feedback
 
-    if not user_id or not (reponse_finale or "").strip():
+    # Une reponse arretee avant son premier mot est gardee aussi (13/12/2026) : ses etapes
+    # (reflexion, outils) etaient a l'ecran, et la question ne doit pas rester seule.
+    reponse_vide = not (reponse_finale or "").strip()
+    if not user_id or (reponse_vide and not (meta_assistant or {}).get("interrompue")):
         return ids_historique
+    reponse_finale = reponse_finale or ""
 
     # Vrai modele gratuit du routeur openrouter/free (12/12/2026) : decrit avant l'ecriture, sans reseau.
     completer_modele_reel(meta_assistant)
 
-    if sauvegarder_message_utilisateur:
+    if sauvegarder_message_utilisateur and not reponse_vide:
         try:
             supabase.table("conversations").insert([
                 {"user_id": user_id, "agent_id": agent_id, "role": "user", "content": message_utilisateur},
