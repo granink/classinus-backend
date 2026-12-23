@@ -38,9 +38,9 @@ class FauxOpenAI:
 
 class EffortAEnvoyer(unittest.TestCase):
     def test_le_choix_valide_passe_sinon_le_defaut_du_modele(self):
-        self.assertEqual(effort_a_envoyer("claude-opus-5-5", "max", "claude"), "max")
-        self.assertEqual(effort_a_envoyer("claude-opus-5-5", "none", "claude"), "low")
-        self.assertEqual(effort_a_envoyer("claude-opus-5-5", None, "claude"), "low")
+        self.assertEqual(effort_a_envoyer("claude-opus-5-6", "max", "claude"), "max")
+        self.assertEqual(effort_a_envoyer("claude-opus-5-6", "none", "claude"), "low")
+        self.assertEqual(effort_a_envoyer("claude-opus-5-6", None, "claude"), "low")
         self.assertEqual(effort_a_envoyer("gpt-6.2-sol", "none", "gpt"), "low")
         self.assertEqual(effort_a_envoyer("grok-4.7", "xhigh", "grok"), "xhigh")
 
@@ -96,10 +96,10 @@ class ClaudeRecoitL_effort(unittest.TestCase):
                 return FauxFlux()
 
         with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "cle-test"}, clear=True), patch("anthropic.Anthropic", FauxAnthropic):
-            texte = "".join(fournisseurs_llm.generer_reponse_premium("claude-opus-5-5", "consigne", MESSAGES, effort="xhigh"))
+            texte = "".join(fournisseurs_llm.generer_reponse_premium("claude-opus-5-6", "consigne", MESSAGES, effort="xhigh"))
         self.assertEqual(texte, "bonjour")
         self.assertEqual(recu["extra_body"], {"output_config": {"effort": "xhigh"}})
-        self.assertEqual(recu["model"], "claude-opus-5-5")
+        self.assertEqual(recu["model"], "claude-opus-5-6")
 
 
 class GeminiRecoitL_effort(unittest.TestCase):

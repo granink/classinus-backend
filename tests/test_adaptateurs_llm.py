@@ -69,7 +69,7 @@ class Efforts(unittest.TestCase):
             self.assertEqual(effort_valide_pour_modele(modele, "max", "mistral"), "low")
 
     def test_chaque_fournisseur_a_ses_niveaux(self):
-        self.assertEqual(efforts_pour_modele("claude-sonnet-5-5", "claude"), ["low", "medium", "high", "xhigh", "max"])
+        self.assertEqual(efforts_pour_modele("claude-sonnet-5-6", "claude"), ["low", "medium", "high", "xhigh", "max"])
         self.assertEqual(efforts_pour_modele("gpt-6-astra", "gpt"), ["low", "medium", "high", "xhigh", "max"])
         for modele in ("gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol"):
             self.assertEqual(efforts_pour_modele(modele, "gpt"), ["low", "medium", "high", "xhigh", "max"])
@@ -86,10 +86,11 @@ class Efforts(unittest.TestCase):
         # fournisseur le 08/12/2026.
         cinq = ["low", "medium", "high", "xhigh", "max"]
         attendu = {
-            "claude-fable-5-2": cinq, "claude-opus-5-5": cinq, "claude-sonnet-5-5": cinq, "claude-haiku-5-5": cinq,
+            "claude-fable-5-2": cinq, "claude-opus-5-6": cinq, "claude-sonnet-5-6": cinq, "claude-haiku-5-5": cinq,
             "gpt-6.3-astra": cinq, "gpt-6.2-sol": cinq,
             "gpt-6.1-terra": ["none"] + cinq, "gpt-6-luna": ["none"] + cinq,
             "gemini-4-hydrogen": ["low", "medium", "high", "xhigh"],
+            "gemini-helium": ["minimal", "low", "medium", "high", "xhigh"],
             "gemini-4-neon": ["low", "medium", "high", "xhigh"],
             "gemini-4-carbon": ["low", "medium", "high"],
             "gemini-3.5-flash-lite": ["minimal", "low", "medium", "high"],
@@ -112,7 +113,7 @@ class Efforts(unittest.TestCase):
     def test_effort_refuse_remplace_par_le_defaut(self):
         self.assertEqual(effort_valide_pour_modele("gpt-6-astra", "none", "gpt"), "low")
         self.assertEqual(effort_valide_pour_modele("grok-4.7", "max", "grok"), "low")
-        self.assertEqual(effort_valide_pour_modele("claude-opus-5-5", "xhigh", "claude"), "xhigh")
+        self.assertEqual(effort_valide_pour_modele("claude-opus-5-6", "xhigh", "claude"), "xhigh")
         self.assertIsNone(effort_defaut([]))
 
     def test_aucun_modele_du_catalogue_sans_effort_branche(self):
@@ -256,7 +257,7 @@ class Claude(unittest.TestCase):
         client = ClientClaude("cle")
         client._client = NS(messages=NS(stream=lambda **a: Contexte()))
         with self.assertRaises(RuntimeError):
-            lire_flux(client.chat.completions.create(model="claude-opus-5-5", messages=[]))
+            lire_flux(client.chat.completions.create(model="claude-opus-5-6", messages=[]))
 
     def test_outil_reflexion_signee_et_effort(self):
         from anthropic.types import TextBlock, ThinkingBlock, ToolUseBlock
@@ -299,7 +300,7 @@ class Claude(unittest.TestCase):
         client = ClientClaude("cle")
         client._client = NS(messages=NS(stream=stream))
         flux = client.chat.completions.create(
-            model="claude-sonnet-5-5", messages=[{"role": "system", "content": "S"}, {"role": "user", "content": "Q"}],
+            model="claude-sonnet-5-6", messages=[{"role": "system", "content": "S"}, {"role": "user", "content": "Q"}],
             tools=OUTILS, reasoning_effort="xhigh", max_completion_tokens=4096)
         texte, pensee, appels, fin = lire_flux(flux)
         self.assertEqual((texte, pensee, fin), ("Je cherche.", "Il faut chercher", "tool_calls"))

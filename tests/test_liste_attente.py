@@ -55,7 +55,7 @@ def faux_supabase(paliers=None, existant=None, moyens=None):
 class TestInscription(unittest.TestCase):
     def inscrire(self, client, **surcharge):
         args = dict(
-            user_id="u1", email="a@example.com", modele_id="claude-opus-5-5", palier_prix=17,
+            user_id="u1", email="a@example.com", modele_id="claude-opus-5-6", palier_prix=17,
             profil="etudiant", consentement=True, pays="TN", whatsapp=" +216000 ", langue="fr", source="web",
         )
         args.update(surcharge)
@@ -66,15 +66,15 @@ class TestInscription(unittest.TestCase):
         client, ecritures = faux_supabase()
         res = self.inscrire(client)
         self.assertEqual(res["statut"], "actif")
-        self.assertEqual(res["modele_id"], "claude-opus-5-5")
+        self.assertEqual(res["modele_id"], "claude-opus-5-6")
         ligne = ecritures[("liste_attente_modeles", "insert")][0]
-        self.assertEqual(ligne["modele_id"], "claude-opus-5-5")
+        self.assertEqual(ligne["modele_id"], "claude-opus-5-6")
         self.assertEqual(ligne["whatsapp"], "+216000")
         self.assertEqual(ecritures[("evenements_liste_attente", "insert")][0]["etape"], "inscription_validee")
 
     def test_deuxieme_inscription_met_a_jour_sans_changer_le_modele_d_origine(self):
         client, ecritures = faux_supabase(existant=[{"modele_id": "gpt-6-astra"}])
-        res = self.inscrire(client, modele_id="claude-opus-5-5", palier_prix=20)
+        res = self.inscrire(client, modele_id="claude-opus-5-6", palier_prix=20)
         self.assertEqual(res["modele_id"], "gpt-6-astra")
         self.assertNotIn(("liste_attente_modeles", "insert"), ecritures)
         mise_a_jour = ecritures[("liste_attente_modeles", "update")][0]

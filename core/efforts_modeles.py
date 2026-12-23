@@ -77,14 +77,16 @@ EFFORTS_PAR_PREFIXE_MODELE = (
     # Gemini 4 (doc Google verifiee le 08/12/2026) : Hydrogen et Neon vont jusqu'a xhigh, Carbon
     # reste a low, medium, high (liste du fournisseur). Gemini 3.5 Flash-Lite (masque) propose
     # aussi minimal.
+    # Gemini Helium (23/12/2026) : cinq niveaux, de minimal a xhigh.
+    ("gemini-helium", ("minimal", "low", "medium", "high", "xhigh")),
     ("gemini-4-hydrogen", ("low", "medium", "high", "xhigh")),
     ("gemini-4-neon", ("low", "medium", "high", "xhigh")),
     ("gemini-3.5-flash-lite", ("minimal", "low", "medium", "high")),
     # Qwen 3.8 (doc Alibaba verifiee le 08/12/2026) : les trois niveaux d'entrainement du modele sont
     # low, medium, xhigh (high et max retombent sur xhigh, minimal sur low).
     ("qwen3.8", ("low", "medium", "xhigh")),
-    ("claude-sonnet-5-5", ("low", "medium", "high", "xhigh", "max")),
-    ("claude-opus-5-5", ("low", "medium", "high", "xhigh", "max")),
+    ("claude-sonnet-5-6", ("low", "medium", "high", "xhigh", "max")),
+    ("claude-opus-5-6", ("low", "medium", "high", "xhigh", "max")),
     # GPT-6.3 Astra (15/12/2026, demande de Bourama ; doc OpenAI developers.openai.com/api/docs/models/gpt-6.3-astra
     # consultee le 15/12/2026) : low, medium, high, xhigh, max ; "none" n'est pas liste. Le defaut n'est pas
     # documente : le plus leger (low) est donc envoye quand rien de valide n'est demande (effort_defaut).

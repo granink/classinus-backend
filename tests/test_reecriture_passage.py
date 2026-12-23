@@ -149,15 +149,15 @@ def test_proposer_reecriture_utilise_le_modele_choisi_par_la_personne(monkeypatc
     fausse_doc.ecrire_texte = faux_ecrire
     monkeypatch.setitem(sys.modules, "core.document_long", fausse_doc)
     fournisseurs = types.ModuleType("core.fournisseurs_llm")
-    fournisseurs.distributeur_pour_modele_id = lambda m: "claude" if m == "claude-sonnet-5-5" else None
+    fournisseurs.distributeur_pour_modele_id = lambda m: "claude" if m == "claude-sonnet-5-6" else None
     monkeypatch.setitem(sys.modules, "core.fournisseurs_llm", fournisseurs)
     efforts = types.ModuleType("core.efforts_modeles")
     efforts.effort_valide_pour_modele = lambda m, e: e or "low"
     monkeypatch.setitem(sys.modules, "core.efforts_modeles", efforts)
 
-    sortie = rp.proposer_reecriture("Un très long passage à raccourcir.", "plus_court", "claude-sonnet-5-5", "high", "fr")
+    sortie = rp.proposer_reecriture("Un très long passage à raccourcir.", "plus_court", "claude-sonnet-5-6", "high", "fr")
     assert sortie == "Version courte."
-    assert appels["modele"] == "claude-sonnet-5-5"
+    assert appels["modele"] == "claude-sonnet-5-6"
     assert appels["effort"] == "high"
     assert "Un très long passage à raccourcir." in appels["consigne"]
 
@@ -189,7 +189,7 @@ def _faux_modele(monkeypatch, appels):
     fausse_doc.ecrire_texte = faux_ecrire
     monkeypatch.setitem(sys.modules, "core.document_long", fausse_doc)
     fournisseurs = types.ModuleType("core.fournisseurs_llm")
-    fournisseurs.distributeur_pour_modele_id = lambda m: "claude" if m == "claude-sonnet-5-5" else None
+    fournisseurs.distributeur_pour_modele_id = lambda m: "claude" if m == "claude-sonnet-5-6" else None
     monkeypatch.setitem(sys.modules, "core.fournisseurs_llm", fournisseurs)
     efforts = types.ModuleType("core.efforts_modeles")
     efforts.effort_valide_pour_modele = lambda m, e: e or "low"
@@ -203,13 +203,13 @@ def test_reecriture_libre_envoie_la_consigne_de_la_personne_au_modele_choisi(mon
     sortie = rp.proposer_reecriture(
         "Le chiffre d'affaires a augmenté.",
         "libre",
-        "claude-sonnet-5-5",
+        "claude-sonnet-5-6",
         "high",
         "fr",
         "  Ajoute\nun exemple   chiffré.  ",
     )
     assert sortie == "Version modifiée."
-    assert appels["modele"] == "claude-sonnet-5-5"
+    assert appels["modele"] == "claude-sonnet-5-6"
     assert appels["effort"] == "high"
     # La consigne est nettoyée (blancs), le passage est transmis tel quel.
     assert "Demande de la personne :\nAjoute un exemple chiffré." in appels["consigne"]

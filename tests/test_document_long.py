@@ -389,8 +389,8 @@ class TestModeleChoisiParLaPersonne(unittest.TestCase):
 
     def test_modele_note_puis_lu_par_conversation(self):
         from core import modele_du_tour as m
-        m.noter("u1", "c1", "claude-sonnet-5-5", "high")
-        self.assertEqual(m.lire("u1", "c1"), ("claude-sonnet-5-5", "high"))
+        m.noter("u1", "c1", "claude-sonnet-5-6", "high")
+        self.assertEqual(m.lire("u1", "c1"), ("claude-sonnet-5-6", "high"))
         self.assertEqual(m.lire("u1", "autre"), (None, None))
         self.assertEqual(m.lire("u2", "c1"), (None, None))
 
@@ -408,8 +408,8 @@ class TestModeleChoisiParLaPersonne(unittest.TestCase):
 
     def test_le_modele_est_garde_dans_l_etat_et_transmis_a_chaque_chapitre(self):
         etat = dl.creer_etat("L", "markdown", [{"titre": "A", "pages": 1}], "", {}, "fr", "u",
-                             modele="claude-sonnet-5-5", effort="low")
-        self.assertEqual(etat["modele"], "claude-sonnet-5-5")
+                             modele="claude-sonnet-5-6", effort="low")
+        self.assertEqual(etat["modele"], "claude-sonnet-5-6")
         recus = []
 
         def ecrire(systeme, consigne, modele="", effort=None):
@@ -420,7 +420,7 @@ class TestModeleChoisiParLaPersonne(unittest.TestCase):
                 patch.object(dl, "_livrer", lambda e: e.update(url="http://x", pages=None)):
             dl.avancer(etat)
         self.assertTrue(recus)
-        self.assertTrue(all(r == ("claude-sonnet-5-5", "low") for r in recus))
+        self.assertTrue(all(r == ("claude-sonnet-5-6", "low") for r in recus))
 
     def test_ecrire_texte_utilise_le_modele_choisi_avant_le_reglage_du_serveur(self):
         appels = []
@@ -432,9 +432,9 @@ class TestModeleChoisiParLaPersonne(unittest.TestCase):
         faux_fournisseurs = MagicMock(generer_reponse_premium=faux_premium)
         with patch.dict(sys.modules, {"core.fournisseurs_llm": faux_fournisseurs}), \
                 patch.dict(os.environ, {"CLASSINUS_MODELE_DOCUMENT_LONG": "modele-de-secours"}):
-            self.assertEqual(dl.ecrire_texte("s", "c", modele="claude-sonnet-5-5"), "texte")
+            self.assertEqual(dl.ecrire_texte("s", "c", modele="claude-sonnet-5-6"), "texte")
             self.assertEqual(dl.ecrire_texte("s", "c"), "texte")
-        self.assertEqual(appels[0][0], "claude-sonnet-5-5")
+        self.assertEqual(appels[0][0], "claude-sonnet-5-6")
         self.assertEqual(appels[1][0], "modele-de-secours")
 
     def test_outil_et_chat_branches(self):

@@ -76,7 +76,7 @@ class TestEffortPageBambara(unittest.TestCase):
         self.assertEqual(effort_reflexion_page("page_bambara", None, None), "none")
 
     def test_modele_impose_ou_autre_client_gardent_l_effort_demande(self):
-        self.assertEqual(effort_reflexion_page("page_bambara", "claude-sonnet-5-5", "low"), "low")
+        self.assertEqual(effort_reflexion_page("page_bambara", "claude-sonnet-5-6", "low"), "low")
         self.assertEqual(effort_reflexion_page("voix_bambara", None, "high"), "high")
         self.assertIsNone(effort_reflexion_page(None, None, None))
 

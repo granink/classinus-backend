@@ -162,19 +162,19 @@ class CoupureDunAdaptateur(unittest.TestCase):
 
     def test_reflexion_coupee_chez_un_adaptateur_est_reprise(self):
         client = FauxClient([self._flux_adaptateur(), REPONSE])
-        _, evenements = _jouer(client, modele="claude-opus-5-5", erreur_si_vide=True)
+        _, evenements = _jouer(client, modele="claude-opus-5-6", erreur_si_vide=True)
         self.assertEqual(_texte(evenements), "Voici la réponse.")
         self.assertEqual(len(client.appels), 2)
 
     def test_sans_erreur_si_vide_l_erreur_d_origine_remonte_comme_avant(self):
         client = FauxClient([self._flux_adaptateur()])
         with self.assertRaises(ReponseVideFournisseur):
-            _jouer(client, modele="claude-opus-5-5")
+            _jouer(client, modele="claude-opus-5-6")
 
     def test_la_raison_de_fin_de_l_adaptateur_est_dans_la_trace(self):
         client = FauxClient([self._flux_adaptateur("max_tokens") for _ in range(3)])
         with self.assertRaises(boucle_agent.ReponseVideErreur) as contexte:
-            _jouer(client, modele="claude-opus-5-5", erreur_si_vide=True)
+            _jouer(client, modele="claude-opus-5-6", erreur_si_vide=True)
         self.assertEqual(contexte.exception.fin, "max_tokens")
 
     def test_l_exception_reste_une_runtime_error_comme_avant(self):

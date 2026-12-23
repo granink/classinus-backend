@@ -39,6 +39,11 @@ import logging
 import threading
 from datetime import datetime, timezone
 
+try:
+    from modeles_secours import MODELES_GEMINI, MODELES_NVIDIA
+except ImportError:
+    from core.modeles_secours import MODELES_GEMINI, MODELES_NVIDIA
+
 logging.basicConfig(level=logging.INFO)
 
 
@@ -61,8 +66,8 @@ ABONNEMENTS_REPLI = [("free", 5), ("pro", 2), ("max", 1), ("ultra", 1)]
 HIERARCHIE_MODELES = {
     "claude": {
         1: {"id": "claude-fable-5-2", "label": "Claude Fable 5.2"},
-        2: {"id": "claude-opus-5-5", "label": "Claude Opus 5.5"},
-        3: {"id": "claude-sonnet-5-5", "label": "Claude Sonnet 5.5"},
+        2: {"id": "claude-opus-5-6", "label": "Claude Opus 5.6"},
+        3: {"id": "claude-sonnet-5-6", "label": "Claude Sonnet 5.6"},
         4: {"id": "claude-haiku-5-5", "label": "Claude Haiku 5.5"},
     },
     "gpt": {
@@ -71,13 +76,7 @@ HIERARCHIE_MODELES = {
         3: {"id": "gpt-6.1-terra", "label": "GPT-6.1 Terra"},
         4: {"id": "gpt-6-luna", "label": "GPT-6 Luna"},
     },
-    "gemini": {
-        # Gemini 3.5 Flash-Lite est masque dans Supabase (actif = false), il tenait le groupe 5.
-        # 20/12/2026 : Gemini 4 Argon (groupe 3) est retire, Google ne le propose plus (masque dans Supabase aussi).
-        1: {"id": "gemini-4-carbon", "label": "Gemini 4 Carbon"},
-        2: {"id": "gemini-4-neon", "label": "Gemini 4 Neon"},
-        4: {"id": "gemini-4-hydrogen", "label": "Gemini 4 Hydrogen"},
-    },
+    "gemini": MODELES_GEMINI,
     "grok": {
         # Seulement grok-4.3, grok-4.7 et grok-build-0.1 (modele de code). Pas grok-4.20-multi-agent
         # (recherche approfondie en beta).
@@ -112,9 +111,7 @@ HIERARCHIE_MODELES = {
         4: {"id": "qwen3.8-27b", "label": "Qwen 3.8 27B", "vultr": "qwen3.8-27b", "vultr_seul": True},
         5: {"id": "qwen3.8-flash-next", "label": "Qwen 3.8 Flash Next", "vultr": "qwen3.8-flash-next", "vultr_seul": True},
     },
-    "nvidia": {
-        5: {"id": "nemotron-nano-omni-30b-a3b-reasoning", "label": "Nemotron Nano Omni 30B", "vultr": "nemotron-3-nano-omni-30b-a3b-reasoning", "vultr_seul": True},
-    },
+    "nvidia": MODELES_NVIDIA,
     # OpenRouter : le routeur de modeles gratuits, dernier de la liste pour que tout agent debloque a un
     # fournisseur le recoive (hierarchie cumulative descendante).
     "openrouter": {

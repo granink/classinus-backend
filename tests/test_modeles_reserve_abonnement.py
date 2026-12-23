@@ -38,8 +38,8 @@ class ModelesReserveAbonnement(unittest.TestCase):
             reserve_abonnement = modeles_reserve_abonnement_pour_agent("claude", "ultra")
         self.assertEqual({m["distributeur"] for m in disponibles}, {"deepseek"})
         self.assertEqual({m["distributeur"] for m in reserve_abonnement}, set(DISTRIBUTEURS_RESERVE_ABONNEMENT))
-        # 4 groupes pour Claude et GPT, 3 pour Gemini (Gemini 4 Argon retire le 20/12/2026), 3 modèles pour Grok (grok-4.3 sert deux niveaux, plus grok-build-0.1), 2 pour Meta (avance et pro).
-        self.assertEqual(len(reserve_abonnement), 16)
+        # 4 groupes pour Claude et GPT, 4 pour Gemini (Gemini Helium ajoute le 23/12/2026), 3 modèles pour Grok (grok-4.3 sert deux niveaux, plus grok-build-0.1), 2 pour Meta (avance et pro).
+        self.assertEqual(len(reserve_abonnement), 17)
 
     def test_nom_du_fournisseur_vient_de_supabase(self):
         def modifier(config):
@@ -166,7 +166,7 @@ class ModelesReserveAbonnement(unittest.TestCase):
         frontiere = par_id["claude-fable-5-2"]
         self.assertEqual(frontiere["groupe"], 1)
         self.assertEqual(frontiere["libelles_badge"], {"fr": "Max", "en": "Max"})
-        sonnet = par_id["claude-sonnet-5-5"]
+        sonnet = par_id["claude-sonnet-5-6"]
         self.assertEqual(sonnet["groupe"], 3)
         self.assertEqual(sonnet["libelles_badge"], {})
 
@@ -177,7 +177,7 @@ class ModelesReserveAbonnement(unittest.TestCase):
             disponibles = modeles_disponibles_pour_agent("claude", "ultra")
             reserve_abonnement = modeles_reserve_abonnement_pour_agent("claude", "ultra")
         self.assertEqual({m["distributeur"] for m in disponibles}, {"deepseek"})
-        self.assertEqual(len(reserve_abonnement), 16)
+        self.assertEqual(len(reserve_abonnement), 17)
 
     def test_supabase_en_panne_garde_la_derniere_configuration_connue(self):
         def ouvrir_gpt(config):

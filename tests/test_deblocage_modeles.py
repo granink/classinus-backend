@@ -15,7 +15,7 @@ from core import deblocage_modeles as dm
 from core import fournisseurs_llm as f
 from core.deblocage_paliers import ErreurDeblocage
 
-MODELES = {"deepseek-v4-flash", "deepseek-v4-pro", "claude-haiku-5-5", "claude-opus-5-5"}
+MODELES = {"deepseek-v4-flash", "deepseek-v4-pro", "claude-haiku-5-5", "claude-opus-5-6"}
 
 
 def dans(jours):
@@ -76,9 +76,9 @@ class TestEcriture(unittest.TestCase):
 
     def test_une_seule_cible_exigee(self):
         with patch("core.deblocage_modeles.supabase", FauxClient()):
-            self.assertEqual(self.code(dm.debloquer_modele, "claude-opus-5-5"), "DEBLOCAGE_MODELE_CIBLE_INVALIDE")
+            self.assertEqual(self.code(dm.debloquer_modele, "claude-opus-5-6"), "DEBLOCAGE_MODELE_CIBLE_INVALIDE")
             self.assertEqual(
-                self.code(dm.debloquer_modele, "claude-opus-5-5", tous=True, adresses=["a@b.co"]),
+                self.code(dm.debloquer_modele, "claude-opus-5-6", tous=True, adresses=["a@b.co"]),
                 "DEBLOCAGE_MODELE_CIBLE_INVALIDE",
             )
 
@@ -97,13 +97,13 @@ class TestEcriture(unittest.TestCase):
     def test_date_de_fin_passee(self):
         with patch("core.deblocage_modeles.supabase", FauxClient()):
             passe = datetime.now(timezone.utc) - timedelta(minutes=1)
-            self.assertEqual(self.code(dm.debloquer_modele, "claude-opus-5-5", tous=True, expire_le=passe), "DEBLOCAGE_DATE_INVALIDE")
+            self.assertEqual(self.code(dm.debloquer_modele, "claude-opus-5-6", tous=True, expire_le=passe), "DEBLOCAGE_DATE_INVALIDE")
 
     def test_pour_tout_le_monde_une_ligne_sans_adresse(self):
         client = FauxClient(lignes=[])
         with patch("core.deblocage_modeles.supabase", client):
-            res = dm.debloquer_modele("claude-opus-5-5", tous=True, accorde_par="admin-1", motif=" promo ")
-        self.assertEqual(res, {"modele_id": "claude-opus-5-5", "ajoutes": 1, "deja_actifs": []})
+            res = dm.debloquer_modele("claude-opus-5-6", tous=True, accorde_par="admin-1", motif=" promo ")
+        self.assertEqual(res, {"modele_id": "claude-opus-5-6", "ajoutes": 1, "deja_actifs": []})
         self.assertEqual(len(client.inseres), 1)
         self.assertIsNone(client.inseres[0]["email"])
         self.assertEqual(client.inseres[0]["motif"], "promo")
@@ -112,41 +112,41 @@ class TestEcriture(unittest.TestCase):
     def test_une_ligne_par_adresse_en_minuscules(self):
         client = FauxClient(lignes=[])
         with patch("core.deblocage_modeles.supabase", client):
-            res = dm.debloquer_modele("claude-opus-5-5", adresses=["A@B.co", "c@d.fr"])
+            res = dm.debloquer_modele("claude-opus-5-6", adresses=["A@B.co", "c@d.fr"])
         self.assertEqual(res["ajoutes"], 2)
         self.assertEqual([l["email"] for l in client.inseres], ["a@b.co", "c@d.fr"])
 
     def test_pas_de_doublon_quand_deja_actif(self):
         client = FauxClient(lignes=[
-            {"id": "1", "modele_id": "claude-opus-5-5", "email": "a@b.co", "expire_le": None},
-            {"id": "2", "modele_id": "claude-opus-5-5", "email": None, "expire_le": dans(2)},
+            {"id": "1", "modele_id": "claude-opus-5-6", "email": "a@b.co", "expire_le": None},
+            {"id": "2", "modele_id": "claude-opus-5-6", "email": None, "expire_le": dans(2)},
         ])
         with patch("core.deblocage_modeles.supabase", client):
-            res = dm.debloquer_modele("claude-opus-5-5", adresses=["a@b.co", "z@y.fr"])
-            res_tous = dm.debloquer_modele("claude-opus-5-5", tous=True)
+            res = dm.debloquer_modele("claude-opus-5-6", adresses=["a@b.co", "z@y.fr"])
+            res_tous = dm.debloquer_modele("claude-opus-5-6", tous=True)
         self.assertEqual(res["ajoutes"], 1)
         self.assertEqual(res["deja_actifs"], ["a@b.co"])
         self.assertEqual(res_tous["ajoutes"], 0)
         self.assertEqual(res_tous["deja_actifs"], ["tous"])
 
     def test_un_deblocage_expire_ne_compte_pas_comme_actif(self):
-        client = FauxClient(lignes=[{"id": "1", "modele_id": "claude-opus-5-5", "email": None, "expire_le": dans(-1)}])
+        client = FauxClient(lignes=[{"id": "1", "modele_id": "claude-opus-5-6", "email": None, "expire_le": dans(-1)}])
         with patch("core.deblocage_modeles.supabase", client):
-            res = dm.debloquer_modele("claude-opus-5-5", tous=True)
+            res = dm.debloquer_modele("claude-opus-5-6", tous=True)
         self.assertEqual(res["ajoutes"], 1)
 
     def test_revocation_tout_le_monde_et_par_adresse(self):
         client = FauxClient(lignes=[{"id": "1"}, {"id": "2"}])
         with patch("core.deblocage_modeles.supabase", client):
-            self.assertEqual(dm.revoquer_modele("claude-opus-5-5", tous=True)["revoques"], 2)
+            self.assertEqual(dm.revoquer_modele("claude-opus-5-6", tous=True)["revoques"], 2)
             self.assertIn(("is_", "email", "null"), client.appels)
             client.appels.clear()
-            dm.revoquer_modele("claude-opus-5-5", adresses=["A@b.co"])
+            dm.revoquer_modele("claude-opus-5-6", adresses=["A@b.co"])
             self.assertIn(("in_", "email", ["a@b.co"]), client.appels)
 
     def test_revocation_exige_une_cible(self):
         with patch("core.deblocage_modeles.supabase", FauxClient()):
-            self.assertEqual(self.code(dm.revoquer_modele, "claude-opus-5-5"), "DEBLOCAGE_MODELE_CIBLE_INVALIDE")
+            self.assertEqual(self.code(dm.revoquer_modele, "claude-opus-5-6"), "DEBLOCAGE_MODELE_CIBLE_INVALIDE")
 
     def test_lister_regroupe_par_modele(self):
         client = FauxClient(lignes=[
@@ -241,22 +241,22 @@ class TestListeDesModeles(unittest.TestCase):
 
     def test_debloque_malgre_le_reserve_abonnement_du_fournisseur_si_la_cle_existe(self):
         # Claude est marque Bientot pour tout le monde ; un modele debloque l'ouvre, mais pas sans cle.
-        cfg = self.config(tous={"claude-opus-5-5"})
+        cfg = self.config(tous={"claude-opus-5-6"})
         avec_cle = self.ids(cfg, palier="ultra", env={"ANTHROPIC_API_KEY": "x"})[0]
         sans_cle = self.ids(cfg, palier="ultra", env={})[0]
         sans_deblocage = self.ids(self.config(), palier="ultra", env={"ANTHROPIC_API_KEY": "x"})[0]
-        self.assertIn("claude-opus-5-5", avec_cle)
-        self.assertNotIn("claude-opus-5-5", sans_cle)
-        self.assertNotIn("claude-opus-5-5", sans_deblocage)
+        self.assertIn("claude-opus-5-6", avec_cle)
+        self.assertNotIn("claude-opus-5-6", sans_cle)
+        self.assertNotIn("claude-opus-5-6", sans_deblocage)
         # Un seul modele est ouvert : les autres modeles Claude restent fermes.
         self.assertNotIn("claude-haiku-5-5", avec_cle)
 
     def test_ne_contourne_pas_le_fournisseur_ouvert_par_l_agent(self):
         # L'agent n'ouvre que les fournisseurs a partir de "deepseek" dans l'ordre : Claude reste hors de portee.
-        cfg = self.config(tous={"claude-opus-5-5"})
+        cfg = self.config(tous={"claude-opus-5-6"})
         with patch("core.fournisseurs_llm._config_modeles", return_value=cfg), patch.dict(os.environ, {"ANTHROPIC_API_KEY": "x"}, clear=True):
             dispo = {m["modele_id"] for m in f.modeles_disponibles_pour_agent("deepseek", "ultra", None)}
-        self.assertNotIn("claude-opus-5-5", dispo)
+        self.assertNotIn("claude-opus-5-6", dispo)
 
     def test_modele_id_est_autorise_suit_les_deblocages(self):
         cfg = self.config(emails={"a@b.co": {"deepseek-v4-pro"}})

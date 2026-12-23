@@ -44,7 +44,7 @@ class AbonnementMinimumParModele(unittest.TestCase):
     def test_fable_ferme_a_max(self):
         disponibles = fournisseurs_llm.modeles_disponibles_pour_agent("claude", "max", CLES_OK)
         self.assertNotIn("claude-fable-5-2", self.ids(disponibles))
-        self.assertIn("claude-opus-5-5", self.ids(disponibles))
+        self.assertIn("claude-opus-5-6", self.ids(disponibles))
 
     def test_fable_ouvert_a_ultra(self):
         disponibles = fournisseurs_llm.modeles_disponibles_pour_agent("claude", "ultra", CLES_OK)
@@ -74,7 +74,7 @@ class AbonnementMinimumParModele(unittest.TestCase):
 
     def test_sans_abonnement_minimum_le_groupe_decide_seul(self):
         disponibles = fournisseurs_llm.modeles_disponibles_pour_agent("claude", "max", CLES_OK)
-        self.assertIn("claude-sonnet-5-5", self.ids(disponibles))
+        self.assertIn("claude-sonnet-5-6", self.ids(disponibles))
 
 
 if __name__ == "__main__":

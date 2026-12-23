@@ -38,17 +38,17 @@ class TestBlocIdentite(unittest.TestCase):
 
     def test_modele_du_selecteur_vient_de_la_configuration(self):
         with _avec_config_de_repli():
-            bloc = identite_modele.bloc_identite("claude-sonnet-5-5")
+            bloc = identite_modele.bloc_identite("claude-sonnet-5-6")
 
-        self.assertIn("propulsé par Anthropic, modèle Claude Sonnet 5.5", bloc)
+        self.assertIn("propulsé par Anthropic, modèle Claude Sonnet 5.6", bloc)
 
     def test_nom_du_fournisseur_regle_dans_supabase_prime_sur_le_repli(self):
         config = _config_modeles_de_repli()
         config["fournisseurs"]["claude"]["nom_affiche"] = "Anthropic PBC"
         with patch.object(_fournisseurs_llm_utilise(), "_config_modeles", return_value=config):
-            bloc = identite_modele.bloc_identite("claude-sonnet-5-5")
+            bloc = identite_modele.bloc_identite("claude-sonnet-5-6")
 
-        self.assertIn("propulsé par Anthropic PBC, modèle Claude Sonnet 5.5", bloc)
+        self.assertIn("propulsé par Anthropic PBC, modèle Claude Sonnet 5.6", bloc)
 
     def test_nom_du_fournisseur_vide_dans_supabase_prend_le_repli(self):
         config = _config_modeles_de_repli()
@@ -77,7 +77,7 @@ class TestBlocIdentite(unittest.TestCase):
 
     def test_configuration_illisible_ne_fait_pas_echouer(self):
         with patch.object(_fournisseurs_llm_utilise(), "_config_modeles", side_effect=RuntimeError("supabase")):
-            bloc = identite_modele.bloc_identite("claude-sonnet-5-5")
+            bloc = identite_modele.bloc_identite("claude-sonnet-5-6")
 
         self.assertEqual(bloc, identite_modele.BLOC_IDENTITE_INCONNU)
 
