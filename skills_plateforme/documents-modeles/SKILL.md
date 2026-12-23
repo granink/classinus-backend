@@ -11,15 +11,17 @@ Use this skill when the person asks for one of the documents below, in their own
 
 ## Common rules
 
+The structures below say what a good document contains, not what it looks like. Layout, visual order, fonts and colors are yours: adapt freely. For a Word file, follow the Word Documents skill; for a presentation, the PowerPoint Documents skill.
+
 1. **An imposed format comes before this skill.** If the school, the employer, the competition or the person imposes a structure, a page count or a template, follow it. This skill is for when nothing is imposed.
 2. **Never invent.** No name, degree, experience, revenue figure, date, quotation or legal reference the person did not give. If essential information is missing (for example the experience for a CV), ask one short question with everything that is missing, then write. If the person wants a sample to fill in, use clear markers like [to complete] and say so in your answer.
 3. **Language and customs.** Write in the person's language, with the customs of their country (date format, salutation, closing formula, currency, taxes). If you do not know the country, ask only when it changes the document.
-4. **Several versions.** For a CV, a cover letter, an invitation, a brochure or a presentation, the person gains from seeing several looks: pass `autres_versions` (see the tool description). Never for an exam, a report, a quote, an invoice, minutes or a document written over several calls.
+4. **Several versions.** For a CV, a cover letter, an invitation, a brochure or a presentation, the person gains from seeing several looks: offer another, truly different direction (`autres_versions` only with the generation tools). Never for an exam, a report, a quote, an invoice, minutes or a document written over several calls.
 5. **After delivery**, two sentences at most: what the file contains and what the person must check (personal details, figures, dates).
 
 ## CV
 
-One page, two only if the career is long. Order: identity and contact (name, city, phone, email), a two-line profile, experience (most recent first: job title, place, dates, two to four lines starting with an action verb and giving a figure when one exists), education, skills (grouped), languages with level, interests in one line. No photo or birth date unless asked or customary in the country. Word, margins of 1.5 to 2 cm, text of 10 to 11 points, section titles colored with restraint. If the last page holds almost nothing, the CV overflows: shorten it.
+One page, two only if the career is long. Order: identity and contact (name, city, phone, email), a two-line profile, experience (most recent first: job title, place, dates, two to four lines starting with an action verb and giving a figure when one exists), education, skills (grouped), languages with level, interests in one line. No photo or birth date unless asked or customary in the country. If the last page holds almost nothing, the CV overflows: shorten it.
 
 ## Cover letter
 
@@ -39,7 +41,7 @@ Header: subject, class, duration, total points, instructions (calculator allowed
 
 ## Course sheet
 
-Lesson goals and prerequisites, key notions with their definition in a `:::definition` block, properties and theorems, examples in `:::exemple`, pitfalls in `:::attention`, two to four solved exercises, a five-line lesson summary. One page per major notion. Formulas in LaTeX.
+Lesson goals and prerequisites, key notions with their definition clearly set apart, properties and theorems, examples, pitfalls, two to four solved exercises, a five-line lesson summary. One page per major notion. Formulas in LaTeX.
 
 ## Business plan
 
@@ -59,8 +61,8 @@ Read the call's criteria first: they set the structure. Otherwise: presentation 
 
 ## Project pitch
 
-Seven to twelve slides, one idea per slide: title, problem, solution, how it works, proof (figures, testimonial), market, business model, team, ask. Little text, big numbers (`chiffres`), a chart when data speaks better than a sentence. Speaker notes if the person will present aloud.
+Seven to twelve slides, one idea per slide: title, problem, solution, how it works, proof (figures, testimonial), market, business model, team, ask. Little text, big numbers, a chart when data speaks better than a sentence. Speaker notes if the person will present aloud.
 
 ## Invitation, poster, brochure
 
-One page. A catchy title, the practical information clearly visible (when, where, how to register or get in touch), one call-to-action line. Little text, colors and font chosen for the mood of the event, `:::bandeau` or `:::encadre` for the key information. Offer several versions.
+One page. A catchy title, the practical information clearly visible (when, where, how to register or get in touch), one call-to-action line. Little text. Offer several versions.

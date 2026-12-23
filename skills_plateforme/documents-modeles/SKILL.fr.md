@@ -11,15 +11,17 @@ description: "Structures prêtes à l'emploi pour les documents demandés le plu
 
 ## Règles communes
 
+Les structures ci-dessous disent ce qu'un bon document contient, pas à quoi il ressemble. La mise en page, l'ordre visuel, les polices et les couleurs sont les tiens : adapte librement. Pour un Word, suis le skill Documents Word ; pour une présentation, le skill Documents PowerPoint.
+
 1. **Le format imposé passe avant ce skill.** Si l'école, l'employeur, le concours ou la personne impose une structure, un nombre de pages ou un modèle, suis-le. Ce skill sert quand rien n'est imposé.
 2. **Ne jamais inventer.** Pas de nom, de diplôme, d'expérience, de chiffre d'affaires, de date, de citation ni de référence de loi que la personne n'a pas donnés. Si une information essentielle manque (par exemple l'expérience pour un CV), pose une seule question courte avec tout ce qui manque, puis écris. Si la personne veut un exemple à compléter, mets des repères clairs comme [à compléter] et dis-le dans ta réponse.
 3. **Langue et usages.** Écris dans la langue de la personne, avec les usages de son pays (format de date, formule d'appel, formule de politesse, monnaie, impôts). Si tu ne sais pas le pays, demande-le seulement quand cela change le document.
-4. **Plusieurs versions.** Pour un CV, une lettre de motivation, une invitation, une plaquette ou une présentation, la personne gagne à voir plusieurs apparences : passe `autres_versions` (voir la description de l'outil). Jamais pour un examen, un rapport, un devis, une facture, un compte rendu ou un document en plusieurs appels.
+4. **Plusieurs versions.** Pour un CV, une lettre de motivation, une invitation, une plaquette ou une présentation, la personne gagne à voir plusieurs apparences : propose une autre direction vraiment différente (`autres_versions` seulement avec les outils de génération). Jamais pour un examen, un rapport, un devis, une facture, un compte rendu ou un document en plusieurs appels.
 5. **Après la livraison**, deux phrases au plus : ce que contient le fichier et ce que la personne doit vérifier (ses informations personnelles, ses chiffres, ses dates).
 
 ## CV
 
-Une page, deux seulement si le parcours est long. Ordre : identité et contact (nom, ville, téléphone, courriel), profil en deux lignes, expérience (de la plus récente à la plus ancienne : poste, lieu, dates, deux à quatre lignes qui commencent par un verbe d'action et donnent un résultat chiffré quand il existe), formation, compétences (regroupées), langues avec niveau, centres d'intérêt en une ligne. Pas de photo ni de date de naissance sauf demande ou usage du pays. Word, marges de 1,5 à 2 cm, texte de 10 à 11 points, titres de sections colorés avec sobriété. Si la dernière page contient presque rien, c'est que le CV déborde : raccourcis.
+Une page, deux seulement si le parcours est long. Ordre : identité et contact (nom, ville, téléphone, courriel), profil en deux lignes, expérience (de la plus récente à la plus ancienne : poste, lieu, dates, deux à quatre lignes qui commencent par un verbe d'action et donnent un résultat chiffré quand il existe), formation, compétences (regroupées), langues avec niveau, centres d'intérêt en une ligne. Pas de photo ni de date de naissance sauf demande ou usage du pays. Si la dernière page contient presque rien, c'est que le CV déborde : raccourcis.
 
 ## Lettre de motivation
 
@@ -39,7 +41,7 @@ En-tête : matière, classe, durée, total des points, consignes (calculatrice a
 
 ## Fiche de cours
 
-Objectifs de la leçon et prérequis, notions clés avec leur définition dans un bloc `:::definition`, propriétés et théorèmes, exemples dans `:::exemple`, pièges à éviter dans `:::attention`, deux à quatre exercices corrigés, résumé de la leçon en cinq lignes. Une page par grande notion. Formules en LaTeX.
+Objectifs de la leçon et prérequis, notions clés avec leur définition bien mise en évidence, propriétés et théorèmes, exemples, pièges à éviter, deux à quatre exercices corrigés, résumé de la leçon en cinq lignes. Une page par grande notion. Formules en LaTeX.
 
 ## Business plan
 
@@ -59,8 +61,8 @@ Lis d'abord les critères de l'appel : ils fixent la structure. À défaut : pr�
 
 ## Présentation de projet (pitch)
 
-Sept à douze diapositives, une idée par diapositive : titre, problème, solution, comment ça marche, preuve (chiffres, témoignage), marché, modèle économique, équipe, demande. Peu de texte, des chiffres en grand (`chiffres`), un graphique quand une donnée parle mieux qu'une phrase. Notes de l'orateur si la personne doit présenter à voix haute.
+Sept à douze diapositives, une idée par diapositive : titre, problème, solution, comment ça marche, preuve (chiffres, témoignage), marché, modèle économique, équipe, demande. Peu de texte, des chiffres en grand, un graphique quand une donnée parle mieux qu'une phrase. Notes de l'orateur si la personne doit présenter à voix haute.
 
 ## Invitation, affiche, plaquette
 
-Une page. Un titre qui accroche, les informations pratiques bien visibles (quand, où, comment s'inscrire ou contacter), une ligne d'appel à l'action. Peu de texte, couleurs et police choisies pour l'ambiance de l'événement, `:::bandeau` ou `:::encadre` pour les informations clés. Propose plusieurs versions.
+Une page. Un titre qui accroche, les informations pratiques bien visibles (quand, où, comment s'inscrire ou contacter), une ligne d'appel à l'action. Peu de texte. Propose plusieurs versions.
