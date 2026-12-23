@@ -81,12 +81,13 @@ def bloc_pages(noms=(), textes=()) -> str:
             continue
         lignes.append(f"- {page['titre_fr']} ({page['titre_en']}) : {adresse_page(slug)}")
         if page.get("image_couverture_url"):
-            lignes.append(f"  Image : {page['image_couverture_url']}")
+            lignes.append(f'  ![{page["titre_fr"]}]({page["image_couverture_url"]} "{adresse_page(slug)}")')
     if not lignes:
         return ""
     return (
-        "\n\n---\nPages de la Documentation, source à citer obligatoirement (tu peux montrer son image "
-        "quand elle aide) :\n" + "\n".join(lignes)
+        "\n\n---\nPages de la Documentation, source à citer obligatoirement. Montre dans ta réponse les images des "
+        "pages dont tu parles, en recopiant telle quelle la ligne ![titre](adresse \"page\"), comme pour une "
+        "recherche d'image (plusieurs images sur des lignes qui se suivent forment une grille) :\n" + "\n".join(lignes)
     )
 
 

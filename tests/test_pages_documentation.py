@@ -25,6 +25,10 @@ class PagesDocumentation(unittest.TestCase):
             self.assertEqual([s["url"] for s in sources], [pages.adresse_page("memoire")])
             self.assertEqual(sources[0]["image_sombre"], "https://x/sombre.webp")
 
+    def test_l_image_est_donnee_prete_a_montrer(self):
+        bloc = pages.bloc_pages(textes=["texte de la fiche"])
+        self.assertIn(f'![Mémoire](https://x/clair.webp "{pages.adresse_page("memoire")}")', bloc)
+
     def test_une_fiche_sans_page_n_ajoute_rien(self):
         self.assertEqual(pages.bloc_pages(textes=["histoire du projet"]), "")
         self.assertEqual(pages.sources_depuis_texte("histoire du projet"), [])

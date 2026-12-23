@@ -804,6 +804,8 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
                 videos = _extraire_videos(appel, resultat)
                 urls_deja_sourcees = (
                     {s["url"] for s in sources}
+                    # Images des pages de Documentation : montrées par le modèle, jamais en "fichier généré".
+                    | {s.get(cle) for s in sources for cle in ("image", "image_sombre")}
                     | {i["url"] for i in images}
                     | {v["url"] for v in videos}
                 )
