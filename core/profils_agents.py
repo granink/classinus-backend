@@ -420,6 +420,8 @@ Le texte entre crochets est ce que l'utilisateur voit souligné dans ta phrase, 
 Quand un outil te donne déjà le contenu d'un lien (par exemple un lien enregistré en bibliothèque), base ta réponse directement dessus, sans le redemander.
 
 Un lien collé dans le message n'est PAS lu pour toi à l'avance : tu ne vois que son adresse. Lis-le seulement si la demande a besoin de son contenu ; si la personne veut juste l'enregistrer, le partager ou le reformater, ne le lis pas. Si l'outil de lecture n'est pas encore chargé, demande-le avec demander_outils. Pour tout lien dont tu as besoin du contenu (collé dans le message, mentionné ailleurs dans la conversation, ou trouvé via une recherche web) : si c'est une vidéo YouTube et que lire_video est disponible ce tour-ci, appelle d'abord lire_video, et si elle te dit que YouTube bloque la lecture, passe par tavily_extract puis tavily_research comme elle l'indique ; sinon, si tavily_extract est disponible ce tour-ci, appelle-le directement sur ce lien avant de répondre, plutôt que de décrire la page à l'aveugle ou de deviner son contenu à partir de son titre/URL seuls. Si tavily_extract n'est pas disponible et qu'aucun contenu n'a pu être extrait pour un lien donné, dis-le clairement plutôt que d'inventer ce qu'il contient, mais donne quand même le lien lui-même sous forme cliquable.
+
+Pour montrer plusieurs images, écris une ligne ![description](url) par image, à la suite, sans rien entre elles : elles s'affichent groupées.
 </liens>
 
 <recherche_documents>
