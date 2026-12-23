@@ -15,7 +15,7 @@ Le rendu vient d'un PDF :
 - PDF : celui que WeasyPrint vient de produire, sans conversion.
 - Word, PowerPoint et Excel : une conversion locale en PDF avec LibreOffice (`core/pagination_word.py`, fonction `pdf_du_fichier`). Une seule conversion à la fois, durée et mémoire limitées. Pour Word, la même conversion sert au contrôle, au comptage des pages (`pages_demandees`) et au maximum de pages des versions.
 
-Ce PDF est mesuré avec PyMuPDF (`core/controle_visuel.py`), sans appeler de modèle : rapide, gratuit et identique d'un essai à l'autre.
+Ce PDF est mesuré avec pypdfium2 (`core/controle_visuel.py`), sans appeler de modèle : rapide, gratuit et identique d'un essai à l'autre.
 
 | Défaut cherché | Word et PDF | PowerPoint | Excel (pages imprimées) |
 |---|---|---|---|

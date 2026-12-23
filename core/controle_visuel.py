@@ -8,7 +8,7 @@ Excel cellule qui affiche ### (colonne trop étroite pour son nombre ou sa date)
 contenu et rappelle l'outil.
 
 Le rendu vient d'un PDF : celui que WeasyPrint vient de produire pour un PDF, ou la conversion locale
-(LibreOffice, voir core/pagination_word.py) pour Word, PowerPoint et Excel. On mesure ce PDF avec PyMuPDF, sans
+(LibreOffice, voir core/pagination_word.py) pour Word, PowerPoint et Excel. On mesure ce PDF avec pypdfium2, sans
 appeler de modèle : c'est rapide, gratuit et le résultat ne change pas d'un essai à l'autre.
 
 Un contrôle ne fait jamais échouer une génération : au moindre problème (conversion impossible, PDF illisible),
@@ -23,10 +23,7 @@ import logging
 import os
 import re
 
-try:
-    import pymupdf
-except ImportError:  # anciennes versions de PyMuPDF
-    import fitz as pymupdf
+from core import pdf_rendu
 
 GENRES = ("word", "pdf", "powerpoint", "excel")
 
@@ -47,9 +44,6 @@ PARAMETRES = {
 
 # Une cellule trop étroite pour son contenu affiche des dièses à la place du nombre ou de la date.
 _RE_DIESES = re.compile(r"#{3,}")
-
-_DRAPEAUX_SANS_ROGNAGE = pymupdf.TEXT_PRESERVE_LIGATURES | pymupdf.TEXT_PRESERVE_WHITESPACE
-
 
 def actif() -> bool:
     return os.environ.get("DOCUMENTS_CONTROLE_VISUEL", "1").strip() != "0"
@@ -134,11 +128,14 @@ def analyser_pdf(pdf: bytes, genre: str) -> dict:
     if genre not in GENRES or not pdf:
         return resultat
     try:
-        document = pymupdf.open(stream=pdf, filetype="pdf")
+        with pdf_rendu.ouvrir(pdf) as document:
+            return _mesurer(document, genre, resultat)
     except Exception as e:
-        logging.warning("Contrôle visuel : PDF illisible : %s", e)
-        return resultat
-    try:
+        logging.warning("Contrôle visuel impossible : %s", e)
+        return {"pages": resultat["pages"], "avertissements": []}
+
+
+def _mesurer(document, genre: str, resultat: dict) -> dict:
         nombre = len(document)
         resultat["pages"] = nombre
         if nombre == 0 or nombre > pages_max():
@@ -146,28 +143,30 @@ def analyser_pdf(pdf: bytes, genre: str) -> dict:
         marge = PARAMETRES["marge_bord_pt"][genre]
         tolerance_image = PARAMETRES["tolerance_image_pt"]
         pages_au_bord, pages_vides, pages_dieses, mots_derniere_page = [], [], [], 0
-        for numero, page in enumerate(document, 1):
-            cadre = page.rect
-            mots = page.get_text("words", flags=_DRAPEAUX_SANS_ROGNAGE)
+        for numero in range(1, nombre + 1):
+            page = document[numero - 1]
+            largeur, hauteur = page.get_size()
+            mots = pdf_rendu.mots_de_page(page)
             au_bord = any(
-                m[0] < marge or m[1] < marge or m[2] > cadre.width - marge or m[3] > cadre.height - marge
+                m[0] < marge or m[1] < marge or m[2] > largeur - marge or m[3] > hauteur - marge
                 for m in mots
             )
-            images = []
-            if genre != "powerpoint":
+            images, dessins = pdf_rendu.images_et_dessins(page)
+            page.close()
+            if genre == "powerpoint":
                 # Pour une présentation, une image en plein cadre est rognée et peut sortir du cadre sans défaut.
-                images = page.get_image_info()
-                au_bord = au_bord or any(
-                    i["bbox"][0] < -tolerance_image or i["bbox"][1] < -tolerance_image
-                    or i["bbox"][2] > cadre.width + tolerance_image or i["bbox"][3] > cadre.height + tolerance_image
-                    for i in images
-                )
+                images = []
+            au_bord = au_bord or any(
+                x0 < -tolerance_image or y0 < -tolerance_image
+                or x1 > largeur + tolerance_image or y1 > hauteur + tolerance_image
+                for x0, y0, x1, y1 in images
+            )
             if au_bord:
                 pages_au_bord.append(numero)
             if genre == "excel" and any(_RE_DIESES.fullmatch(m[4].strip()) for m in mots):
                 pages_dieses.append(numero)
             # Un numéro de page seul (pied de page) ne remplit pas une page : elle reste vide.
-            if not _mots_hors_numeros(mots) and not images and not page.get_drawings():
+            if not _mots_hors_numeros(mots) and not images and not dessins:
                 pages_vides.append(numero)
             if numero == nombre:
                 mots_derniere_page = _mots_hors_numeros(mots)
@@ -189,11 +188,6 @@ def analyser_pdf(pdf: bytes, genre: str) -> dict:
             "Le contrôle visuel du rendu signale : " + phrase for phrase in phrases[:limite]
         ]
         return resultat
-    except Exception as e:
-        logging.warning("Contrôle visuel impossible : %s", e)
-        return {"pages": resultat["pages"], "avertissements": []}
-    finally:
-        document.close()
 
 
 def analyser_fichier(contenu: bytes, genre: str):

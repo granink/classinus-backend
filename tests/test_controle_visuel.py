@@ -45,7 +45,7 @@ def faire_pdf(pages: list, taille=A4) -> bytes:
 
 def corps(n: int, x: float = 72, y: float = 100):
     """Un bloc de n mots bien a l'interieur de la page."""
-    return [(x, y + 14 * (i // 10), " ".join(["mot"] * 10)) for i in range(max(n // 10, 1))]
+    return [(x, y + 14 * i, " ".join(["mot"] * 10)) for i in range(max(n // 10, 1))]
 
 
 class TestAnalyserPdf(unittest.TestCase):

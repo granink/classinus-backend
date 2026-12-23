@@ -50,7 +50,7 @@ Le skill PDF (`documents-pdf`) suit le même partage : les quatre outils PDF pou
 | Fichier | Rôle |
 | --- | --- |
 | `core/modification_fichiers_office.py` | Les opérations Word, Excel et PowerPoint : des octets en entrée, des octets en sortie. |
-| `core/travail_pdf.py` | Fusion, découpage, rotation, champs de formulaire et tableaux, avec PyMuPDF (déjà une dépendance). |
+| `core/travail_pdf.py` | Fusion, découpage, rotation, champs de formulaire et tableaux, avec pypdf et pdfplumber. |
 | `core/outils_travail_documents.py` | Les cinq outils MCP : retrouver le fichier joint, publier le résultat, l'enregistrer dans la bibliothèque. |
 | `core/lecture_document_conversation.py` | Le nouveau mode de lecture `tableaux`. |
 | `migrations/2026_11_21_outils_travail_documents.sql` | Déclare les cinq outils comme disponibles côté plateforme. |

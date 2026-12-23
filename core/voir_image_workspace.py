@@ -86,29 +86,33 @@ def est_pdf(octets: bytes) -> bool:
 
 def rendre_page_pdf(octets: bytes, page: int = 1) -> tuple[bytes, int, int]:
     """(PNG de la page demandée, numéro de la page, nombre de pages). Numérotation à partir de 1.
-    PyMuPDF est déjà une dépendance du backend : le rendu ne demande rien à la boîte."""
-    import fitz
+    Le rendu se fait dans le backend : il ne demande rien à la boîte."""
+    from core import pdf_rendu
 
     try:
-        document = fitz.open(stream=octets, filetype="pdf")
+        with pdf_rendu.ouvrir(octets) as document:
+            total = len(document)
+            numero = 1 if page is None else int(page)
+            if not 1 <= numero <= total:
+                raise ErreurImage(f"Page {numero} inexistante : ce PDF a {total} page(s), numérotées à partir de 1.")
+            try:
+                largeur_pt, hauteur_pt = document.get_page_size(numero - 1)
+                # Le plus grand côté vaut la taille maximale envoyée ensuite : une page géante ne remplit pas la mémoire.
+                cote_max = _entier_env("VOIR_IMAGE_COTE_MAX", _COTE_MAX_DEFAUT, 64)
+                image = pdf_rendu.image_de_page(document, numero - 1, cote_max / max(1.0, largeur_pt, hauteur_pt))
+                sortie = io.BytesIO()
+                image.save(sortie, "PNG")
+            except Exception:
+                logging.warning("Rendu d'une page de PDF impossible", exc_info=True)
+                raise ErreurImage("Impossible d'afficher cette page du PDF.")
+    except pdf_rendu.PdfProtege:
+        raise ErreurImage("Ce PDF est protégé par un mot de passe : impossible de l'afficher.")
+    except ErreurImage:
+        raise
     except Exception:
+        logging.warning("PDF illisible", exc_info=True)
         raise ErreurImage("Ce PDF est illisible : vérifie qu'il a bien été écrit en entier.")
-    with document:
-        if document.needs_pass:
-            raise ErreurImage("Ce PDF est protégé par un mot de passe : impossible de l'afficher.")
-        total = document.page_count
-        numero = 1 if page is None else int(page)
-        if not 1 <= numero <= total:
-            raise ErreurImage(f"Page {numero} inexistante : ce PDF a {total} page(s), numérotées à partir de 1.")
-        try:
-            feuille = document[numero - 1]
-            # Le plus grand côté vaut la taille maximale envoyée ensuite : une page géante ne remplit pas la mémoire.
-            cote_max = _entier_env("VOIR_IMAGE_COTE_MAX", _COTE_MAX_DEFAUT, 64)
-            echelle = cote_max / max(1.0, feuille.rect.width, feuille.rect.height)
-            png = feuille.get_pixmap(matrix=fitz.Matrix(echelle, echelle), alpha=False).tobytes("png")
-        except Exception:
-            raise ErreurImage("Impossible d'afficher cette page du PDF.")
-    return png, numero, total
+    return sortie.getvalue(), numero, total
 
 
 def enveloppe(chemin: str, largeur: int, hauteur: int, jpeg: bytes, analyse: str | None, entete: str = "") -> str:

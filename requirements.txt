@@ -5,7 +5,9 @@ python-multipart
 supabase
 boto3
 PyPDF2
-PyMuPDF
+pypdfium2
+pypdf
+pdfplumber
 pytesseract
 Pillow
 python-docx

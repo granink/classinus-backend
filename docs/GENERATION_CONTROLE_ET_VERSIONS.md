@@ -15,7 +15,7 @@ The rendering comes from a PDF:
 - PDF: the one WeasyPrint just produced, no conversion.
 - Word, PowerPoint and Excel: a local conversion to PDF with LibreOffice (`core/pagination_word.py`, function `pdf_du_fichier`). One conversion at a time, with limited time and memory. For Word, the same conversion serves the check, the page count (`pages_demandees`) and the page limit for versions.
 
-This PDF is measured with PyMuPDF (`core/controle_visuel.py`), with no model call: fast, free and identical from one try to the next.
+This PDF is measured with pypdfium2 (`core/controle_visuel.py`), with no model call: fast, free and identical from one try to the next.
 
 | Defect looked for | Word and PDF | PowerPoint | Excel (printed pages) |
 |---|---|---|---|

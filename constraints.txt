@@ -99,9 +99,6 @@ pydantic_core==2.50.5
 pydyf==0.13.0
 pygments==2.21.0
 pyjwt==2.15.1
-pymupdf4llm==2.2
-pymupdf==2.2
-pymupdf_layout==2.2
 pyparsing==3.3.3
 pypdf2==3.0.1
 pyphen==0.19.0
@@ -158,3 +155,7 @@ xlsxwriter==3.3.5
 yarl==1.25.1
 youtube-transcript-api==1.2.6
 zopfli==0.4.3
+pdfminer.six==20260107
+pdfplumber==0.11.10
+pypdf==6.17.0
+pypdfium2==5.15.2

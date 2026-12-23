@@ -50,7 +50,7 @@ The PDF skill (`documents-pdf`) follows the same split: the four PDF tools for m
 | File | Role |
 | --- | --- |
 | `core/modification_fichiers_office.py` | The Word, Excel and PowerPoint operations: bytes in, bytes out. |
-| `core/travail_pdf.py` | Merge, split, rotate, form fields and tables, with PyMuPDF (already a dependency). |
+| `core/travail_pdf.py` | Merge, split, rotate, form fields and tables, with pypdf and pdfplumber. |
 | `core/outils_travail_documents.py` | The five MCP tools: find the attached file, publish the result, save it to the library. |
 | `core/lecture_document_conversation.py` | The new `tableaux` reading mode. |
 | `migrations/2026_11_21_outils_travail_documents.sql` | Declares the five tools as available on the platform. |

@@ -38,6 +38,6 @@ jobs:
       - name: Installer les outils système utilisés par certains tests
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg poppler-utils tesseract-ocr libpango-1.0-0 libpangoft2-1.0-0
       - name: Installer les dépendances
-        run: python -m pip install --disable-pip-version-check -r requirements.txt pytest
+        run: python -m pip install --disable-pip-version-check -r requirements.txt pytest pymupdf  # PyMuPDF : seulement pour fabriquer les PDF des tests
       - name: Lancer les tests avec l'heure avancée
         run: python scripts/lancer_tests.py --jobs 3 --timeout 300 --decalage 400 --partie ${{ matrix.partie }}/3

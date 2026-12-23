@@ -68,12 +68,11 @@ def premiere_page(fichier: dict):
         if extension in EXTENSIONS_OFFICE:
             from core.conversion_office import convertir_vers_pdf
             contenu = convertir_vers_pdf(contenu, "." + extension)
-        import fitz
-        with fitz.open(stream=contenu, filetype="pdf") as document:
-            if document.page_count < 1:
+        from core import pdf_rendu
+        with pdf_rendu.ouvrir(contenu) as document:
+            if len(document) < 1:
                 return None
-            pixmap = document[0].get_pixmap(matrix=fitz.Matrix(1.6, 1.6), alpha=False)
-            return Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
+            return pdf_rendu.image_de_page(document, 0, 1.6)
     except Exception as e:
         logging.warning("APERCU FICHIER : première page impossible (%s) : %s", extension, e)
         return None
