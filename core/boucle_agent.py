@@ -30,6 +30,7 @@ except ImportError:
     from core.reserve_tokens_sortie import RESERVE_TOKENS_PRINCIPAL_GROQ
 from usage_llm import empreintes_de_la_requete, journaliser_usage
 from fournisseurs_llm import CONSIGNE_LANGUE_REFLEXION, DEEPSEEK_REASONING_EFFORT, ajouter_consigne_langue_reflexion, normaliser_effort_reflexion
+from detection_boucle_outils import DEBUT_CONSIGNE_VIGILANCE, SuiviBoucleOutils, cle_appel, detecter_appel_repete as _detecter_appel_repete
 from execution_outils import _AttenteConfirmation, _traiter_appels, cle_autorisation_appel
 from autorisations_outils import AutorisationsDuTour
 from routage_outils import (
@@ -112,7 +113,8 @@ def _sans_consigne_reprise_reflexion(messages_agent):
     return [
         m for m in messages_agent
         if not (isinstance(m, dict) and m.get("role") == "system"
-                and isinstance(m.get("content"), str) and m["content"].startswith(DEBUT_CONSIGNE_REPRISE_REFLEXION))
+                and isinstance(m.get("content"), str)
+                and m["content"].startswith((DEBUT_CONSIGNE_REPRISE_REFLEXION, DEBUT_CONSIGNE_VIGILANCE)))
     ]
 
 
@@ -269,36 +271,6 @@ def _evenement_arret_tour(arret, messages_agent, outils_mcp, table_routage, mode
     if any(isinstance(m, dict) and m.get("role") == "tool" for m in messages):
         etat_reprise = _evenement_reprise_agent("arret_tour", messages, outils_mcp, table_routage, modele, reasoning_effort, agent_nom)["etat_reprise"]
     return {"type": "arret_tour", "etat_reprise": etat_reprise}
-
-
-def _detecter_appel_repete(historique_appels, nouveaux_appels, tolerance):
-    """
-    Parcourt `nouveaux_appels` (lot du tour courant) a la suite de
-    `historique_appels` (liste de tuples (nom, arguments) deja executes ce
-    tour, dans l'ordre) et retourne le premier appel qui ferait atteindre
-    `tolerance` repetitions IDENTIQUES CONSECUTIVES (meme nom, memes
-    arguments), ou None si aucune repetition de ce type n'apparait dans ce
-    lot. Ne modifie pas `historique_appels` -- a l'appelant de l'etendre
-    une fois la decision prise (executer ou arreter).
-    """
-    dernier = historique_appels[-1] if historique_appels else None
-    compteur = 0
-    if dernier is not None:
-        for cle in reversed(historique_appels):
-            if cle == dernier:
-                compteur += 1
-            else:
-                break
-    for appel in nouveaux_appels:
-        cle = (appel["name"], arguments_sans_libelle(appel["arguments"]))
-        if cle == dernier:
-            compteur += 1
-        else:
-            dernier = cle
-            compteur = 1
-        if compteur >= tolerance:
-            return appel
-    return None
 
 
 def _effort_reflexion(modele, reasoning_effort):
@@ -710,6 +682,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
     # -- sert uniquement a _detecter_appel_repete, jamais vide entre deux
     # tours (nouvelle liste a chaque appel de _agent_groq).
     historique_appels_tour = []
+    suivi_boucle = SuiviBoucleOutils()
     # Notes de l'outil interne commenter deja montrees ce tour (25/11/2026) : plafonne une IA qui
     # n'appellerait plus que cet outil, jamais compte dans le budget d'aller-retours.
     nb_commentaires_tour = 0
@@ -727,6 +700,9 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                 break
             budget_courant = min(budget_courant + palier_extension, plafond_absolu)
         etape += 1
+        consigne_vigilance = suivi_boucle.consigne(etape, plafond_absolu)
+        if consigne_vigilance:
+            messages_agent.append({"role": "system", "content": consigne_vigilance})
         # Messages de l'etudiant arrives depuis le dernier aller-retour :
         # ajoutes AVANT l'appel au modele, apres les resultats d'outils deja
         # ranges dans messages_agent (ordre valide pour le tool calling).
@@ -1072,7 +1048,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         # (aucun tool_calls sans tool_result correspondant). Porte
         # uniquement sur appels_normaux (garder_outils exclu).
         appel_repete = _detecter_appel_repete(historique_appels_tour, appels_normaux, tolerance_repetition)
-        historique_appels_tour.extend((a["name"], arguments_sans_libelle(a["arguments"])) for a in appels_normaux)
+        historique_appels_tour.extend(cle_appel(a) for a in appels_normaux)
         if appel_repete:
             logging.warning(
                 f"Répétition détectée sur {modele} -- même appel ({appel_repete['name']}) "
@@ -1415,6 +1391,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
             except _AttenteConfirmation as attente:
                 yield _evenement_confirmation(attente, messages_agent, outils_mcp, table_routage, modele, reasoning_effort, agent_nom)
                 return
+            suivi_boucle.enregistrer(appels_normaux, messages_agent)
 
         # (2026-07-30, demande Bourama : round-trip standard apres
         # execution des outils, SANS EXCEPTION -- y compris pour les

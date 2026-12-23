@@ -28,6 +28,7 @@ The table below records what the earlier audit observed. It is not a live query 
 ## Optional variable: class-tech tool server URL
 
 - `CLASSTECH_URL_MCP`: full address of the diagnostic MCP server, read by `core/registre_outils.py`. If missing or empty, the default is `https://class-tech.up.railway.app/mcp/diagnostic` (the `class-tech` service in the Granink project). Set it only if the server address changes. On the class-tech side, `MCP_HOTE_PUBLIC` must contain the public host; otherwise the server rejects calls as DNS-rebinding protection.
+- Note: `class-tech` is disabled on purpose by the project owner, see [class-tech is disabled on purpose](../CLASS_TECH_DESACTIVE.md).
 
 ## Optional variables: OpenRouter (free models router)
 

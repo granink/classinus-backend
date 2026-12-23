@@ -30,6 +30,7 @@ Le tableau ci-dessous reprend ce que l'ancien audit avait observé. Ce n'est pas
 ## Variable facultative : adresse du serveur d'outils class-tech
 
 - `CLASSTECH_URL_MCP` — adresse complète du serveur MCP de diagnostic (lue par `core/registre_outils.py`). Absente ou vide : valeur par défaut `https://class-tech.up.railway.app/mcp/diagnostic` (service `class-tech`, projet Granink). À renseigner seulement si le serveur change d'adresse. Côté class-tech, la variable `MCP_HOTE_PUBLIC` doit contenir l'hôte public du service, sinon le serveur refuse les appels (protection anti-rebond DNS).
+- Note : `class-tech` est désactivé volontairement par le propriétaire du projet, voir [class-tech est désactivé volontairement](../CLASS_TECH_DESACTIVE.fr.md).
 
 ## Variables facultatives : OpenRouter (routeur de modèles gratuits)
 

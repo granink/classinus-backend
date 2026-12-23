@@ -40,6 +40,7 @@ Central entry point for all Classinus backend documentation. English is the defa
 
 ## Operations and project status
 
+- [Class-tech is disabled on purpose](./CLASS_TECH_DESACTIVE.md)
 - [Railway configuration snapshot (historical)](./deployment/RAILWAY_DEPLOY.md)
 - [Waiting list for "Coming soon" models](./chantiers/LISTE_ATTENTE_MODELES.md)
 - [Plan unlock per person (and the one-agent rule)](./chantiers/DEBLOCAGE_PALIERS.md)

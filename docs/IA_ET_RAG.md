@@ -8,6 +8,8 @@
 
 **Action budget per answer**: a turn starts with 5 tool round trips and gains 5 more each time it runs out, as long as no identical call is repeated 3 times in a row, up to an absolute cap. That cap is the `plafond_absolu` row of the Supabase table `parametres_outils` (100 since 2026-12-21; the code falls back to 20 if the table cannot be read), cached for 24 hours. When it is reached, the model writes a final answer and the "Continue" button resumes the work. The tool results of a message that go back to the model are capped by `CLASSINUS_CHAT_MAX_OUTILS_PAR_MESSAGE` (100 by default): above it the server keeps the most recent ones. Keep both values together, otherwise a long turn loses its oldest results at the next message.
 
+**Loop detection and the pre-limit warning**: the code lives in `core/detection_boucle_outils.py`. Three identical calls in a row stop the turn before the third runs (same as before). A cycle without progress (the same 2 or 3 different calls coming back 3 times in a row, each time with the same results) never stops the work: the model only receives one reminder to change approach or conclude. A poll whose results change is never flagged. About 5 actions before the absolute cap (`CLASSINUS_AVERTISSEMENT_AVANT_PLAFOND`, 0 turns it off) the model is warned once so that it finishes cleanly. These reminders start with "Point d'étape : " and are never replayed when the "Continue" or "Retry" button resumes the work. There is deliberately no token or cost cap on a turn: it could cut legitimate work, and prompt caching already keeps long turns cheap.
+
 The default chat path and premium providers are separate paths. Details are in `core/main.py`, `core/fournisseurs_llm.py`, and the related adapters.
 
 ## Providers
