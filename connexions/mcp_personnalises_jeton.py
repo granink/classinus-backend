@@ -12,6 +12,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 
 from core.chiffrement_jetons import chiffrer_jeton, dechiffrer_ligne
+from core.echecs_rafraichissement import deja_refuse, noter_echec
 from core.rafraichissement_jetons import verrou_connexion
 
 MARGE_RAFRAICHISSEMENT = timedelta(minutes=5)
@@ -43,7 +44,8 @@ def _jeton_ou_demande_de_rafraichissement(supabase, serveur_id, user_id, mainten
 
 def _rafraichir(supabase, ligne, serveur_id, user_id, maintenant, valider_url, requete, invalider_cache):
     refresh = ligne.get("refresh_token")
-    if not refresh:
+    cle = ("mcp_personnalise", serveur_id, user_id)
+    if not refresh or deja_refuse(cle, refresh):
         return None
     payload = {"grant_type": "refresh_token", "refresh_token": refresh, "resource": ligne["resource_url"]}
     auth = None
@@ -71,7 +73,20 @@ def _rafraichir(supabase, ligne, serveur_id, user_id, maintenant, valider_url, r
         return tokens["access_token"]
     except Exception as exc:
         logging.warning("Rafraîchissement OAuth MCP personnel impossible (%s).", type(exc).__name__)
+        noter_echec(cle, refresh, exc)
         return None
+
+
+def connexion_enregistree(supabase, serveur_id, user_id) -> bool:
+    """Vrai si une connexion OAuth existe deja : inutilisable, elle est a reconnecter."""
+    try:
+        return bool(
+            supabase.table("mcp_personnalises_oauth_connections").select("server_id")
+            .eq("server_id", serveur_id).eq("user_id", user_id).limit(1).execute().data
+        )
+    except Exception as exc:
+        logging.warning("Lecture de la connexion OAuth MCP personnel impossible (%s).", type(exc).__name__)
+        return False
 
 
 def obtenir_token_oauth(supabase, serveur_id, user_id, valider_url, requete, invalider_cache):

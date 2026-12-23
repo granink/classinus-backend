@@ -1550,7 +1550,7 @@ def _config_publique(ligne: dict, user_id: str, permissions=None) -> dict:
     return {
         "id": ligne["id"], "nom": ligne["nom"], "url": ligne["url"],
         "auth_type": ligne["auth_type"], "actif": bool(ligne.get("actif", True)),
-        "connecte": connecte, "created_at": ligne.get("created_at"), "updated_at": ligne.get("updated_at"),
+        "connecte": connecte, "created_at": ligne.get("created_at"), "updated_at": ligne.get("updated_at"), "a_reconnecter": not connecte and ligne.get("auth_type") == "oauth" and _jeton.connexion_enregistree(_SUPABASE, ligne["id"], user_id),
         "autoriser_non_sensibles": _lecture_autorisee(ligne, permissions),
     }
 
