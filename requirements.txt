@@ -9,8 +9,12 @@ PyMuPDF
 pytesseract
 Pillow
 python-docx
+latex2mathml
+mathml2omml
 openpyxl
 python-pptx
+# Formules des présentations PowerPoint (core/formules_pptx.py), chargé seulement quand il y en a.
+matplotlib
 requests
 trafilatura
 youtube-transcript-api

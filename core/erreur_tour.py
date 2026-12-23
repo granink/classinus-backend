@@ -18,6 +18,7 @@ CODE_DELAI = "delai"
 CODE_FORTE_DEMANDE = "forte_demande"
 CODE_SERVEUR = "serveur"
 CODE_VIDE = "vide"  # le modele a fini sans texte ni outil (01/11/2026)
+CODE_SESSION = "session"  # jeton refuse par Supabase : le site invite a se reconnecter (15/12/2026)
 
 _STATUTS_FORTE_DEMANDE = {413, 429, 503, 529}
 _MOTS_FORTE_DEMANDE = (
@@ -68,4 +69,12 @@ def evenement_echec(
             etat_reprise = _evenement_reprise_agent(
                 "erreur_tour", messages, outils_mcp, table_routage, modele, reasoning_effort, agent_nom
             )["etat_reprise"]
-    return {"type": "erreur_tour", "code": classer_erreur(erreur), "etat_reprise": etat_reprise}
+    evenement = {"type": "erreur_tour", "code": classer_erreur(erreur), "etat_reprise": etat_reprise}
+    # Trace de ce qui s'est passe (raison de fin, tokens, taille de la reflexion), 18/12/2026 : elle
+    # reste dans les evenements gardes en base, alors que les journaux du serveur ne remontent que
+    # quelques minutes. Seulement pour l'erreur "vide", seule a la porter.
+    if isinstance(erreur, ReponseVideErreur):
+        detail = erreur.detail()
+        if detail:
+            evenement["detail"] = detail
+    return evenement

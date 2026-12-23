@@ -15,6 +15,7 @@ Deux routes :
   le bon lecteur.
 """
 
+import logging
 import os
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -54,6 +55,7 @@ def _base_publique():
 
         return (R2_PUBLIC_BASE_URL or "").rstrip("/")
     except Exception:
+        logging.getLogger(__name__).warning("_base_publique : erreur ignorée", exc_info=True)
         return ""
 
 

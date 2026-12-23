@@ -140,7 +140,7 @@ The basic service relies in particular on:
 | `GROQ_API_KEY` | AI provider used by the main chat path |
 | `GOOGLE_API_KEY` | Gemini and content embeddings |
 
-Additional variables enable providers, connectors, notifications, and specialized services. The operational list is maintained in [docs/deployment/RAILWAY_DEPLOY.md](docs/deployment/RAILWAY_DEPLOY.md). Never publish secret values in this repository.
+Production and staging are deployed with Coolify from the `Dockerfile`. Additional variables enable providers, connectors, notifications, and specialized services. The operational list is maintained in [docs/deployment/RAILWAY_DEPLOY.md](docs/deployment/RAILWAY_DEPLOY.md). Never publish secret values in this repository.
 
 ## Documentation
 
@@ -155,9 +155,9 @@ Full documentation index: [English](docs/README.md) · [Français](docs/README.f
 | [MCP and connectors](docs/MCP_ET_CONNECTEURS.md) · [Français](docs/MCP_ET_CONNECTEURS.fr.md) | MCP servers, OAuth, and integrations |
 | [Data and security](docs/DONNEES_ET_SECURITE.md) · [Français](docs/DONNEES_ET_SECURITE.fr.md) | Supabase, migrations, authentication, and secrets |
 | [Development](docs/DEVELOPPEMENT.md) · [Français](docs/DEVELOPPEMENT.fr.md) | Local environment, commands, and tests |
-| [Deployment](docs/DEPLOIEMENT.md) · [Français](docs/DEPLOIEMENT.fr.md) | Railpack, Railway, and related services |
+| [Deployment](docs/DEPLOIEMENT.md) · [Français](docs/DEPLOIEMENT.fr.md) | Coolify, Dockerfile, and related services |
 | [Technical code map](docs/CARTOGRAPHIE_TECHNIQUE.md) · [Français](docs/CARTOGRAPHIE_TECHNIQUE.fr.md) | Where to find code by feature |
-| [Railway deployment checklist](docs/deployment/RAILWAY_DEPLOY.md) · [Français](docs/deployment/RAILWAY_DEPLOY.fr.md) | Environment variables and operational setup |
+| [Environment variables checklist](docs/deployment/RAILWAY_DEPLOY.md) · [Français](docs/deployment/RAILWAY_DEPLOY.fr.md) | Environment variables and operational setup |
 
 ## Related repositories
 

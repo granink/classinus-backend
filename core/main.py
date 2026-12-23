@@ -8,12 +8,13 @@ from google.genai import types
 from core import sources_conversation
 from core.skills_catalogue import lister_catalogue_complet
 from core.chrono_etapes import ChronoEtapes
-from core.contexte_ajoute import bloc_contexte_ajoute
+from core.contexte_ajoute import bloc_contexte_ajoute, jetons_outils_contexte_ajoute
 from core.fonctions_desactivees import est_desactivee
 from core.lecture_media_conversation import media_joint_present
 from core.lecture_document_conversation import document_joint_present
 from core.lecture_zip_conversation import archive_jointe_presente
 from core.ressources_ui import marquer_source, separer_ressources_ui, NOTE_POUR_LE_MODELE as NOTE_POUR_LE_MODELE_WIDGET
+from core import consignes_affichage
 from etat_connexions import bloc_prompt_pour_utilisateur as bloc_connexions_pour_utilisateur
 from comportements_etudiants import (
     lister_comportements as lister_comportements_etudiant,
@@ -77,7 +78,7 @@ from routage_outils import (
 )
 from prompt_voix_bambara import est_client_voix_bambara, OUTILS_TOUJOURS_VOIX_BAMBARA
 from construction_system_prompt import _construire_system_prompt, _est_timeout, _repli_si_reponse_partielle, separer_partie_variable, MARQUEUR_PARTIE_VARIABLE
-from persistance_echanges import _sauvegarder_echange, _finaliser_memoire_en_arriere_plan, _enregistrer_question_en_fond, _derniere_question_sans_reponse, _question_du_dernier_echange, _sauvegarder_suite_reponse
+from persistance_echanges import _sauvegarder_echange, _finaliser_memoire_en_arriere_plan, _enregistrer_question_en_fond, _derniere_question_sans_reponse, _question_du_dernier_echange, _sauvegarder_suite_reponse, _marquer_coupee
 from historique_outils import historique_texte_seul, journal_outils_historique, a_des_outils_allegers, champs_historique_outil
 from historique_conversation import (
     alleger_historique_ancien,
@@ -90,10 +91,13 @@ from historique_conversation import (
 from historique_reponses_qcm import reponses_qcm_a_injecter
 from execution_outils import _resultat_pour_affichage, cle_autorisation_appel, _champs_timeline
 from core import captures_modele
+from core.capacites_modeles import parties_images_directes
 from autorisations_outils import enregistrer_autorisation
 from recherche_imposee import DEBUT_RESULTATS, requete_de_recherche
 from boucle_agent import _agent_groq, _capturer_reponse, _ajouter_segment_texte, retirer_consigne_de_fin, consigne_de_reprise
 from erreur_tour import evenement_echec
+from correction_liens import CorrecteurLiens, corriger_flux, liens_de_la_conversation
+from constantes_agent import supabase as _base_liens
 
 logging.basicConfig(level=logging.INFO)
 
@@ -105,6 +109,10 @@ logging.basicConfig(level=logging.INFO)
 _EXTENSIONS_IMAGE_GENEREE = {"png", "jpg", "jpeg", "gif", "webp", "svg"}
 _EXTENSIONS_AUDIO_GENEREE = {"mp3", "wav", "ogg", "m4a"}
 _EXTENSIONS_VIDEO_GENEREE = {"mp4", "webm", "mov"}
+
+
+def _correcteur_liens(user_id, conversation_id):
+    return CorrecteurLiens(lambda: liens_de_la_conversation(_base_liens, user_id, conversation_id))
 
 
 def _bloc_fichiers_generes(fichiers):
@@ -223,7 +231,7 @@ def _si_visible(fonction, user_id, valeur_masquee, lecture, *args):
     return lecture(*args)
 
 
-def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, agent_id=None, conversation_id=None, longueur_reponse="neutre", image_url=None, image_urls=None, localisation=None, fuseau_horaire=None, images_base64=None, recherche_forcee=False, outil_force=None, ignorer_suggestion_outils=False, modele_force=None, sans_enseignant=False, natif=False, canal_en_direct=False, message_automatique=False, parent_id=None, regenerer=False, zips_en_attente=None, etat_editeur=None, effort_reflexion=None, arret_tour=None, message_enregistre=None, client=None, libelles_client=None, origine=None, langue_interface="fr", contexte_video=None, erreurs_typees=False, utilisateur_autorisations=None, contexte_ajoute=None):
+def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, agent_id=None, conversation_id=None, longueur_reponse="neutre", image_url=None, image_urls=None, localisation=None, fuseau_horaire=None, images_base64=None, recherche_forcee=False, outil_force=None, ignorer_suggestion_outils=False, modele_force=None, sans_enseignant=False, natif=False, canal_en_direct=False, message_automatique=False, parent_id=None, regenerer=False, zips_en_attente=None, etat_editeur=None, effort_reflexion=None, arret_tour=None, message_enregistre=None, client=None, libelles_client=None, origine=None, langue_interface="fr", contexte_video=None, erreurs_typees=False, utilisateur_autorisations=None, contexte_ajoute=None, version_de=None, suite_de=None, recherche_approfondie=False):
     """
     Generateur d'evenements. Chaque element produit est un dictionnaire :
     - {"type": "statut", "texte": "..."}         -> un outil MCP est en cours d'utilisation (ou, depuis le 11/09/2026, Gemini en train de lire une image/video jointe)
@@ -511,6 +519,26 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         reponse_accumulee = []
         meta_assistant = {}
         fichiers_generes_accumules = []
+
+        def _enregistrer_reprise():
+            texte = "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules)
+            texte_reprise = reprise.get("message_utilisateur")
+            # Message tape : un echange normal, rattache a la reponse interrompue.
+            if texte_reprise:
+                return _sauvegarder_echange(
+                    user_id, agent_id, texte_reprise, texte, conversation_id, modele=modele_reprise,
+                    meta_assistant=meta_assistant, parent_id=parent_id, sauvegarder_message_utilisateur=True,
+                )
+            # Simple clic Continuer (13/12/2026) : la suite est ajoutee a la reponse commencee.
+            # En creer une deuxieme la faisait passer pour une autre version, et la discussion
+            # rouverte n'affichait plus que la fin : la reponse paraissait coupee.
+            agent_suite = agent_id or get_secret("AGENT_ID") or AGENT_ID_PAR_DEFAUT
+            question = parent_id or _question_du_dernier_echange(user_id, agent_suite, conversation_id)
+            return _sauvegarder_suite_reponse(
+                user_id, agent_suite, question, texte, conversation_id,
+                modele=modele_reprise, meta_assistant=meta_assistant, reponse_id=suite_de,
+            )
+
         try:
             yield from _capturer_reponse(
                 _agent_groq(
@@ -524,6 +552,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 reponse_accumulee,
                 meta_assistant,
                 fichiers_generes_accumules,
+                correcteur=_correcteur_liens(user_id, conversation_id),
+                user_id=user_id,
             )
             # Correctif 31/10/2026 (bouton Continuer) : la continuation était seulement
             # diffusée en direct, jamais sauvegardée -- au rechargement elle disparaissait et
@@ -531,31 +561,16 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # tapé par l'utilisateur, c'est un échange normal chaîné à la réponse interrompue
             # (parent_id) ; sans texte (simple clic Continuer), aucune ligne "user" inventée,
             # la continuation devient la suite rattachée à la question d'origine.
-            texte_reprise = reprise.get("message_utilisateur")
-            if user_id and "".join(reponse_accumulee).strip():
-                if texte_reprise:
-                    ids_historique = _sauvegarder_echange(
-                        user_id, agent_id, texte_reprise,
-                        "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules),
-                        conversation_id, modele=modele_reprise, meta_assistant=meta_assistant,
-                        parent_id=parent_id, sauvegarder_message_utilisateur=True,
-                    )
-                elif parent_id or (parent_reprise := _derniere_question_sans_reponse(user_id, agent_id, conversation_id)):
-                    # Sans parent recu (15/11/2026), la suite se rattache a la question restee
-                    # sans reponse dans ce fil, au lieu d'etre perdue.
-                    ids_historique = _sauvegarder_echange(
-                        user_id, agent_id, "",
-                        "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules),
-                        conversation_id, modele=modele_reprise, meta_assistant=meta_assistant,
-                        parent_id=parent_id or parent_reprise,
-                        sauvegarder_message_utilisateur=False,
-                    )
-                else:
-                    ids_historique = None
+            if user_id and ("".join(reponse_accumulee).strip() or meta_assistant.get("interrompue")):
+                ids_historique = _enregistrer_reprise()
                 if ids_historique:
                     yield {"type": "meta", **ids_historique}
         except Exception as e:
             logging.error(f"ERREUR GROQ (reprise apres limite/répétition) {modele_reprise}: {e}")
+            if user_id and _marquer_coupee(meta_assistant, reponse_accumulee).get("interrompue"):
+                ids_historique = _enregistrer_reprise()
+                if ids_historique:
+                    yield {"type": "meta", **ids_historique}
             evenement = evenement_echec(
                 e, langue_interface, erreurs_typees,
                 messages_agent=messages_agent, outils_mcp=outils_mcp, table_routage=table_routage,
@@ -593,15 +608,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # Case "autoriser tous les outils non sensibles de ce serveur" (17/11/2026) : refusée
             # si l'outil est sensible ou inconnu, et le serveur doit appartenir à la personne.
             if reprise.get("toujours_autoriser_serveur") and utilisateur_autorisations:
-                try:
-                    from connexions.mcp_personnalises import (
-                        definir_autorisation_non_sensibles, est_outil_non_sensible, serveur_id_pour_outil,
-                    )
-                    serveur_cible = serveur_id_pour_outil(appel["name"])
-                    if serveur_cible and est_outil_non_sensible(appel["name"]):
-                        definir_autorisation_non_sensibles(utilisateur_autorisations, serveur_cible, True)
-                except Exception as e:
-                    logging.error(f"ERREUR (autorisation en bloc d'un MCP personnalisé) : {type(e).__name__}")
+                from core.autorisation_serveur_mcp import autoriser_non_sensibles_du_serveur
+                autoriser_non_sensibles_du_serveur(utilisateur_autorisations, appel["name"])
             # 24/09/2026 (bug remonté par Bourama : après un clic sur Confirmer,
             # la suite était mal branchée et bloquait) : l'appel confirmé
             # doit porter les MÊMES identifiants que dans _traiter_appels
@@ -623,7 +631,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             try:
                 arguments = json.loads(appel["arguments"] or "{}")
             except Exception:
-                arguments = {}
+                arguments = logging.getLogger(__name__).warning("chat : erreur ignorée", exc_info=True) or {}
             # CORRECTIF 2026-07-30 (audit UX, même principe que
             # _traiter_appels ci-dessus) : cet appel n'était protégé par
             # AUCUN try/except -- une exception ici (ex: token GitHub
@@ -676,12 +684,17 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     yield {"type": "ressources_ui", "id_appel": appel["id"], "ressources": marquer_source(ressources_ui_approuve, appel["name"])}
                     resultat = f"{resultat}\n\n{NOTE_POUR_LE_MODELE_WIDGET}"
         else:
-            resultat = "Action annulée par l'utilisateur : cet outil n'a pas été exécuté."
+            resultat = "Action annulée par l'utilisateur sur la carte de confirmation : cet outil n'a pas été exécuté."
             yield {"type": "statut_termine", "texte": f"{_nom_lisible_appel(appel)} annulée"}
             deja_ajoute_a_messages_agent = False
 
         if not deja_ajoute_a_messages_agent:
             contenu_modele, captures_reprise = captures_modele.pour_le_modele(resultat)
+            if approuve:
+                # 21/12/2026 : ce que la personne a vu (la carte) n'est dit au modèle qu'ici, une fois par échange.
+                note_confirmation = consignes_affichage.note_confirmation(messages_agent)
+                if note_confirmation:
+                    contenu_modele = f"{contenu_modele}\n\n{note_confirmation}"
             messages_agent.append({
                 "role": "tool",
                 "tool_call_id": appel["id"],
@@ -706,6 +719,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 reponse_accumulee,
                 meta_assistant,
                 fichiers_generes_accumules,
+                correcteur=_correcteur_liens(user_id, conversation_id),
+                user_id=user_id,
             )
             # Correctif 15/11/2026 (messages perdus, signale par Bourama) : la suite de la
             # reponse apres un clic sur Confirmer ou Refuser etait seulement diffusee en
@@ -713,17 +728,26 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # avant la confirmation, sous la meme question. Sans parent recu du client, la
             # question est retrouvee dans le fil.
             texte_suite = "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules)
-            if user_id and "".join(reponse_accumulee).strip():
+            if user_id and ("".join(reponse_accumulee).strip() or meta_assistant.get("interrompue")):
                 agent_suite = agent_id or get_secret("AGENT_ID") or AGENT_ID_PAR_DEFAUT
                 question_suite = parent_id or _question_du_dernier_echange(user_id, agent_suite, conversation_id)
                 ids_historique = _sauvegarder_suite_reponse(
                     user_id, agent_suite, question_suite, texte_suite, conversation_id,
-                    modele=modele_reprise, meta_assistant=meta_assistant,
+                    modele=modele_reprise, meta_assistant=meta_assistant, reponse_id=suite_de,
                 )
                 if ids_historique:
                     yield {"type": "meta", **ids_historique}
         except Exception as e:
             logging.error(f"ERREUR GROQ (reprise apres confirmation) {modele_reprise}: {e}")
+            if user_id and _marquer_coupee(meta_assistant, reponse_accumulee).get("interrompue"):
+                agent_suite = agent_id or get_secret("AGENT_ID") or AGENT_ID_PAR_DEFAUT
+                ids_historique = _sauvegarder_suite_reponse(
+                    user_id, agent_suite, parent_id or _question_du_dernier_echange(user_id, agent_suite, conversation_id),
+                    "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules),
+                    conversation_id, modele=modele_reprise, meta_assistant=meta_assistant, reponse_id=suite_de,
+                )
+                if ids_historique:
+                    yield {"type": "meta", **ids_historique}
             evenement = evenement_echec(
                 e, langue_interface, erreurs_typees,
                 messages_agent=messages_agent, outils_mcp=outils_mcp, table_routage=table_routage,
@@ -979,6 +1003,10 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     if skills_catalogue["skills"] or skills_catalogue.get("officiels"):
         # Le prompt annonce des skills (les siens ou les officiels de Classinus) : l'outil pour les lire doit être réellement branché.
         outils_forces_contexte.append("gerer_skill")
+    # Prompt ou ressource ajoutés avec le panneau « / » : les outils de leur connecteur sont donnés au modèle,
+    # sinon il ne peut pas aller chercher le texte (12/12/2026). Jetons remplacés par les vrais noms dans
+    # filtrer_catalogue_par_outil_force (core/mcp_tools.py).
+    outils_forces_contexte.extend(jetons_outils_contexte_ajoute(contexte_ajoute))
     if media_joint_present(message_utilisateur, historique):
         # 26/10/2026, demande Bourama : une vidéo ou un audio joint n'est plus lu à
         # l'envoi, c'est le modèle qui décide. Le message ne contient que ses
@@ -1206,7 +1234,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     routeur_auto = False
     if not contexte_video and not ROUTEUR_OUTILS_AUTO_DESACTIVE and not outil_force and not ignorer_suggestion_outils and message_utilisateur and not toutes_les_urls_images and not images_base64:
         def _tache_routeur():
-            outils_disponibles_agent, _ = lister_outils_autorises_pour_agent(get_secret, user_id, agent_id, conversation_id, origine=origine, contexte_video=bool(contexte_video), client=client)
+            outils_disponibles_agent, _ = lister_outils_autorises_pour_agent(get_secret, user_id, agent_id, conversation_id, origine=origine, contexte_video=bool(contexte_video), client=client, recherche_approfondie=bool(recherche_approfondie))
             # Notion + GitHub exclus du CATALOGUE envoyé au routeur automatique
             # (14/08, demande Bourama : "enlève le catalogue que ce ne soit
             # plus suggéré, comme s'il ne fonctionne plus"). Ces deux serveurs
@@ -1243,12 +1271,12 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # renvoye avec le reste -- reutilise plus bas pour
             # demander_outils au lieu d'etre redemande.
             outil_force_contexte_seul = _fusionner_outils(None, outils_forces_contexte + outils_retenus_precedents)
-            catalogue_complet, table_routage_complet = lister_outils_autorises_pour_agent(get_secret, user_id, agent_id, conversation_id, origine=origine, contexte_video=bool(contexte_video), client=client)
+            catalogue_complet, table_routage_complet = lister_outils_autorises_pour_agent(get_secret, user_id, agent_id, conversation_id, origine=origine, contexte_video=bool(contexte_video), client=client, recherche_approfondie=bool(recherche_approfondie))
             if canal_en_direct and user_id and lecture_ecran_pc_autorisee(origine):
                 lecture_ecran_anticipee.append(lancer_lecture_anticipee(user_id, conversation_id, table_routage_complet))
             outils_mcp, table_routage = filtrer_catalogue_par_outil_force(catalogue_complet, table_routage_complet, outil_force_contexte_seul)
             outil_force_verifie_optimiste = [o["function"]["name"] for o in outils_mcp] if outil_force_contexte_seul else None
-            system_final = _construire_system_prompt(message_utilisateur, agent_id, user_id, longueur_reponse, fuseau_horaire, recherche_forcee, outil_force_verifie_optimiste, sans_enseignant, mes_programmes, notions_programme_pertinentes, signalements_pertinents, code_id_actif is not None, persona_pedagogique, guide_actif, mode_source, actions_ecran, reponses_qcm_recentes, etat_editeur, configuration_etudiant, sommaire_memoire, client=client, libelles_client=libelles_client, origine=origine, langue_interface=langue_interface, skills_catalogue=skills_catalogue, bloc_connexions=bloc_connexions)
+            system_final = _construire_system_prompt(message_utilisateur, agent_id, user_id, longueur_reponse, fuseau_horaire, recherche_forcee, outil_force_verifie_optimiste, sans_enseignant, mes_programmes, notions_programme_pertinentes, signalements_pertinents, code_id_actif is not None, persona_pedagogique, guide_actif, mode_source, actions_ecran, reponses_qcm_recentes, etat_editeur, configuration_etudiant, sommaire_memoire, client=client, libelles_client=libelles_client, origine=origine, langue_interface=langue_interface, skills_catalogue=skills_catalogue, bloc_connexions=bloc_connexions, recherche_approfondie=recherche_approfondie)
             return outils_mcp, table_routage, system_final, catalogue_complet, table_routage_complet
 
         with concurrent.futures.ThreadPoolExecutor() as executor:
@@ -1318,7 +1346,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 # ci-dessous avec le bon filtre.
                 catalogue_complet = table_routage_complet = None
             else:
-                yield {"type": "outils_suggeres", "outils": outils_suggeres}
+                yield {"type": "outils_suggeres", "outils": [n for n in outils_suggeres if not str(n).startswith("__contexte_serveur__:")]}
                 return
     else:
         outils_mcp = table_routage = system_final = None  # recalculés ci-dessous dans tous les autres cas
@@ -1355,11 +1383,11 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # FOIS ici, reutilise plus bas pour demander_outils au lieu
             # d'etre redemande (11/09/2026, meme correctif que la branche
             # routeur juste au-dessus).
-            catalogue_complet, table_routage_complet = lister_outils_autorises_pour_agent(get_secret, user_id, agent_id, conversation_id, origine=origine, contexte_video=bool(contexte_video), client=client)
+            catalogue_complet, table_routage_complet = lister_outils_autorises_pour_agent(get_secret, user_id, agent_id, conversation_id, origine=origine, contexte_video=bool(contexte_video), client=client, recherche_approfondie=bool(recherche_approfondie))
             outils_mcp, table_routage = filtrer_catalogue_par_outil_force(catalogue_complet, table_routage_complet, outil_force)
             outil_force_verifie = [o["function"]["name"] for o in outils_mcp] if outil_force else outil_force
         chrono.marquer("decouverte_outils")
-        system_final = _construire_system_prompt(message_utilisateur, agent_id, user_id, longueur_reponse, fuseau_horaire, recherche_forcee, outil_force_verifie, sans_enseignant, mes_programmes, notions_programme_pertinentes, signalements_pertinents, code_id_actif is not None, persona_pedagogique, guide_actif, mode_source, actions_ecran, reponses_qcm_recentes, etat_editeur, configuration_etudiant, sommaire_memoire, client=client, libelles_client=libelles_client, origine=origine, langue_interface=langue_interface, skills_catalogue=skills_catalogue, bloc_connexions=bloc_connexions)
+        system_final = _construire_system_prompt(message_utilisateur, agent_id, user_id, longueur_reponse, fuseau_horaire, recherche_forcee, outil_force_verifie, sans_enseignant, mes_programmes, notions_programme_pertinentes, signalements_pertinents, code_id_actif is not None, persona_pedagogique, guide_actif, mode_source, actions_ecran, reponses_qcm_recentes, etat_editeur, configuration_etudiant, sommaire_memoire, client=client, libelles_client=libelles_client, origine=origine, langue_interface=langue_interface, skills_catalogue=skills_catalogue, bloc_connexions=bloc_connexions, recherche_approfondie=recherche_approfondie)
         chrono.marquer("construction_consigne")
 
         # PERF (10/08) : second (et dernier) point de vérification --
@@ -1561,9 +1589,10 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         # En arriere-plan (01/12/2026) : rend un Future, lu a la fin du tour par _sauvegarder_echange.
         question_id = _enregistrer_question_en_fond(
             user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre),
-            conversation_id, parent_id, meta_utilisateur,
+            conversation_id, parent_id, meta_utilisateur, version_de,
         )
 
+    parties_images = None  # images envoyees telles quelles au modele choisi, voir plus bas
     if toutes_les_urls_images or images_base64:
         # Chemin dédié image(s) : voir docstring ci-dessus. Pas de cascade
         # multi-modeles ici, Gemini est le seul maillon capable de traiter
@@ -1662,64 +1691,72 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 "type": "video",
                 "erreur": "aperçu non conservé après rechargement",
             })
-        try:
-            # 27/09/2026 (demande Bourama, suite à l'audit du chantier OCR
-            # scan PDF) : étape 6 déjà notée plus haut comme "reste à
-            # traiter" (coût/latence) -- avant d'appeler Gemini, on tente
-            # Tesseract (gratuit, local) sur chaque image. Si TOUTES les
-            # images donnent un texte suffisant, on saute l'appel Gemini
-            # entièrement (pas de coût, pas de dépendance au quota) ; dès
-            # qu'UNE SEULE image est insuffisante (photo, schéma, écriture
-            # manuscrite...), on revient au comportement Gemini existant
-            # pour tout le lot, inchangé -- pas de mélange partiel qui
-            # complexifierait la suite. Ne s'applique qu'aux images
-            # (`images`, bytes déjà en main) : les frames vidéo passent
-            # aussi par `images`, donc couvertes pareil.
-            textes_tesseract = [ocr_tesseract_image_fiable(contenu_image) for contenu_image, _ in images]
-            tesseract_suffisant = all(textes_tesseract)
+        # Capacites des modeles (16/12/2026) : un modele choisi et verifie capable de voir recoit
+        # l'image lui-meme (meme boucle avec outils), sans passer par Gemini. Les images extraites
+        # d'une video, et tout ce qui ne remplit pas les conditions, restent lus par Gemini.
+        if (modele_force and not images_base64 and not str(modele_force).startswith("deepseek")
+                and client_avec_outils(modele_force)):
+            parties_images = parties_images_directes(modele_force, images)
 
-            yield {"type": "statut", "texte": "Lecture de l'image..."}
+        if parties_images is None:
+            try:
+                # 27/09/2026 (demande Bourama, suite à l'audit du chantier OCR
+                # scan PDF) : étape 6 déjà notée plus haut comme "reste à
+                # traiter" (coût/latence) -- avant d'appeler Gemini, on tente
+                # Tesseract (gratuit, local) sur chaque image. Si TOUTES les
+                # images donnent un texte suffisant, on saute l'appel Gemini
+                # entièrement (pas de coût, pas de dépendance au quota) ; dès
+                # qu'UNE SEULE image est insuffisante (photo, schéma, écriture
+                # manuscrite...), on revient au comportement Gemini existant
+                # pour tout le lot, inchangé -- pas de mélange partiel qui
+                # complexifierait la suite. Ne s'applique qu'aux images
+                # (`images`, bytes déjà en main) : les frames vidéo passent
+                # aussi par `images`, donc couvertes pareil.
+                textes_tesseract = [ocr_tesseract_image_fiable(contenu_image) for contenu_image, _ in images]
+                tesseract_suffisant = all(textes_tesseract)
 
-            if tesseract_suffisant:
-                description_generee = "\n\n".join(textes_tesseract)
-                logging.info(f"Description TESSERACT (image) générée : {len(description_generee)} caractères (Gemini non appelé)")
-                yield {"type": "statut_termine", "texte": "Lecture de l'image effectuée"}
-            else:
-                # ETAPE 6 (11/09/2026, demande Bourama) : visuel pour l'eleve
-                # pendant la latence ajoutee par ce chantier -- meme mecanisme
-                # SSE statut/statut_termine deja utilise pour les outils
-                # (StatutOutil.tsx cote frontend, rien de nouveau a creer),
-                # meme style de libelle ("... " / "effectuee" / "a echoue").
-                # Les etapes suivantes ("reflechit" puis le texte de reponse)
-                # sont deja couvertes par l'existant (IndicateurReflexion,
-                # streaming normal) une fois cette bulle disparue.
-                client_google = genai.Client(
-                api_key=get_secret("GOOGLE_API_KEY"),
-                http_options=types.HttpOptions(api_version="v1beta"),
-            )
-                response = client_google.models.generate_content_stream(
-                    model=GOOGLE_MODEL,
-                    contents=gemini_messages,
-                    config=types.GenerateContentConfig(
-                        system_instruction=instruction_description_gemini
-                    )
+                yield {"type": "statut", "texte": "Lecture de l'image..."}
+
+                if tesseract_suffisant:
+                    description_generee = "\n\n".join(textes_tesseract)
+                    logging.info(f"Description TESSERACT (image) générée : {len(description_generee)} caractères (Gemini non appelé)")
+                    yield {"type": "statut_termine", "texte": "Lecture de l'image effectuée"}
+                else:
+                    # ETAPE 6 (11/09/2026, demande Bourama) : visuel pour l'eleve
+                    # pendant la latence ajoutee par ce chantier -- meme mecanisme
+                    # SSE statut/statut_termine deja utilise pour les outils
+                    # (StatutOutil.tsx cote frontend, rien de nouveau a creer),
+                    # meme style de libelle ("... " / "effectuee" / "a echoue").
+                    # Les etapes suivantes ("reflechit" puis le texte de reponse)
+                    # sont deja couvertes par l'existant (IndicateurReflexion,
+                    # streaming normal) une fois cette bulle disparue.
+                    client_google = genai.Client(
+                    api_key=get_secret("GOOGLE_API_KEY"),
+                    http_options=types.HttpOptions(api_version="v1beta"),
                 )
-                for chunk in response:
-                    if chunk.text:
-                        description_accumulee.append(chunk.text)
-                description_generee = "".join(description_accumulee)
-                logging.info(f"Description GEMINI (image) générée : {len(description_generee)} caractères")
-                yield {"type": "statut_termine", "texte": "Lecture de l'image effectuée"}
-        except Exception as e:
-            # ETAPE 3 (11/09/2026, demande Bourama) : la description echoue
-            # -- on continue quand meme vers le grand modele (pas d'arret
-            # complet), mais il doit savoir qu'une image/video etait jointe
-            # et que sa description a echoue, plutot que de traiter le
-            # message comme s'il n'y avait jamais eu de piece jointe. Voir
-            # bloc juste en dessous.
-            description_echec = True
-            logging.error(f"ERREUR GEMINI (image): {e}")
-            yield {"type": "statut_termine", "texte": "Lecture de l'image a échoué"}
+                    response = client_google.models.generate_content_stream(
+                        model=GOOGLE_MODEL,
+                        contents=gemini_messages,
+                        config=types.GenerateContentConfig(
+                            system_instruction=instruction_description_gemini
+                        )
+                    )
+                    for chunk in response:
+                        if chunk.text:
+                            description_accumulee.append(chunk.text)
+                    description_generee = "".join(description_accumulee)
+                    logging.info(f"Description GEMINI (image) générée : {len(description_generee)} caractères")
+                    yield {"type": "statut_termine", "texte": "Lecture de l'image effectuée"}
+            except Exception as e:
+                # ETAPE 3 (11/09/2026, demande Bourama) : la description echoue
+                # -- on continue quand meme vers le grand modele (pas d'arret
+                # complet), mais il doit savoir qu'une image/video etait jointe
+                # et que sa description a echoue, plutot que de traiter le
+                # message comme s'il n'y avait jamais eu de piece jointe. Voir
+                # bloc juste en dessous.
+                description_echec = True
+                logging.error(f"ERREUR GEMINI (image): {e}")
+                yield {"type": "statut_termine", "texte": "Lecture de l'image a échoué"}
 
         # ETAPE 2 (11/09/2026) : la description remplace/complete
         # message_pour_modele (en gardant la question d'origine de
@@ -1853,6 +1890,11 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # Identité de l'assistant (16/10/2026) : ce chemin a été ajouté le 15/10 sans le
             # bloc d'identité, DeepSeek choisi dans le sélecteur se disait donc Classinus.
             messages_agent[0] = message_systeme(messages_base[0]["content"], modele_force)
+            if parties_images:
+                # Copie pour ce tour seulement : messages_base et l'historique restent du texte.
+                messages_agent[-1] = {"role": "user", "content": [
+                    {"type": "text", "text": messages_base[-1]["content"]}, *parties_images,
+                ]}
             reponse_accumulee = []
             # 05/12/2026 : le mode de réponse utilisé reste avec la réponse (même écriture, aucune requête en plus).
             meta_assistant = {"longueur_reponse": longueur_reponse}
@@ -1863,10 +1905,12 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                                 modele=modele_force, reasoning_effort=effort_reflexion, conversation_id=conversation_id,
                                 catalogue_complet=catalogue_complet, table_routage_complet=table_routage_complet,
                                 user_id=user_id, arret=arret_tour, erreur_si_vide=True,
-                                recherche_imposee=recherche_imposee),
+                                recherche_imposee=recherche_imposee, compte_connecte=bool(user_id)),
                     reponse_accumulee,
                     meta_assistant,
                     fichiers_generes_accumules,
+                    correcteur=_correcteur_liens(user_id, conversation_id),
+                user_id=user_id,
                 )
                 ids_historique = _sauvegarder_echange(
                     user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre),
@@ -1881,6 +1925,15 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     forcer_cloture_sujets_en_arriere_plan(system_final, historique, conversation_id)
             except Exception as e:
                 logging.error(f"ERREUR MODELE PREMIUM AVEC OUTILS ({modele_force}) : {e}")
+                ids_historique = _sauvegarder_echange(
+                    user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre),
+                    "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules),
+                    conversation_id, modele=modele_force, meta_utilisateur=meta_utilisateur,
+                    meta_assistant=_marquer_coupee(meta_assistant, reponse_accumulee),
+                    parent_id=parent_id, sauvegarder_message_utilisateur=not regenerer, question_id=question_id
+                ) if meta_assistant.get("segments") or "".join(reponse_accumulee).strip() else None
+                if ids_historique:
+                    yield {"type": "meta", **ids_historique}
                 evenement = evenement_echec(
                     e, langue_interface, erreurs_typees, avec_texte=not reponse_accumulee,
                     messages_agent=messages_agent, nb_messages_depart=len(messages_base), outils_mcp=outils_mcp,
@@ -1899,16 +1952,17 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         # Vrai modele gratuit du routeur openrouter/free (12/12/2026), garde avec la reponse.
         meta_assistant_premium = {}
         try:
-            for morceau in generer_reponse_premium(modele_force, systeme_avec_identite(system_modele, modele_force), messages_premium, effort=effort_reflexion):
-                if isinstance(morceau, dict):
-                    if morceau.get("type") == "modele_reel":
-                        meta_assistant_premium["modele_reel"] = morceau["modele"]
-                    # Reflexion du modele (DeepSeek) : affichee a l'ecran
-                    # mais jamais sauvegardee comme partie de la reponse.
-                    yield morceau
-                    continue
-                reponse_accumulee.append(morceau)
-                yield {"type": "reponse", "texte": morceau}
+            flux = (
+                morceau if isinstance(morceau, dict) else {"type": "reponse", "texte": morceau}
+                for morceau in generer_reponse_premium(modele_force, systeme_avec_identite(system_modele, modele_force), messages_premium, effort=effort_reflexion)
+            )
+            for evenement_flux in corriger_flux(flux, _correcteur_liens(user_id, conversation_id)):
+                if evenement_flux.get("type") == "reponse":
+                    reponse_accumulee.append(evenement_flux["texte"])
+                elif evenement_flux.get("type") == "modele_reel":
+                    meta_assistant_premium["modele_reel"] = evenement_flux["modele"]
+                # La reflexion du modele (DeepSeek) est affichee mais jamais sauvegardee.
+                yield evenement_flux
             logging.info(f"Réponse via MODELE PREMIUM : {modele_force}")
             ids_historique = _sauvegarder_echange(
                 user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre), "".join(reponse_accumulee), conversation_id, modele=modele_force, meta_utilisateur=meta_utilisateur,
@@ -1922,6 +1976,15 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 forcer_cloture_sujets_en_arriere_plan(system_final, historique, conversation_id)
         except Exception as e:
             logging.error(f"ERREUR MODELE PREMIUM ({modele_force}) : {e}")
+            if "".join(reponse_accumulee).strip():
+                ids_historique = _sauvegarder_echange(
+                    user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre),
+                    "".join(reponse_accumulee), conversation_id, modele=modele_force, meta_utilisateur=meta_utilisateur,
+                    meta_assistant=_marquer_coupee(meta_assistant_premium, reponse_accumulee),
+                    parent_id=parent_id, sauvegarder_message_utilisateur=not regenerer, question_id=question_id
+                )
+                if ids_historique:
+                    yield {"type": "meta", **ids_historique}
             evenement = evenement_echec(e, langue_interface, erreurs_typees, avec_texte=not reponse_accumulee)
             if evenement:
                 yield evenement
@@ -1985,10 +2048,13 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     _agent_groq(client_deepseek, messages_agent, outils_mcp, table_routage, agent_nom=agent_nom,
                                 modele=DEEPSEEK_PRIMARY, reasoning_effort=effort_reflexion, conversation_id=conversation_id,
                                 catalogue_complet=catalogue_complet, table_routage_complet=table_routage_complet,
-                                user_id=user_id, arret=arret_tour, recherche_imposee=recherche_imposee),
+                                user_id=user_id, arret=arret_tour, recherche_imposee=recherche_imposee,
+                                compte_connecte=bool(user_id)),
                     reponse_accumulee,
                     meta_assistant,
                     fichiers_generes_accumules,
+                    correcteur=_correcteur_liens(user_id, conversation_id),
+                user_id=user_id,
                 )
                 ids_historique = _sauvegarder_echange(user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre), "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules), conversation_id, modele=DEEPSEEK_PRIMARY, meta_utilisateur=meta_utilisateur, meta_assistant=meta_assistant, parent_id=parent_id, sauvegarder_message_utilisateur=not regenerer, question_id=question_id)
                 if ids_historique:
@@ -2002,7 +2068,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 if not _est_timeout(e):
                     tout_est_timeout = False
                     logging.error(f"ERREUR DEEPSEEK {DEEPSEEK_PRIMARY}: {e}")
-                evenement_repli = _repli_si_reponse_partielle(reponse_accumulee)
+                evenement_repli = _repli_si_reponse_partielle(reponse_accumulee, meta_assistant)
                 if evenement_repli:
                     yield evenement_repli
 
@@ -2014,10 +2080,13 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                             reasoning_effort=MODELES_AVEC_REASONING_EFFORT.get(GROQ_PRIMARY),
                             conversation_id=conversation_id,
                             catalogue_complet=catalogue_complet, table_routage_complet=table_routage_complet,
-                            user_id=user_id, arret=arret_tour, recherche_imposee=recherche_imposee),
+                            user_id=user_id, arret=arret_tour, recherche_imposee=recherche_imposee,
+                            compte_connecte=bool(user_id)),
                 reponse_accumulee,
                 meta_assistant,
                 fichiers_generes_accumules,
+                correcteur=_correcteur_liens(user_id, conversation_id),
+                user_id=user_id,
             )
             ids_historique = _sauvegarder_echange(user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre), "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules), conversation_id, modele=GROQ_PRIMARY, meta_utilisateur=meta_utilisateur, meta_assistant=meta_assistant, parent_id=parent_id, sauvegarder_message_utilisateur=not regenerer, question_id=question_id)
             if ids_historique:
@@ -2031,7 +2100,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             if not _est_timeout(e):
                 tout_est_timeout = False
                 logging.error(f"ERREUR GROQ {GROQ_PRIMARY}: {e}")
-            evenement_repli = _repli_si_reponse_partielle(reponse_accumulee)
+            evenement_repli = _repli_si_reponse_partielle(reponse_accumulee, meta_assistant)
             if evenement_repli:
                 yield evenement_repli
 
@@ -2060,10 +2129,13 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                         conversation_id=conversation_id,
                         catalogue_complet=catalogue_complet, table_routage_complet=table_routage_complet,
                         user_id=user_id, arret=arret_tour, recherche_imposee=recherche_imposee,
+                        compte_connecte=bool(user_id),
                     ),
                     reponse_accumulee,
                     meta_assistant,
                     fichiers_generes_accumules,
+                    correcteur=_correcteur_liens(user_id, conversation_id),
+                user_id=user_id,
                 )
                 ids_historique = _sauvegarder_echange(user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre), "".join(reponse_accumulee) + _bloc_fichiers_generes(fichiers_generes_accumules), conversation_id, modele=model, meta_utilisateur=meta_utilisateur, meta_assistant=meta_assistant, parent_id=parent_id, sauvegarder_message_utilisateur=not regenerer, question_id=question_id)
                 # Signale au frontend quand la reponse vient d'un modele de
@@ -2086,7 +2158,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 if not _est_timeout(e):
                     tout_est_timeout = False
                     logging.error(f"ERREUR GROQ {model}: {e}")
-                evenement_repli = _repli_si_reponse_partielle(reponse_accumulee)
+                evenement_repli = _repli_si_reponse_partielle(reponse_accumulee, meta_assistant)
                 if evenement_repli:
                     yield evenement_repli
                 continue
@@ -2189,11 +2261,11 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     system_instruction=system_gemini_sans_outils
                 )
             )
-            for chunk in response:
-                if chunk.text:
-                    reponse_accumulee.append(chunk.text)
-                    _ajouter_segment_texte(meta_assistant, "texte", chunk.text)
-                    yield {"type": "reponse", "texte": chunk.text}
+            flux = ({"type": "reponse", "texte": chunk.text} for chunk in response if chunk.text)
+            for evenement_flux in corriger_flux(flux, _correcteur_liens(user_id, conversation_id)):
+                reponse_accumulee.append(evenement_flux["texte"])
+                _ajouter_segment_texte(meta_assistant, "texte", evenement_flux["texte"])
+                yield evenement_flux
             logging.info("Réponse via GEMINI")
             # CORRECTIF 15/09/2026 (demande Bourama, chantier structure
             # chronologique de l'historique) : ce chemin de secours
@@ -2216,7 +2288,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             if not _est_timeout(e):
                 tout_est_timeout = False
             logging.error(f"ERREUR GEMINI: {e}")
-            evenement_repli = _repli_si_reponse_partielle(reponse_accumulee)
+            evenement_repli = _repli_si_reponse_partielle(reponse_accumulee, meta_assistant)
             if evenement_repli:
                 yield evenement_repli
 
@@ -2232,6 +2304,16 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     modele_reprise_echec = DEEPSEEK_PRIMARY if client_deepseek else GROQ_PRIMARY
     if erreurs_typees:
         messages_agent[0] = message_systeme(systeme_base, modele_reprise_echec)
+    # Les etapes deja affichees (outils) restent dans la discussion rouverte (13/12/2026).
+    if meta_assistant.get("segments"):
+        ids_historique = _sauvegarder_echange(
+            user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre),
+            "".join(reponse_accumulee), conversation_id, modele=modele_reprise_echec,
+            meta_utilisateur=meta_utilisateur, meta_assistant=_marquer_coupee(meta_assistant, reponse_accumulee),
+            parent_id=parent_id, sauvegarder_message_utilisateur=not regenerer, question_id=question_id
+        )
+        if ids_historique:
+            yield {"type": "meta", **ids_historique}
     evenement = evenement_echec(
         derniere_erreur, langue_interface, erreurs_typees,
         messages_agent=messages_agent, nb_messages_depart=len(messages_base), outils_mcp=outils_mcp,

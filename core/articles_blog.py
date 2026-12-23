@@ -22,6 +22,7 @@ from PIL import Image, ImageOps
 from api.auth import supabase
 from core import stockage_r2
 from core.erreurs import erreur_api
+from core import pages_documentation
 
 TABLE = "articles_blog"
 BUCKET_IMAGES = "images-publiques"
@@ -156,6 +157,7 @@ def creer(donnees: dict) -> dict:
         res = supabase.table(TABLE).insert(propre).execute()
     except Exception as e:
         raise _traduire_erreur_base(e)
+    pages_documentation.rafraichir_en_fond()
     return res.data[0]
 
 
@@ -182,6 +184,7 @@ def modifier(article_id: str, donnees: dict) -> dict:
         raise _traduire_erreur_base(e)
     if not res.data:
         raise erreur_api(404, "BLOG_ARTICLE_INTROUVABLE")
+    pages_documentation.rafraichir_en_fond()
     return res.data[0]
 
 

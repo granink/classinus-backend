@@ -34,7 +34,7 @@ try:
     sys.modules.setdefault("canal_temps_reel", _this_ctr)
     sys.modules.setdefault("core.canal_temps_reel", _this_ctr)
 except Exception:
-    pass
+    logging.getLogger(__name__).debug("Erreur ignorée au chargement du module", exc_info=True)
 
 # Une seule connexion active par (utilisateur, appareil) a la fois : une
 # nouvelle connexion du MEME appareil (ex: reconnexion apres coupure
@@ -116,7 +116,7 @@ async def fermer_websocket_sans_erreur(websocket: WebSocket, code: int) -> None:
     try:
         await websocket.close(code=code)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Erreur ignorée dans fermer_websocket_sans_erreur", exc_info=True)
 
 
 def est_erreur_canal(resultat: Any) -> bool:
@@ -143,7 +143,7 @@ async def connecter(user_id: str, appareil_id: str, websocket: WebSocket) -> Non
         except Exception:
             # Deja fermee cote client (cas le plus frequent d'une
             # reconnexion) -- sans consequence.
-            pass
+            logging.getLogger(__name__).debug("Erreur ignorée dans connecter", exc_info=True)
 
 
 async def deconnecter(user_id: str, appareil_id: str, websocket: WebSocket) -> None:

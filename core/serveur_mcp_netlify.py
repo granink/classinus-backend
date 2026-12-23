@@ -27,6 +27,7 @@ def _user_id(ctx: Context) -> str:
         user_id = ctx.request_context.request.query_params.get("user_id", "")
         return user_id if user_id and user_id not in ("None", "null") else ""
     except Exception:
+        logging.getLogger(__name__).warning("_user_id : erreur ignorée", exc_info=True)
         return ""
 
 def _api(ctx: Context, methode: str, chemin: str, params=None, body=None):

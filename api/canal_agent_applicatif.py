@@ -51,6 +51,7 @@ async def canal_temps_reel(websocket: WebSocket):
     try:
         message_auth = await asyncio.wait_for(websocket.receive_json(), timeout=10)
     except Exception:
+        logging.getLogger(__name__).warning("canal_temps_reel : erreur ignorée", exc_info=True)
         await fermer_websocket_sans_erreur(websocket, 4401)
         return
 

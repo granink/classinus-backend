@@ -95,6 +95,7 @@ def _erreur_http(r, quoi):
         try:
             detail = (r.json().get("message") or "")[:200]
         except Exception:
+            logging.getLogger(__name__).warning("_erreur_http : erreur ignorée", exc_info=True)
             detail = ""
         return f"{quoi} : GitHub a refuse la demande ({detail or 'donnees invalides'})."
     return f"{quoi} : echec (statut {s})."
@@ -104,6 +105,7 @@ def _limite(valeur):
     try:
         n = int(valeur)
     except Exception:
+        logging.getLogger(__name__).warning("_limite : erreur ignorée", exc_info=True)
         return LIMITE_PAR_DEFAUT
     return max(1, min(n, LIMITE_MAX))
 

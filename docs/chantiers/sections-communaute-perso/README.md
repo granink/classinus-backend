@@ -29,7 +29,7 @@ Kept: timers, Android screen vision, proactivity, public content reporting, noti
 ## Checks of 29 November 2026
 
 * Every `test_*.py` and `tests/test_*.py` file, run one by one with `PYTHONPATH=.:core`: same results before and after the changes. Some failures already existed before this workstream.
-* `test_fonctions_desactivees.py` (new): passed.
+* `tests/test_fonctions_desactivees.py` (new): passed.
 * Local server trial with dummy settings: cut routes answer 403, kept routes unchanged, tools removed.
 * **Not done**: independent review, real trial with an account and a real database.
 

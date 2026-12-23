@@ -66,6 +66,7 @@ def _erreur_http(r, quoi):
         try:
             detail = (r.json().get("message") or "")[:200]
         except Exception:
+            logging.getLogger(__name__).warning("_erreur_http : erreur ignorée", exc_info=True)
             detail = ""
         return f"{quoi} : GitHub a refusé la demande ({detail or 'données invalides'})."
     return f"{quoi} : échec (statut {s})."

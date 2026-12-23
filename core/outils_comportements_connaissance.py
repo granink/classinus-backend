@@ -14,6 +14,7 @@ import logging
 from retriever import chercher_candidats as _chercher_candidats
 from contenu_dynamique_matiere import resoudre_system_prompt as _resoudre_system_prompt_matiere
 from core.fonctions_desactivees import articles_masques
+from core import pages_documentation
 
 from core.configuration_etudiant import (
     LIBELLES_CATEGORIES as _LIBELLES_CATEGORIES,
@@ -262,7 +263,7 @@ def gerer_base_connaissance(
             ]
             if not morceaux:
                 return "Rien de pertinent trouvé dans la base de connaissances pour cette question."
-            return "\n\n---\n\n".join(morceaux)
+            return "\n\n---\n\n".join(morceaux) + pages_documentation.bloc_pages(textes=morceaux)
         except Exception as e:
             logging.error(f"ERREUR gerer_base_connaissance (chercher) : {e}")
             return "Erreur : la recherche a échoué, réessaie."
@@ -298,7 +299,7 @@ def gerer_base_connaissance(
             morceaux = res.data or []
             if not morceaux:
                 return f"Aucun article nommé '{nom}' trouvé dans la base de connaissances."
-            return " ".join(m["contenu"] for m in morceaux)
+            return " ".join(m["contenu"] for m in morceaux) + pages_documentation.bloc_pages(noms=[nom])
         except Exception as e:
             logging.error(f"ERREUR gerer_base_connaissance (lire_article) : {e}")
             return "Erreur : la lecture de l'article a échoué, réessaie."

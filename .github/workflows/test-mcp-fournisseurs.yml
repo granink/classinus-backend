@@ -19,6 +19,10 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Installer les dépendances
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
       - name: Vérifier la syntaxe Python
         run: |
           python -m py_compile \
@@ -30,4 +34,4 @@ jobs:
             api/connexions.py \
             api/main.py
       - name: Tester le registre MCP et les confirmations
-        run: python -m unittest -v test_mcp_plateformes.py
+        run: python -m unittest -v tests.test_mcp_plateformes

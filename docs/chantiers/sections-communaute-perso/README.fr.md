@@ -29,7 +29,7 @@ Conservés : minuteurs, vision de l'écran sur Android, proactivité, signalemen
 ## Contrôles du 29 novembre 2026
 
 * Tous les fichiers `test_*.py` et `tests/test_*.py`, lancés un par un avec `PYTHONPATH=.:core` : mêmes résultats avant et après les changements. Des échecs existaient déjà avant ce chantier.
-* `test_fonctions_desactivees.py` (nouveau) : réussi.
+* `tests/test_fonctions_desactivees.py` (nouveau) : réussi.
 * Essai du serveur en local avec des réglages factices : routes coupées en 403, routes gardées inchangées, outils retirés.
 * **Non fait** : relecture indépendante, essai réel avec un compte et une vraie base.
 

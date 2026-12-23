@@ -1,0 +1,66 @@
+# Contrôle visuel et plusieurs versions des documents
+
+[English version](GENERATION_CONTROLE_ET_VERSIONS.md) · **Version française**
+
+Deux améliorations des outils `generer_document_word`, `generer_document` (PDF) et `generer_document_powerpoint`, ajoutées le 18 décembre 2026. Elles ne changent rien côté interface : tout se passe sur le serveur, et la personne voit seulement de meilleurs fichiers et, parfois, plusieurs choix.
+
+## Contrôle visuel
+
+Après la fabrication d'un fichier, le serveur mesure le rendu réel des pages et ajoute des lignes `Attention : Le contrôle visuel du rendu signale ...` à la réponse de l'outil. Le modèle corrige son contenu et rappelle l'outil (une seule fois, voir la description de l'outil).
+
+Un second regard est fait par le modèle que la personne a choisi dans Classinus, jamais par un autre modèle choisi par le serveur : la réponse d'un fichier Word, PDF ou PowerPoint terminé demande à ce modèle de regarder lui-même les pages rendues (action `voir_image` de `gerer_execution_code`) et de corriger tout défaut net avant de dire que le fichier est prêt.
+
+Le rendu vient d'un PDF :
+
+- PDF : celui que WeasyPrint vient de produire, sans conversion.
+- Word, PowerPoint et Excel : une conversion locale en PDF avec LibreOffice (`core/pagination_word.py`, fonction `pdf_du_fichier`). Une seule conversion à la fois, durée et mémoire limitées. Pour Word, la même conversion sert au contrôle, au comptage des pages (`pages_demandees`) et au maximum de pages des versions.
+
+Ce PDF est mesuré avec PyMuPDF (`core/controle_visuel.py`), sans appeler de modèle : rapide, gratuit et identique d'un essai à l'autre.
+
+| Défaut cherché | Word et PDF | PowerPoint | Excel (pages imprimées) |
+|---|---|---|---|
+| Texte ou image qui touche ou dépasse le bord | oui (tableau trop large, ligne qui ne se coupe pas) | texte seulement | oui (graphique trop grand, colonne très large) |
+| Page vide (un numéro de page seul compte comme vide) | oui | oui | oui |
+| Dernière page presque vide (20 mots ou moins) | oui, si le document a au moins 2 pages | non | non |
+| Cellule qui affiche `###` (colonne trop étroite pour un nombre ou une date) | non | non | oui |
+
+Règles :
+
+- Le contrôle ne fait jamais échouer une génération. Conversion impossible, PDF illisible ou LibreOffice absent : aucun avertissement et le fichier est livré comme avant.
+- Il ne tourne que sur le fichier final : pas sur les parties intermédiaires d'un document écrit en plusieurs appels (`suite_a_venir`), ni d'une présentation avec `partie_intermediaire=true`.
+- Excel (ajouté le 19 décembre 2026) est contrôlé par `generer_document_excel` sur le fichier final seulement (pas sur une partie écrite avec `suite_a_venir`), après le recalcul des formules de `core/recalcul_excel.py`, qui reste un contrôle à part. La conversion utilise la mise en page d'impression de chaque feuille (ajustée à la largeur d'une page).
+- Les documents de `generer_document_long` ne sont pas contrôlés.
+
+## Plusieurs versions au choix
+
+Le paramètre `autres_versions` (liste de styles) demande des versions supplémentaires du même contenu. Chaque style choisit des couleurs et des polices (Word et PDF : `couleurs`, `police`, `police_titres` ; PowerPoint : `couleurs`, `decor`, `police_titre`, `police_corps`). Le modèle choisit lui-même les styles, aucun thème n'est imposé. Le serveur fabrique chaque version sans que le modèle réécrive le texte.
+
+Garde-fous, parce que chaque version coûte du temps de fabrication :
+
+- Un maximum de versions, de pages et de diapositives (tableau ci-dessous). Au delà du maximum, seule la première version est faite et la réponse le dit.
+- Si le nombre de pages n'a pas pu être compté, aucune autre version n'est faite.
+- Jamais pour un document écrit en plusieurs appels, ni pour une présentation avec `url_presentation` : le style du début est gardé pour la suite.
+- Les versions supplémentaires n'ont pas d'aperçu PDF d'envoi (le quota du service de conversion externe est gardé pour le fichier principal). Le lecteur de l'application ouvre le fichier directement.
+- Le modèle ne doit l'utiliser que pour les documents où voir plusieurs apparences aide la personne (CV, lettre de motivation, plaquette, invitation, présentation). Cette consigne est dans la description des outils et dans les skills.
+
+Dans la bibliothèque, les fichiers s'appellent `Titre (v1)`, `Titre (v2)`, `Titre (v3)` (noms sans mot de langue). Sans versions, le nom reste `Titre`.
+
+## Réglages (variables d'environnement)
+
+| Variable | Rôle | Défaut |
+|---|---|---|
+| `DOCUMENTS_CONTROLE_VISUEL` | `0` coupe le contrôle visuel | actif |
+| `DOCUMENTS_CONTROLE_PAGES_MAX` | au delà, pas de contrôle (pages ou diapositives) ; plus haut que les 300 pages du mode long document, pour que tout document soit contrôlé en entier | 400 |
+| `DOCUMENTS_VERSIONS_MAX` | nombre de versions, la première comprise | 3 |
+| `DOCUMENTS_VERSIONS_PAGES_MAX` | pages au plus pour proposer plusieurs versions (Word, PDF) | 8 |
+| `DOCUMENTS_VERSIONS_DIAPOS_MAX` | diapositives au plus pour plusieurs versions (PowerPoint) | 15 |
+
+Les valeurs sont lues à chaque appel, et la description donnée au modèle les reprend au démarrage du serveur. Les seuils de mesure (distance au bord, mots d'une dernière page presque vide) sont dans `PARAMETRES` de `core/controle_visuel.py`.
+
+## Modèles de documents
+
+La compétence `documents-modeles` (`skills_plateforme/documents-modeles/`) donne la structure des documents les plus demandés : CV, lettre de motivation, lettre administrative, rapport de stage, examen avec corrigé, fiche de cours, business plan, devis et facture, compte rendu, dossier de candidature, présentation de projet, invitation. Elle est publiée au démarrage du serveur comme les autres compétences de plateforme.
+
+## Tests
+
+`test_controle_visuel.py` (mesures sur des PDF fabriqués, et sur un vrai Word si LibreOffice est installé ; les mesures d'Excel sont dans `test_generation_excel_avance.py`, qui utilise aussi un vrai rendu quand c'est possible) et `test_versions_documents.py` (maximums, refus, documents en plusieurs appels, noms dans la bibliothèque, outils MCP).

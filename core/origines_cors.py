@@ -50,10 +50,23 @@ def equipes_vercel() -> list[str]:
     return equipes or list(EQUIPES_VERCEL_PAR_DEFAUT)
 
 
+def domaine_sites() -> str | None:
+    """Domaine des sites publiés (DOMAINE_SITES, par exemple classinus.com), ou rien tant que les sous-domaines
+    ne sont pas ouverts."""
+    brut = os.environ.get("DOMAINE_SITES", "").strip().strip(".").lower()
+    return brut if re.fullmatch(rf"{_ELEMENT_DNS}(?:\.{_ELEMENT_DNS})+", brut) else None
+
+
 def motif_origines_vercel() -> str:
     projets = "|".join(re.escape(p) for p in PROJETS_VERCEL)
     equipes = "|".join(re.escape(e) for e in equipes_vercel())
-    return (
+    motif = (
         rf"https://(?:(?:{projets})"
         rf"|(?:{projets})-{_ELEMENT_DNS}-(?:{equipes}))\.vercel\.app"
     )
+    # 18/12/2026, lot 3 des sites : la page d'un site publié (<nom>.classinus.com) est du code de Classinus, le site
+    # lui-même tourne dans une iframe isolée. Elle doit pouvoir lire son propre lien et envoyer son formulaire.
+    domaine = domaine_sites()
+    if domaine:
+        motif += rf"|https://{_ELEMENT_DNS}\.{re.escape(domaine)}"
+    return motif

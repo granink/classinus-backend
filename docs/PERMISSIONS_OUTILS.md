@@ -40,4 +40,4 @@ Error codes (French and English in `core/erreurs.py` and `lib/erreurs.ts`): `OUT
 
 ## Tests
 
-`python3 -m pytest test_permissions_outils.py test_permissions_outils_execution.py test_catalogue_permissions.py` (offline).
+`python3 -m pytest tests/test_permissions_outils.py tests/test_permissions_outils_execution.py tests/test_catalogue_permissions.py` (offline).

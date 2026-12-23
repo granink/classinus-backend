@@ -166,7 +166,8 @@ async def transcrire(moteur: str = "soloni", fichier: UploadFile = File(...)):
         wav = os.path.join(dossier, "sortie.wav")
         with open(brut, "wb") as f:
             f.write(await fichier.read())
-        conv = subprocess.run(
+        conv = await run_in_threadpool(
+            subprocess.run,
             ["ffmpeg", "-y", "-i", brut, "-ac", "1", "-ar", "16000", wav],
             capture_output=True,
         )
@@ -178,7 +179,7 @@ async def transcrire(moteur: str = "soloni", fichier: UploadFile = File(...)):
                     contenu = f.read()
                 texte = await run_in_threadpool(transcrire_gemini, contenu)
             else:
-                texte = transcrire_soloni(wav)
+                texte = await run_in_threadpool(transcrire_soloni, wav)
         except ErreurTranscription as e:
             return JSONResponse({"erreur": e.message, "detail": e.detail}, status_code=e.statut)
     return {"texte": texte, "moteur": moteur}

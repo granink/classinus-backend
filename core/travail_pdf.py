@@ -19,6 +19,7 @@ Limites connues, à dire à l'utilisateur quand elles se présentent :
 - seuls les formulaires PDF standard (AcroForm) sont remplis, pas les formulaires XFA.
 """
 
+import logging
 import re
 
 NB_MAX_FICHIERS_FUSION = 20
@@ -294,6 +295,7 @@ def lire_tableaux(contenu: bytes, debut_page: int, fin_page: int, budget_caracte
             try:
                 tableaux = page.find_tables().tables
             except Exception:
+                logging.getLogger(__name__).warning("lire_tableaux : erreur ignorée", exc_info=True)
                 tableaux = []
             blocs_page = [
                 f"--- Page {numero}, tableau {position} ---\n{_tableau_markdown(tableau.extract())}"

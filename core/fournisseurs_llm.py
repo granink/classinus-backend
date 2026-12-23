@@ -3,16 +3,19 @@ Fournisseurs LLM premium (Claude, GPT, Gemini, Grok, DeepSeek) -- gardes-fous
 "abonnement" par agent, distincts de la cascade Groq/Gemini-vision de
 main.py qui reste le comportement PAR DEFAUT (voir GROQ_PRIMARY).
 
-Contexte (voir page Notion "Pricing -- Agent Maths", 01/08/2026) : un agent
-peut debloquer un `distributeur` (fournisseur) + un `palier` (qualite de
-modele). La hierarchie des distributeurs est CUMULATIVE DESCENDANTE :
+Contexte (voir page Notion "Pricing", 01/08/2026) : on debloque un `distributeur` (fournisseur) et un
+abonnement (le palier de la personne : free, pro, max, ultra). La hierarchie des distributeurs est
+CUMULATIVE DESCENDANTE :
 
     claude > gpt > gemini > deepseek > grok > meta
 
-debloquer "claude" donne aussi acces a gpt/gemini/deepseek/grok/meta. Le palier est
-lui aussi cumulatif ascendant (ultra >= max >= premium >= pro >= essentiel) : un agent en
-"max" peut choisir un modele "essentiel" du meme distributeur si l'usager
-veut une reponse plus rapide/moins chere.
+debloquer "claude" donne aussi acces a gpt/gemini/deepseek/grok/meta.
+
+Classement des modeles (16/12/2026, demande de Bourama) : un modele n'a plus de nom de palier. Il porte
+seulement son groupe, de 1 a 5 (1 Elite, 2 Puissant, 3 Avance, 4 Standard, 5 Basique ; les noms affiches
+viennent de Supabase, textes puissance_groupe_<n>). Chaque abonnement (table abonnements) ouvre tous les
+groupes depuis le plus leger jusqu'au groupe le plus puissant qu'il donne : un abonnement qui ouvre le
+groupe 2 ouvre aussi les groupes 3, 4 et 5.
 
 IMPORTANT : ces identifiants de modele bougent vite (nouvelles versions
 tous les 1-2 mois chez chaque fournisseur). Depuis le 15/10/2026 ils se
@@ -36,6 +39,11 @@ import logging
 import threading
 from datetime import datetime, timezone
 
+try:
+    from modeles_secours import MODELES_GEMINI, MODELES_NVIDIA
+except ImportError:
+    from core.modeles_secours import MODELES_GEMINI, MODELES_NVIDIA
+
 logging.basicConfig(level=logging.INFO)
 
 
@@ -46,110 +54,68 @@ def get_secret(key):
 # Ordre = hierarchie cumulative descendante (voir docstring plus haut).
 ORDRE_DISTRIBUTEURS = ["claude", "gpt", "gemini", "deepseek", "grok", "meta", "zai", "alibaba", "nvidia", "openrouter"]
 
-# Ordre = hierarchie cumulative ascendante.
-ORDRE_PALIERS = ["essentiel", "pro", "premium", "max", "ultra", "specialise"]
-# Paliers = niveaux numeriques, alignes sur les groupes de la base (19/11/2026, demande de Bourama) :
-# 1 essentiel (groupe 5), 2 pro (groupe 4), 3 premium (groupe 3), 4 max (groupe 2), 5 ultra (groupe 1).
-# Exceptions voulues au palier pro : Muse Spark Open, DeepSeek V4.1 Flash, Grok Build 0.1.
-# "specialise" (6) n'est plus utilise par aucun modele ; il reste dans la liste pour les anciens agents.
-# Meme etat que la migration 2026_11_19_paliers_par_groupe.sql.
+# Groupes de modeles, du plus leger au plus puissant : 5 Basique, 4 Standard, 3 Avance, 2 Puissant, 1 Elite.
+ORDRE_GROUPES = [5, 4, 3, 2, 1]
+
+# Abonnements, du plus bas au plus haut, avec le groupe le plus puissant que chacun ouvre. Valeur de repli
+# seulement : la vraie liste est la table abonnements de Supabase.
+ABONNEMENTS_REPLI = [("free", 5), ("pro", 2), ("max", 1), ("ultra", 1)]
+
+# Repli seulement, quand Supabase ne repond pas : la vraie configuration vient de la table modeles_llm.
+# Chaque fournisseur range ses modeles par groupe. Identifiants alignes le 20/10/2026 sur ceux de Supabase.
 HIERARCHIE_MODELES = {
-    # Identifiants alignés le 20/10/2026 sur ceux réglés dans Supabase (tables modeles_llm), qui
-    # priment : ce repli ne sert que si Supabase ne répond pas. Il portait encore les anciens
-    # noms (claude-sonnet-5, gpt-5.4, gemini-3.6-flash...), donc un modèle absent ou refusé par
-    # le fournisseur dès que Supabase tombait.
     "claude": {
-        "pro": {"id": "claude-haiku-5-5", "label": "Claude Haiku 5.5"},
-        "premium": {"id": "claude-sonnet-5-5", "label": "Claude Sonnet 5.5"},
-        "max": {"id": "claude-opus-5-5", "label": "Claude Opus 5.5"},
-        "ultra": {"id": "claude-fable-5-2", "label": "Claude Fable 5.2"},
+        1: {"id": "claude-fable-5-2", "label": "Claude Fable 5.2"},
+        2: {"id": "claude-opus-5-6", "label": "Claude Opus 5.6"},
+        3: {"id": "claude-sonnet-5-6", "label": "Claude Sonnet 5.6"},
+        4: {"id": "claude-haiku-5-5", "label": "Claude Haiku 5.5"},
     },
     "gpt": {
-        "pro": {"id": "gpt-6-luna", "label": "GPT-6 Luna"},
-        "premium": {"id": "gpt-6.1-terra", "label": "GPT-6.1 Terra"},
-        "max": {"id": "gpt-6.2-sol", "label": "GPT-6.2 Sol"},
-        "ultra": {"id": "gpt-6.2-astra", "label": "GPT-6.2 Astra"},
+        1: {"id": "gpt-6.3-astra", "label": "GPT-6.3 Astra"},
+        2: {"id": "gpt-6.2-sol", "label": "GPT-6.2 Sol"},
+        3: {"id": "gpt-6.1-terra", "label": "GPT-6.1 Terra"},
+        4: {"id": "gpt-6-luna", "label": "GPT-6 Luna"},
     },
-    "gemini": {
-        # 21/11/2026, demande de Bourama : Gemini 4 Neon prend le palier max, Hydrogen le palier pro.
-        # Gemini 3.5 Flash-Lite est masque (actif = false dans Supabase, la ligne reste). 20/12/2026 :
-        # Gemini 4 Argon est retire, Google ne le propose plus (masque dans Supabase aussi).
-        "pro": {"id": "gemini-4-hydrogen", "label": "Gemini 4 Hydrogen"},
-        "max": {"id": "gemini-4-neon", "label": "Gemini 4 Neon"},
-        "ultra": {"id": "gemini-4-carbon", "label": "Gemini 4 Carbon"},
-    },
+    "gemini": MODELES_GEMINI,
     "grok": {
-        # Grok (xAI), ajoute le 16/10/2026 sur demande de Bourama : seulement
-        # grok-4.3, grok-4.7 et grok-build-0.1 (pas
-        # grok-4.20-multi-agent, modele de recherche approfondie en beta).
-        # 19/11/2026 : grok-4.3 au palier premium, grok-4.7 au palier max et
-        # grok-build-0.1 (modele de code) au palier pro. Prix xAI par
-        # million de tokens (docs.x.ai/developers/pricing) : grok-4.3 a
-        # 1,25 $ / 2,50 $, grok-4.7 a 2 $ / 6 $.
-        "pro": {"id": "grok-build-0.1", "label": "Grok Build 0.1"},
-        "premium": {"id": "grok-4.3", "label": "Grok 4.3"},
-        "max": {"id": "grok-4.7", "label": "Grok 4.7"},
-        # Affichage seulement (Bientot), pas branche : grok-build-0.1 est un
-        # modele de code (1 $ / 2 $ par million), pas un modele de discussion.
+        # Seulement grok-4.3, grok-4.7 et grok-build-0.1 (modele de code). Pas grok-4.20-multi-agent
+        # (recherche approfondie en beta).
+        2: {"id": "grok-4.7", "label": "Grok 4.7"},
+        3: {"id": "grok-4.3", "label": "Grok 4.3"},
+        4: {"id": "grok-build-0.1", "label": "Grok Build 0.1"},
     },
     "deepseek": {
-        # L'API DeepSeek n'expose que 2 modeles stables a la fois
-        # (aujourd'hui deepseek-v4-flash / deepseek-v4-pro), pas de nom
-        # par version -- contrairement aux 3 paliers distincts vendus par
-        # les autres fournisseurs. flash au palier pro et le
-        # plus gros (pro) au palier max (19/11/2026).
-        # MAJ 02/08/2026 : les anciens alias deepseek-chat/deepseek-
-        # reasoner (utilises jusqu'ici) ont ete retires par DeepSeek le
-        # 24/07/2026 (15:59 UTC) -- remplaces ici par les noms actuels.
-        # Bug decouvert en verifiant les prix pour Bourama : nos appels
-        # DeepSeek echouaient probablement en silence depuis le 24/07.
-        # 15/11/2026, demande de Bourama : l'etiquette devient DeepSeek V4.1 Flash. DeepSeek a
-        # remplace V4 Flash par V4.1 Flash le 10/09/2026 et redirige l'ancien nom vers lui ; en prod
-        # Vultr sert deja deepseek-v4.1-flash-1017. L'identifiant deepseek-v4-flash ne change pas :
-        # il sert de cle (modele prefere des eleves, cascade).
-        # Slugs Baseten (29/10/2026, demande Bourama, source : doc officielle
-        # Baseten, page Reasoning, table des modeles) : traduits depuis l'id
-        # direct par core/adaptateur_baseten.py quand l'interrupteur est ON.
-        "pro": {"id": "deepseek-v4-flash", "label": "DeepSeek V4.1 Flash", "baseten": "deepseek-ai/DeepSeek-V4-Flash-0731"},
-        "max": {"id": "deepseek-v4-pro", "label": "DeepSeek V4 Pro", "baseten": "deepseek-ai/DeepSeek-V4-Pro-0813"},
+        # L'API DeepSeek n'expose que 2 modeles stables a la fois (deepseek-v4-flash et deepseek-v4-pro),
+        # sans nom par version. L'identifiant deepseek-v4-flash ne change pas, il sert de cle (modele
+        # prefere des eleves, cascade). Les slugs Baseten sont traduits depuis l'identifiant direct par
+        # core/adaptateur_baseten.py quand l'interrupteur est ON.
+        2: {"id": "deepseek-v4-pro", "label": "DeepSeek V4 Pro", "baseten": "deepseek-ai/DeepSeek-V4-Pro-0813"},
+        4: {"id": "deepseek-v4-flash", "label": "DeepSeek V4.1 Flash", "baseten": "deepseek-ai/DeepSeek-V4-Flash-0731"},
     },
     "meta": {
-        # Meta, ajouté le 28/10/2026 sur staging en Bientôt (demande de Bourama) : Muse
-        # Spark 1.3 (muse-spark-1.3) au niveau premium, Muse Wonder (muse-wonder-1.0,
-        # en préversion, plus cher) au niveau ultra, affiché tout en haut. Jamais de
-        # niveau essentiel par son API : Meta n'y propose que ces deux modèles. Identifiants exacts
-        # de la doc officielle Meta (page Modèles, dev.meta.ai, vérifiés le 29/10/2026).
-        # 30/10/2026, demande de Bourama : Muse Spark Open (poids ouverts) au niveau essentiel,
-        # donc affiché après Muse Spark 1.3. Meta ne le sert pas par son API : il passe
-        # UNIQUEMENT par Baseten ("baseten_seul"), ouvert à tout le monde (pas de Bientôt).
-        # Identifiants standards seulement, jamais "-contributor" (les données des
-        # élèves ne doivent pas entraîner les modèles Meta).
-        # 04/11/2026, demande de Bourama : Muse Glimmer 30B prend le niveau essentiel (Vultr
-        # seul, comme Muse Spark Open l'est pour Baseten) et Muse Spark Open passe au niveau
-        # pro (niveau 2). Meme etat que la migration 2026_11_04_meta_glimmer.sql.
-        "essentiel": {"id": "muse-glimmer-30b", "label": "Muse Glimmer 30B", "vultr": "muse-glimmer-30b", "vultr_seul": True},
-        "pro": {"id": "muse-spark-open", "label": "Muse Spark Open", "baseten": "meta-models/muse-spark-open-1026", "baseten_seul": True},
-        "premium": {"id": "muse-spark-1.3", "label": "Muse Spark 1.3"},
-        "ultra": {"id": "muse-wonder-1.0", "label": "Muse Wonder"},
+        # Muse Spark Open passe seulement par Baseten (baseten_seul), Muse Glimmer 30B seulement par Vultr
+        # (vultr_seul) : ouverts a tout le monde. Jamais les identifiants contributor : les donnees des
+        # eleves ne doivent pas entrainer les modeles Meta.
+        1: {"id": "muse-wonder-1.0", "label": "Muse Wonder"},
+        3: {"id": "muse-spark-1.3", "label": "Muse Spark 1.3"},
+        4: {"id": "muse-spark-open", "label": "Muse Spark Open", "baseten": "meta-models/muse-spark-open-1026", "baseten_seul": True},
+        5: {"id": "muse-glimmer-30b", "label": "Muse Glimmer 30B", "vultr": "muse-glimmer-30b", "vultr_seul": True},
     },
-    # Z.ai, Alibaba et NVIDIA (04/11/2026, demande de Bourama) : servis par Vultr Serverless
-    # Inference, une seule cle (VULTR_INFERENCE_API_KEY), jamais en Bientot, palier pro vide.
-    # Meme etat que la migration 2026_11_04_fournisseurs_vultr.sql (qui prime sur ce repli).
+    # Z.ai, Alibaba et NVIDIA : servis par Vultr Serverless Inference, une seule cle (VULTR_INFERENCE_API_KEY),
+    # jamais en Bientot.
     "zai": {
-        "essentiel": {"id": "glm-5.3-flash", "label": "GLM 5.3 Flash", "vultr": "glm-5.3-flash", "vultr_seul": True},
-        "pro": {"id": "glm-5.3", "label": "GLM 5.3", "vultr": "glm-5.3", "vultr_seul": True},
+        4: {"id": "glm-5.3", "label": "GLM 5.3", "vultr": "glm-5.3", "vultr_seul": True},
+        5: {"id": "glm-5.3-flash", "label": "GLM 5.3 Flash", "vultr": "glm-5.3-flash", "vultr_seul": True},
     },
     "alibaba": {
-        "essentiel": {"id": "qwen3.8-flash-next", "label": "Qwen 3.8 Flash Next", "vultr": "qwen3.8-flash-next", "vultr_seul": True},
-        "pro": {"id": "qwen3.8-27b", "label": "Qwen 3.8 27B", "vultr": "qwen3.8-27b", "vultr_seul": True},
+        4: {"id": "qwen3.8-27b", "label": "Qwen 3.8 27B", "vultr": "qwen3.8-27b", "vultr_seul": True},
+        5: {"id": "qwen3.8-flash-next", "label": "Qwen 3.8 Flash Next", "vultr": "qwen3.8-flash-next", "vultr_seul": True},
     },
-    "nvidia": {
-        "essentiel": {"id": "nemotron-nano-omni-30b-a3b-reasoning", "label": "Nemotron Nano Omni 30B", "vultr": "nemotron-3-nano-omni-30b-a3b-reasoning", "vultr_seul": True},
-    },
-    # OpenRouter (11/12/2026, demande de Bourama) : le routeur de modeles gratuits, dernier de la liste
-    # pour que tout agent debloque a un fournisseur le recoive (hierarchie cumulative descendante).
+    "nvidia": MODELES_NVIDIA,
+    # OpenRouter : le routeur de modeles gratuits, dernier de la liste pour que tout agent debloque a un
+    # fournisseur le recoive (hierarchie cumulative descendante).
     "openrouter": {
-        "essentiel": {"id": "openrouter/free", "label": "Free Models Router"},
+        5: {"id": "openrouter/free", "label": "Free Models Router"},
     },
 }
 
@@ -346,9 +312,9 @@ def correspondance_baseten(config=None):
     """
     config = config or _config_modeles()
     correspondance = {}
-    for paliers in (config.get("modeles") or {}).get("deepseek", {}).values():
-        if paliers.get("baseten"):
-            correspondance[paliers["id"]] = paliers["baseten"]
+    for info in (config.get("modeles") or {}).get("deepseek", {}).values():
+        if info.get("baseten"):
+            correspondance[info["id"]] = info["baseten"]
     return correspondance
 
 
@@ -360,9 +326,9 @@ def correspondance_vultr(config=None):
     """
     config = config or _config_modeles()
     correspondance = {}
-    for paliers in (config.get("modeles") or {}).get("deepseek", {}).values():
-        if paliers.get("vultr"):
-            correspondance[paliers["id"]] = paliers["vultr"]
+    for info in (config.get("modeles") or {}).get("deepseek", {}).values():
+        if info.get("vultr"):
+            correspondance[info["id"]] = info["vultr"]
     return correspondance
 
 
@@ -373,6 +339,9 @@ def creer_client_deepseek(modele_id):
     d'origine (Vultr, Baseten ou direct, voir _creer_client_deepseek_origine) si OpenRouter refuse.
     Sinon rend la route d'origine telle quelle, comme avant.
     """
+    route = _routes().route_active(modele_id)
+    if route:
+        return _routes().client_pour_route(modele_id, route, lambda: _creer_client_deepseek_origine(modele_id))
     origine = _creer_client_deepseek_origine(modele_id)
     return envelopper_route_openrouter(modele_id, origine)
 
@@ -424,8 +393,8 @@ def info_vultr_seul(modele_id, config=None):
     VULTR_INFERENCE_API_KEY.
     """
     config = config or _config_modeles()
-    for paliers in (config.get("modeles") or {}).values():
-        for info in paliers.values():
+    for par_groupe in (config.get("modeles") or {}).values():
+        for info in par_groupe.values():
             if info.get("id") == modele_id and info.get("vultr_seul") and info.get("vultr"):
                 return info["vultr"]
     return None
@@ -440,10 +409,10 @@ def correspondance_vultr_seul(distributeur=None, config=None):
     """{identifiant du selecteur: identifiant Vultr} des modeles "Vultr seul" (d'un fournisseur ou de tous)."""
     config = config or _config_modeles()
     correspondance = {}
-    for nom, paliers in (config.get("modeles") or {}).items():
+    for nom, par_groupe in (config.get("modeles") or {}).items():
         if distributeur and nom != distributeur:
             continue
-        for info in paliers.values():
+        for info in par_groupe.values():
             if info.get("vultr_seul") and info.get("vultr"):
                 correspondance[info["id"]] = info["vultr"]
     return correspondance
@@ -477,8 +446,8 @@ def info_baseten_seul(modele_id, config=None):
     ne depend que de la cle BASETEN_API_KEY, pas de la cle du fournisseur.
     """
     config = config or _config_modeles()
-    for paliers in (config.get("modeles") or {}).values():
-        for info in paliers.values():
+    for par_groupe in (config.get("modeles") or {}).values():
+        for info in par_groupe.values():
             if info.get("id") == modele_id and info.get("baseten_seul") and info.get("baseten"):
                 return info["baseten"]
     return None
@@ -572,6 +541,11 @@ def _client_supabase_config_modeles():
     return _supabase_config_modeles
 
 
+def _abonnements_de_repli():
+    """Abonnements du repli : {cle: {"ordre": n, "groupe_max": g}}, du plus bas au plus haut."""
+    return {cle: {"ordre": rang, "groupe_max": groupe} for rang, (cle, groupe) in enumerate(ABONNEMENTS_REPLI, start=1)}
+
+
 def _config_modeles_de_repli():
     fournisseurs = {}
     for distributeur in ORDRE_DISTRIBUTEURS:
@@ -591,8 +565,12 @@ def _config_modeles_de_repli():
     return {
         "distributeurs": list(ORDRE_DISTRIBUTEURS),
         "fournisseurs": fournisseurs,
-        "paliers": list(ORDRE_PALIERS),
-        "modeles": {distributeur: dict(paliers) for distributeur, paliers in HIERARCHIE_MODELES.items()},
+        "groupes": list(ORDRE_GROUPES),
+        "abonnements": _abonnements_de_repli(),
+        "modeles": {
+            distributeur: {groupe: {**info, "groupe": groupe} for groupe, info in par_groupe.items()}
+            for distributeur, par_groupe in HIERARCHIE_MODELES.items()
+        },
         "textes": {},
         "acces_anticipe": {},
         "deblocages_modeles": {"tous": set(), "emails": {}},
@@ -693,8 +671,8 @@ def ids_des_modeles():
     """Ids (modele_id) de tous les modeles de la configuration, pour valider un deblocage de modele."""
     return {
         info["id"]
-        for paliers in _config_modeles()["modeles"].values()
-        for info in paliers.values()
+        for par_groupe in _config_modeles()["modeles"].values()
+        for info in par_groupe.values()
     }
 
 
@@ -724,6 +702,35 @@ def _specialites_en_liste(valeur):
     if not isinstance(valeur, (list, tuple)):
         return []
     return [identifiant.strip() for identifiant in valeur if isinstance(identifiant, str) and identifiant.strip()]
+
+
+def _lire_abonnements(client):
+    """
+    Abonnements de la table abonnements, du plus bas au plus haut : {cle: {"ordre": n, "groupe_max": g}}.
+    groupe_max est le groupe le plus puissant que l'abonnement ouvre (1 Elite ... 5 Basique). Table absente,
+    vide ou illisible : le repli du code, sans jamais casser la lecture de la configuration des modeles.
+    """
+    try:
+        lignes = client.table("abonnements").select("*").order("ordre").execute().data or []
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (lecture des abonnements, repli du code utilise) : {e}")
+        return _abonnements_de_repli()
+    abonnements = {}
+    for ligne in lignes:
+        groupe_max = _groupe_en_entier(ligne.get("groupe_max"))
+        if not ligne.get("cle") or not groupe_max or not ligne.get("actif", True):
+            continue
+        abonnements[ligne["cle"]] = {"ordre": ligne.get("ordre"), "groupe_max": groupe_max}
+    return abonnements or _abonnements_de_repli()
+
+
+def _routes():
+    """core/routes_llm.py, importe a la demande : ce module s'appuie sur celui-ci."""
+    try:
+        import routes_llm
+    except ImportError:
+        from core import routes_llm
+    return routes_llm
 
 
 def _rangs_en_dict(valeur):
@@ -767,9 +774,16 @@ def _lire_config_modeles_supabase():
             "openrouter_actif": bool(ligne.get("openrouter_actif")),
         }
     modeles = {}
-    niveaux = {}
+    groupes_presents = set()
     for ligne in lignes_modeles:
         if not ligne.get("actif", True) or ligne["distributeur"] not in fournisseurs:
+            continue
+        # Groupe de chaque modele, de 1 a 5 (17/11/2026, demande de Bourama) : 1 Elite (badge Max), 2 Puissant,
+        # 3 Avance, 4 Standard, 5 Basique. C'est la seule classification d'un modele (16/12/2026) : un modele
+        # sans groupe ne peut pas etre range, il est ignore et signale dans les journaux.
+        groupe = _groupe_en_entier(ligne.get("groupe"))
+        if not groupe:
+            logging.error(f"Modele sans groupe ignore : {ligne.get('modele_id')} ({ligne['distributeur']})")
             continue
         entree_modele = {
             "id": ligne["modele_id"],
@@ -799,34 +813,46 @@ def _lire_config_modeles_supabase():
         # restent Bientot meme si leur fournisseur est ouvert.
         if ligne.get("reserve_abonnement", ligne.get("bientot")):
             entree_modele["reserve_abonnement"] = True
-        # Groupe de chaque modele, de 1 a 5 (17/11/2026, demande de Bourama) : 1 = frontiere (badge Max),
-        # 2 a 4 = autres modeles a credit, 5 = tres bon marche (hors credit).
-        groupe = _groupe_en_entier(ligne.get("groupe"))
-        if groupe:
-            entree_modele["groupe"] = groupe
+        entree_modele["groupe"] = groupe
+        # Abonnement minimum d'un modele (17/12/2026, demande de Bourama) : en plus de son groupe, un modele peut
+        # exiger un abonnement precis (Claude Fable 5.2 : ultra). Colonne absente ou vide : le groupe seul decide.
+        abonnement_min = ligne.get("abonnement_min")
+        if abonnement_min:
+            entree_modele["abonnement_min"] = str(abonnement_min)
         # Specialites du modele (07/12/2026, demande de Bourama) : plusieurs possibles, vides tant que le
         # classement n'est pas fait. Elles alimentent les onglets du panneau des modeles (filtres_modeles).
         specialites = _specialites_en_liste(ligne.get("specialites"))
         if specialites:
             entree_modele["specialites"] = specialites
+        # Capacites verifiees (14/12/2026, demande de Bourama) : voit_images, voit_videos, entend_audio,
+        # appelle_outils. Une colonne absente ou vide (NULL) veut dire pas encore verifie, jamais supposee.
+        capacites = {
+            nom: bool(ligne[nom])
+            for nom in ("voit_images", "voit_videos", "entend_audio", "appelle_outils")
+            if ligne.get(nom) is not None
+        }
+        if capacites:
+            entree_modele["capacites"] = capacites
         rangs = _rangs_en_dict(ligne.get("rangs_specialites"))
         if rangs:
             entree_modele["rangs_specialites"] = rangs
-        modeles.setdefault(ligne["distributeur"], {})[ligne["palier"]] = entree_modele
-        niveau = ligne["niveau"]
-        niveaux[ligne["palier"]] = min(niveau, niveaux.get(ligne["palier"], niveau))
+        modeles.setdefault(ligne["distributeur"], {})[groupe] = entree_modele
+        groupes_presents.add(groupe)
     textes = {}
     for ligne in lignes_textes:
         textes.setdefault(ligne["cle"], {})[ligne["langue"]] = ligne["texte"]
-    return {
+    config = {
         "distributeurs": [ligne["distributeur"] for ligne in lignes_fournisseurs],
         "fournisseurs": fournisseurs,
-        "paliers": sorted(niveaux, key=lambda palier: niveaux[palier]),
+        # Du plus leger (5) au plus puissant (1).
+        "groupes": sorted(groupes_presents, reverse=True),
+        "abonnements": _lire_abonnements(client),
         "modeles": modeles,
         "textes": textes,
         "acces_anticipe": _lire_acces_anticipe(client),
         "deblocages_modeles": _lire_deblocages_modeles(client),
     }
+    return _routes().completer_config(config, client, lignes_modeles)
 
 
 def _lire_et_garder_config_modeles():
@@ -882,10 +908,29 @@ def _config_modeles():
         return _lire_et_garder_config_modeles()
 
 
+def _cles_abonnements_ordonnees(config):
+    """Cles des abonnements du plus bas au plus haut, selon la colonne ordre (a egalite, l'ordre de lecture)."""
+    abonnements = config["abonnements"]
+    return sorted(abonnements, key=lambda cle: (abonnements[cle].get("ordre") is None, abonnements[cle].get("ordre") or 0))
+
+
+def _abonnement_atteint(config, palier, requis):
+    """Vrai si l'abonnement `palier` est au moins aussi haut que `requis` (une cle de la table abonnements).
+    Sans abonnement requis, rien ne bloque. Un abonnement requis inconnu ou inactif bloque : on ne donne jamais
+    plus que ce qu'on sait."""
+    if not requis:
+        return True
+    cles = _cles_abonnements_ordonnees(config)
+    if requis not in cles or palier not in cles:
+        return False
+    return cles.index(palier) >= cles.index(requis)
+
+
 def ordre_des_paliers():
-    """Noms des paliers dans l'ordre croissant (du moins fort au plus fort), tels que la configuration
-    Supabase (modeles_llm) les donne. Sert a valider un deblocage de palier (core/deblocage_paliers.py)."""
-    return list(_config_modeles()["paliers"])
+    """Cles des abonnements (le palier d'une personne : free, pro, max, ultra) dans l'ordre croissant, du moins
+    fort au plus fort, telles que la table abonnements de Supabase les donne. Sert a valider un deblocage
+    de palier (core/deblocage_paliers.py)."""
+    return _cles_abonnements_ordonnees(_config_modeles())
 
 
 def reinitialiser_cache_config_modeles():
@@ -897,6 +942,18 @@ def reinitialiser_cache_config_modeles():
 def libelles_reserve_abonnement():
     """Mot affiché sur les modèles Bientôt, par langue (table textes_modeles_llm)."""
     return dict(_config_modeles()["textes"].get("reserve_abonnement") or {})
+
+
+def libelles_palier(palier):
+    """Nom d'un palier d'abonnement, par langue (textes palier_nom_<palier> de textes_modeles_llm).
+    Sans palier (None), c'est le plus bas, celui de quelqu'un qui n'a rien débloqué (Free).
+    Dictionnaire vide si le texte n'existe pas encore dans Supabase."""
+    paliers = ordre_des_paliers()
+    if palier is None:
+        palier = paliers[0] if paliers else None
+    if palier is None:
+        return {}
+    return dict(_config_modeles()["textes"].get(f"palier_nom_{palier}") or {})
 
 
 def libelles_efforts(efforts):
@@ -916,6 +973,16 @@ def libelles_badge(groupe):
     if not groupe:
         return {}
     return dict(_config_modeles()["textes"].get(f"badge_groupe_{groupe}") or {})
+
+
+def libelles_badge_modele(groupe, abonnement_min=None):
+    """Badge d'un modele (17/12/2026) : celui de l'abonnement qu'il exige (textes badge_abonnement_<cle>, par exemple
+    Ultra pour Claude Fable 5.2), sinon celui de son groupe (libelles_badge, Max pour les modeles Elite)."""
+    if abonnement_min:
+        texte = _config_modeles()["textes"].get(f"badge_abonnement_{abonnement_min}")
+        if texte:
+            return dict(texte)
+    return libelles_badge(groupe)
 
 
 def _premier_texte_par_langue(libelles):
@@ -949,8 +1016,8 @@ def filtres_modeles():
             specialites.append({"id": identifiant, "libelles": dict(libelles)})
     groupes = sorted({
         info["groupe"]
-        for paliers in config["modeles"].values()
-        for info in paliers.values()
+        for par_groupe in config["modeles"].values()
+        for info in par_groupe.values()
         if info.get("groupe")
     })
     puissances = []
@@ -1004,7 +1071,7 @@ def modeles_disponibles_pour_agent(distributeur_debloque, palier_debloque, email
     "aucun" : dans ce cas le frontend n'affiche AUCUN selecteur, l'agent
     tourne sur la cascade Groq habituelle comme avant cette feature.
 
-    Chaque element : {"modele_id", "label", "distributeur", "nom_distributeur", "palier"}.
+    Chaque element : {"modele_id", "label", "distributeur", "nom_distributeur", "groupe", ...}.
     nom_distributeur est le nom du fournisseur affiche dans le selecteur (colonne nom_affiche de
     fournisseurs_llm, 15/11/2026, demande de Bourama) : None quand Supabase ne le donne pas, le
     frontend garde alors son nom de repli.
@@ -1024,20 +1091,26 @@ def modeles_disponibles_pour_agent(distributeur_debloque, palier_debloque, email
         return []
     config = _config_modeles()
     ordre_distributeurs = config["distributeurs"]
-    ordre_paliers = config["paliers"]
+    ordre_groupes = config["groupes"]
+    abonnements = config["abonnements"]
     if distributeur_debloque not in ordre_distributeurs:
         logging.error(f"distributeur_debloque inconnu : {distributeur_debloque}")
         return []
-    if not ordre_paliers:
+    if not ordre_groupes or not abonnements:
         return []
-    if palier_debloque not in ordre_paliers:
-        palier_debloque = ordre_paliers[0]
+    # palier_debloque est l'abonnement de la personne (free, pro, max, ultra). Un abonnement inconnu ou absent
+    # donne le plus bas : on ne donne jamais plus que ce qu'on sait.
+    if palier_debloque not in abonnements:
+        palier_debloque = _cles_abonnements_ordonnees(config)[0]
+    groupe_max = abonnements[palier_debloque]["groupe_max"]
 
     # Hierarchie cumulative descendante : le premier de la liste debloque tout
     # ce qui le suit, donc la tranche va de l'index du distributeur debloque
     # jusqu'a la fin de la liste.
     distributeurs_autorises = ordre_distributeurs[ordre_distributeurs.index(distributeur_debloque):]
-    paliers_autorises = ordre_paliers[: ordre_paliers.index(palier_debloque) + 1]
+    # Cumulatif : l'abonnement ouvre son groupe le plus puissant et tous les groupes plus legers
+    # (un groupe plus leger a un numero plus grand).
+    groupes_autorises = [g for g in ordre_groupes if g >= groupe_max]
 
     resultats = []
     ids_deja_vus = set()
@@ -1050,24 +1123,24 @@ def modeles_disponibles_pour_agent(distributeur_debloque, palier_debloque, email
         # Un modele debloque a la main passe aussi un fournisseur Bientot, mais pas une cle API absente.
         cle_disponible = _distributeur_disponible(distributeur, config)
         modeles_du_distributeur = []
-        # Palier specialise (Grok Build, 04/11/2026, demande de Bourama) : au-dessus de tous les
-        # paliers debloques par un agent, donc toujours Bientot, sauf pour les adresses de la table
-        # acces_anticipe_modeles pour ce fournisseur (ceux qui voient tout).
-        paliers_du_distributeur = list(paliers_autorises)
-        if "specialise" in ordre_paliers and "specialise" not in paliers_du_distributeur and _a_acces_anticipe(config, distributeur, email):
-            paliers_du_distributeur.append("specialise")
-        # Paliers au-dessus de celui de la personne : on ne les parcourt que si un modele est debloque a la
-        # main, et seul ce modele y est retenu (voir debloque_a_la_main plus bas).
-        paliers_de_base = set(paliers_du_distributeur)
+        # Groupes plus puissants que ceux de l'abonnement de la personne : on ne les parcourt que si un
+        # modele est debloque a la main, et seul ce modele y est retenu (voir debloque_a_la_main plus bas).
+        groupes_de_base = set(groupes_autorises)
+        groupes_du_distributeur = list(groupes_autorises)
         if modeles_a_la_main:
-            paliers_du_distributeur += [p for p in ordre_paliers if p not in paliers_de_base]
-        for palier in paliers_du_distributeur:
-            info = config["modeles"].get(distributeur, {}).get(palier)
+            groupes_du_distributeur += [g for g in ordre_groupes if g not in groupes_de_base]
+        for groupe in groupes_du_distributeur:
+            info = config["modeles"].get(distributeur, {}).get(groupe)
             if not info:
                 continue
             debloque_a_la_main = info["id"] in modeles_a_la_main
-            # Palier au-dessus de celui de la personne : seul un deblocage a la main l'ouvre.
-            if palier not in paliers_de_base and not debloque_a_la_main:
+            # Groupe plus puissant que l'abonnement de la personne : seul un deblocage a la main l'ouvre.
+            if groupe not in groupes_de_base and not debloque_a_la_main:
+                continue
+            # Abonnement minimum du modele (17/12/2026) : un abonnement plus bas ne l'ouvre pas, meme si son groupe
+            # est ouvert. Seul un deblocage a la main le contourne. Il reste visible grise avec le verrou
+            # (_modeles_verrouilles_par_palier) et le serveur le refuse (modele_id_est_autorise).
+            if not debloque_a_la_main and not _abonnement_atteint(config, palier_debloque, info.get("abonnement_min")):
                 continue
             # Modele Bientot un par un (04/11/2026) : ferme a tout le monde, sauf aux adresses de
             # la table acces_anticipe_modeles pour ce fournisseur (ceux qui voient tout) et aux
@@ -1085,11 +1158,11 @@ def modeles_disponibles_pour_agent(distributeur_debloque, palier_debloque, email
                 if not cle_vultr_disponible():
                     continue
             elif info.get("openrouter_seul"):
-                if not cle_openrouter_disponible():
+                if not (cle_openrouter_disponible() or _routes().route_active(info["id"])):
                     continue
             elif not (fournisseur_ouvert or (debloque_a_la_main and cle_disponible)):
                 continue
-            # Dedoublonnage par modele_id (cas DeepSeek, ou deux paliers
+            # Dedoublonnage par modele_id (cas DeepSeek, ou deux groupes
             # partagent le meme modele) : sans cela le meme modele apparaitrait
             # deux fois d'affilee dans la liste.
             if info["id"] in ids_deja_vus:
@@ -1104,9 +1177,8 @@ def modeles_disponibles_pour_agent(distributeur_debloque, palier_debloque, email
                 "label": info["label"],
                 "distributeur": distributeur,
                 "nom_distributeur": config["fournisseurs"][distributeur].get("nom_affiche"),
-                "palier": palier,
-                "groupe": info.get("groupe"),
-                "libelles_badge": libelles_badge(info.get("groupe")),
+                "groupe": groupe,
+                "libelles_badge": libelles_badge_modele(groupe, info.get("abonnement_min")),
                 "specialites": list(info.get("specialites") or []),
                 "rangs_specialites": dict(info.get("rangs_specialites") or {}),
                 "efforts": efforts,
@@ -1137,10 +1209,10 @@ def modeles_reserve_abonnement_pour_agent(distributeur_debloque, palier_debloque
     Ces modèles ne sont JAMAIS acceptés par modele_id_est_autorise (qui ne lit
     que modeles_disponibles_pour_agent) : le frontend ne peut pas les imposer.
 
-    avec_verrous_palier (25/11/2026, demande de Bourama) : tout le monde voit tous les paliers, et ceux
-    au-dessus du palier de la personne sont grisés avec le verrou, comme les modèles Bientôt. Ils ont la
-    même forme et sont ajoutés à la liste. Faux par défaut : seuls les appels qui passent le palier de la
-    PERSONNE (api/agents.py, obtenir_agent_public) le demandent.
+    avec_verrous_palier (25/11/2026, demande de Bourama) : tout le monde voit tous les modèles, et ceux
+    que l'abonnement de la personne n'ouvre pas sont grisés avec le verrou, comme les modèles Bientôt. Ils
+    ont la même forme et sont ajoutés à la liste. Faux par défaut : seuls les appels qui passent le palier
+    de la PERSONNE (api/agents.py, obtenir_agent_public) le demandent.
     """
     disponibles = modeles_disponibles_pour_agent(distributeur_debloque, palier_debloque, email)
     if not disponibles:
@@ -1153,8 +1225,8 @@ def modeles_reserve_abonnement_pour_agent(distributeur_debloque, palier_debloque
     for distributeur in config["distributeurs"]:
         fournisseur_reserve_abonnement = config["fournisseurs"][distributeur]["reserve_abonnement"]
         modeles_du_distributeur = []
-        for palier in config["paliers"]:
-            info = config["modeles"].get(distributeur, {}).get(palier)
+        for groupe in config["groupes"]:
+            info = config["modeles"].get(distributeur, {}).get(groupe)
             if not info or info["id"] in ids_a_exclure:
                 continue
             # Bientot : un modele marque Bientot lui-meme (04/11/2026), ou tout modele d'un
@@ -1167,9 +1239,8 @@ def modeles_reserve_abonnement_pour_agent(distributeur_debloque, palier_debloque
                 "label": info["label"],
                 "distributeur": distributeur,
                 "nom_distributeur": config["fournisseurs"][distributeur].get("nom_affiche"),
-                "palier": palier,
-                "groupe": info.get("groupe"),
-                "libelles_badge": libelles_badge(info.get("groupe")),
+                "groupe": groupe,
+                "libelles_badge": libelles_badge_modele(groupe, info.get("abonnement_min")),
                 "specialites": list(info.get("specialites") or []),
                 "rangs_specialites": dict(info.get("rangs_specialites") or {}),
                 "libelles_reserve_abonnement": dict(libelles),
@@ -1189,16 +1260,15 @@ def modeles_reserve_abonnement_pour_agent(distributeur_debloque, palier_debloque
 
 def _modeles_verrouilles_par_palier(distributeur_debloque, email, ids_deja_listes, libelles):
     """
-    Modèles que le palier le plus haut débloquerait mais pas celui de la personne : ils s'affichent grisés
-    avec le verrou. On réutilise modeles_disponibles_pour_agent au palier le plus haut, donc les mêmes règles
-    s'appliquent (clé API, fournisseur Bientôt, accès anticipé). Le palier « specialise » (accès anticipé)
-    n'est jamais pris comme palier le plus haut : il reste réservé à la table acces_anticipe_modeles.
+    Modèles que l'abonnement le plus haut débloquerait mais pas celui de la personne : ils s'affichent
+    grisés avec le verrou. On réutilise modeles_disponibles_pour_agent avec l'abonnement le plus haut, donc
+    les mêmes règles s'appliquent (clé API, fournisseur Bientôt, accès anticipé).
     """
-    paliers = [p for p in _config_modeles()["paliers"] if p != "specialise"]
-    if not paliers:
+    abonnements = ordre_des_paliers()
+    if not abonnements:
         return []
     verrouilles = []
-    for m in modeles_disponibles_pour_agent(distributeur_debloque, paliers[-1], email):
+    for m in modeles_disponibles_pour_agent(distributeur_debloque, abonnements[-1], email):
         if m["modele_id"] in ids_deja_listes:
             continue
         verrouilles.append({
@@ -1206,7 +1276,6 @@ def _modeles_verrouilles_par_palier(distributeur_debloque, email, ids_deja_liste
             "label": m["label"],
             "distributeur": m["distributeur"],
             "nom_distributeur": m["nom_distributeur"],
-            "palier": m["palier"],
             "groupe": m["groupe"],
             "libelles_badge": m["libelles_badge"],
             "specialites": list(m.get("specialites") or []),
@@ -1232,8 +1301,8 @@ def modele_id_est_autorise(modele_id, distributeur_debloque, palier_debloque, em
 def distributeur_pour_modele_id(modele_id):
     """Retrouve le nom du distributeur a partir d'un modele_id, pour
     savoir quel SDK appeler dans generer_reponse_premium ci-dessous."""
-    for distributeur, paliers in _config_modeles()["modeles"].items():
-        for info in paliers.values():
+    for distributeur, par_groupe in _config_modeles()["modeles"].items():
+        for info in par_groupe.values():
             if info["id"] == modele_id:
                 return distributeur
     return None
@@ -1449,15 +1518,17 @@ def _stream_vultr(modele_id, system_prompt, messages, distributeur=None, effort=
             yield delta.content
 
 
-def _stream_openrouter(modele_id, system_prompt, messages, distributeur=None, effort=None, repli=None):
+def _stream_openrouter(modele_id, system_prompt, messages, distributeur=None, effort=None, repli=None, client=None):
     # Routeur gratuit conserve de staging ; modele "openrouter seul" et routes de remplacement
     # utilisent le client generique. Repli texte seul uniquement si l'ouverture refuse.
-    if info_openrouter_seul(modele_id):
-        client = creer_client_openrouter_seul(modele_id)
-    elif distributeur == "openrouter" or modele_id == "openrouter/free":
-        client = creer_client_openrouter_avec_adaptateur()
-    else:
-        client = envelopper_route_openrouter(modele_id, None)
+    impose = client is not None
+    if not impose:
+        if info_openrouter_seul(modele_id):
+            client = creer_client_openrouter_seul(modele_id)
+        elif distributeur == "openrouter" or modele_id == "openrouter/free":
+            client = creer_client_openrouter_avec_adaptateur()
+        else:
+            client = envelopper_route_openrouter(modele_id, None)
     if client is None:
         raise RuntimeError(f"{modele_id} : cle OpenRouter absente")
     messages_openai = ([{"role": "system", "content": system_prompt}] if system_prompt else []) + messages
@@ -1482,7 +1553,7 @@ def _stream_openrouter(modele_id, system_prompt, messages, distributeur=None, ef
         logging.warning(f"OpenRouter refuse {modele_id} (texte seul), repli sur la route d'origine : {erreur}")
         yield from repli()
         return
-    modele_reel_signale = False
+    modele_reel_signale = impose  # Route reglee : l'ecran garde le nom du modele choisi.
     for morceau in flux:
         # Le routeur nomme le modele gratuit qu'il a choisi (12/12/2026) : signale une seule fois, pour
         # que l'ecran l'affiche sous la reponse a la place du nom du routeur (voir core/modele_reel_openrouter.py).
@@ -1500,37 +1571,10 @@ def _stream_openrouter(modele_id, system_prompt, messages, distributeur=None, ef
             yield delta.content
 
 
-def _stream_gemini(modele_id, system_prompt, messages, effort=None):
-    # Reutilise le client google-genai deja initialise ailleurs dans le
-    # projet (voir core/main.py) -- instancie ici localement pour garder
-    # ce module independant, cout negligeable (pas d'appel reseau a la
-    # construction du client).
-    from google import genai
-    from google.genai import types
-    client = genai.Client(api_key=get_secret("GOOGLE_API_KEY"))
-    contenu = []
-    for m in messages:
-        role = "model" if m["role"] == "assistant" else "user"
-        contenu.append({"role": role, "parts": [{"text": m["content"]}]})
-    # Effort choisi (22/11/2026) : thinking_level, meme correspondance que core/adaptateur_gemini.py
-    # (low, medium, high ; Gemini 3 et 4 reflechissent toujours, pas de "aucun").
-    niveaux = {"low": types.ThinkingLevel.LOW, "medium": types.ThinkingLevel.MEDIUM, "high": types.ThinkingLevel.HIGH}
-    niveau = niveaux.get(effort_a_envoyer(modele_id, effort, "gemini"))
-    configuration = None
-    if system_prompt or niveau:
-        configuration = types.GenerateContentConfig(
-            system_instruction=system_prompt or None,
-            thinking_config=types.ThinkingConfig(thinking_level=niveau) if niveau else None,
-        )
-    flux = client.models.generate_content_stream(
-        model=modele_id,
-        contents=contenu,
-        config=configuration,
-    )
-    for morceau in flux:
-        if morceau.text:
-            yield morceau.text
-
+try:
+    from flux_gemini import _stream_gemini
+except ImportError:
+    from core.flux_gemini import _stream_gemini
 
 _STREAMERS_PAR_DISTRIBUTEUR = {
     "claude": _stream_claude,
@@ -1567,6 +1611,10 @@ def generer_reponse_premium(modele_id, system_prompt, messages, effort=None):
     distributeur = distributeur_pour_modele_id(modele_id)
     if distributeur is None:
         raise ValueError(f"modele_id inconnu : {modele_id}")
+    route = _routes().route_active(modele_id)
+    if route:
+        yield from _routes().flux_route(modele_id, route, system_prompt, messages, distributeur, effort)
+        return
     # Modeles servis par Baseten ou Vultr seulement : si l'interrupteur OpenRouter du fournisseur est allume
     # (18/12/2026), OpenRouter passe d'abord, avec repli sur Baseten ou Vultr si OpenRouter refuse.
     if info_baseten_seul(modele_id) or info_vultr_seul(modele_id):

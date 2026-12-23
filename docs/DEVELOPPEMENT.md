@@ -60,6 +60,17 @@ python scripts/predeploiement.py
 
 This script performs configured pre-deployment operations, including official-skill synchronization and a Gemini Live check. It does not replace the full test suite or migration validation.
 
+## Strict rules and the pre-delivery check
+
+The strict rules (no error swallowed silently, no blocking call inside an `async def` function, no `print()` in application code, no double hyphen or long dash in visible text, no file longer than 1500 lines) are described at the top of `CLAUDE.md` and checked automatically:
+
+```bash
+python scripts/verifier_regles.py     # rules check only
+python scripts/avant_de_livrer.py     # rules, then the full test suite
+```
+
+CI repeats this check on every push (the "Règles strictes" workflow). Nothing may be merged into `main` or reported as finished until `avant_de_livrer.py` prints `LIVRAISON AUTORISÉE`. The tolerated counts for dashes and overly long files are in `scripts/regles_base.json`: they only go down.
+
 ## Change the schema
 
 PostgreSQL changes must be described in a versioned SQL file under `migrations/`. Apply the migration to the target environment, then verify route behavior and RLS policies before deploying code that depends on the change.

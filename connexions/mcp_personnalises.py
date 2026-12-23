@@ -39,11 +39,16 @@ from connexions.mcp_reseau_securise import (
 )
 from connexions.mcp_site_officiel import adresse_du_site_officiel, hote_de
 from core.chiffrement_jetons import chiffrer_jeton, dechiffrer_jeton, dechiffrer_ligne
+from core.suivi_progression_outil import options_progression
+from connexions import mcp_personnalises_jeton as _jeton
 from connexions.mcp_connexions_reutilisees import (
     appeler_avec_connexion_reutilisee,
     connexions_reutilisees_actives,
     oublier_serveur as oublier_connexions_serveur,
     session_terminee,
+)
+from connexions.mcp_adresse import (
+    valider_url_mcp,
 )
 
 router = APIRouter(prefix="/api/mcp-personnalises", tags=["MCP personnalisés"])
@@ -98,6 +103,12 @@ TAILLE_MAX_OUTILS_PAR_SERVEUR = max(1, int(_nombre_env("MCP_PERSO_TAILLE_MAX_OUT
 PAGES_MAX_DECOUVERTE = max(1, int(_nombre_env("MCP_PERSO_PAGES_MAX_DECOUVERTE", 20)))
 # Ressources et prompts d'un serveur : nombre listé au maximum, taille de texte rendue au modèle.
 RESSOURCES_MAX_LISTEES = max(1, int(_nombre_env("MCP_PERSO_RESSOURCES_MAX", 200)))
+# Liste montrée à la personne dans le panneau « / » et le menu + (12/12/2026, demande de Bourama : ne pas raccourcir).
+# Plafonds bien plus larges que ceux des outils du modèle ci-dessus, pour ne rien couper en pratique ; si le serveur
+# est lent, la lecture rend ce qu'elle a déjà (liste marquée tronquée) avant le délai, plutôt qu'une erreur.
+RESSOURCES_MAX_INTERFACE = max(1, int(_nombre_env("MCP_PERSO_RESSOURCES_MAX_INTERFACE", 5000)))
+PAGES_MAX_INTERFACE = max(1, int(_nombre_env("MCP_PERSO_PAGES_MAX_INTERFACE", 100)))
+BUDGET_TEMPS_LISTE_INTERFACE = max(1.0, float(_nombre_env("MCP_PERSO_BUDGET_LISTE_INTERFACE_SECONDES", 6)))
 TAILLE_MAX_TEXTE_RESSOURCE = max(1000, int(_nombre_env("MCP_PERSO_TAILLE_MAX_RESSOURCE_CARACTERES", 60000)))
 # Nombre d'outils montrés dans l'aperçu du test d'un serveur (la réponse reste légère).
 APERCU_MAX_OUTILS_TEST = max(1, int(_nombre_env("MCP_PERSO_APERCU_MAX_OUTILS_TEST", 50)))
@@ -161,41 +172,6 @@ def _erreur(code: str, message: str, statut: int = 400):
     raise HTTPException(status_code=statut, detail={"code": code, "message": message})
 
 
-def valider_url_mcp(url: str) -> str:
-    """HTTPS seulement et hôtes publics ; vérifié avant découverte et appels MCP."""
-    try:
-        parsed = urlparse(url.strip())
-        hostname = parsed.hostname
-        port = parsed.port or 443
-    except Exception:
-        raise ValueError("L’URL du serveur MCP est invalide.")
-    if parsed.scheme.lower() != "https" or not hostname:
-        raise ValueError("L’URL doit utiliser HTTPS et comporter un nom d’hôte.")
-    if parsed.username or parsed.password or parsed.fragment:
-        raise ValueError("L’URL ne doit contenir ni identifiants ni fragment.")
-    if port < 1 or port > 65535:
-        raise ValueError("Le port de l’URL est invalide.")
-    hostname = hostname.rstrip(".").lower()
-    if hostname in {"localhost", "localhost.localdomain"} or hostname.endswith((".localhost", ".local", ".internal", ".test")):
-        raise ValueError("Les serveurs locaux ou privés ne peuvent pas être connectés.")
-    noms_secrets = {"token", "access_token", "api_key", "apikey", "key", "secret", "password", "authorization"}
-    if any(cle.lower() in noms_secrets for cle, _ in parse_qsl(parsed.query, keep_blank_values=True)):
-        raise ValueError("Retire les clés et jetons de l’URL ; utilise le champ d’authentification.")
-    # Premier contrôle, pour refuser tout de suite avec un message clair. Le vrai
-    # verrou est dans mcp_reseau_securise : l'adresse y est revérifiée au moment de
-    # la connexion, et la connexion se fait sur l'adresse vérifiée.
-    try:
-        ip_directe = ipaddress.ip_address(hostname.strip("[]"))
-    except ValueError:
-        resoudre_adresses_publiques(hostname, port)
-    else:
-        try:
-            verifier_ip_publique(str(ip_directe))
-        except ValueError:
-            raise ValueError("Les adresses IP privées ou réservées sont interdites.")
-    return urlunparse((parsed.scheme.lower(), parsed.netloc, parsed.path or "/", parsed.params, parsed.query, ""))
-
-
 def _serveur_pour_utilisateur(serveur_id: str, user_id: str) -> dict:
     try:
         lignes = (
@@ -229,7 +205,7 @@ def _cle_url(url: str) -> str:
         p = urlparse((url or "").strip())
         return urlunparse((p.scheme.lower(), p.netloc, p.path or "/", p.params, p.query, ""))
     except Exception:
-        return url or ""
+        return logging.getLogger(__name__).warning("_cle_url : erreur ignorée", exc_info=True) or url or ""
 
 
 def _noter_capacites(url: str, resultat_initialisation) -> None:
@@ -301,7 +277,7 @@ async def _lister_ressources_async(url: str, headers: dict | None):
                 capacites = getattr(resultat_init, "capabilities", None)
                 if getattr(capacites, "resources", None) is None:
                     return [], False
-                ressources, tronque = await _toutes_les_pages(session.list_resources, "resources")
+                ressources, tronque = await _toutes_les_pages(session.list_resources, "resources", interface=True)
                 lignes = []
                 for r in ressources:
                     uri = str(getattr(r, "uri", "") or "")
@@ -325,6 +301,59 @@ def _lister_ressources_reseau(url: str, headers: dict | None, delai: float = DEL
         raise ValueError("Impossible de lire les ressources de ce serveur MCP.")
 
 
+def prompts_pour_interface(prompts) -> list[dict]:
+    """Modèles de consigne d'un serveur, sous la forme montrée dans le panneau « / » (11/12/2026).
+
+    Le nom est gardé entier : c'est lui qui sert ensuite à demander le modèle au serveur. Un nom vide
+    ou trop long pour un élément de contexte est écarté. Les arguments ne servent qu'à l'affichage.
+    """
+    lignes = []
+    for pr in prompts or []:
+        nom = str(getattr(pr, "name", "") or "")
+        if not nom or len(nom) > 200:
+            continue
+        arguments = []
+        for a in getattr(pr, "arguments", None) or []:
+            nom_argument = str(getattr(a, "name", "") or "")
+            if not nom_argument:
+                continue
+            arguments.append({
+                "nom": _couper(nom_argument, 80),
+                "obligatoire": bool(getattr(a, "required", False)),
+                "description": _couper(str(getattr(a, "description", "") or ""), 200),
+            })
+        lignes.append({
+            "nom": nom,
+            "titre": _couper(str(getattr(pr, "title", "") or ""), 120),
+            "description": _couper(str(getattr(pr, "description", "") or ""), 200),
+            "arguments": arguments,
+        })
+    return lignes
+
+
+async def _lister_prompts_async(url: str, headers: dict | None):
+    """Prompts d'un serveur pour le panneau "/" : (liste, coupée). Aucun prompt n'est demandé au serveur."""
+    async with creer_client_http_mcp(headers=headers) as client:
+        async with streamable_http_client(url, http_client=client) as (read, write):
+            async with ClientSession(read, write) as session:
+                resultat_init = await session.initialize()
+                _noter_capacites(url, resultat_init)
+                capacites = getattr(resultat_init, "capabilities", None)
+                if getattr(capacites, "prompts", None) is None:
+                    return [], False
+                prompts, tronque = await _toutes_les_pages(session.list_prompts, "prompts", interface=True)
+                return prompts_pour_interface(prompts), tronque
+
+
+def _lister_prompts_reseau(url: str, headers: dict | None, delai: float = DELAI_LISTE_RESSOURCES):
+    adresse = valider_url_mcp(url)
+    try:
+        return asyncio.run(asyncio.wait_for(_lister_prompts_async(adresse, headers), timeout=delai))
+    except Exception as exc:
+        logging.info("Liste des prompts MCP impossible (hôte %s, type %s).", urlparse(adresse).hostname, type(exc).__name__)
+        raise ValueError("Impossible de lire les modèles de consigne de ce serveur MCP.")
+
+
 async def _lire_ressource_async(url: str, headers: dict | None, uri: str) -> str:
     async with creer_client_http_mcp(headers=headers) as client:
         async with streamable_http_client(url, http_client=client) as (read, write):
@@ -343,6 +372,55 @@ def _lire_ressource_reseau(url: str, headers: dict | None, uri: str, delai: floa
         raise ValueError("Impossible de lire cette ressource.")
 
 
+async def lire_prompt_dans_session(session, nom: str) -> dict:
+    """Modèle de consigne à ouvrir dans le lecteur quand on clique dessus (12/12/2026).
+
+    Rend {"texte", "description", "arguments"}. Le texte est celui que le serveur donne sans aucune valeur :
+    un modèle qui a des arguments obligatoires ne peut pas être demandé ainsi (son texte dépend des valeurs),
+    alors "texte" vaut None et l'interface montre la description et la liste des arguments. Un modèle que
+    le serveur ne déclare pas lève une erreur."""
+    prompts, _ = await _toutes_les_pages(session.list_prompts, "prompts")
+    prompt = next((p for p in prompts if str(getattr(p, "name", "") or "") == nom), None)
+    if prompt is None:
+        raise ValueError("Modèle de consigne introuvable.")
+    fiche = (prompts_pour_interface([prompt]) or [None])[0]
+    if fiche is None:
+        raise ValueError("Modèle de consigne introuvable.")
+    resultat = {"texte": None, "description": fiche["description"], "arguments": fiche["arguments"]}
+    if any(a["obligatoire"] for a in fiche["arguments"]):
+        return resultat
+    reponse = await session.get_prompt(nom, None)
+    parties = []
+    for message in getattr(reponse, "messages", None) or []:
+        texte = _texte_depuis_blocs([message.content])
+        if texte and not texte.startswith('{"images"'):
+            parties.append((str(getattr(message, "role", "") or ""), texte))
+    # Un seul message : son texte tel quel, c'est ce que la personne a envie de lire. Plusieurs : un titre par rôle.
+    if len(parties) == 1:
+        texte_final = parties[0][1]
+    else:
+        texte_final = "\n\n".join(f"### {role}\n\n{texte}" for role, texte in parties)
+    resultat["texte"] = _couper(texte_final, TAILLE_MAX_TEXTE_RESSOURCE) if texte_final else None
+    return resultat
+
+
+async def _lire_prompt_async(url: str, headers: dict | None, nom: str) -> dict:
+    async with creer_client_http_mcp(headers=headers) as client:
+        async with streamable_http_client(url, http_client=client) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                return await lire_prompt_dans_session(session, nom)
+
+
+def _lire_prompt_reseau(url: str, headers: dict | None, nom: str, delai: float = DELAI_LISTE_RESSOURCES) -> dict:
+    adresse = valider_url_mcp(url)
+    try:
+        return asyncio.run(asyncio.wait_for(_lire_prompt_async(adresse, headers, nom), timeout=delai))
+    except Exception as exc:
+        logging.info("Lecture d'un prompt MCP impossible (hôte %s, type %s).", urlparse(adresse).hostname, type(exc).__name__)
+        raise ValueError("Impossible de lire ce modèle de consigne.")
+
+
 async def appeler_outil_personnalise_async(
     url: str, nom_outil: str, arguments: dict, headers: dict | None = None, proprietaire: tuple | None = None,
 ):
@@ -352,6 +430,9 @@ async def appeler_outil_personnalise_async(
     pour ce compte et ce serveur (voir connexions/mcp_connexions_reutilisees.py). Absent, ou réutilisation
     coupée par MCP_PERSO_CONNEXIONS_REUTILISEES=0, une connexion neuve est ouverte puis fermée, comme avant.
     """
+    # Pris ICI, dans le contexte de l'appelant : la connexion gardee ouverte peut tourner dans une autre
+    # boucle, ou le contexte n'est pas transmis (voir core/suivi_progression_outil.py).
+    progression = options_progression()
     if proprietaire and all(proprietaire) and connexions_reutilisees_actives():
         async def _action(session):
             if nom_outil in _OUTILS_INTERNES_PAR_MARQUEUR:
@@ -362,7 +443,7 @@ async def appeler_outil_personnalise_async(
                 if erreurs and (not isinstance(erreurs[0], MCPError) or session_terminee(erreurs[0])):
                     raise erreurs[0]
                 return texte
-            resultat = await session.call_tool(nom_outil, arguments=arguments)
+            resultat = await session.call_tool(nom_outil, arguments=arguments, **progression)
             return texte_depuis_resultat_personnalise(resultat)
 
         return await appeler_avec_connexion_reutilisee(proprietaire, url, headers, _action)
@@ -372,7 +453,7 @@ async def appeler_outil_personnalise_async(
                 await session.initialize()
                 if nom_outil in _OUTILS_INTERNES_PAR_MARQUEUR:
                     return await _appeler_outil_interne(session, nom_outil, arguments)
-                resultat = await session.call_tool(nom_outil, arguments=arguments)
+                resultat = await session.call_tool(nom_outil, arguments=arguments, **progression)
                 return texte_depuis_resultat_personnalise(resultat)
     return ""
 
@@ -457,22 +538,30 @@ def _couper(texte: str, limite: int) -> str:
     return texte if len(texte) <= limite else texte[:limite] + "…"
 
 
-async def _toutes_les_pages(appel, champ: str) -> tuple[list, bool]:
-    """Lit les pages d'une liste MCP (curseur) jusqu'au plafond ; renvoie (éléments, liste tronquée)."""
+async def _toutes_les_pages(appel, champ: str, interface: bool = False) -> tuple[list, bool]:
+    """Lit les pages d'une liste MCP (curseur) jusqu'au plafond ; renvoie (éléments, liste tronquée).
+
+    `interface` : liste montrée à la personne (plafonds larges, arrêt avant le délai) et non rendue au modèle.
+    """
+    maximum = RESSOURCES_MAX_INTERFACE if interface else RESSOURCES_MAX_LISTEES
+    pages = PAGES_MAX_INTERFACE if interface else PAGES_MAX_DECOUVERTE
+    debut = time.monotonic()
     elements: list = []
     curseur = None
     vus: set = set()
-    for _ in range(PAGES_MAX_DECOUVERTE):
+    for _ in range(pages):
         parametres = types_mcp.PaginatedRequestParams(cursor=curseur) if curseur else None
         resultat = await appel(params=parametres)
         elements.extend(getattr(resultat, champ, None) or [])
         curseur = getattr(resultat, "next_cursor", None)
         if not curseur or curseur in vus:
-            return elements[:RESSOURCES_MAX_LISTEES], len(elements) > RESSOURCES_MAX_LISTEES
-        if len(elements) >= RESSOURCES_MAX_LISTEES:
-            return elements[:RESSOURCES_MAX_LISTEES], True
+            return elements[:maximum], len(elements) > maximum
+        if len(elements) >= maximum:
+            return elements[:maximum], True
+        if interface and time.monotonic() - debut > BUDGET_TEMPS_LISTE_INTERFACE:
+            return elements[:maximum], True
         vus.add(curseur)
-    return elements[:RESSOURCES_MAX_LISTEES], True
+    return elements[:maximum], True
 
 
 async def _appeler_outil_interne(session, marqueur: str, arguments, erreurs: list | None = None) -> str:
@@ -488,7 +577,7 @@ async def _appeler_outil_interne(session, marqueur: str, arguments, erreurs: lis
             try:
                 modeles, _ = await _toutes_les_pages(session.list_resource_templates, "resource_templates")
             except Exception:
-                modeles = []  # beaucoup de serveurs n'ont pas de modèles d'adresse : sans importance
+                modeles = logging.getLogger(__name__).warning("_appeler_outil_interne : erreur ignorée", exc_info=True) or []
             lignes = []
             for r in ressources:
                 mime = getattr(r, "mimeType", None) or getattr(r, "mime_type", None)
@@ -1121,7 +1210,7 @@ def lister_outils_pour_utilisateur(user_id: str, attente_max: float = ATTENTE_MA
             logging.info("MCP personnalisé %s trop lent pour ce tour, la découverte continue en arrière-plan.", serveur.get("id"))
             outils = _lire_cache(cle, tolere_perime=True) or []
         except Exception:
-            outils = []
+            outils = logging.getLogger(__name__).warning("lister_outils_pour_utilisateur : erreur ignorée", exc_info=True) or []
         resultat.extend(_avec_routes(serveur, user_id, outils))
     return resultat
 
@@ -1183,6 +1272,7 @@ def _metadata_resource(url: str) -> dict:
             if data.get("authorization_servers"):
                 return data
         except Exception:
+            logging.getLogger(__name__).debug("Erreur ignorée dans _metadata_resource", exc_info=True)
             continue
     raise ValueError("Ce serveur ne publie pas de métadonnées OAuth Protected Resource compatibles.")
 
@@ -1205,6 +1295,7 @@ def _metadata_serveur_autorisation(issuer: str) -> dict:
                 data["_issuer"] = issuer
                 return data
         except Exception:
+            logging.getLogger(__name__).debug("Erreur ignorée dans _metadata_serveur_autorisation", exc_info=True)
             continue
     raise ValueError("Le fournisseur OAuth du serveur MCP ne publie pas les métadonnées attendues.")
 
@@ -1347,53 +1438,8 @@ def finaliser_oauth(code: str, state: str) -> tuple[bool, str, str | None]:
 
 
 def obtenir_token_oauth(serveur_id: str, user_id: str) -> str | None:
-    maintenant = datetime.now(timezone.utc)
-    try:
-        rows = (
-            _SUPABASE.table("mcp_personnalises_oauth_connections").select("*")
-            .eq("server_id", serveur_id).eq("user_id", user_id).limit(1).execute().data or []
-        )
-    except Exception as exc:
-        logging.warning("Lecture du jeton OAuth MCP personnel impossible (%s).", type(exc).__name__)
-        return None
-    if not rows:
-        return None
-    ligne = dechiffrer_ligne(rows[0], ("access_token", "refresh_token", "client_secret"))
-    try:
-        expire = datetime.fromisoformat(ligne["expires_at"].replace("Z", "+00:00"))
-    except Exception:
-        return None
-    if maintenant + timedelta(minutes=5) >= expire:
-        refresh = ligne.get("refresh_token")
-        if not refresh:
-            return None
-        payload = {"grant_type": "refresh_token", "refresh_token": refresh, "resource": ligne["resource_url"]}
-        auth = None
-        method = ligne.get("token_auth_method") or "none"
-        if method == "client_secret_basic":
-            auth = (ligne["client_id"], ligne.get("client_secret") or "")
-        else:
-            payload["client_id"] = ligne["client_id"]
-            if method != "none" and ligne.get("client_secret"):
-                payload["client_secret"] = ligne["client_secret"]
-        try:
-            endpoint = valider_url_mcp(ligne["token_endpoint"])
-            response = requete_securisee("POST", endpoint, timeout=12, data=payload, auth=auth, headers={"Accept": "application/json"})
-            response.raise_for_status()
-            tokens = response.json()
-            if not isinstance(tokens, dict) or not tokens.get("access_token"):
-                return None
-            expire = maintenant + timedelta(seconds=max(60, int(tokens.get("expires_in", 3600))))
-            _SUPABASE.table("mcp_personnalises_oauth_connections").update({
-                "access_token": chiffrer_jeton(tokens["access_token"]), "refresh_token": chiffrer_jeton(tokens.get("refresh_token", refresh)),
-                "expires_at": expire.isoformat(), "updated_at": maintenant.isoformat(),
-            }).eq("server_id", serveur_id).eq("user_id", user_id).execute()
-            ligne["access_token"] = tokens["access_token"]
-            _invalider_cache_serveur(serveur_id)
-        except Exception as exc:
-            logging.warning("Rafraîchissement OAuth MCP personnel impossible (%s).", type(exc).__name__)
-            return None
-    return ligne.get("access_token")
+    """Jeton d'accès valide, rafraîchi une seule fois à la fois (voir connexions/mcp_personnalises_jeton.py)."""
+    return _jeton.obtenir_token_oauth(_SUPABASE, serveur_id, user_id, valider_url_mcp, requete_securisee, _invalider_cache_serveur)
 
 
 def _statut_sans_authentification(url: str) -> int | None:
@@ -1421,7 +1467,7 @@ def _autorisation_en_un_clic_possible(url: str) -> bool:
             return False
         return bool(_metadata_serveur_autorisation(emetteurs[0]).get("registration_endpoint"))
     except Exception:
-        return False
+        return logging.getLogger(__name__).warning("_autorisation_en_un_clic_possible : erreur ignorée", exc_info=True) or False
 
 
 def _sonder_reseau(url: str) -> dict:
@@ -1504,7 +1550,7 @@ def _config_publique(ligne: dict, user_id: str, permissions=None) -> dict:
     return {
         "id": ligne["id"], "nom": ligne["nom"], "url": ligne["url"],
         "auth_type": ligne["auth_type"], "actif": bool(ligne.get("actif", True)),
-        "connecte": connecte, "created_at": ligne.get("created_at"), "updated_at": ligne.get("updated_at"),
+        "connecte": connecte, "created_at": ligne.get("created_at"), "updated_at": ligne.get("updated_at"), "a_reconnecter": not connecte and ligne.get("auth_type") == "oauth" and _jeton.connexion_enregistree(_SUPABASE, ligne["id"], user_id),
         "autoriser_non_sensibles": _lecture_autorisee(ligne, permissions),
     }
 
@@ -1721,6 +1767,39 @@ def lister_ressources_serveur(serveur_id: str, utilisateur=Depends(utilisateur_c
         return {"ressources": ressources, "tronque": bool(tronque)}
     except ValueError as exc:
         _erreur("MCP_RESSOURCES_ECHOUE", str(exc), 502)
+
+
+@router.get("/{serveur_id}/prompts")
+def lister_prompts_serveur(serveur_id: str, utilisateur=Depends(utilisateur_courant)):
+    """Modèles de consigne (prompts MCP) que le serveur déclare, pour l'onglet Prompts du panneau "/" (11/12/2026).
+
+    Même règle que pour les ressources : appelée seulement quand la personne ouvre l'onglet, jamais avant
+    l'envoi d'un message. Un serveur sans prompts répond par une liste vide."""
+    serveur = _serveur_pour_utilisateur(serveur_id, utilisateur.id)
+    headers = _headers_serveur(serveur, utilisateur.id)
+    if headers is None:
+        _erreur("MCP_NON_CONNECTE", "Connecte ce serveur MCP avant de lire ses modèles de consigne.")
+    try:
+        prompts, tronque = _lister_prompts_reseau(serveur["url"], headers)
+        return {"prompts": prompts, "tronque": bool(tronque)}
+    except ValueError as exc:
+        _erreur("MCP_PROMPTS_ECHOUE", str(exc), 502)
+
+
+@router.get("/{serveur_id}/prompt")
+def lire_prompt_serveur(serveur_id: str, nom: str, utilisateur=Depends(utilisateur_courant)):
+    """Texte d'un modèle de consigne, pour l'ouvrir dans le lecteur quand on clique dessus (12/12/2026).
+
+    Le serveur est interrogé seulement au clic. Un modèle à arguments obligatoires répond sans texte,
+    avec sa description et ses arguments."""
+    serveur = _serveur_pour_utilisateur(serveur_id, utilisateur.id)
+    headers = _headers_serveur(serveur, utilisateur.id)
+    if headers is None:
+        _erreur("MCP_NON_CONNECTE", "Connecte ce serveur MCP avant de lire ses modèles de consigne.")
+    try:
+        return _lire_prompt_reseau(serveur["url"], headers, nom)
+    except ValueError as exc:
+        _erreur("MCP_PROMPTS_ECHOUE", str(exc), 502)
 
 
 @router.get("/{serveur_id}/ressource")

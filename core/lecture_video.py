@@ -140,6 +140,7 @@ def _recuperer_sous_titres(id_video):
     try:
         transcription = liste.find_transcript(["fr", "en"])
     except Exception:
+        logging.getLogger(__name__).warning("_recuperer_sous_titres : erreur ignorée", exc_info=True)
         transcription = next(iter(liste))  # première langue disponible
 
     morceaux = []
@@ -271,9 +272,8 @@ def lire_contenu_video(url_ou_id, a_partir_de_minute=0):
         message += (
             f"NE T'ARRÊTE PAS LÀ : essaie maintenant de lire cette vidéo avec Tavily, sur son adresse "
             f"https://www.youtube.com/watch?v={id_video} . Si tavily_extract est disponible ce tour-ci, appelle-le "
-            f"d'abord (extract_depth advanced) ; s'il ne donne pas le contenu parlé de la vidéo, ou s'il n'est pas "
-            f"disponible, appelle tavily_research en lui demandant le contenu détaillé de cette vidéo. Si aucun "
-            f"des deux n'est disponible ou ne donne rien d'exploitable, dis-le clairement à l'utilisateur : ne devine "
+            f"d'abord (extract_depth advanced). S'il n'est pas disponible ou ne donne rien d'exploitable, "
+            f"dis-le clairement à l'utilisateur : ne devine "
             f"ni ne résume ce qui est dit dans la vidéo, et propose-lui de coller ici le passage qui l'intéresse."
         )
     else:

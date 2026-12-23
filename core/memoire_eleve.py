@@ -158,7 +158,7 @@ def nettoyer_lignes(valeur) -> tuple[list[str] | None, str | None]:
             try:
                 valeur = json.loads(texte)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Erreur ignorée dans nettoyer_lignes", exc_info=True)
     if not isinstance(valeur, (list, tuple)):
         return None, "Erreur : lignes doit être une liste de textes, un fait court par élément."
 

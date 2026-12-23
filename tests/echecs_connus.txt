@@ -1,0 +1,3 @@
+# Cette liste doit rester VIDE (règle du 18/12/2026, voir CLAUDE.md).
+# Un test en échec se corrige dans la même livraison : soit le test (il est en retard sur un changement voulu),
+# soit le code (c'est un vrai bug). Ne jamais y ajouter un test pour faire passer le CI.

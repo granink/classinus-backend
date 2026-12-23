@@ -22,7 +22,7 @@ from botocore.exceptions import ClientError
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import StreamingResponse
 
-from core import config_skills, sauvegarde_workspace, stockage_r2
+from core import config_skills, stockage_r2
 from core.erreurs import erreur_api
 
 router = APIRouter(prefix="/fichiers/r2", tags=["fichiers"])
@@ -65,6 +65,23 @@ def _cle(bucket_logique: str, chemin: str) -> str:
     return stockage_r2._cle_objet(bucket_logique, chemin)
 
 
+def _entetes_confidentialite(bucket_logique: str, chemin: str) -> dict:
+    """Fichiers d'une personne : ni indexés par les moteurs, ni gardés par un cache partagé,
+    ni transmis à un autre site par l'adresse de provenance."""
+    personnel = (
+        bucket_logique in ("generations", "captures-chat")
+        or (bucket_logique == "bibliotheque" and not chemin.startswith("publique/"))
+        or (bucket_logique == "images-publiques" and chemin.startswith("chat/"))
+    )
+    if not personnel:
+        return {}
+    return {
+        "X-Robots-Tag": "noindex, nofollow",
+        "Referrer-Policy": "no-referrer",
+        "Cache-Control": "private, max-age=3600",
+    }
+
+
 def _meta(bucket_logique: str, chemin: str) -> dict:
     try:
         return stockage_r2._client.head_object(
@@ -90,8 +107,7 @@ def _reponse_plage_invalide(bucket_logique: str, chemin: str) -> Response:
 def servir_fichier_r2(bucket_logique: str, chemin: str, request: Request):
     # Les fichiers de skills sont privés : ils ne sortent que par /api/skills,
     # avec authentification. Même réponse que pour un fichier absent.
-    # Même règle pour les copies de sécurité des workspaces de code : jamais servies publiquement.
-    if bucket_logique in (config_skills.BUCKET, sauvegarde_workspace.BUCKET):
+    if bucket_logique == config_skills.BUCKET:
         raise erreur_api(404, "FICHIER_INTROUVABLE")
     if request.method == "HEAD":
         meta = _meta(bucket_logique, chemin)
@@ -101,6 +117,7 @@ def servir_fichier_r2(bucket_logique: str, chemin: str, request: Request):
                 "Content-Type": _type_mime(chemin, meta),
                 "Content-Length": str(int(meta.get("ContentLength") or 0)),
                 "Accept-Ranges": "bytes",
+                **_entetes_confidentialite(bucket_logique, chemin),
             },
         )
 
@@ -128,6 +145,7 @@ def servir_fichier_r2(bucket_logique: str, chemin: str, request: Request):
     en_tetes = {
         "Content-Length": str(int(resultat.get("ContentLength") or 0)),
         "Accept-Ranges": "bytes",
+        **_entetes_confidentialite(bucket_logique, chemin),
     }
     statut = 200
     if plage:

@@ -20,9 +20,7 @@ The table below records what the earlier audit observed. It is not a live query 
 | `GITHUB_TOKEN` | `core/main.py`, `core/serveur_mcp_github.py` |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | `connexions/oauth_generique.py`, `core/main.py` (per-agent GitHub OAuth connection) |
 | `TAVILY_API_KEY` | `core/registre_outils.py` (web search tool) |
-| `CLOUDCONVERT_API_KEY` | `core/conversion_pdf.py` (Word/Excel/PowerPoint PDF previews) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY_PEM_B64` | `core/notifications_push.py` (generated once with `scripts/generer_cles_vapid.py`) |
-| `VERCEL_API_TOKEN` | `core/generation_site.py` (deployment of generated websites) |
 | `URL_RETOUR_APP` | `connexions/notion.py`, `connexions/oauth_generique.py`, `api/agents.py` (OAuth callback; must match the actual public API deployment URL) |
 | `RAILPACK_BUILD_APT_PACKAGES` / `RAILPACK_DEPLOY_APT_PACKAGES` | Native Railpack configuration (see `railpack.json`) |
 | `RAILPACK_PYTHON_PLAYWRIGHT_INSTALL` | Set to `1` to install the browser used for animation video rendering (`core/rendu_animation_processus.py`). Railpack no longer does this by default since version 0.35. |
@@ -30,6 +28,7 @@ The table below records what the earlier audit observed. It is not a live query 
 ## Optional variable: class-tech tool server URL
 
 - `CLASSTECH_URL_MCP`: full address of the diagnostic MCP server, read by `core/registre_outils.py`. If missing or empty, the default is `https://class-tech.up.railway.app/mcp/diagnostic` (the `class-tech` service in the Granink project). Set it only if the server address changes. On the class-tech side, `MCP_HOTE_PUBLIC` must contain the public host; otherwise the server rejects calls as DNS-rebinding protection.
+- Note: `class-tech` is disabled on purpose by the project owner, see [class-tech is disabled on purpose](../CLASS_TECH_DESACTIVE.md).
 
 ## Optional variables: OpenRouter (free models router)
 

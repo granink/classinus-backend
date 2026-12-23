@@ -151,7 +151,7 @@ def enregistrer_video(
         try:
             stockage.remove([cle_source, cle_meta])
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Erreur ignorée dans enregistrer_video", exc_info=True)
         raise RuntimeError("Le stockage sécurisé de la vidéo est indisponible. Réessaie dans un instant.") from exc
 
     # Cache temporaire optimisé : en cas d'échec local, la source reste
@@ -197,6 +197,7 @@ def lire_metadonnees_video(user_id: str, conversation_id: str, video_id: str) ->
     except Exception:
         # Un cache local est utile en développement et pendant une panne
         # passagère de stockage, mais une source absente ne sera pas autorisée.
+        logging.getLogger(__name__).warning("lire_metadonnees_video : erreur ignorée", exc_info=True)
         if meta_path.is_file():
             data = json.loads(meta_path.read_text(encoding="utf-8"))
 

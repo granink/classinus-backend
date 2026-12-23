@@ -28,7 +28,7 @@ def lire_video(url: str, a_partir_de_minute: int = 0) -> str:
     (une vidéo trouvée par rechercher_video ou dont on te donne le lien) :
     appelle toujours lire_video EN PREMIER pour une vidéo YouTube. Renvoie le
     texte parlé avec des repères [m:ss]. Si YouTube bloque la lecture, la
-    réponse te dit de passer par Tavily (tavily_extract puis tavily_research) :
+    réponse te dit de passer par Tavily (tavily_extract) :
     fais-le. Une vidéo longue est lue par tranches : si la réponse
     indique de rappeler l'outil, fais-le avec a_partir_de_minute pour lire la
     suite avant de conclure. Si même Tavily ne donne rien, ou si la vidéo est

@@ -60,7 +60,7 @@ try:
     sys.modules.setdefault("comportements_etudiants", _ce_module)
     sys.modules.setdefault("core.comportements_etudiants", _ce_module)
 except Exception:
-    pass
+    logging.getLogger(__name__).debug("Erreur ignorée au chargement du module", exc_info=True)
 
 # Gardes en memoire du serveur par (agent, personne) (02/12/2026, chantier
 # chat-ne-rien-attendre-avant-la-question) : "Mes comportements" appartient a la PERSONNE et n'a rien a

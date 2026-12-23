@@ -42,13 +42,14 @@ Les erreurs passent par des codes stables (`LISTE_ATTENTE_*` dans `core/erreurs.
 - `api/liste_attente.py` : la couche HTTP.
 - `migrations/2026_11_16_liste_attente_modeles.sql` : tables, paliers et textes.
 - `migrations/2026_11_17_liste_attente_unique.sql` : une ligne par utilisateur, noms des paliers (Pro, Max, Ultra), points des paliers et textes réécrits pour une liste unique.
-- `test_liste_attente.py` : tests sans accès au réseau.
+- `tests/test_liste_attente.py` : tests sans accès au réseau.
 
 ## Groupes de modèles, verrou et badge Max
 
 Ajouté le 17 novembre 2026 à la demande de Bourama. Le mot « Bientôt » n'existe plus dans le sélecteur : un modèle à crédit montre un **verrou**, et les modèles frontière (groupe 1) portent en plus un badge **Max**.
 
-- `modeles_llm.groupe` (1 à 5) : 1 frontière, 2 à 4 autres modèles à crédit, 5 très bon marché et hors crédit. Il est lu avec le reste de `modeles_llm` dans `core/fournisseurs_llm.py` : une colonne absente ne casse rien (pas de groupe, pas de badge). Muse Spark Open n'a pas encore de groupe.
+- `modeles_llm.groupe` (1 à 5) : 1 Élite, 2 Puissant, 3 Avancé, 4 Standard, 5 Basique (hors crédit). Depuis le 16 décembre 2026 c'est la seule classification d'un modèle : les colonnes `palier` et `niveau` n'existent plus. Voir [le classement des modèles par groupe](CLASSEMENT_MODELES_PAR_GROUPE.fr.md).
+- Les textes de cette page remplissent les noms de modèles par un repère `{modeles:groupe_<n>}` (par exemple `{modeles:groupe_1}`), rempli par `core/liste_attente.py` avec les vrais modèles du groupe.
 - Les deux listes de modèles (`modeles_disponibles_pour_agent`, `modeles_reserve_abonnement_pour_agent`) envoient `groupe` et `libelles_badge` (le badge par langue, lu dans les textes `badge_groupe_<n>`).
 - Le texte de la clé `reserve_abonnement` (renommée depuis `bientot` le 7 décembre 2026) est seulement l'info-bulle et le nom accessible du verrou. Il vit uniquement dans Supabase, en français et en anglais : plus aucune copie dans le code du backend ni du frontend.
 - Placements à confirmer : Muse Spark 1.3, GPT-6 Luna, Gemini 4 Hydrogen et Grok 4.3. Migration : `migrations/2026_11_17_groupe_modeles.sql`.
