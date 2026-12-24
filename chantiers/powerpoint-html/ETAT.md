@@ -15,5 +15,12 @@ Lots 1 à 3 faits. Essai sur trois sujets : conversion en 1 à 2 s, fidèle au r
 - Tableaux serrés quand le modèle annule les marges des cellules.
 - Les directions visuelles se ressemblent (vert sombre, titres Cambria) : le guide est à renforcer.
 
+## Lots 4 à 6 faits (24/12)
+chaine.py, controle.py, apercu.py, modele_fourni.py, mouvements.py, messages.py. Testés avec un faux modèle seulement.
+Corrigé : les notes de l'orateur des lots 1 à 3 ne passaient pas (il faut un <template data-pptx-notes>).
+Jamais essayé avec un vrai modèle (pas de clé ici), ni ouvert dans le vrai PowerPoint.
+
 ## Restant
-Dockerfile (npm install), textes d'avertissement en anglais, branchement (lot 8).
+Lot 7 : une vingtaine de sujets, plusieurs modèles réels, temps et notes de Bourama.
+Lot 8 : brancher `appeler` sur les modèles de Classinus, npm install dans le Dockerfile, garder le HTML source
+pour les modifications, facturation des appels de relecture, staging puis main avec accord.

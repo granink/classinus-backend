@@ -38,7 +38,18 @@ Example of judgment. Weak: "Results", then six bullets. Strong: "Sign-ups grew s
 - Text is real text in HTML elements, never inside an SVG drawing.
 - No `::before`, `::after`, `filter` or `transform`: they become images or move during conversion.
 - Leave slack in text blocks: PowerPoint may wrap lines a little differently from the browser.
-- Speaker notes: `data-pptx-notes="..."` attribute on the section.
+- Speaker notes: `<template data-pptx-notes>notes text</template>` inside the section.
+
+## Stand apart
+
+Dark green with Cambria titles is the easy way out: use it only if the subject truly calls for it. Draw the palette from the subject itself (materials, places, objects, era), and vary light or dark background, fonts and grid from one presentation to the next.
+
+## Motion
+
+- Transition: `data-transition` attribute on the section, `fondu`, `pousser` or `balayer`.
+- Click to appear: `data-animation="apparition"` attribute on a block. Blocks appear in HTML order.
+- Only if the person asks or if it helps follow the argument.
+- Keep table cell padding and leave room for a title that wraps to two lines.
 
 ## Tables and charts
 

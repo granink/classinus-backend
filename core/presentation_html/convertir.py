@@ -16,6 +16,10 @@ from pathlib import Path
 import lxml.html
 from playwright.async_api import async_playwright
 
+from core.presentation_html.controle import MESURER
+from core.presentation_html.messages import texte
+from core.presentation_html.modele_fourni import lire_charte, placer_dans_modele
+from core.presentation_html.mouvements import ajouter_mouvements
 from core.presentation_html.objets_natifs import ajouter_graphiques
 
 LARGEUR_PX = 1280
@@ -100,13 +104,41 @@ _EXPORTER = """async () => {
 }"""
 
 
-async def convertir(diapositives: list[str], style: str = "") -> tuple[bytes, list[str]]:
-    """Renvoie les octets du .pptx et la liste des avertissements à donner au modèle."""
+# Transitions (attribut de la section) et blocs qui apparaissent au clic
+_RELEVER_MOUVEMENTS = """() => {
+    const diapos = Array.from(document.querySelectorAll('.slide'));
+    return {
+        transitions: diapos.map((d) => d.getAttribute('data-transition') || ''),
+        animations: diapos.flatMap((diapo, rang) => {
+            const origine = diapo.getBoundingClientRect();
+            return Array.from(diapo.querySelectorAll('[data-animation]')).map((bloc) => {
+                const r = bloc.getBoundingClientRect();
+                return {rang, x: r.left - origine.left, y: r.top - origine.top,
+                        largeur: r.width, hauteur: r.height};
+            });
+        }),
+    };
+}"""
+
+
+async def convertir(
+    diapositives: list[str], style: str = "", modele: bytes | None = None, langue: str = "fr",
+    defauts: list[dict] | None = None,
+) -> tuple[bytes, list[str]]:
+    """Renvoie les octets du .pptx et la liste des avertissements. `defauts`, s'il est donné, reçoit les
+    problèmes mesurés dans la page. `modele` : un .pptx fourni par la personne."""
     if not diapositives:
         raise ValueError("Aucune diapositive à convertir.")
     if len(diapositives) > DIAPOSITIVES_MAX:
         raise ValueError(f"Trop de diapositives : {len(diapositives)}, {DIAPOSITIVES_MAX} au plus.")
     source = await asyncio.to_thread(chemin_bibliotheque().read_text, encoding="utf-8")
+    avertissements = []
+    if modele and not (await asyncio.to_thread(lire_charte, modele))["seize_neuf"]:
+        avertissements.append(texte("format_modele", langue))
+        modele = None
+    if modele:
+        # Le fond et les décors viennent du modèle
+        style += "\n.slide{background:transparent !important}"
 
     async with async_playwright() as pw:
         navigateur = await pw.chromium.launch()
@@ -115,6 +147,13 @@ async def convertir(diapositives: list[str], style: str = "") -> tuple[bytes, li
             page.set_default_timeout(DELAI_MS)
             await page.route("**/*", lambda route: route.abort())
             await page.set_content(assembler_page(diapositives, style))
+            if defauts is not None:
+                mesures = await page.evaluate(MESURER)
+                if modele:
+                    # Le contraste se mesure mal sans le fond du modèle : la relecture visuelle s'en charge
+                    mesures = [d for d in mesures if d["cle"] != "contraste"]
+                defauts.extend(mesures)
+            mouvements = await page.evaluate(_RELEVER_MOUVEMENTS)
             graphiques = await page.evaluate(_RELEVER_GRAPHIQUES)
             await page.evaluate(_COLORER_CELLULES)
             await page.evaluate(source + "\n;undefined")
@@ -122,8 +161,12 @@ async def convertir(diapositives: list[str], style: str = "") -> tuple[bytes, li
         finally:
             await navigateur.close()
 
-    return await asyncio.to_thread(ajouter_graphiques, octets, graphiques)
+    def finir() -> tuple[bytes, list[str]]:
+        fichier = placer_dans_modele(octets, modele) if modele else octets
+        fichier, refus = ajouter_graphiques(fichier, graphiques, langue)
+        return ajouter_mouvements(fichier, **mouvements), avertissements + refus
 
+    return await asyncio.to_thread(finir)
 
 
 def separer(document: str) -> tuple[list[str], str]:

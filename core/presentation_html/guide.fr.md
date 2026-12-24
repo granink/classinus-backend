@@ -38,7 +38,18 @@ Exemple de jugement. Faible : « Résultats », puis six puces. Fort : « Les in
 - Le texte est du vrai texte, dans des éléments HTML, jamais dans un dessin SVG.
 - Pas de `::before`, `::after`, `filter` ni `transform` : ils deviennent des images ou se déplacent à la conversion.
 - Laisse de la marge dans les blocs de texte : PowerPoint peut couper les lignes un peu autrement que le navigateur.
-- Notes de l'orateur : attribut `data-pptx-notes="..."` sur la section.
+- Notes de l'orateur : `<template data-pptx-notes>texte des notes</template>` à l'intérieur de la section.
+
+## Se distinguer
+
+Le vert sombre avec des titres en Cambria est la solution de facilité : ne la prends que si le sujet l'appelle vraiment. Choisis la palette à partir du sujet lui-même (matières, lieux, objets, époque), et varie fond clair ou sombre, polices et grille d'une présentation à l'autre.
+
+## Mouvements
+
+- Transition : attribut `data-transition` sur la section, `fondu`, `pousser` ou `balayer`.
+- Apparition au clic : attribut `data-animation="apparition"` sur un bloc. Les blocs apparaissent dans l'ordre du HTML.
+- Seulement si la personne le demande ou si cela aide à suivre le propos.
+- Garde les marges des cellules de tableau et laisse de la place à un titre qui passe sur deux lignes.
 
 ## Tableaux et graphiques
 

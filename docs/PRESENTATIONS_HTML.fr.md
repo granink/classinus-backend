@@ -15,3 +15,14 @@ Les tableaux HTML deviennent des tableaux PowerPoint. Le texte, les formes et le
 **Installation :** `npm install` dans `core/presentation_html`, puis Chromium de Playwright. La variable `PRESENTATION_BUNDLE` permet de désigner un autre fichier. L'image Docker n'installe pas encore ces paquets.
 
 **Sécurité :** la page interdit les scripts du modèle et tout accès réseau. Seules les images intégrées sont lues.
+
+## Chaîne complète (lots 4 à 6)
+
+| Fichier | Rôle |
+|---|---|
+| `chaine.py` | `creer` et `modifier` : plan, diapositives en parallèle, reprise, deux corrections au plus |
+| `controle.py`, `apercu.py` | Contrôles automatiques, puis images du vrai fichier (LibreOffice) pour la relecture |
+| `modele_fourni.py` | Modèle PowerPoint de la personne (16:9 repris en entier, sinon couleurs et polices seulement) |
+| `mouvements.py` | Transitions et apparitions au clic |
+
+Le modèle est fourni par l'appelant : `appeler(consignes, message, images)`. Limite : une modification repart du HTML d'origine, les retouches faites à la main dans PowerPoint ne sont pas reprises.

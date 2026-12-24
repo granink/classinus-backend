@@ -13,6 +13,8 @@ from pptx.dml.color import RGBColor
 from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION, XL_LEGEND_POSITION
 from pptx.util import Emu, Pt
 
+from core.presentation_html.messages import texte as message
+
 TYPES = {
     "colonnes": XL_CHART_TYPE.COLUMN_CLUSTERED,
     "barres": XL_CHART_TYPE.BAR_CLUSTERED,
@@ -104,7 +106,7 @@ def _habiller(graphique, donnees: dict, texte: str, police: str) -> None:
         graphique.category_axis.format.line.color.rgb = _rgb(_GRIS, _GRIS)
 
 
-def ajouter_graphiques(octets: bytes, graphiques: list[dict]) -> tuple[bytes, list[str]]:
+def ajouter_graphiques(octets: bytes, graphiques: list[dict], langue: str = "fr") -> tuple[bytes, list[str]]:
     """`graphiques` : la place (en pixels) et les données relevées dans la page. Rien n'est perdu en silence."""
     if not graphiques:
         return octets, []
@@ -132,7 +134,7 @@ def ajouter_graphiques(octets: bytes, graphiques: list[dict]) -> tuple[bytes, li
             _habiller(cadre.chart, donnees, _rgb_css(demande["couleur"]), police)
         except (ValueError, KeyError, TypeError, AttributeError) as erreur:
             logging.warning("Graphique refusé, diapositive %s : %s", numero, erreur)
-            avertissements.append(f"Diapositive {numero} : graphique non ajouté, {erreur}.")
+            avertissements.append(message("graphique_refuse", langue, n=numero, erreur=erreur))
     sortie = io.BytesIO()
     presentation.save(sortie)
     return sortie.getvalue(), avertissements
