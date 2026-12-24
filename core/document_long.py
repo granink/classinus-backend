@@ -103,6 +103,12 @@ def _systeme_diapositives(langue: str) -> str:
     )
 
 
+CONSIGNE_GRAPHIQUE = (
+    "Graphiques, seulement avec des chiffres fournis ou sûrs : une ligne :::graphique colonnes Titre (ou barres, "
+    "ligne, camembert), un tableau (catégories puis une colonne de nombres par série), puis une ligne :::.\n"
+)
+
+
 def _systeme(langue: str, format_: str = "word") -> str:
     if format_ == "powerpoint":
         return _systeme_diapositives(langue)
@@ -115,6 +121,7 @@ def _systeme(langue: str, format_: str = "word") -> str:
         "**gras**, *italique*. Formules en LaTeX : $x^2$ dans une phrase, $$...$$ seule sur sa ligne ; jamais de "
         "code LaTeX hors de $. Encadrés colorés possibles : une ligne :::info (ou :::astuce, :::attention, "
         ":::definition, :::exemple), le contenu, puis une ligne :::. Pas de HTML.\n"
+        f"{CONSIGNE_GRAPHIQUE if format_ == 'word' else ''}"
         "Fond : développe vraiment (explications, exemples chiffrés, cas concrets), sans remplissage ni répétition "
         "des chapitres déjà écrits. N'écris pas de conclusion générale du document sauf si on te le demande.\n"
         f"Quand le chapitre est complet, termine ta réponse par la ligne {fin}. Tant qu'il manque du contenu pour "
