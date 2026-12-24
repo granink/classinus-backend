@@ -1,19 +1,23 @@
 """Tests hors ligne de la sauvegarde automatique du workspace de code (09/12/2026).
 
-Le faux workspace exécute VRAIMENT les commandes shell dans le dossier /home/user de la machine de test :
+Le faux workspace exécute VRAIMENT les commandes shell dans un dossier temporaire de la machine de test :
 la logique tar, dd, découpage et marqueur est donc vérifiée pour de bon. Le stockage R2 et la base sont
 remplacés par des versions en mémoire.
 """
 import os
 import shutil
 import subprocess
+import tempfile
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from core import sauvegarde_workspace as sw
 
-RACINE = "/home/user"
+# Dossier temporaire à la place de /home/user : ce dernier n'existe pas partout (machines GitHub).
+RACINE = tempfile.mkdtemp(prefix="classinus_workspace_")
+sw._RACINE = RACINE
+sw._MARQUEUR = f"{RACINE}/.classinus_sauvegarde"
 UTILISATEUR = "11111111-1111-1111-1111-111111111111"
 CONVERSATION = "conv-test"
 
