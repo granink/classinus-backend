@@ -112,6 +112,7 @@ Word et PDF partagent le catalogue de `core/langages_documents.py` (mêmes noms 
 | `epure` | aucun ornement sur les titres, page de garde centrée, tableaux très légers |
 | `vivant` | barre devant les titres, titre centré, page de garde encadrée, tableaux à en-tête plein, citations sur fond |
 | `solennel` | titres centrés, page de garde encadrée, tableaux en grille |
+| `rapport` | Word : modèle dessiné (`modeles_documents/rapport.docx`), couverture en aplat de couleur, tableaux à en-tête plein. Choisi seulement sur demande du modèle, jamais tiré du titre |
 
 - **Word :** `_habiller_langage` et `_habiller_titre_de_garde` dans `core/generation_word_riche.py` écrivent de vrais styles (titres, titre, citation) et une mise en forme directe sur la page de garde : tout reste modifiable dans Word.
 - **PDF :** `core/langages_documents.py` (`css`) ajoute des règles CSS après celles d'origine. Le langage classique n'ajoute rien.
@@ -125,3 +126,9 @@ Word et PDF partagent le catalogue de `core/langages_documents.py` (mêmes noms 
 - **Tableaux** (`core/tableaux_word.py`) : toute la largeur utile, chaque colonne selon son contenu.
 - **Encadré « info »** : couleur d'accent du document. Les encadrés astuce, succès, attention et danger gardent leur couleur.
 - **Sommaire** : jusqu'à 8 entrées, il partage sa page avec le début du texte.
+
+## Modèle « rapport » et graphiques
+
+- **Modèle « rapport »** (`core/modele_rapport_word.py`) : la couverture et les styles viennent de `modeles_documents/rapport.docx`, recoloré aux couleurs du document. `scripts/construire_modele_rapport.py` reconstruit ce fichier.
+- **Graphiques** (`core/graphiques_word.py`) : un bloc `:::graphique colonnes Titre` (ou `barres`, `ligne`, `camembert`) suivi d'un tableau, fermé par `:::`, donne un vrai graphique Word modifiable avec une légende numérotée.
+- **Tests :** `tests/test_modele_rapport_word.py`, `tests/test_graphiques_word.py`.

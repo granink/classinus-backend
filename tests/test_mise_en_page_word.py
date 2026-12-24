@@ -31,9 +31,10 @@ class MiseEnPageWordTest(unittest.TestCase):
             with self.subTest(langage=langage):
                 document = _document("texte", page_de_garde=True, sous_titre="Sous", auteur="A", date="D",
                                      langage=langage)
-                textes = [p.text for p in document.paragraphs]
+                textes = [p.text for p in document.paragraphs if p.text.strip()]
                 self.assertEqual(textes[:4], ["Titre", "Sous", "A", "D"])
-                self.assertGreater(document.paragraphs[2].paragraph_format.space_before.pt, 100)
+                if langage != "rapport":  # « rapport » a la couverture dessinée de son modèle
+                    self.assertGreater(document.paragraphs[2].paragraph_format.space_before.pt, 100)
 
     def test_sommaire_court_sans_saut_de_page(self):
         document = _document("# Un\n\ntexte", sommaire=True)
