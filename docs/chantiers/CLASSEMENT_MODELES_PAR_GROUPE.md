@@ -13,9 +13,9 @@ Before, each model carried three labels that said the same thing: a plan (essent
 | Group | Displayed name | Examples |
 | --- | --- | --- |
 | 1 | Elite | Claude Fable 5.2, GPT-6.3 Astra, Gemini 4 Carbon, Muse Wonder |
-| 2 | Powerful | Claude Opus 5.5, GPT-6.2 Sol, Gemini 4 Neon, Grok 4.7, DeepSeek V4 Pro, Mistral 5 Flash |
-| 3 | Advanced | Claude Sonnet 5.5, GPT-6.1 Terra, Grok 4.3, Muse Spark 1.3, Mistral 5 Nano |
-| 4 | Standard | Claude Haiku 5.5, GPT-6 Luna, Gemini 4 Hydrogen, DeepSeek V4.1 Flash, GLM 5.3, Qwen 3.8 27B, Muse Spark Open, Grok Build 0.1, Mistral Large 4 |
+| 2 | Powerful | Claude Opus 5.6, GPT-6.2 Sol, Gemini 4 Neon, Grok 4.7, DeepSeek V4 Pro, Mistral 5 Flash, Nemotron 3 Ultra |
+| 3 | Advanced | Claude Sonnet 5.6, GPT-6.1 Terra, Grok 4.3, Muse Spark 1.3, Mistral 5 Nano, Gemini Helium, Nemotron 3.5 Super VL |
+| 4 | Standard | Claude Haiku 5.5, GPT-6 Luna, Gemini 4 Hydrogen, DeepSeek V4.1 Flash, GLM 5.3, Qwen 3.8 27B, Muse Spark Open, Grok Build 0.1, Mistral Large 4, Nemotron 3.5 Lightning |
 | 5 | Basic | GLM 5.3 Flash, Qwen 3.8 Flash Next, Muse Glimmer 30B, Nemotron Nano Omni 30B, Free Models Router |
 
 The displayed names live in `textes_modeles_llm` (keys `puissance_groupe_<n>`). A provider has **only one model per group**: the database enforces it (`modeles_llm_distributeur_groupe_key`). The filter panel ("Filter by power") uses these groups.

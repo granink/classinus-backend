@@ -13,9 +13,9 @@ Avant, chaque modèle portait trois étiquettes qui disaient la même chose : un
 | Groupe | Nom affiché | Exemples |
 | --- | --- | --- |
 | 1 | Élite | Claude Fable 5.2, GPT-6.3 Astra, Gemini 4 Carbon, Muse Wonder |
-| 2 | Puissant | Claude Opus 5.5, GPT-6.2 Sol, Gemini 4 Neon, Grok 4.7, DeepSeek V4 Pro, Mistral 5 Flash |
-| 3 | Avancé | Claude Sonnet 5.5, GPT-6.1 Terra, Grok 4.3, Muse Spark 1.3, Mistral 5 Nano |
-| 4 | Standard | Claude Haiku 5.5, GPT-6 Luna, Gemini 4 Hydrogen, DeepSeek V4.1 Flash, GLM 5.3, Qwen 3.8 27B, Muse Spark Open, Grok Build 0.1, Mistral Large 4 |
+| 2 | Puissant | Claude Opus 5.6, GPT-6.2 Sol, Gemini 4 Neon, Grok 4.7, DeepSeek V4 Pro, Mistral 5 Flash, Nemotron 3 Ultra |
+| 3 | Avancé | Claude Sonnet 5.6, GPT-6.1 Terra, Grok 4.3, Muse Spark 1.3, Mistral 5 Nano, Gemini Helium, Nemotron 3.5 Super VL |
+| 4 | Standard | Claude Haiku 5.5, GPT-6 Luna, Gemini 4 Hydrogen, DeepSeek V4.1 Flash, GLM 5.3, Qwen 3.8 27B, Muse Spark Open, Grok Build 0.1, Mistral Large 4, Nemotron 3.5 Lightning |
 | 5 | Basique | GLM 5.3 Flash, Qwen 3.8 Flash Next, Muse Glimmer 30B, Nemotron Nano Omni 30B, Free Models Router |
 
 Les noms affichés vivent dans `textes_modeles_llm` (clés `puissance_groupe_<n>`). Un fournisseur n'a **qu'un seul modèle par groupe** : la base l'impose (`modeles_llm_distributeur_groupe_key`). C'est le panneau de filtres (« Filtrer par puissance ») qui utilise ces groupes.
