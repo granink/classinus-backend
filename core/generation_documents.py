@@ -25,6 +25,7 @@ import markdown as md_lib
 from weasyprint import HTML, URLFetcher
 
 from api.auth import supabase
+from core.texte_genere import pour_xml
 from core.fichiers_envoyes import fichier_de_la_personne
 from core import stockage_r2
 from core.conversion_pdf import conversion_disponible, convertir_en_pdf
@@ -274,6 +275,7 @@ def generer_docx(
     trouvés sont ajoutés aux avertissements.
     Le résultat porte une liste "avertissements" (images introuvables, couleur invalide...).
     """
+    titre, contenu_markdown, options, exigences = pour_xml([titre, contenu_markdown, options, exigences])
     from core.generation_word_riche import construire_document_word
 
     avertissements = []

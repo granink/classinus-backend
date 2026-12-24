@@ -50,3 +50,7 @@ Setting: the `DOCUMENTS_CONFORMITE` environment variable set to `0` turns the ch
 ## Tests
 
 `tests/test_conformite_documents.py` (reading the requirements, checking, PDF, MCP tool) and `tests/test_generation_word_riche.py`, class `TestNumeroDEquationEtEnTete` (equation number, header, storing).
+
+## Text written by the model
+
+`core/texte_genere.py` removes control characters before a Word file is built and restores badly escaped LaTeX commands such as `\frac`. A PowerPoint chart whose labels are in Chinese, Japanese or Korean, when nothing else in the presentation is, is refused so the model rewrites them.

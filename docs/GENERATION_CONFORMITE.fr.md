@@ -50,3 +50,7 @@ Réglage : la variable d'environnement `DOCUMENTS_CONFORMITE` à `0` coupe la v�
 ## Tests
 
 `tests/test_conformite_documents.py` (lecture des exigences, vérification, PDF, outil MCP) et `tests/test_generation_word_riche.py`, classe `TestNumeroDEquationEtEnTete` (numéro d'équation, en-tête, mémorisation).
+
+## Texte écrit par le modèle
+
+`core/texte_genere.py` retire les caractères de contrôle avant la fabrication d’un fichier Word et rétablit les commandes LaTeX mal échappées comme `\frac`. Un graphique PowerPoint dont les libellés sont en chinois, japonais ou coréen, alors que rien d’autre dans la présentation ne l’est, est refusé pour que le modèle les réécrive.

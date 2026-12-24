@@ -11,6 +11,7 @@ déplacement de code.
 
 import logging
 
+from core.texte_genere import libelles_etrangers
 from core.generation_documents import (
     generer_docx as _generer_docx,
     charger_document_word_precedent as _charger_document_word_precedent,
@@ -849,6 +850,13 @@ def generer_document_powerpoint(
     conversation. Si une ligne "Attention" suit l'URL, une partie demandée n'a pas pu être
     ajoutée telle quelle : corrige-la ou signale-le.
     """
+    etrangers = libelles_etrangers(titre, sous_titre, diapositives)
+    if etrangers:
+        return (
+            "Erreur : présentation non créée. Des libellés de graphique sont écrits dans une autre écriture que "
+            f"le reste ({', '.join(etrangers[:5])}). Réécris les noms de séries et les catégories dans la langue "
+            "de la présentation, puis rappelle l'outil."
+        )
     try:
         modele = None
         if (url_modele or "").strip() and not url_presentation:
