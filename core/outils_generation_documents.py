@@ -9,19 +9,19 @@ fichier de 2524 lignes) -- aucun changement de comportement, uniquement un
 déplacement de code.
 """
 
+import asyncio
 import logging
 
-from core.texte_genere import libelles_etrangers
+from core.presentation_html import modele_classinus as _presentation_modele
+from core.presentation_html import service as _presentation_service
 from core.generation_documents import (
     generer_docx as _generer_docx,
     charger_document_word_precedent as _charger_document_word_precedent,
     charger_classeur_precedent as _charger_classeur_precedent,
     generer_xlsx as _generer_xlsx,
-    generer_pptx as _generer_pptx,
 )
 from core.generation_code import generer_zip_depuis_fichiers
 from core import langages_documents as _langages_documents
-from core import langages_pptx as _langages_pptx
 from core.generation_pdf_riche import (
     charger_source_precedente as _charger_source_pdf_precedente,
     generer_pdf_riche as _generer_pdf_riche,
@@ -38,7 +38,6 @@ from core.calcul_symbolique import calculer_symbolique as _calculer_symbolique, 
 
 from core import document_long as _document_long
 from core import versions_documents as _versions_documents
-from core.theme_pptx import ErreurModele as _ErreurModele
 from core import modele_du_tour as _modele_du_tour
 from core.zip_edition import modifier_zip as _modifier_zip
 from core.outils_generation_commun import mcp_generation, Context, _sauvegarder_generation_bibliotheque
@@ -774,127 +773,78 @@ def _lire_modele_powerpoint(url_modele: str, ctx: Context):
     return contenu
 
 
-def generer_document_powerpoint(
-    titre: str, diapositives: list, couleurs: dict, ctx: Context, sous_titre: str = "",
-    decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
-    police_corps: str = "", partie_intermediaire: bool = False, autres_versions: list | None = None,
-    url_modele: str = "", transition: str = "", langage: str = "",
+async def generer_document_powerpoint(
+    titre: str, demande: str, ctx: Context, langue: str = "fr", url_presentation: str = "",
+    images: list | None = None, fichiers_source: list | None = None, url_modele: str = "",
 ) -> str:
     """
-    Génère une présentation PowerPoint (.pptx) 16:9 avec une page de couverture automatique
-    (`titre`, `sous_titre` facultatif) et une diapositive par élément de `diapositives`.
-    Chaque élément est un dict avec : "titre" ; "contenu" (markdown : puces, sous-puces, **gras**,
-    *italique*, `code`, blocs de code, liens, tableaux) ou "puces" (liste de textes) ; "notes"
-    (notes de l'orateur) ; "tableau" {"en_tetes": [...], "lignes": [[...]]} ; "graphique"
-    {"type": "colonnes|barres|ligne|camembert", "categories": [...], "series": [{"nom": ...,
-    "valeurs": [...]}]} ; "image" {"url": adresse publique d'un fichier image ou image intégrée
-    data:image/png;base64,..., "legende": ...} ou "images" (liste). Tu décides de la mise en page de chaque
-    image selon la demande, avec ces clés facultatives dans le même dict : "position" ("gauche",
-    "droite", "haut", "bas", "centre" ou "plein" pour le plein cadre), "taille" (pourcentage de la
-    diapositive, de 10 à 100), "cadrage" ("remplir" : l'image remplit sa zone en étant rognée, ou
-    "entiere" : image entière avec des marges) et "texte_dessus" (phrase posée sur l'image avec un
-    voile pour rester lisible, le titre y est aussi posé en plein cadre). Sans ces clés, l'image
-    reste à droite du texte, ou seule sur sa page. Les formules s'écrivent en
-    LaTeX : $...$ dans une phrase, $$...$$ seule sur sa ligne ; une formule à fraction, somme ou
-    racine dans une phrase est dessinée. Un élément avec seulement un "titre" devient une page de
-    section. Mises en page en plus du texte : "colonnes" (2 ou 3 éléments, texte ou {"titre":
-    ..., "contenu": ...}), "chiffres" ([{"valeur": "87 %", "libelle": "..."}], 8 au plus par
-    page) et "citation" (texte ou {"texte": ..., "auteur": ...}). Varie les mises en page au lieu
-    de tout écrire en puces ; un long texte se met tout seul en deux colonnes plutôt que sur
-    plusieurs pages. Pour expliquer une suite d'étapes ou une boucle, utilise "schema" : {"type":
-    "processus" (étapes en ligne reliées par des flèches) ou "cycle" (étapes en cercle, la dernière
-    renvoie à la première), "etapes": [texte court ou {"titre": ..., "texte": ...}]} ; 2 à 8
-    étapes par diapositive (3 à 8 pour un cycle), au-delà le schéma continue sur la suivante. Les
-    formes et les flèches se modifient ensuite dans PowerPoint.
+    Crée ou modifie une présentation PowerPoint (.pptx) professionnelle. Les diapositives sont dessinées,
+    contrôlées, relues sur image et corrigées par le serveur avec le modèle choisi par la personne : tu ne
+    dessines rien, tu décris. Les graphiques et les tableaux restent modifiables dans PowerPoint.
+    Compte plusieurs minutes : préviens la personne avant d'appeler.
 
-    Mouvement, avec mesure : `transition` ("fondu", "poussee" ou "balayage") donne à toutes les
-    diapositives le même effet d'entrée ; une diapositive peut avoir sa propre clé "transition"
-    (ou "aucune"). Une diapositive de puces peut avoir "animation": "puces" (les puces apparaissent
-    une par une au clic, utile quand l'orateur doit les commenter une à une) ; une diapositive de
-    schéma peut avoir "animation": "etapes" (chaque étape apparaît au clic avec sa flèche, sur toutes
-    les parties du schéma s'il continue sur plusieurs diapositives). Sans demande ni
-    besoin de présenter, n'en mets pas.
-
-    `langage` : le langage visuel, qui change la STRUCTURE des diapositives (couverture, en-tête de chaque
-    page, cartes, puces, schémas, décor, fond), pas seulement les couleurs. À choisir TOI-MÊME selon le sujet et
-    le public, et à varier d'une présentation à l'autre : {LANGAGES_PPTX}. Sans choix, le serveur en tire un du
-    titre. Une suite (`url_presentation`) garde le langage du début.
-    Si la personne, après une première livraison, en veut encore plus de variété ou un style très particulier
-    que ces langages ne donnent pas (positions libres, formes sur mesure), tu peux alors construire le fichier
-    toi-même dans le bac à sable (voir le skill PowerPoint), jamais d'emblée.
-
-    `couleurs` : à choisir TOI-MÊME pour chaque présentation, en accord avec son sujet et son
-    public (et avec les couleurs demandées s'il y en a) : {"fond", "texte", "principale",
-    "accent", "couverture"} en hexadécimal. Varie d'une présentation à l'autre, n'utilise pas de
-    palette par habitude. `decor` des pages de titre : "bande", "cercles", "filet", "angle", "pastilles" ou "double".
-    `police_titre` : "Calibri", "Georgia", "Trebuchet MS", "Times New Roman", "Arial", "Segoe UI",
-    "Cambria", "Verdana", "Garamond", "Century Gothic", "Palatino Linotype" ou "Tahoma".
-    `police_corps` : "Calibri", "Arial", "Segoe UI", "Verdana", "Tahoma", "Georgia" ou "Cambria".
-    `titre_sommaire` : pour ajouter un sommaire, donne son titre dans la langue de la
-    présentation.
-
-    `url_modele` : pour faire la présentation sur le modèle (.pptx ou .potx) de l'utilisateur, donne le lien réel
-    de ce fichier joint (jamais inventé). Les couleurs, les polices et les mises en page du modèle sont alors
-    reprises : laisse `couleurs` vide ({}) et ne donne ni `decor` ni polices, sauf demande contraire. Sans
-    `url_modele`, la présentation a son propre thème et ses mises en page, que l'utilisateur peut changer
-    dans PowerPoint. `url_modele` ne sert qu'au premier appel d'une longue présentation.
-
-    Longue présentation : ne te limite pas. Appelle une première fois avec les premières
-    diapositives (10 à 15) et `partie_intermediaire` à true, puis rappelle avec `url_presentation` égal
-    à l'URL renvoyée et les diapositives suivantes (avec `couleurs` vide : {}), autant de fois que
-    nécessaire ; `partie_intermediaire` à true tant qu'une suite doit venir, à false (ou absent) pour le
-    dernier appel. Seul le dernier fichier est à donner.
-
-    Ce qui ne tient pas sur une diapositive continue automatiquement sur la suivante. Renvoie
-    l'URL publique du fichier, et si possible un aperçu PDF prêt à afficher directement dans la
-    conversation. Si une ligne "Attention" suit l'URL, une partie demandée n'a pas pu être
-    ajoutée telle quelle : corrige-la ou signale-le.
+    `demande` : tout ce que la personne veut et tout ce que le rédacteur doit savoir, car il ne voit pas la
+    conversation : sujet, public, but, nombre de diapositives, contenu, chiffres exacts avec leur source,
+    style ou couleurs souhaités, notes de l'orateur, transitions ou apparitions au clic si voulues.
+    `titre` : titre de la présentation. `langue` : "fr", "en"...
+    `url_presentation` : pour MODIFIER une présentation, le lien exact renvoyé par cet outil ; `demande` décrit
+    alors seulement le changement.
+    `images` : liens publics des images à placer (décris-les dans `demande`, dans le même ordre).
+    `fichiers_source` : liens réels des fichiers de la personne sur lesquels s'appuyer.
+    `url_modele` : lien réel du modèle .pptx ou .potx joint par la personne, s'il y en a un.
     """
-    etrangers = libelles_etrangers(titre, sous_titre, diapositives)
-    if etrangers:
-        return (
-            "Erreur : présentation non créée. Des libellés de graphique sont écrits dans une autre écriture que "
-            f"le reste ({', '.join(etrangers[:5])}). Réécris les noms de séries et les catégories dans la langue "
-            "de la présentation, puis rappelle l'outil."
-        )
+    parametres = ctx.request_context.request.query_params if ctx is not None else {}
+    user_id = parametres.get("user_id") or ""
+    if not user_id:
+        return "Erreur : utilisateur non identifié, la présentation ne peut pas être créée."
+    battement = asyncio.create_task(_signaler_activite(ctx))
     try:
-        modele = None
-        if (url_modele or "").strip() and not url_presentation:
-            modele = _lire_modele_powerpoint(url_modele, ctx)
-            if isinstance(modele, str):
-                return modele
-        resultat = _generer_pptx(
-            titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, url_presentation,
-            police_corps=police_corps, partie_intermediaire=partie_intermediaire, controler=True, modele=modele,
-            autres_versions=None if (url_presentation or partie_intermediaire) else autres_versions,
-            transition=transition, langage=langage,
+        modele_fichier = None
+        if (url_modele or "").strip():
+            modele_fichier = await asyncio.to_thread(_lire_modele_powerpoint, url_modele, ctx)
+            if isinstance(modele_fichier, str):
+                return modele_fichier
+        if fichiers_source:
+            source = await asyncio.to_thread(_document_long.lire_sources, fichiers_source, user_id)
+            demande += f"\n\nTexte des fichiers de la personne :\n{source}"
+        modele, effort = _modele_du_tour.lire(user_id, parametres.get("conversation_id") or "")
+        resultat = await _presentation_service.fabriquer(
+            _presentation_modele.appelant(modele or "", effort), demande, titre, langue, user_id,
+            url_presentation=(url_presentation or "").strip(), images=images, modele=modele_fichier,
         )
-        mime_pptx = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-        if partie_intermediaire:
-            return _formater_resultat_document(resultat) + (
-                "\nPartie enregistrée : rappelle generer_document_powerpoint avec url_presentation égal à ce lien "
-                "et les diapositives suivantes (partie_intermediaire=true s'il en reste ensuite)."
+        await asyncio.to_thread(
+            _sauvegarder_generation_bibliotheque, ctx, resultat["url"], f"{titre}.pptx",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        )
+        texte = _formater_resultat_document(resultat)
+        if resultat.get("restants"):
+            texte += (
+                "\nDéfauts restants après correction (dis-le honnêtement, ou rappelle l'outil une seule fois avec "
+                "url_presentation) : " + " ; ".join(resultat["restants"][:8])
             )
-        nom_principal = _ranger_versions(ctx, resultat, titre, "pptx", mime_pptx)
-        _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, mime_pptx)
-        texte = _formater_resultat_document(resultat) + _phrase_versions(
-            resultat.get("versions"), resultat.get("avertissements")
-        ) + _regarder_le_rendu(resultat["url"], "powerpoint")
-        if autres_versions and (url_presentation or partie_intermediaire):
-            texte += "\nAttention : plusieurs versions sont impossibles pour une présentation écrite en plusieurs appels."
         return texte
-    except _ErreurModele as e:
-        # Modèle inutilisable : la phrase est faite pour l'IA, qui peut en parler à l'utilisateur.
+    except ValueError as e:
         return f"Erreur : {e}"
-    except Exception as e:
-        logging.error(f"ERREUR outil generation : {e}")
+    except Exception:
+        logging.exception("ERREUR outil generation (présentation)")
         return "Erreur : la génération de la présentation PowerPoint a échoué, réessaie."
+    finally:
+        battement.cancel()
 
 
-generer_document_powerpoint.__doc__ = generer_document_powerpoint.__doc__.replace(
-    "{LANGAGES_PPTX}", " ; ".join(f'"{nom}" ({r["resume"]})' for nom, r in _langages_pptx.LANGAGES.items())
-) + _blocs_qualite("powerpoint")
 generer_document_powerpoint = mcp_generation.tool()(generer_document_powerpoint)
+
+
+async def _signaler_activite(ctx: Context) -> None:
+    """Une notification toutes les 15 s : le délai de l'outil est un délai d'inactivité."""
+    etape = 0
+    while True:
+        await asyncio.sleep(15)
+        etape += 1
+        try:
+            await ctx.report_progress(etape)
+        except Exception:
+            logging.warning("Progression de la présentation non envoyée", exc_info=True)
 
 
 @mcp_generation.tool()

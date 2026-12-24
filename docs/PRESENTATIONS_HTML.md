@@ -1,8 +1,8 @@
 **English version** · [Version française](./PRESENTATIONS_HTML.fr.md)
 
-# PowerPoint presentations designed in HTML (prototype)
+# PowerPoint presentations designed in HTML 
 
-The model designs each slide in HTML (1280 x 720). The server converts it to an editable PowerPoint file. This pipeline is not connected to the chat yet and does not replace the current tool.
+The model designs each slide in HTML (1280 x 720). The server converts it to an editable PowerPoint file. It powers the chat tool `generer_document_powerpoint` (`service.py`, `modele_classinus.py`). Long documents (`generer_document_long`) keep the old generator.
 
 | File | Role |
 |---|---|
@@ -12,7 +12,7 @@ The model designs each slide in HTML (1280 x 720). The server converts it to an 
 
 HTML tables become PowerPoint tables. Text, shapes and speaker notes remain editable.
 
-**Setup:** `npm install` in `core/presentation_html`, then Playwright's Chromium. The `PRESENTATION_BUNDLE` variable points to another file. The Docker image does not install these packages yet.
+**Setup:** `npm install` in `core/presentation_html`, then Playwright's Chromium. The `PRESENTATION_BUNDLE` variable points to another file. The Docker image installs them.
 
 **Security:** the page forbids model scripts and all network access. Only embedded images are read.
 

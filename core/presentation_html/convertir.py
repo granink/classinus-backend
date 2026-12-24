@@ -11,6 +11,7 @@ requêtes). Seules les images intégrées (data:) sont lues.
 import asyncio
 import base64
 import os
+import re
 from pathlib import Path
 
 import lxml.html
@@ -121,9 +122,18 @@ _RELEVER_MOUVEMENTS = """() => {
 }"""
 
 
+def integrer_images(diapositive: str, images: dict) -> str:
+    """Remplace src="nom" par l'image fournie ; le document source garde les noms."""
+    return re.sub(
+        r"""src=(["'])([\w-]+)\1""",
+        lambda m: f'src="{images[m[2]]}"' if m[2] in images else m[0],
+        diapositive,
+    )
+
+
 async def convertir(
     diapositives: list[str], style: str = "", modele: bytes | None = None, langue: str = "fr",
-    defauts: list[dict] | None = None,
+    defauts: list[dict] | None = None, images: dict | None = None,
 ) -> tuple[bytes, list[str]]:
     """Renvoie les octets du .pptx et la liste des avertissements. `defauts`, s'il est donné, reçoit les
     problèmes mesurés dans la page. `modele` : un .pptx fourni par la personne."""
@@ -133,6 +143,8 @@ async def convertir(
         raise ValueError(f"Trop de diapositives : {len(diapositives)}, {DIAPOSITIVES_MAX} au plus.")
     source = await asyncio.to_thread(chemin_bibliotheque().read_text, encoding="utf-8")
     avertissements = []
+    if images:
+        diapositives = [integrer_images(d, images) for d in diapositives]
     if modele and not (await asyncio.to_thread(lire_charte, modele))["seize_neuf"]:
         avertissements.append(texte("format_modele", langue))
         modele = None

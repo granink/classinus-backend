@@ -58,6 +58,9 @@ RUN python -m playwright install --with-deps chromium
 
 COPY . .
 
+# Convertisseur des présentations PowerPoint (core/presentation_html), version figée par package-lock.json.
+RUN cd core/presentation_html && npm ci --omit=dev --no-audit --no-fund
+
 EXPOSE 8000
 
 CMD ["sh", "-c", "uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
