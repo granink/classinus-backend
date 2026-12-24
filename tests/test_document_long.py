@@ -108,7 +108,9 @@ class WordRendererTest(unittest.TestCase):
     def test_encadre_fond_colore(self):
         contenu = word.construire_document_word("T", ":::info\nUne info.\n:::\n\nTexte libre.")
         xml = docx.Document(io.BytesIO(contenu)).element.xml
-        self.assertIn('w:fill="E8F1FB"', xml)
+        # L'encadré « info » prend la couleur du document, plus un bleu fixe.
+        self.assertIn("w:shd", xml)
+        self.assertNotIn('w:fill="E8F1FB"', xml)
         paragraphes = docx.Document(io.BytesIO(contenu)).paragraphs
         libre = next(p for p in paragraphes if p.text == "Texte libre.")
         self.assertNotIn("w:shd", libre._p.xml)

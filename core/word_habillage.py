@@ -132,34 +132,6 @@ def _habiller_langage(document, theme: dict) -> None:
         _fond_paragraphe(proprietes, bande)
 
 
-def _habiller_titre_de_garde(paragraphe, genre: str, theme: dict) -> None:
-    """Titre de la page de garde (au paragraphe, par dessus le style) selon le langage visuel."""
-    if genre in ("classique", "centre") or not theme:
-        return
-    accent, principale = theme["couleur_accent"], theme["couleurs_titres"][0]
-    proprietes = paragraphe._p.get_or_add_pPr()
-    _effacer_fond_et_bordures(proprietes)
-    if genre == "filets":
-        # Titre centré entre deux filets, pour que la page ne ressemble pas à la classique.
-        _bordures_paragraphe(proprietes, {"top": (12, accent), "bottom": (12, accent)}, 20)
-        paragraphe.paragraph_format.left_indent = Pt(36)
-        paragraphe.paragraph_format.right_indent = Pt(36)
-    elif genre == "gauche":
-        _bordures_paragraphe(proprietes, {"left": (60, accent)}, 14)
-        paragraphe.paragraph_format.left_indent = Pt(18)
-    elif genre == "bande":
-        _bordures_paragraphe(proprietes, {c: (4, principale) for c in ("top", "left", "bottom", "right")}, 14)
-        _fond_paragraphe(proprietes, principale)
-        paragraphe.paragraph_format.left_indent = Pt(14)
-        paragraphe.paragraph_format.right_indent = Pt(14)
-        for morceau in paragraphe.runs:
-            morceau.font.color.rgb = RGBColor.from_string(langages_documents.texte_sur(principale))
-    elif genre == "cadre":
-        _bordures_paragraphe(proprietes, {c: (24, accent) for c in ("top", "left", "bottom", "right")}, 16)
-        paragraphe.paragraph_format.left_indent = Pt(20)
-        paragraphe.paragraph_format.right_indent = Pt(20)
-
-
 def _appliquer_theme(document, theme: dict) -> None:
     styles = document.styles
     normal = styles["Normal"]

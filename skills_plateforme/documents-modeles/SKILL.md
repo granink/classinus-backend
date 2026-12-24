@@ -16,6 +16,7 @@ Use this skill when the person asks for one of the documents below, in their own
 3. **Language and customs.** Write in the person's language, with the customs of their country (date format, salutation, closing formula, currency, taxes). If you do not know the country, ask only when it changes the document.
 4. **Several versions.** For a CV, a cover letter, an invitation, a brochure or a presentation, the person gains from seeing several looks: pass `autres_versions` (see the tool description). Never for an exam, a report, a quote, an invoice, minutes or a document written over several calls.
 5. **After delivery**, two sentences at most: what the file contains and what the person must check (personal details, figures, dates).
+6. **Headings that state the conclusion (reports and proposals only).** In a report (activity, analysis, study, internship) and in a proposal (business plan, offer, project file), the heading of an analysis section states what to remember, not just the topic: "Retention rose by 13 points" rather than "Indicators". The heading stays short (one line) and the section must prove it with the information available: without an established result, keep a plain heading, and never invent a figure to get a conclusion. Sections expected under their usual name (table of contents, introduction, acknowledgments, conclusion, budget, appendices) and titles imposed by a school or a call do not change. This rule does not apply to courses, exams, CVs, letters, quotes and invoices, or meeting minutes.
 
 ## CV
 

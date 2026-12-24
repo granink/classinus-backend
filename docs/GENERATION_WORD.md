@@ -100,11 +100,11 @@ Tests: `python -m unittest test_document_long -v`
 
 ## Visual languages: `langage` (21 December 2026)
 
-Word and PDF share the catalogue of `core/langages_documents.py` (same names as the presentations, so a deck, a Word and a PDF on one subject can share an identity). A language changes the structure of the page, not only the colors: headings (rule, vertical bar, band, filet above, centered, plain), document title, cover page (original, left, centered, banded, framed), tables (thin lines, filled header, grid, very light), quotes (bar or tinted background) and the running header (rule or none).
+Word and PDF share the catalogue of `core/langages_documents.py` (same names as the presentations, so a deck, a Word and a PDF on one subject can share an identity). A language changes the structure of the page, not only the colors: headings (rule, vertical bar, band, filet above, centered, plain), document title, cover page (thick rule, left, centered, banded, framed), tables (thin lines, filled header, grid, very light), quotes (bar or tinted background) and the running header (rule or none).
 
 | Language | What changes |
 |---|---|
-| `classique` | rule under the headings, original cover page, thin-line tables (the original look) |
+| `classique` | rule under the headings, thick-rule cover page, thin-line tables (the original look) |
 | `editorial` | rule above headings, centered title, centered cover, very light tables, no header rule |
 | `moderne` | headings on a colored band, title band, banded cover, tables with a filled header |
 | `entreprise` | vertical bar before headings, left-aligned cover, tables with a filled header |
@@ -118,3 +118,10 @@ Word and PDF share the catalogue of `core/langages_documents.py` (same names as 
 - **Choice:** the model passes `langage` (`generer_document_word`, `generer_document`, `generer_document_long`). Without it the server picks one from the title. A continuation keeps the language kept in the file properties (Word) or in the stored source (PDF); a document made before this feature stays `classique`. Each version of `autres_versions` takes the next language unless it names one.
 - **Free mode:** only when the person asks for more variety after a first delivery, the model builds the file itself in the sandbox. Never first.
 - **Tests:** `tests/test_langages_documents.py`.
+
+## Cover page, tables and table of contents
+
+- **Cover page** (`core/page_de_garde_word.py`): large title in the upper third, subtitle, author and date at the bottom. The visual language picks the layout. Paragraphs only, so the text stays editable.
+- **Tables** (`core/tableaux_word.py`): full usable width, each column sized from its content.
+- **"info" callout:** the accent color of the document. Tip, success, warning and danger callouts keep their color.
+- **Table of contents:** with 8 entries or fewer, it shares its page with the start of the text.
