@@ -11,7 +11,7 @@ from docx.enum.text import (
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import qn
 from docx.shared import Cm, Mm, Pt, RGBColor
-from core import langages_documents
+from core import langages_documents, modele_rapport_word
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange
 from core.word_utilitaires_xml import (
     _ajouter_numeros_de_page,
@@ -78,6 +78,9 @@ def _habiller_langage(document, theme: dict) -> None:
     (core/langages_documents.py). Le langage classique ne change rien."""
     nom = theme.get("langage") or langages_documents.CLASSIQUE
     if nom == langages_documents.CLASSIQUE:
+        return
+    if modele_rapport_word.choisi(theme):
+        modele_rapport_word.habiller(document, theme)
         return
     r = langages_documents.reglages(nom)
     styles = document.styles
