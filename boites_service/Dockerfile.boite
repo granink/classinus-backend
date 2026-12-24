@@ -5,8 +5,9 @@
 # le disque de la boîte est un tmpfs de 256 Mo (BOITES_DISQUE), pris sur la mémoire du serveur et trop juste pour
 # les installer. L'image est partagée entre toutes les boîtes : elles ne coûtent ni mémoire ni disque par personne.
 # ffmpeg (audio, vidéo), Tesseract français et anglais (OCR), polices DejaVu et Liberation (texte des graphiques
-# et des images). Pas de compilateur ni de LibreOffice : trop lourds pour des cas rares, et le backend convertit
-# déjà les fichiers Office.
+# et des images). Compilateurs et langages préinstallés (voir plus bas) : l'image est partagée, ils ne prennent
+# de la place qu'une fois sur le serveur. Pas de LibreOffice (le backend convertit déjà les fichiers Office), ni
+# de SDK Android ou Flutter (leur compilation demande plus de mémoire qu'une boîte n'en a).
 FROM python:3.12-slim
 # Pas de cache pip (il remplirait le petit disque de la boîte) ni de vérification de version de pip (appel réseau inutile).
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/pw PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
@@ -18,7 +19,31 @@ RUN apt-get update \
  && playwright install --with-deps chromium \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd -g 1000 user && useradd -u 1000 -g 1000 -m -d /home/user -s /bin/bash user
+# Compilateurs et langages. Les boîtes lancent les commandes avec un shell de connexion, qui réinitialise PATH :
+# tout ce qui s'installe dans /opt est donc relié dans /usr/local/bin. Les caches vont dans /tmp (la racine est en
+# lecture seule et le disque de la boîte est petit).
+ENV DOTNET_ROOT=/opt/dotnet DOTNET_CLI_HOME=/tmp/dotnet DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
+    NUGET_PACKAGES=/tmp/nuget GOCACHE=/tmp/go-cache
+RUN mkdir -p /usr/share/man/man1 \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends build-essential cmake default-jdk-headless golang-go rustc cargo \
+      swiftlang php-cli ruby lua5.4 r-base-core gfortran fp-compiler ghc ocaml nasm sbcl swi-prolog-nox erlang \
+      elixir sqlite3 unzip xz-utils libicu-dev \
+ && curl -fsSL -o /tmp/kotlin.zip https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-2.5.0.zip \
+ && unzip -q /tmp/kotlin.zip -d /opt \
+ && curl -fsSL https://github.com/scala/scala3/releases/download/3.10.1/scala3-3.10.1.tar.gz | tar xz -C /opt \
+ && mv /opt/scala3-3.10.1 /opt/scala \
+ && curl -fsSL https://julialang-s3.julialang.org/bin/linux/x64/1.13/julia-1.13.5-linux-x86_64.tar.gz | tar xz -C /opt \
+ && curl -fsSL -o /tmp/dart.zip https://storage.googleapis.com/dart-archive/channels/stable/release/latest/sdk/dartsdk-linux-x64-release.zip \
+ && unzip -q /tmp/dart.zip -d /opt \
+ && curl -fsSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 10.0 --install-dir /opt/dotnet \
+ && npm install -g typescript@6.0.3 \
+ && ln -s /opt/kotlinc/bin/kotlinc /opt/kotlinc/bin/kotlin /opt/scala/bin/scalac /opt/julia-1.13.5/bin/julia \
+      /opt/dart-sdk/bin/dart /opt/dotnet/dotnet /usr/local/bin/ \
+ && rm -rf /var/lib/apt/lists/* /tmp/* /root/.npm
 COPY pilote.py /opt/navigateur/pilote.py
+COPY verifier_langages.sh /opt/verifier_langages.sh
 USER 1000:1000
+RUN bash /opt/verifier_langages.sh && rm -rf /tmp/*
 WORKDIR /home/user
 CMD ["sleep", "infinity"]

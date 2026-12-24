@@ -1332,8 +1332,8 @@ def gerer_execution_code(
     dès l'action suivante dans le workspace.
     Sont préinstallés en général : Python 3 avec Pillow, numpy, pandas, matplotlib et scipy, ffmpeg (audio, vidéo),
     Tesseract (OCR, langues fra et eng) et les polices DejaVu et Liberation : essaie avant d'installer quoi que ce soit.
-    Il n'y a pas de compilateur : si pip échoue faute de version précompilée, choisis une autre bibliothèque au lieu
-    d'insister.
+    Préinstallés aussi, via run_command : C, C++, Java, Kotlin, Scala (scalac), Go, Rust, C#, Swift, Dart, TypeScript, PHP, Ruby,
+    Perl, Lua, R, Julia, Fortran, Pascal, Haskell, OCaml, assembleur, Lisp, Prolog, Erlang, Elixir, SQLite. Pas de SDK Android, Flutter ni Xcode.
     Le disque du workspace est petit : n'installe pas de bibliothèque lourde (OpenCV, torch...) sauf nécessité, et
     lance toute installation avec run_background.
     Les fichiers restent disponibles entre les actions d'une même conversation. Aucune confirmation
