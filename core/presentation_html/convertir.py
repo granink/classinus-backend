@@ -17,11 +17,11 @@ from pathlib import Path
 import lxml.html
 from playwright.async_api import async_playwright
 
-from core.presentation_html.controle import MESURER
+from core.presentation_html.controle import FORCER_CONTRASTE, MESURER
 from core.presentation_html.messages import texte
 from core.presentation_html.modele_fourni import lire_charte, placer_dans_modele
 from core.presentation_html.mouvements import ajouter_mouvements
-from core.presentation_html.objets_natifs import ajouter_graphiques
+from core.presentation_html.objets_natifs import ajouter_graphiques, erreur_de_donnees
 
 LARGEUR_PX = 1280
 HAUTEUR_PX = 720
@@ -134,6 +134,7 @@ def integrer_images(diapositive: str, images: dict) -> str:
 async def convertir(
     diapositives: list[str], style: str = "", modele: bytes | None = None, langue: str = "fr",
     defauts: list[dict] | None = None, images: dict | None = None,
+    forcer_contraste: bool = False,
 ) -> tuple[bytes, list[str]]:
     """Renvoie les octets du .pptx et la liste des avertissements. `defauts`, s'il est donné, reçoit les
     problèmes mesurés dans la page. `modele` : un .pptx fourni par la personne."""
@@ -159,6 +160,8 @@ async def convertir(
             page.set_default_timeout(DELAI_MS)
             await page.route("**/*", lambda route: route.abort())
             await page.set_content(assembler_page(diapositives, style))
+            if forcer_contraste and not modele:
+                await page.evaluate(FORCER_CONTRASTE)
             if defauts is not None:
                 mesures = await page.evaluate(MESURER)
                 if modele:
@@ -167,6 +170,11 @@ async def convertir(
                 defauts.extend(mesures)
             mouvements = await page.evaluate(_RELEVER_MOUVEMENTS)
             graphiques = await page.evaluate(_RELEVER_GRAPHIQUES)
+            if defauts is not None:
+                defauts.extend(
+                    {"rang": g["rang"], "cle": "graphique", "detail": erreur}
+                    for g in graphiques if (erreur := erreur_de_donnees(g["donnees"]))
+                )
             await page.evaluate(_COLORER_CELLULES)
             await page.evaluate(source + "\n;undefined")
             octets = base64.b64decode(await page.evaluate(_EXPORTER))

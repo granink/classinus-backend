@@ -11,6 +11,10 @@ TEXTES = {
     "texte_petit": ("texte trop petit : {detail}", "text too small: {detail}"),
     "contraste": ("texte peu lisible sur son fond : {detail}", "text hard to read on its background: {detail}"),
     "tableau_serre": ("cellules de tableau sans marge : {detail}", "table cells without padding: {detail}"),
+    "graphique": (
+        "le graphique est illisible ({detail}) : réécris tout data-graphique en JSON valide, avec ’ dans les textes",
+        "the chart cannot be read ({detail}): rewrite the whole data-graphique as valid JSON, using ’ in texts",
+    ),
     "vide": ("la diapositive est vide", "the slide is empty"),
     "relecture_impossible": (
         "La relecture visuelle n'a pas pu être faite, seuls les contrôles automatiques ont été appliqués.",

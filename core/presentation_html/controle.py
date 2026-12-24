@@ -78,3 +78,30 @@ MESURER = r"""() => {
     });
     return defauts;
 }"""
+
+# Dernier recours : texte noir ou blanc là où le contraste mesuré reste insuffisant
+FORCER_CONTRASTE = r"""() => {
+    const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number);
+    const lum = (c) => rgb(c).slice(0, 3).map((v) => v / 255)
+        .map((v) => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+        .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const rapport = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    const fond = (e) => {
+        for (; e; e = e.parentElement) {
+            const s = getComputedStyle(e);
+            if (s.backgroundImage !== 'none') return null;
+            const c = rgb(s.backgroundColor);
+            if (c.length === 3 || c[3] > 0.5) return s.backgroundColor;
+        }
+        return 'rgb(255, 255, 255)';
+    };
+    document.querySelectorAll('.slide, .slide *').forEach((e) => {
+        if (!Array.from(e.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim())) return;
+        const s = getComputedStyle(e);
+        const arriere = fond(e);
+        if (!arriere) return;
+        const l = lum(arriere);
+        if (rapport(lum(s.color), l) >= (parseFloat(s.fontSize) >= 32 ? 3 : 4.5)) return;
+        e.style.setProperty('color', rapport(0, l) >= rapport(1, l) ? '#000000' : '#ffffff', 'important');
+    });
+}"""

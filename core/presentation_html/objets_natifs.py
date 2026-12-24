@@ -50,6 +50,25 @@ def _verifier(donnees: dict) -> None:
             raise ValueError("les valeurs doivent être des nombres")
 
 
+def erreur_de_donnees(donnees: str) -> str | None:
+    """Pourquoi ce graphique serait refusé, ou None : sert à le faire corriger avant de le perdre."""
+    try:
+        _verifier(json.loads(donnees))
+    except (ValueError, KeyError, TypeError, AttributeError) as erreur:
+        return str(erreur)
+    return None
+
+
+def reparer_apostrophes(document: str) -> str:
+    """Une apostrophe dans un texte (l'eau) fermait data-graphique='…' et rendait le JSON illisible."""
+    return re.sub(
+        r"""data-graphique='(\{.*?\})'(?=[\s/>])""",
+        lambda m: "data-graphique='" + m[1].replace("'", "’") + "'",
+        document,
+        flags=re.DOTALL,
+    )
+
+
 def _habiller(graphique, donnees: dict, texte: str, police: str) -> None:
     """Une couleur d'accent sur ce qui compte, le reste en gris, valeurs écrites, sans quadrillage."""
     couleurs = donnees.get("couleurs") or []

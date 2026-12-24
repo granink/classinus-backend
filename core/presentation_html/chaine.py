@@ -20,6 +20,7 @@ from core.presentation_html import apercu
 from core.presentation_html.convertir import DIAPOSITIVES_MAX, convertir
 from core.presentation_html.messages import texte
 from core.presentation_html.modele_fourni import lire_charte
+from core.presentation_html.objets_natifs import reparer_apostrophes
 
 Appeler = Callable[[str, str, list[bytes]], Awaitable[str]]
 
@@ -63,7 +64,7 @@ async def _demander(appeler: Appeler, consignes: str, message: str, images=()) -
 
 def _lire(document: str) -> tuple[dict[str, str], str, object]:
     """Les sections repérées par data-n, le style commun et l'arbre."""
-    arbre = lxml.html.document_fromstring(re.sub(r"^\s*```\w*|```\s*$", "", document))
+    arbre = lxml.html.document_fromstring(reparer_apostrophes(re.sub(r"^\s*```\w*|```\s*$", "", document)))
     style = "\n".join(bloc.text or "" for bloc in arbre.iter("style"))
     sections = {}
     for rang, section in enumerate(arbre.iterfind(".//section"), 1):
@@ -152,11 +153,15 @@ async def _verifier_et_corriger(appeler, consignes, sections, style, modele, lan
     """Convertit, contrôle, et fait corriger seulement les diapositives ratées, deux fois au plus."""
     durees = {"conversion": 0.0, "relecture": 0.0, "correction": 0.0}
 
-    async def passer(liste):
+    illisibles: set[int] = set()  # diapositives dont le contraste reste mauvais à la dernière mesure
+
+    async def passer(liste, forcer_contraste=False):
         debut, mesures = time.monotonic(), []
-        fichier, avertissements = await convertir(liste, style, modele, langue, mesures, images)
+        fichier, avertissements = await convertir(liste, style, modele, langue, mesures, images, forcer_contraste)
         durees["conversion"] += time.monotonic() - debut
         defauts: dict[int, list[str]] = {}
+        illisibles.clear()
+        illisibles.update(d["rang"] + 1 for d in mesures if d["cle"] == "contraste")
         for d in mesures:
             defauts.setdefault(d["rang"] + 1, []).append(texte(d["cle"], langue, detail=d["detail"]))
         return fichier, avertissements, defauts
@@ -188,6 +193,7 @@ async def _verifier_et_corriger(appeler, consignes, sections, style, modele, lan
                 refaites.get(str(n), source) if n in defauts else source
                 for n, source in enumerate(sections, 1)
             ]
+            avant = set(illisibles)
             resultat = await passer(essai)
         except Exception:  # une correction ratée ne doit pas faire perdre la version précédente
             logging.exception("Présentation : correction échouée")
@@ -197,8 +203,20 @@ async def _verifier_et_corriger(appeler, consignes, sections, style, modele, lan
             durees["correction"] += time.monotonic() - debut
         # Une correction qui ajoute des défauts mesurables est refusée
         if sum(map(len, resultat[2].values())) > sum(map(len, mesures.values())):
+            illisibles.clear()
+            illisibles.update(avant)
             continue
         sections, (fichier, avertissements, mesures) = essai, resultat
+
+    if illisibles:  # le modèle n'a pas su corriger : la couleur du texte est imposée
+        try:
+            fichier, avertissements, mesures = await passer(sections, forcer_contraste=True)
+            defauts = {
+                n: mesures.get(n, []) + vus.get(n, [])
+                for n in sorted(set(mesures) | set(vus)) if 1 <= n <= len(sections)
+            }
+        except Exception:  # la version déjà convertie reste livrable
+            logging.exception("Présentation : correction des couleurs échouée")
 
     restants = [f"{texte('diapositive', langue, n=n)}: {p}" for n, liste in defauts.items() for p in liste]
     return Resultat(fichier, _assembler(sections, style), avertissements + notes, restants, corrections,

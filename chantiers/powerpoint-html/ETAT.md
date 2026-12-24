@@ -37,3 +37,7 @@ perdu (JSON illisible), deux textes peu lisibles ; claude-sonnet-5-6 échec, cl�
 Images pas encore jugées par Bourama.
 À corriger : clé Anthropic ; graphique refusé non réessayé ; contraste restant après correction ;
 voit_images non renseigné pour Claude, GPT, Grok, Mistral (donc pas de relecture sur image).
+
+## Corrections (branche fix/powerpoint-graphiques-contraste, pas encore dans main)
+Graphique : apostrophes réparées, et un graphique illisible est renvoyé au modèle. Contraste : après les
+corrections du modèle, texte forcé en noir ou blanc (sauf avec un modèle PowerPoint fourni).
