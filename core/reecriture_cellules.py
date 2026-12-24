@@ -399,13 +399,17 @@ def _rafraichir_resultats(contenu: bytes) -> bytes:
 
 # Nouvelle version enregistrée
 
-def _charger_classeur_modifiable(url: str) -> bytes:
+def _charger_classeur_modifiable(url: str, user_id: str | None = None) -> bytes:
     """Relit un classeur Excel créé par Classinus (documents/<identifiant>.xlsx dans notre stockage), comme pour
     Word et PowerPoint : jamais une adresse quelconque, donc aucun téléchargement vers un site extérieur.
     Lève ValueError si le lien n'est pas valide ou si le fichier est introuvable."""
     from core import stockage_r2
+    from core.fichiers_envoyes import fichier_de_la_personne
     from core.generation_documents import BUCKET
 
+    envoye = fichier_de_la_personne(url, user_id, (".xlsx", ".xlsm"))
+    if envoye:
+        return envoye[1]
     prefixe = stockage_r2.from_(BUCKET).get_public_url("documents/")
     url = (url or "").strip()
     reste = url[len(prefixe):] if url.startswith(prefixe) else ""
@@ -438,7 +442,7 @@ def creer_version_classeur_modifiee(url: str, feuille: str, modifications: list[
     from core.generation_documents import MIME_XLSX, _uploader_avec_apercu
 
     try:
-        contenu = _charger_classeur_modifiable(url)
+        contenu = _charger_classeur_modifiable(url, user_id)
     except ValueError:
         raise ReecritureErreur("REECRITURE_DOCUMENT_NON_MODIFIABLE", 422)
 

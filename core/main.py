@@ -1813,7 +1813,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 "Si l'eleve demande de detourer ou d'isoler un objet de "
                 "cette image, utilise l'outil detourer_objet_image avec "
                 "exactement ce lien comme image_url (jamais invente) et "
-                "le nom de l'objet comme consigne.]"
+                "le nom de l'objet comme consigne. Pour la revoir : gerer_execution_code, voir_image, url_fichier=ce lien.]"
             )
             messages_base[-1]["content"] = message_pour_modele
 

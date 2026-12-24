@@ -331,7 +331,7 @@ def test_la_copie_est_enregistree_en_xlsx_et_l_ancien_fichier_reste_intact(monke
 
     contenu = _classeur()
     envoyes = []
-    monkeypatch.setattr(rc, "_charger_classeur_modifiable", lambda url: contenu)
+    monkeypatch.setattr(rc, "_charger_classeur_modifiable", lambda url, user_id=None: contenu)
     monkeypatch.setattr(
         gd,
         "_uploader_avec_apercu",
@@ -349,7 +349,7 @@ def test_la_copie_est_enregistree_en_xlsx_et_l_ancien_fichier_reste_intact(monke
 
 
 def test_un_classeur_qui_n_est_pas_le_notre_n_est_pas_modifiable(monkeypatch):
-    def refuse(url):
+    def refuse(url, user_id=None):
         raise ValueError("pas à nous")
 
     monkeypatch.setattr(rc, "_charger_classeur_modifiable", refuse)
@@ -373,7 +373,7 @@ def test_un_echec_d_enregistrement_est_une_erreur_typee(monkeypatch):
     def echec(*a, **k):
         raise RuntimeError("stockage en panne")
 
-    monkeypatch.setattr(rc, "_charger_classeur_modifiable", lambda url: _classeur())
+    monkeypatch.setattr(rc, "_charger_classeur_modifiable", lambda url, user_id=None: _classeur())
     monkeypatch.setattr(gd, "_uploader_avec_apercu", echec)
     with pytest.raises(ReecritureErreur) as exc:
         rc.creer_version_classeur_modifiee("u", "Budget", [_modif("A2", "Loyer du local", "Loyer")])

@@ -430,7 +430,7 @@ def creer_version_modifiee(url: str, avant: str, apres: str, user_id: str | None
 
     presentation = _est_une_presentation(url)
     try:
-        contenu = charger_presentation_precedente(url) if presentation else charger_document_word_precedent(url)
+        contenu = charger_presentation_precedente(url, user_id) if presentation else charger_document_word_precedent(url, user_id)
     except ValueError:
         raise ReecritureErreur("REECRITURE_DOCUMENT_NON_MODIFIABLE", 422)
 

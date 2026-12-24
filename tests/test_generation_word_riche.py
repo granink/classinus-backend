@@ -571,7 +571,7 @@ class TestOutilMcp(unittest.TestCase):
                 patch.object(self.o, "_charger_document_word_precedent", return_value=b"avant") as charger, \
                 patch.object(self.o, "_sauvegarder_generation_bibliotheque") as bibliotheque:
             texte = self.fonction("T", "# B", {}, MagicMock(), suite_du_document=self.URL)
-        charger.assert_called_once_with(self.URL)
+        charger.assert_called_once_with(self.URL, unittest.mock.ANY)
         self.assertEqual(generer.call_args.kwargs["document_existant"], b"avant")
         self.assertTrue(generer.call_args.kwargs["avec_apercu"])
         bibliotheque.assert_called_once()

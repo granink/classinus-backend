@@ -25,6 +25,7 @@ import markdown as md_lib
 from weasyprint import HTML, URLFetcher
 
 from api.auth import supabase
+from core.fichiers_envoyes import fichier_de_la_personne
 from core import stockage_r2
 from core.conversion_pdf import conversion_disponible, convertir_en_pdf
 from core.recalcul_excel import verifier_formules
@@ -136,13 +137,16 @@ def _uploader_avec_apercu(contenu_bytes: bytes, extension: str, content_type: st
     return {"url": url, "url_apercu": url_apercu, "chemin": chemin}
 
 
-def charger_document_word_precedent(url: str) -> bytes:
+def charger_document_word_precedent(url: str, user_id: str | None = None) -> bytes:
     """
     Relit un document Word généré plus tôt par generer_docx, pour y ajouter une suite. Seuls les liens de
     NOS fichiers générés sont acceptés (documents/<identifiant>.docx dans notre stockage) : jamais une
     adresse quelconque, donc aucun téléchargement vers un site extérieur.
     Lève ValueError (message destiné au modèle) si le lien n'est pas valide ou si le fichier est introuvable.
     """
+    envoye = fichier_de_la_personne(url, user_id, (".docx", ".docm"))
+    if envoye:
+        return envoye[1]
     prefixe = stockage_r2.from_(BUCKET).get_public_url("documents/")
     url = (url or "").strip()
     reste = url[len(prefixe):] if url.startswith(prefixe) else ""
@@ -158,13 +162,16 @@ def charger_document_word_precedent(url: str) -> bytes:
         raise ValueError("Le document précédent est introuvable : recommence le document depuis le début.")
 
 
-def charger_presentation_precedente(url: str) -> bytes:
+def charger_presentation_precedente(url: str, user_id: str | None = None) -> bytes:
     """
     Relit une présentation PowerPoint générée plus tôt par Classinus (documents/<identifiant>.pptx dans notre
     stockage), pour en modifier un passage. Comme pour Word, seuls les liens de NOS fichiers sont acceptés :
     jamais une adresse quelconque, donc aucun téléchargement vers un site extérieur.
     Lève ValueError si le lien n'est pas valide ou si le fichier est introuvable.
     """
+    envoye = fichier_de_la_personne(url, user_id, (".pptx", ".pptm", ".ppsx"))
+    if envoye:
+        return envoye[1]
     prefixe = stockage_r2.from_(BUCKET).get_public_url("documents/")
     url = (url or "").strip()
     reste = url[len(prefixe):] if url.startswith(prefixe) else ""

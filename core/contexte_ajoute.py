@@ -54,7 +54,7 @@ def _ligne(element: ElementContexte) -> str:
     if element.type == "skill":
         return f'- Skill « {nom} » (skill_id {identifiant}), lisible avec gerer_skill, action "consulter".'
     if element.type == "fichier":
-        return f'- Fichier de la bibliothèque « {nom} » (fichier_id {identifiant}), lisible avec gerer_document_bibliotheque, action "lire_entier".'
+        return f'- Fichier de la bibliothèque « {nom} » (fichier_id {identifiant}), lisible avec gerer_document_bibliotheque, action "lire_entier". Pour le voir, le modifier ou le copier dans le code, donne ce fichier_id comme url_fichier à l\'outil concerné.'
     if element.type == "connecteur":
         return f"- Connecteur « {nom} » : ses outils sont à ta disposition."
     serveur = _propre(element.serveur_nom) or _propre(element.serveur_id, 60)

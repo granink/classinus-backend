@@ -186,6 +186,13 @@ def retrouver_document_genere(url: str) -> bytes:
         raise ErreurImage("Impossible de relire ce document : le lien est peut-être incorrect, ou le fichier n'existe plus.")
 
 
+def retrouver_document(url: str, user_id: str) -> tuple[str, bytes]:
+    """(nom, octets) d'un fichier de la personne, envoyé ou créé ; sinon d'un document généré, par son lien."""
+    from core.fichiers_envoyes import fichier_de_la_personne
+
+    return fichier_de_la_personne(url, user_id) or ("document généré", retrouver_document_genere(url))
+
+
 def voir_image(octets: bytes, chemin: str, question: str = "", page: int = 1) -> str:
     """Résultat complet de l'action : enveloppe prête à renvoyer au modèle. ErreurImage si illisible.
     Pour un PDF, ou un Word, Excel, PowerPoint rendu en PDF, page choisit la page affichée (à partir de 1)."""
