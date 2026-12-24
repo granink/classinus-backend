@@ -1,0 +1,7 @@
+{
+  "name": "classinus-presentation-html",
+  "private": true,
+  "dependencies": {
+    "dom-to-pptx": "2.1.3"
+  }
+}
