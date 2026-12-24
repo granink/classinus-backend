@@ -112,6 +112,7 @@ Word and PDF share the catalogue of `core/langages_documents.py` (same names as 
 | `epure` | no ornament on headings, centered cover, very light tables |
 | `vivant` | bar before headings, centered title, framed cover, filled table headers, tinted quotes |
 | `solennel` | centered headings, framed cover, grid tables |
+| `rapport` | Word: designed template (`modeles_documents/rapport.docx`), solid colour cover, tables with a filled header. Only used when the model picks it, never drawn from the title |
 
 - **Word:** `_habiller_langage` and `_habiller_titre_de_garde` in `core/generation_word_riche.py` write real styles (headings, title, quote) and direct formatting on the cover, so everything stays editable in Word.
 - **PDF:** `core/langages_documents.py` (`css`) adds CSS rules after the original ones. The classic language adds nothing.
@@ -125,3 +126,9 @@ Word and PDF share the catalogue of `core/langages_documents.py` (same names as 
 - **Tables** (`core/tableaux_word.py`): full usable width, each column sized from its content.
 - **"info" callout:** the accent color of the document. Tip, success, warning and danger callouts keep their color.
 - **Table of contents:** with 8 entries or fewer, it shares its page with the start of the text.
+
+## "rapport" template and charts
+
+- **"rapport" template** (`core/modele_rapport_word.py`): the cover and the styles come from `modeles_documents/rapport.docx`, recoloured with the document colours. `scripts/construire_modele_rapport.py` rebuilds that file.
+- **Charts** (`core/graphiques_word.py`): a `:::graphique colonnes Title` block (or `barres`, `ligne`, `camembert`) followed by a table and closed by `:::` becomes a real, editable Word chart with a numbered caption.
+- **Tests:** `tests/test_modele_rapport_word.py`, `tests/test_graphiques_word.py`.
