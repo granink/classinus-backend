@@ -1,0 +1,26 @@
+# Chantier PowerPoint en HTML (branche feat/powerpoint-html)
+
+Lots : 1 prototype, 2 guide, 3 graphiques et tableaux, 4 contrôle et correction, 5 vitesse et pannes,
+6 parité (modèle fourni, animations, transitions, notes, modification, longues présentations),
+7 examen final, 8 mise en service (staging puis main avec accord).
+
+Décision du 24/12 : ne pas s'appuyer sur l'ancien générateur.
+
+## État au 24/12
+Lots 1 à 3 faits. Essai sur trois sujets : conversion en 1 à 2 s, fidèle au rendu navigateur.
+
+## Défauts relevés (à traiter au lot 4)
+- Texte illisible quand une règle CSS du modèle écrase le fond d'une couverture.
+- Titre sur deux lignes qui chevauche le sous-titre.
+- Tableaux serrés quand le modèle annule les marges des cellules.
+- Les directions visuelles se ressemblent (vert sombre, titres Cambria) : le guide est à renforcer.
+
+## Lots 4 à 6 faits (24/12)
+chaine.py, controle.py, apercu.py, modele_fourni.py, mouvements.py, messages.py. Testés avec un faux modèle seulement.
+Corrigé : les notes de l'orateur des lots 1 à 3 ne passaient pas (il faut un <template data-pptx-notes>).
+Jamais essayé avec un vrai modèle (pas de clé ici), ni ouvert dans le vrai PowerPoint.
+
+## Restant
+Lot 7 : une vingtaine de sujets, plusieurs modèles réels, temps et notes de Bourama.
+Lot 8 : brancher `appeler` sur les modèles de Classinus, npm install dans le Dockerfile, garder le HTML source
+pour les modifications, facturation des appels de relecture, staging puis main avec accord.
