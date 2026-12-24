@@ -47,7 +47,9 @@ qui renvoie une ligne JSON (page, texte, chemin de la capture).
 Python 3 avec Pillow, numpy, pandas, matplotlib et scipy, Playwright et Chromium, ffmpeg, Tesseract (français et
 anglais), les polices DejaVu et Liberation, git, Node.js et npm. L'image est partagée entre toutes les boîtes,
 alors que le disque de chaque boîte est pris sur la mémoire du serveur : pour une bibliothèque lourde et courante,
-la préinstaller vaut mieux qu'agrandir le disque. Ni compilateur ni LibreOffice.
+la préinstaller vaut mieux qu'agrandir le disque. Compilateurs et langages : C, C++, Java, Kotlin, Scala, Go, Rust, C#, Swift, Dart, TypeScript, PHP, Ruby, Perl,
+Lua, R, Julia, Fortran, Pascal, Haskell, OCaml, assembleur, Common Lisp, Prolog, Erlang, Elixir et SQLite. Chacun
+est vérifié pendant la construction de l'image (`verifier_langages.sh`). Ni LibreOffice, ni SDK Android ou Flutter.
 
 ## Déploiement sur le serveur Vultr (Coolify)
 

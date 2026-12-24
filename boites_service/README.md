@@ -45,7 +45,9 @@ prints one JSON line (page, text, screenshot path).
 Python 3 with Pillow, numpy, pandas, matplotlib and scipy, Playwright and Chromium, ffmpeg, Tesseract (French and
 English), the DejaVu and Liberation fonts, git, Node.js and npm. The image is shared by all boxes, while each box
 disk is taken from the server memory: for a heavy and common library, preinstalling it beats enlarging the disk.
-No compiler and no LibreOffice.
+Compilers and languages: C, C++, Java, Kotlin, Scala, Go, Rust, C#, Swift, Dart, TypeScript, PHP, Ruby, Perl,
+Lua, R, Julia, Fortran, Pascal, Haskell, OCaml, assembly, Common Lisp, Prolog, Erlang, Elixir and SQLite. Each one
+is checked while the image is built (`verifier_langages.sh`). No LibreOffice, no Android or Flutter SDK.
 
 ## Deploying on the Vultr server (Coolify)
 
