@@ -30,6 +30,7 @@ from core.lecture_contenu_pptx import _donnees_graphique
 
 PARAMETRES = {
     "hauteur_cm": 8.0,
+    "espace_avant_pt": 8,
     "taille_texte_pt": 10,
     "taille_legende_pt": 9.5,
     "categories_max": 40,
@@ -165,6 +166,7 @@ def _inserer(document, racine, classeur: bytes, largeur_cm: float, description: 
     paragraphe = document.add_paragraph()
     paragraphe.alignment = WD_ALIGN_PARAGRAPH.CENTER
     paragraphe.paragraph_format.keep_with_next = True  # le graphique reste avec sa légende
+    paragraphe.paragraph_format.space_before = Pt(PARAMETRES["espace_avant_pt"])
     paragraphe.paragraph_format.space_after = Pt(4)
     paragraphe.paragraph_format.line_spacing = 1.0
     dessin = parse_xml(

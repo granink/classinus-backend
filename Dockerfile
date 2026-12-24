@@ -23,6 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libreoffice-writer \
     libreoffice-calc \
     libreoffice-impress \
+    libreoffice-math \
     djvulibre-bin \
     texlive-latex-base \
     texlive-latex-recommended \
@@ -44,6 +45,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # libreoffice-writer, -calc et -impress (05/12/2026) : conversion des anciens fichiers .doc, .xls et .ppt en
 # fichiers modernes pour les lecteurs de Classinus (core/conversion_office.py). Sans eux, la route répond
 # « indisponible » et le frontend garde l'ancien aperçu : rien ne casse.
+# libreoffice-math (24/12/2026) : sans lui, les équations Word disparaissent du PDF (aperçu, export PDF,
+# contrôle visuel). À garder tant que libreoffice-writer est installé.
 # djvulibre-bin (17/12/2026) : aperçu des livres DjVu (core/conversion_medias.py).
 
 COPY requirements.txt constraints.txt ./
