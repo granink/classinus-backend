@@ -385,7 +385,7 @@ def creer_version_element(url: str, action: str, repere: dict, destination=None,
     _repere_valide(repere, ("diapositive",) if presentation else ("image", "tableau", "paragraphe"))
 
     try:
-        contenu = charger_presentation_precedente(url) if presentation else charger_document_word_precedent(url)
+        contenu = charger_presentation_precedente(url, user_id) if presentation else charger_document_word_precedent(url, user_id)
     except ValueError:
         raise _erreur("REECRITURE_DOCUMENT_NON_MODIFIABLE", 422)
 

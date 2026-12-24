@@ -362,7 +362,7 @@ def test_creer_version_element_enregistre_une_copie(monkeypatch):
 
     contenu = _pptx()
     envoyes = {}
-    monkeypatch.setattr(gd, "charger_presentation_precedente", lambda url: contenu)
+    monkeypatch.setattr(gd, "charger_presentation_precedente", lambda url, user_id=None: contenu)
     monkeypatch.setattr(
         gd, "_uploader_avec_apercu",
         lambda octets, ext, mime, nom, avec_apercu=True: envoyes.update(octets=octets, ext=ext, nom=nom) or {"url": "https://s/documents/n.pptx", "url_apercu": None},

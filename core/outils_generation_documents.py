@@ -396,7 +396,9 @@ def generer_document_word(
         suite = (suite_du_document or "").strip()
         if suite:
             try:
-                document_existant = _charger_document_word_precedent(suite)
+                document_existant = _charger_document_word_precedent(
+                    suite, ctx.request_context.request.query_params.get("user_id") if ctx is not None else None
+                )
             except ValueError as e:
                 return f"Erreur : {e}"
         options = {
@@ -509,6 +511,7 @@ def generer_document_long(
     reprise_id: str = "",
     decor: str = "",
     langage: str = "",
+    fichiers_source: list = None,
     ctx: Context = None,
 ) -> str:
     try:
@@ -539,6 +542,7 @@ def generer_document_long(
                     titre, format, plan, brief, options, langue, user_id, pages_cible=pages_totales,
                     modele=modele or "", effort=effort,
                 )
+                etat["source"] = _document_long.lire_sources(fichiers_source or [], user_id)
         except ValueError as e:
             return f"Erreur : {e}"
         etat = _document_long.avancer(etat)
@@ -575,7 +579,11 @@ def generer_document_long(
         return "Erreur : la génération du long document a échoué, réessaie avec reprise_id pour reprendre là où c'était."
 
 
-generer_document_long.__doc__ = _DOC_LONG.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"]))
+generer_document_long.__doc__ = _DOC_LONG.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"])) + (
+    "\nfichiers_source : si le document doit s'appuyer sur des fichiers de la personne (joints, créés ou de sa "
+    "bibliothèque), donne la liste de leurs liens réels au premier appel : le rédacteur des chapitres reçoit "
+    "leur texte, qu'il ne voit pas autrement."
+)
 generer_document_long = mcp_generation.tool()(generer_document_long)
 
 

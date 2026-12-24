@@ -404,9 +404,9 @@ def test_creer_version_modifiee_choisit_pptx_ou_docx_selon_l_adresse(monkeypatch
 
     contenu = _pptx(lambda pr: _diapositive_avec_texte(pr, "Bilan", "texte à changer"))
     envoyes = []
-    monkeypatch.setattr(gd, "charger_presentation_precedente", lambda url: contenu)
+    monkeypatch.setattr(gd, "charger_presentation_precedente", lambda url, user_id=None: contenu)
     monkeypatch.setattr(
-        gd, "charger_document_word_precedent", lambda url: pytest.fail("le chargeur Word ne doit pas servir")
+        gd, "charger_document_word_precedent", lambda url, user_id=None: pytest.fail("le chargeur Word ne doit pas servir")
     )
     monkeypatch.setattr(
         gd,

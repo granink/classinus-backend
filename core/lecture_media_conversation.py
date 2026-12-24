@@ -30,6 +30,7 @@ Les limites (taille, durée, images) viennent de core/limites_media.py.
 """
 
 import hashlib
+import uuid
 import json
 import logging
 import os
@@ -261,10 +262,9 @@ def media_joint_present(message_utilisateur, historique) -> bool:
     return any(marqueur in texte for texte in textes for marqueur in MARQUEURS_MEDIA_JOINT)
 
 
-# Origines qu'un outil du chat peut relire : ce que la personne a joint à la conversation, et ce
-# que Classinus a généré pour elle (20/12/2026, demande de Bourama : modifier ou relire un fichier
-# généré plus tôt au lieu de le refaire de zéro, pour tous les types de fichiers).
-ORIGINES_RETROUVABLES = ("chat", "ia_generee")
+# Tout fichier qui appartient à la personne se relit, quelle que soit son origine : joint au chat,
+# créé par Classinus, ou rangé dans sa bibliothèque (24/12/2026, demande de Bourama).
+ORIGINES_RETROUVABLES = ("chat", "ia_generee", "bibliotheque", "publique", "code_partage")
 
 # Dossiers de stockage où l'IA dépose ses générations et dont elle donne le lien à la personne
 # (documents : "generations", images, audio, vidéo : "images-publiques"). Liste fermée : on ne
@@ -316,12 +316,19 @@ def _retrouver_fichier_genere(url_fichier: str, user_id: str, supabase, stockage
     return None
 
 
+def _est_identifiant(valeur: str) -> bool:
+    try:
+        uuid.UUID(str(valeur))
+    except ValueError:
+        return False
+    return True
+
+
 def retrouver_fichier(url_fichier: str, user_id: str) -> tuple[dict, bytes] | None:
     """
-    Retrouve un fichier de CONVERSATION de cet utilisateur par son lien réel et
-    relit ses octets : un fichier qu'il a joint (origine "chat") ou un fichier que
-    Classinus a généré pour lui (origine "ia_generee", par le lien de la bibliothèque
-    ou par le lien de génération). Scope strict sur user_id : un lien inventé ou
+    Retrouve un fichier de cet utilisateur par son lien réel (ou son fichier_id) et
+    relit ses octets : joint au chat, généré par Classinus (lien de la bibliothèque
+    ou de génération) ou rangé dans sa bibliothèque. Scope strict sur user_id : un lien inventé ou
     appartenant à un autre compte ne renvoie rien (même règle que
     core/bibliotheque_fichiers.py:renommer_fichier_par_url).
     """
@@ -331,7 +338,7 @@ def retrouver_fichier(url_fichier: str, user_id: str) -> tuple[dict, bytes] | No
     res = (
         supabase.table("fichiers_uploades")
         .select("chemin_stockage,nom_fichier,type_mime,taille_octets")
-        .eq("url_publique", url_fichier)
+        .eq("id" if _est_identifiant(url_fichier) else "url_publique", url_fichier)
         .eq("user_id", user_id)
         .in_("origine", list(ORIGINES_RETROUVABLES))
         .limit(1)
