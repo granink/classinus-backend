@@ -7,6 +7,7 @@ briques sont réutilisées (couleurs, formules, téléchargement d'images) :
 - couleurs et polices choisies par l'IA selon le contenu, aucun thème imposé ;
 - formules LaTeX ($...$, \\(...\\), $$...$$, \\[...\\]) dessinées en vraies formules (images nettes) ;
 - images (![légende](https://...)), sauts de page (\\newpage), alignements (:::centre ... :::) ;
+- graphiques (bloc :::graphique, le même que dans Word) dessinés par core/graphiques_pdf.py ;
 - page de garde, sommaire cliquable avec numéros de page, numéros de page en pied ;
 - document long construit en plusieurs appels (suite_du_document) : le texte source est gardé à côté du PDF ;
 - aucune ressource externe n'est chargée par WeasyPrint lui-même : seules les images que ce module a
@@ -31,6 +32,7 @@ from core import generation_word_riche as _word
 from core.normalisation_document import normaliser_markdown
 from core import stockage_r2
 from core.formules_pptx import image_de_formule, lignes_de_formule
+from core.graphiques_pdf import bloc_graphique_pdf
 from core.textes_documents import texte_document
 
 BUCKET = "generations"
@@ -177,6 +179,7 @@ def _preparer_markdown(texte: str, theme: dict, rendu: dict) -> str:
     """Remplace formules, images, sauts de page, alignements, encadrés et colonnes par du HTML, hors blocs de code."""
     lignes = texte.replace("\r\n", "\n").split("\n")
     sortie, i, en_code, ouverts = [], 0, False, 0
+    colonnes, niveau_colonnes = 1, 0  # colonnes en cours : un graphique prend la largeur d'une colonne
     while i < len(lignes):
         ligne = lignes[i]
         net = ligne.strip()
@@ -194,6 +197,8 @@ def _preparer_markdown(texte: str, theme: dict, rendu: dict) -> str:
             i += 1
             continue
         if net == ":::" and ouverts:
+            if ouverts == niveau_colonnes:
+                colonnes, niveau_colonnes = 1, 0
             ouverts -= 1
             sortie += ["", "</div>", ""]
             i += 1
@@ -202,6 +207,12 @@ def _preparer_markdown(texte: str, theme: dict, rendu: dict) -> str:
             sortie += ["", '<div class="saut-colonne"></div>', ""]
             i += 1
             continue
+        if net.startswith(":::"):
+            graphique = bloc_graphique_pdf(lignes, i, theme, rendu, lambda message: _avertir(rendu, message), colonnes)
+            if graphique is not None:
+                i, figure = graphique
+                sortie += ["", figure, ""]
+                continue
         directive = _word._RE_DIRECTIVE.match(ligne) if net.startswith(":::") else None
         if directive:
             nom = directive.group("nom").lower()
@@ -211,6 +222,7 @@ def _preparer_markdown(texte: str, theme: dict, rendu: dict) -> str:
                 nombre = re.search(r"\d", argument)
                 n = min(max(int(nombre.group(0)) if nombre else 2, 2), _word.PARAMETRES["colonnes_max"])
                 balise = f'<div class="colonnes" style="column-count:{n}" markdown="1">'
+                colonnes, niveau_colonnes = n, ouverts + 1
             elif nom in PARAMETRES["alignements"]:
                 balise = f'<div class="al-{PARAMETRES["alignements"][nom]}" markdown="1">'
             elif nom in PARAMETRES_BANDEAU or nom in _word.PARAMETRES["noms_encadres"]:
@@ -288,6 +300,7 @@ hr {{ border: none; border-top: 1px solid {gris}; margin: 1.2em 0; }}
 ul, ol {{ margin: 0 0 0.6em; padding-left: 1.6em; }}
 img.image {{ max-width: 100%; max-height: {p['image_hauteur_max_cm']}cm; }}
 figure.figure {{ margin: 0.8em 0; text-align: center; page-break-inside: avoid; }}
+figure.graphique img {{ width: 100%; }}
 figcaption {{ font-size: {p['legende_taille_pt']}pt; font-style: italic; color: {gris}; margin-top: 0.3em; }}
 img.formule {{ vertical-align: middle; }}
 .formule-affichee {{ text-align: center; margin: 0.7em 0; page-break-inside: avoid; }}
@@ -425,7 +438,7 @@ def _rendre_et_stocker(titre: str, markdown: str, options: dict, controler: bool
     options = dict(options)
     options["langue"] = _word._langue_valide(options.get("langue"))
     rendu = {
-        "formules": 0, "images": 0, "debut": time.monotonic(), "avertissements": [], "langue": options["langue"],
+        "formules": 0, "images": 0, "graphiques": 0, "debut": time.monotonic(), "avertissements": [], "langue": options["langue"],
     }
     page = construire_html(titre, markdown, options, rendu)
     document_pdf = HTML(string=page, url_fetcher=CHERCHEUR_FERME).render()
