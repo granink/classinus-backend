@@ -10,7 +10,9 @@
 - Encadré « info » à la couleur du document.
 - Sommaire de 8 entrées au plus sur la même page que le début du texte.
 
+## Lot 4 (fait sur cette branche, à tester)
+- Titres qui énoncent une conclusion, rapports et propositions seulement (skills `documents-modeles` et `documents-word`, français et anglais). Après la fusion, vérifier que les skills sont resynchronisés en base.
+
 ## Suite
 - Lot 2 : modèle « rapport » dessiné (maquette à valider).
 - Lot 3 : graphiques.
-- Lot 4 : titres qui énoncent une conclusion, pour les rapports et propositions.

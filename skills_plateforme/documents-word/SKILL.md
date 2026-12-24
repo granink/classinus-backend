@@ -77,7 +77,7 @@ Use the sandbox (section 2) only to calculate or simulate before writing, and fo
 
 ## 2. Writing rules, and the sandbox when needed
 
-Write in the user's language, with real headings (never a bold paragraph that imitates a heading), real lists and tables, and one idea per section.
+Write in the user's language, with real headings (never a bold paragraph that imitates a heading), real lists and tables, and one idea per section. In a report or a proposal, the heading of an analysis section states its conclusion ("Retention rose by 13 points" rather than "Indicators"), only when the content proves it; introduction, conclusion, appendices and imposed titles keep their names.
 
 In the sandbox (`gerer_execution_code`):
 
