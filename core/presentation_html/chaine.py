@@ -131,6 +131,8 @@ async def _relire(appeler, fichier: bytes, langue: str) -> tuple[dict[int, list[
         "grand vide déséquilibré, tableau ou graphique confus. Une ligne par défaut, sous la forme "
         "numéro: problème. S'il n'y en a aucun, réponds RIEN."
     )
+    if not getattr(appeler, "voit", True):
+        return {}, [texte("relecture_impossible", langue)]
     try:
         images = await apercu.planches(fichier)
         reponse = await _demander(appeler, consignes, "Voici les diapositives.", images)
@@ -146,13 +148,13 @@ async def _relire(appeler, fichier: bytes, langue: str) -> tuple[dict[int, list[
     return trouves, []
 
 
-async def _verifier_et_corriger(appeler, consignes, sections, style, modele, langue) -> Resultat:
+async def _verifier_et_corriger(appeler, consignes, sections, style, modele, langue, images=None) -> Resultat:
     """Convertit, contrôle, et fait corriger seulement les diapositives ratées, deux fois au plus."""
     durees = {"conversion": 0.0, "relecture": 0.0, "correction": 0.0}
 
     async def passer(liste):
         debut, mesures = time.monotonic(), []
-        fichier, avertissements = await convertir(liste, style, modele, langue, mesures)
+        fichier, avertissements = await convertir(liste, style, modele, langue, mesures, images)
         durees["conversion"] += time.monotonic() - debut
         defauts: dict[int, list[str]] = {}
         for d in mesures:
@@ -203,7 +205,8 @@ async def _verifier_et_corriger(appeler, consignes, sections, style, modele, lan
                     {k: round(v, 1) for k, v in durees.items()})
 
 
-async def creer(appeler: Appeler, demande: str, langue: str = "fr", modele: bytes | None = None) -> Resultat:
+async def creer(appeler: Appeler, demande: str, langue: str = "fr", modele: bytes | None = None,
+                images: dict | None = None) -> Resultat:
     """Crée une présentation à partir de la demande."""
     debut = time.monotonic()
     consignes = _guide(langue)
@@ -231,7 +234,7 @@ async def creer(appeler: Appeler, demande: str, langue: str = "fr", modele: byte
 
     sections, manques = await _dessiner(appeler, consignes, demande + charte, style, plan, langue)
     duree_dessin = time.monotonic() - debut - duree_plan
-    resultat = await _verifier_et_corriger(appeler, consignes, sections, style, modele, langue)
+    resultat = await _verifier_et_corriger(appeler, consignes, sections, style, modele, langue, images)
     resultat.avertissements = manques + resultat.avertissements
     resultat.durees.update(plan=round(duree_plan, 1), dessin=round(duree_dessin, 1),
                            total=round(time.monotonic() - debut, 1))
@@ -239,7 +242,8 @@ async def creer(appeler: Appeler, demande: str, langue: str = "fr", modele: byte
 
 
 async def modifier(
-    appeler: Appeler, document: str, demande: str, langue: str = "fr", modele: bytes | None = None
+    appeler: Appeler, document: str, demande: str, langue: str = "fr", modele: bytes | None = None,
+    images: dict | None = None,
 ) -> Resultat:
     """Modifie une présentation existante : changer, ajouter, retirer ou déplacer des diapositives.
     Le modèle ne renvoie que ce qui change."""
@@ -262,6 +266,6 @@ async def modifier(
     else:
         raise ValueError("La modification proposée par le modèle est incomplète.")
     resultat = await _verifier_et_corriger(
-        appeler, consignes, [connues[n] for n in ordre], nouveau_style or style, modele, langue)
+        appeler, consignes, [connues[n] for n in ordre], nouveau_style or style, modele, langue, images)
     resultat.durees["total"] = round(time.monotonic() - debut, 1)
     return resultat

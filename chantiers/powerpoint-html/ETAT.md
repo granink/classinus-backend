@@ -24,3 +24,12 @@ Jamais essayé avec un vrai modèle (pas de clé ici), ni ouvert dans le vrai Po
 Lot 7 : une vingtaine de sujets, plusieurs modèles réels, temps et notes de Bourama.
 Lot 8 : brancher `appeler` sur les modèles de Classinus, npm install dans le Dockerfile, garder le HTML source
 pour les modifications, facturation des appels de relecture, staging puis main avec accord.
+
+## Lot 8 (24/12) : branché sur le chat, fusionné dans main
+`generer_document_powerpoint` utilise la nouvelle chaîne (service.py, modele_classinus.py). Images par lien,
+fichiers source, modèle fourni, modification. Dockerfile : npm ci. Essayé avec le vrai serveur d'outils et un faux modèle.
+Reste : l'ancien générateur sert encore à `generer_document_long` (format powerpoint). Pas de facturation propre aux
+appels internes (même règle que le document long). staging n'a pas été mis à jour.
+
+## Lot 7
+À faire avec de vrais modèles sur le serveur déployé (aucune clé hors du serveur).
