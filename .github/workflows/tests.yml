@@ -1,0 +1,42 @@
+name: Tests complets
+
+# Lance tous les tests de tests/, un fichier par processus (scripts/lancer_tests.py).
+# La liste des échecs connus (tests/echecs_connus.txt) doit rester vide : tout échec fait échouer le workflow.
+
+on:
+  push:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+  schedule:
+    # Chaque lundi : un test peut vieillir avec le calendrier (date figée, délai de purge) sans qu'aucun commit ne le touche.
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests, tranche ${{ matrix.partie }} sur 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        partie: [1, 2, 3]
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Installer les outils système utilisés par certains tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg poppler-utils tesseract-ocr libpango-1.0-0 libpangoft2-1.0-0
+      - name: Installer les dépendances
+        run: python -m pip install --disable-pip-version-check -r requirements.txt pytest pymupdf  # PyMuPDF : seulement pour fabriquer les PDF des tests
+      - name: Lancer les tests
+        run: python scripts/lancer_tests.py --jobs 3 --timeout 300 --partie ${{ matrix.partie }}/3

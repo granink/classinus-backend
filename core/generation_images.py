@@ -28,6 +28,7 @@ from api.auth import supabase
 from core import stockage_r2
 
 BUCKET = "generations"
+PREFIXE_SECOURS = "secours-"
 MODELE_TOGETHER = "black-forest-labs/FLUX.1-schnell"
 MODELE_META_IMAGE = "muse-image-1.0"
 URL_BASE_META = "https://api.meta.ai/v1"
@@ -121,8 +122,8 @@ def _generer_via_together(prompt: str, cle: str) -> bytes:
     return requests.get(url_image_temporaire, timeout=30).content
 
 
-def _televerser_image(image_bytes: bytes, type_contenu: str = "image/png") -> str:
-    chemin = f"images/{uuid.uuid4()}.png"
+def _televerser_image(image_bytes: bytes, type_contenu: str = "image/png", prefixe: str = "") -> str:
+    chemin = f"images/{prefixe}{uuid.uuid4()}.png"
     try:
         stockage_r2.from_(BUCKET).upload(chemin, image_bytes, {"content-type": type_contenu})
     except Exception as e:
@@ -148,9 +149,12 @@ def generer_image(prompt: str) -> str:
 
     image_bytes = None
     derniere_erreur = None
+    prefixe = ""
     for nom, generer in fournisseurs:
         try:
             image_bytes = generer()
+            # Le chat lit ce préfixe dans le lien pour prévenir la personne (service de secours).
+            prefixe = PREFIXE_SECOURS if nom == "Pollinations" else ""
             break
         except Exception as e:
             derniere_erreur = e
@@ -169,5 +173,5 @@ def generer_image(prompt: str) -> str:
             "Le service de génération d'image a renvoyé un contenu invalide (pas une image) -- réessaie dans un instant."
         )
 
-    return _televerser_image(image_bytes, "image/png")
+    return _televerser_image(image_bytes, "image/png", prefixe)
 

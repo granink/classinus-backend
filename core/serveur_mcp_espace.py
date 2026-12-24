@@ -520,7 +520,7 @@ def ajouter_document_bibliotheque(
         try:
             contenu = base64.b64decode(contenu_base64, validate=True)
         except Exception:
-            return "Erreur : contenu_base64 invalide (doit être du base64 valide)."
+            return logging.getLogger(__name__).warning("ajouter_document_bibliotheque : erreur ignorée", exc_info=True) or "Erreur : contenu_base64 invalide (doit être du base64 valide)."
 
     if len(contenu) == 0:
         return "Erreur : fichier vide."
@@ -916,7 +916,7 @@ def lister_dossiers_catalogue_public(ctx: Context) -> str:
         try:
             nb_fichiers = len(_lister_fichiers_ids_dossier_public(d["id"]))
         except Exception:
-            nb_fichiers = 0
+            nb_fichiers = logging.getLogger(__name__).warning("lister_dossiers_catalogue_public : erreur ignorée", exc_info=True) or 0
         lignes.append(f"- {chemin} [id: {d['id']}] (statut: {d['statut']}, {nb_fichiers} fichier(s) direct(s))")
     return "\n".join(lignes)
 
@@ -1177,7 +1177,7 @@ def publier_fichier_catalogue_public(
         try:
             contenu = base64.b64decode(contenu_base64, validate=True)
         except Exception:
-            return "Erreur : contenu_base64 invalide (doit être du base64 valide)."
+            return logging.getLogger(__name__).warning("publier_fichier_catalogue_public : erreur ignorée", exc_info=True) or "Erreur : contenu_base64 invalide (doit être du base64 valide)."
     # Limite de taille (50 Mo) retirée le 23/09/2026 (demande Bourama, "partout").
     try:
         entree = _publier_fichier_public(
@@ -2515,7 +2515,7 @@ def generer_image(prompt: str, ctx: Context) -> list[Image | str] | str:
     try:
         nom_client = ctx.session.client_params.clientInfo.name
     except Exception:
-        nom_client = None
+        nom_client = logging.getLogger(__name__).warning("generer_image : erreur ignorée", exc_info=True) or None
     etiquette = f"Généré via {nom_client}" if nom_client else "Généré via un outil externe"
 
     def _sauvegarder(contenu_image: bytes) -> None:

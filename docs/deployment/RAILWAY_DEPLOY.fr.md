@@ -22,9 +22,7 @@ Le tableau ci-dessous reprend ce que l'ancien audit avait observé. Ce n'est pas
 | `GITHUB_TOKEN` | core/main.py, core/serveur_mcp_github.py |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | connexions/oauth_generique.py, core/main.py (connexion OAuth GitHub par agent) |
 | `TAVILY_API_KEY` | core/registre_outils.py (outil de recherche web) |
-| `CLOUDCONVERT_API_KEY` | core/conversion_pdf.py (aperçu PDF pour Word/Excel/PowerPoint) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY_PEM_B64` | core/notifications_push.py (générées une seule fois via `scripts/generer_cles_vapid.py`) |
-| `VERCEL_API_TOKEN` | core/generation_site.py (déploiement de sites générés) |
 | `URL_RETOUR_APP` | connexions/notion.py, connexions/oauth_generique.py, api/agents.py — retour OAuth, doit correspondre à l'URL publique réelle du déploiement API |
 | `RAILPACK_BUILD_APT_PACKAGES` / `RAILPACK_DEPLOY_APT_PACKAGES` | config Railpack native (voir aussi `railpack.json`) |
 | `RAILPACK_PYTHON_PLAYWRIGHT_INSTALL` | à mettre à `1` : installe le navigateur du rendu vidéo des animations (`core/rendu_animation_processus.py`), Railpack ne le fait plus par défaut depuis sa version 0.35 |
@@ -32,6 +30,16 @@ Le tableau ci-dessous reprend ce que l'ancien audit avait observé. Ce n'est pas
 ## Variable facultative : adresse du serveur d'outils class-tech
 
 - `CLASSTECH_URL_MCP` — adresse complète du serveur MCP de diagnostic (lue par `core/registre_outils.py`). Absente ou vide : valeur par défaut `https://class-tech.up.railway.app/mcp/diagnostic` (service `class-tech`, projet Granink). À renseigner seulement si le serveur change d'adresse. Côté class-tech, la variable `MCP_HOTE_PUBLIC` doit contenir l'hôte public du service, sinon le serveur refuse les appels (protection anti-rebond DNS).
+- Note : `class-tech` est désactivé volontairement par le propriétaire du projet, voir [class-tech est désactivé volontairement](../CLASS_TECH_DESACTIVE.fr.md).
+
+## Variables facultatives : OpenRouter (routeur de modèles gratuits)
+
+- `OPENROUTER_API_KEY` : clé OpenRouter, lue par `core/fournisseurs_llm.py` pour le modèle `openrouter/free` du sélecteur (un routeur qui choisit un modèle gratuit au hasard à chaque requête, appels d'outils compris). À poser uniquement sur le serveur, jamais dans le frontend. Sans elle, le fournisseur OpenRouter disparaît silencieusement du sélecteur, comme tout fournisseur sans sa clé. Cette variable figurait parmi les inutilisées (ancienne route des embeddings) ; elle est de nouveau lue depuis le 11/12/2026.
+- `OPENROUTER_BASE_URL` : remplacement facultatif de l'adresse d'OpenRouter (par défaut `https://openrouter.ai/api/v1`).
+
+Avant de l'utiliser, exécuter `migrations/2026_12_11_fournisseur_openrouter.sql` dans le bon projet Supabase. Les modèles gratuits sont limités en débit par OpenRouter, et OpenRouter précise que les requêtes et réponses des modèles gratuits peuvent être journalisées par le fournisseur du modèle.
+
+Sous chaque réponse, Classinus montre le modèle gratuit qui a réellement répondu (son nom et le logo de son créateur), jamais « OpenRouter ». Le routeur nomme le modèle qu'il a choisi dans le champ `model` du flux ; `core/boucle_agent.py` l'émet sous forme d'évènement `modele_reel`, gardé dans le `meta` du message assistant (`meta.modele_reel` : `id`, `nom`, `distributeur`) et envoyé à l'écran dans l'évènement `meta` final. `core/modele_reel_openrouter.py` construit le nom (depuis le catalogue public des modèles d'OpenRouter, chargé en arrière-plan et gardé 6 heures, avec un nom déduit de l'identifiant tant qu'il n'est pas chargé) et la clé d'icône du créateur. Il ne fait jamais d'appel réseau sur le chemin d'un message.
 
 ## Variables facultatives : OpenRouter (routeur de modèles gratuits)
 

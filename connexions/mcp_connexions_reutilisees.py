@@ -348,7 +348,7 @@ def _fermer_a_la_sortie() -> None:
         try:
             reserve.arreter()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Erreur ignorée dans _fermer_a_la_sortie", exc_info=True)
 
 
 atexit.register(_fermer_a_la_sortie)

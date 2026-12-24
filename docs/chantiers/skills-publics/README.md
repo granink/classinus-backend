@@ -18,7 +18,7 @@ Chantier of 24 November 2026, requested by Bourama: publish a skill publicly, le
 - `api/skills_publics.py`: routes. `api/skills.py`: version bump on edit.
 - `migrations/2026_11_24_skills_publics.sql`: new columns and `skill_activations`.
 - `scripts/migrer_skills_vers_r2.py`: moves legacy rows and relinks the old activations (dry run by default, `--executer` to write).
-- Tests: `test_skills_publics.py`, `test_migration_skills.py`.
+- Tests: `tests/test_skills_publics.py`, `tests/test_migration_skills.py`.
 
 ## Account deletion and export
 

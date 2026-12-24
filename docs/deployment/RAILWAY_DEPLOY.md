@@ -20,9 +20,7 @@ The table below records what the earlier audit observed. It is not a live query 
 | `GITHUB_TOKEN` | `core/main.py`, `core/serveur_mcp_github.py` |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | `connexions/oauth_generique.py`, `core/main.py` (per-agent GitHub OAuth connection) |
 | `TAVILY_API_KEY` | `core/registre_outils.py` (web search tool) |
-| `CLOUDCONVERT_API_KEY` | `core/conversion_pdf.py` (Word/Excel/PowerPoint PDF previews) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY_PEM_B64` | `core/notifications_push.py` (generated once with `scripts/generer_cles_vapid.py`) |
-| `VERCEL_API_TOKEN` | `core/generation_site.py` (deployment of generated websites) |
 | `URL_RETOUR_APP` | `connexions/notion.py`, `connexions/oauth_generique.py`, `api/agents.py` (OAuth callback; must match the actual public API deployment URL) |
 | `RAILPACK_BUILD_APT_PACKAGES` / `RAILPACK_DEPLOY_APT_PACKAGES` | Native Railpack configuration (see `railpack.json`) |
 | `RAILPACK_PYTHON_PLAYWRIGHT_INSTALL` | Set to `1` to install the browser used for animation video rendering (`core/rendu_animation_processus.py`). Railpack no longer does this by default since version 0.35. |
@@ -30,6 +28,16 @@ The table below records what the earlier audit observed. It is not a live query 
 ## Optional variable: class-tech tool server URL
 
 - `CLASSTECH_URL_MCP`: full address of the diagnostic MCP server, read by `core/registre_outils.py`. If missing or empty, the default is `https://class-tech.up.railway.app/mcp/diagnostic` (the `class-tech` service in the Granink project). Set it only if the server address changes. On the class-tech side, `MCP_HOTE_PUBLIC` must contain the public host; otherwise the server rejects calls as DNS-rebinding protection.
+- Note: `class-tech` is disabled on purpose by the project owner, see [class-tech is disabled on purpose](../CLASS_TECH_DESACTIVE.md).
+
+## Optional variables: OpenRouter (free models router)
+
+- `OPENROUTER_API_KEY`: OpenRouter key, read by `core/fournisseurs_llm.py` for the `openrouter/free` model of the model picker (a router that picks a free model at random for each request, tool calling included). Set it only on the server, never in the frontend. Without it, the OpenRouter provider silently disappears from the picker, like any provider without its key. This variable was previously listed as unused (old embeddings route); it is read again since 11/12/2026.
+- `OPENROUTER_BASE_URL`: optional override of the OpenRouter address (default `https://openrouter.ai/api/v1`).
+
+Before using it, run `migrations/2026_12_11_fournisseur_openrouter.sql` in the correct Supabase project. Free models are rate limited by OpenRouter, and OpenRouter notes that prompts and completions of free models may be logged by the model provider.
+
+Under each answer, Classinus shows the free model that actually answered (its name and the logo of its creator), never "OpenRouter". The router names the model it picked in the `model` field of the stream; `core/boucle_agent.py` emits it as a `modele_reel` event, which is kept in the `meta` of the assistant message (`meta.modele_reel`: `id`, `nom`, `distributeur`) and sent to the screen in the final `meta` event. `core/modele_reel_openrouter.py` builds the name (from OpenRouter's public model catalogue, loaded in the background and cached for 6 hours, with a name deduced from the identifier until it is loaded) and the icon key of the creator. It never makes a network call on the path of a message.
 
 ## Optional variables: OpenRouter (free models router)
 

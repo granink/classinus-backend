@@ -31,7 +31,7 @@ l'app mais pas encore a CET outil POUR CET AGENT) -> pas de bloc if/else
 a ecrire ici.
 """
 
-import os
+import logging, os
 
 from connexions.notion import obtenir_token_valide
 from connexions.higgsfield_mcp import obtenir_token_valide as obtenir_token_higgsfield
@@ -834,8 +834,13 @@ AUTORISATION_PERMANENTE_INTERDITE = frozenset({
 #
 # `icone` est une chaîne = un nom d'export de lucide-react (vérifié
 # présent dans la version installée, classgpt-frontend/package.json).
-# Exceptions : "notion-logo" et "github-logo", cas spéciaux connus du frontend (logos
-# de marque, pas des exports lucide-react).
+# Exceptions : "notion-logo", "github-logo" et "recherche-approfondie-logo" (longue-vue en 3D
+# dont le tube regarde dans tous les sens pendant l'exécution, 18/12/2026), cas spéciaux connus du frontend (logos
+# de marque et icône maison, pas des exports lucide-react).
+#
+# RÈGLE (18/12/2026, demande de Bourama) : aucun outil ne doit plus jamais être ajouté sans icône.
+# Un outil absent de ce registre (et dont le nom ne commence par aucun préfixe d'appli) s'affichait avec
+# la clé à molette par défaut. test_icones_outils.py échoue maintenant pour tout outil exposé sans entrée ici.
 #
 # `onglet` correspond aux catégories du menu "Outils" du frontend :
 # "generer" / "rechercher" / "action_app" / "utilitaires".
@@ -850,6 +855,7 @@ REGISTRE_AFFICHAGE_OUTILS = {
     # --- Génération ---
     "generer_document": {"label": "Génération d'un PDF/texte", "icone": "FileText", "onglet": "generer"},
     "generer_document_word": {"label": "Génération d'un Word", "icone": "FileType", "onglet": "generer"},
+    "generer_document_long": {"label": "Rédaction d'un long document", "icone": "FileType", "onglet": "generer"},
     "generer_document_excel": {"label": "Génération d'un Excel", "icone": "FileSpreadsheet", "onglet": "generer"},
     "generer_document_powerpoint": {"label": "Génération d'un PowerPoint", "icone": "Presentation", "onglet": "generer"},
     "generer_document_latex": {"label": "Génération d'un document LaTeX", "icone": "FileDigit", "onglet": "generer"},
@@ -879,6 +885,7 @@ REGISTRE_AFFICHAGE_OUTILS = {
     "gerer_execution_code:importer_fichier": {"label": "Import de fichier", "icone": "FilePlus", "onglet": None},
     "gerer_execution_code:read_file": {"label": "Lecture de fichier", "icone": "FileText", "onglet": None},
     "gerer_execution_code:list_files": {"label": "Liste des fichiers", "icone": "FolderOpen", "onglet": None},
+    "gerer_execution_code:voir_image": {"label": "Vue d'une image", "icone": "Eye", "onglet": None},
     "gerer_execution_code:download_files": {"label": "Export de fichiers", "icone": "Download", "onglet": None},
     "gerer_execution_code:demander_acces_reseau": {"label": "Accès à un site", "icone": "Globe", "onglet": None},
     "gerer_execution_code:network": {"label": "Réseau autorisé", "icone": "Terminal", "onglet": None},
@@ -910,7 +917,6 @@ REGISTRE_AFFICHAGE_OUTILS = {
     "lancer_generation_3d": {"label": "Génération d'un modèle 3D", "icone": "Box", "onglet": "generer"},
     "envoyer_pour_signature": {"label": "Envoi pour signature", "icone": "FileSignature", "onglet": "generer"},
     "consulter_statut_generation": {"label": "Statut d'une génération", "icone": "RefreshCw", "onglet": "generer"},
-    "deployer_site": {"label": "Déploiement d'un site", "icone": "Rocket", "onglet": "generer"},
     "exporter_donnees": {"label": "Export de données", "icone": "FileOutput", "onglet": "generer"},
     "calculer_symbolique": {"label": "Calcul symbolique", "icone": "Divide", "onglet": "generer"},
     # Ajouté 10/09/2026 (demande Bourama) : Wolfram n'avait aucune entrée
@@ -928,7 +934,7 @@ REGISTRE_AFFICHAGE_OUTILS = {
     "tavily_extract": {"label": "Extraction d'une page", "icone": "FileSearch", "onglet": "rechercher"},
     "tavily_crawl": {"label": "Exploration d'un site", "icone": "Globe", "onglet": "rechercher"},
     "tavily_map": {"label": "Cartographie d'un site", "icone": "Map", "onglet": "rechercher"},
-    "tavily_research": {"label": "Recherche approfondie", "icone": "BookOpen", "onglet": "rechercher"},
+    "tavily_research": {"label": "Recherche approfondie", "icone": "recherche-approfondie-logo", "onglet": "rechercher"},
     # "chercher_fichier" retiré le 14/09/2026 (outil cassé, jamais de
     # user_id réel, voir core/outils_bibliotheque.py) -- remplacé par
     # gerer_fichier_conversation, onglet=None comme les autres outils
@@ -941,6 +947,9 @@ REGISTRE_AFFICHAGE_OUTILS = {
     "rechercher_image": {"label": "Recherche d'image", "icone": "Images", "onglet": "rechercher"},
     # Ajouté 06/10 : recherche de vidéos YouTube (cartes de vidéos dans le chat).
     "rechercher_video": {"label": "Recherche de vidéo", "icone": "Video", "onglet": "rechercher"},
+    # Ajouté 18/12 : fichiers vidéo libres (Pexels, Pixabay, Coverr) à mettre dans les sites.
+    # Icône Clapperboard : à ajouter dans resoudreIcone du frontend (lib/outils.ts) dans la même livraison.
+    "rechercher_video_libre": {"label": "Recherche de vidéo libre", "icone": "Clapperboard", "onglet": "rechercher"},
     # Ajouté 07/10 : lecture de ce qui est dit dans une vidéo YouTube (sous-titres).
     "lire_video": {"label": "Lecture d'une vidéo", "icone": "FileSearch", "onglet": "rechercher"},
     # Ajouté 09/10/2026 (demande Bourama, lot 1 du chantier Internet Archive) :
@@ -1289,6 +1298,9 @@ REGISTRE_AFFICHAGE_OUTILS = {
     # le repli si le frontend ne connaît pas cette appli.
     "lancer_video_higgsfield": {"label": "Génération d'une vidéo", "icone": "Clapperboard", "onglet": None, "appli": "higgsfield_mcp"},
     "consulter_video_higgsfield": {"label": "Suivi d'une vidéo", "icone": "Film", "onglet": None, "appli": "higgsfield_mcp"},
+    # 18/12/2026 : Genjutsu (transformer une vidéo avec des images de référence) n'avait pas d'entrée, donc
+    # la clé à molette par défaut.
+    "lancer_genjutsu_higgsfield": {"label": "Transformation d'une vidéo", "icone": "Wand2", "onglet": None, "appli": "higgsfield_mcp"},
     "generer_image_higgsfield": {"label": "Génération d'une image", "icone": "ImagePlus", "onglet": None, "appli": "higgsfield_mcp"},
     "consulter_image_higgsfield": {"label": "Suivi d'une image", "icone": "Image", "onglet": None, "appli": "higgsfield_mcp"},
     "estimer_cout_higgsfield": {"label": "Estimation du coût", "icone": "Coins", "onglet": None, "appli": "higgsfield_mcp"},
@@ -1313,6 +1325,11 @@ REGISTRE_AFFICHAGE_OUTILS = {
     "video_executer_outil": {"label": "Montage vidéo", "icone": "Film", "onglet": None},
     # 26/10/2026 : copie un fichier joint (vidéo, audio, image) dans l'espace de montage.
     "video_importer_fichier_conversation": {"label": "Import d'un fichier joint pour le montage", "icone": "Paperclip", "onglet": None},
+    # 17/12/2026 : vidéos longues explicatives en Manim, scène par scène (core/video_longue.py).
+    "video_longue_creer": {"label": "Storyboard de la vidéo longue", "icone": "ListVideo", "onglet": None},
+    "video_longue_rendre_scene": {"label": "Rendu d'une scène de la vidéo longue", "icone": "Clapperboard", "onglet": None},
+    "video_longue_assembler": {"label": "Assemblage de la vidéo longue", "icone": "Film", "onglet": None},
+    "video_longue_etat": {"label": "État de la vidéo longue", "icone": "ListChecks", "onglet": None},
 
     # 28/10/2026 : outils du serveur diagnostic Class-Tech (onglet None :
     # pas de bouton menu, affichés quand ils s'exécutent dans le fil).
@@ -1525,9 +1542,9 @@ def libelle_outil_plateforme(nom_outil):
 # la main a chaque fois.
 CATEGORIES_OUTILS = {
     "generation_documents": [
-        "generer_document", "generer_document_word", "generer_document_excel",
+        "generer_document", "generer_document_word", "generer_document_long", "generer_document_excel",
         "generer_document_powerpoint", "generer_document_latex", "generer_code",
-        "generer_site_zip", "generer_bundle", "generer_image", "detourer_objet_image", "deployer_site",
+        "generer_site_zip", "generer_bundle", "generer_image", "detourer_objet_image",
         "exporter_donnees", "calculer_symbolique",
         # 21/11/2026 : travail sur les documents joints (modifier un fichier, fusionner, couper, tourner, remplir un PDF)
         "modifier_document_conversation", "fusionner_pdf", "decouper_pdf", "tourner_pages_pdf", "remplir_formulaire_pdf",
@@ -1545,14 +1562,15 @@ CATEGORIES_OUTILS = {
     # Montage vidéo (24/10/2026, demande Bourama) : disponible sans vidéo jointe, via
     # demander_outils comme les autres catégories. Distinct de recherche_web
     # (rechercher_video, lire_video = vidéos du web) et de higgsfield (génération IA).
-    "montage_video": ["video_lister_outils", "video_executer_outil", "video_importer_fichier_conversation"],
+    "montage_video": ["video_lister_outils", "video_executer_outil", "video_importer_fichier_conversation",
+                      "video_longue_creer", "video_longue_rendre_scene", "video_longue_assembler", "video_longue_etat"],
     # rechercher_image range ici (avec Tavily), pas dans generation_documents :
     # onglet="rechercher" dans REGISTRE_AFFICHAGE_OUTILS ci-dessus, c'est une
     # recherche d'image EXISTANTE sur le web, pas une creation (voir
     # generer_image, qui lui reste dans generation_documents).
     "recherche_web": [
         "tavily_search", "tavily_extract", "tavily_crawl", "tavily_map",
-        "tavily_research", "rechercher_image", "rechercher_video", "lire_video",
+        "tavily_research", "rechercher_image", "rechercher_video", "rechercher_video_libre", "lire_video",
     ],
     "bibliotheque": [
         "gerer_document_bibliotheque", "gerer_dossier_bibliotheque",
@@ -1838,10 +1856,10 @@ INDEX_CATEGORIES_OUTILS = (
     "serveurs_personnalises (serveurs MCP ajoutés par l'utilisateur lui-même, quel que soit leur nom, "
     "par exemple Render ou un CRM ; le nom du serveur figure dans la description de chaque outil), "
     "generation_documents, "
-    "execution_code (lancer du code et des commandes, gérer, modifier et chercher dans des fichiers dans un espace de travail, cloner un dépôt GitHub public avec git pour le lire), "
+    "execution_code (lancer du code et des commandes, gérer, modifier et chercher dans des fichiers dans un espace de travail, cloner un dépôt GitHub public avec git pour le lire, traiter une image ou une photo envoyée par la personne : recadrer, redimensionner, convertir), "
     "navigateur (ouvrir un site web dans un vrai navigateur, le parcourir, cliquer, remplir un formulaire, "
     "prendre une capture d'écran d'une page ; pas pour chercher une information sur le web), "
-    "montage_video (créer ou modifier une vidéo : couper, assembler, sous-titrer, effets, animations ; "
+    "montage_video (créer ou modifier une vidéo : couper, assembler, sous-titrer, effets, animations ; aussi les vidéos explicatives longues de plusieurs minutes, jusqu'à 5 minutes, dessinées scène par scène avec Manim ; "
     "pas pour chercher une vidéo sur le web), "
     "recherche_web (web, actualité, images et vidéos ; pas le premier réflexe "
     "pour trouver un livre ou un PDF), bibliotheque (documents/dossiers "
@@ -1873,7 +1891,7 @@ def outils_de_la_categorie(nom_categorie, outils_candidats):
         try:
             from connexions.mcp_personnalises import categorie_pour_outil
         except Exception:
-            return []
+            return logging.getLogger(__name__).warning("outils_de_la_categorie : erreur ignorée", exc_info=True) or []
         return [o for o in outils_candidats if categorie_pour_outil(o["function"]["name"]) == nom_categorie]
     noms_fixes = set(CATEGORIES_OUTILS.get(nom_categorie, []))
     prefixe = CATEGORIES_OUTILS_PAR_PREFIXE.get(nom_categorie)
@@ -1923,15 +1941,16 @@ GROUPES_OUTILS = {
     "documents_externes": [
         "rechercher_document_externe", "lire_document_externe", "lire_document_internet_archive",
     ],
-    "video": ["rechercher_video", "lire_video"],
-    "montage_video": ["video_lister_outils", "video_executer_outil", "video_importer_fichier_conversation"],
+    "video": ["rechercher_video", "rechercher_video_libre", "lire_video"],
+    "montage_video": ["video_lister_outils", "video_executer_outil", "video_importer_fichier_conversation",
+                      "video_longue_creer", "video_longue_rendre_scene", "video_longue_assembler", "video_longue_etat"],
     "conversations_passees": ["lister_conversations_historique", "lire_conversation_historique"],
     "bibliotheque": [
         "gerer_document_bibliotheque", "gerer_dossier_bibliotheque", "gerer_fichier_conversation",
     ],
     "telephone": ["gerer_dossier_telephone", "explorer_dossier", "gerer_session_concentration"],
     "skills": ["gerer_skill", "gerer_comportement_public"],
-    "site": ["generer_site_zip", "deployer_site"],
+    "site": ["generer_site_zip"],
 }
 
 # ---------------------------------------------------------------------------
@@ -1946,7 +1965,7 @@ GROUPES_OUTILS = {
 # categorie peut figurer dans plusieurs familles (les consignes s'ajoutent).
 # Ajouter une famille = ajouter une ligne ici, aucun code a toucher.
 # Chaque nom de categorie doit exister dans CATEGORIES_OUTILS ou
-# CATEGORIES_OUTILS_PAR_PREFIXE (verifie par test_consignes_outils.py).
+# CATEGORIES_OUTILS_PAR_PREFIXE (verifie par tests/test_consignes_outils.py).
 # ---------------------------------------------------------------------------
 FAMILLES_OUTILS = {
     "depots_et_code": {

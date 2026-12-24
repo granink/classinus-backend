@@ -87,7 +87,7 @@ class RelaisPdf:
         try:
             self._amont.close()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Erreur ignorée dans fermer", exc_info=True)
 
 
 def _entier_env(nom, defaut):
@@ -115,6 +115,7 @@ def lien_pdf_visionneur(identifiant):
 
         return url_visionneur(identifiant, R2_PUBLIC_BASE_URL) if R2_PUBLIC_BASE_URL else None
     except Exception:
+        logging.getLogger(__name__).warning("lien_pdf_visionneur : erreur ignorée", exc_info=True)
         return None
 
 

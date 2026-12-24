@@ -1,0 +1,43 @@
+name: Tests avec horloge avancée
+
+# Rejoue tous les tests avec l'heure avancée de 400 jours, pour repérer à l'avance
+# les tests ou le code qui casseront avec le temps (date figée, délai de purge, expiration).
+# Voir scripts/decalage_horloge/ et l'option --decalage de scripts/lancer_tests.py.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 7 * * 1"
+  push:
+    paths:
+      - "scripts/decalage_horloge/**"
+      - "scripts/lancer_tests.py"
+      - ".github/workflows/tests-vieillissement.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Horloge +400 jours, tranche ${{ matrix.partie }} sur 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        partie: [1, 2, 3]
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Installer les outils système utilisés par certains tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg poppler-utils tesseract-ocr libpango-1.0-0 libpangoft2-1.0-0
+      - name: Installer les dépendances
+        run: python -m pip install --disable-pip-version-check -r requirements.txt pytest pymupdf  # PyMuPDF : seulement pour fabriquer les PDF des tests
+      - name: Lancer les tests avec l'heure avancée
+        run: python scripts/lancer_tests.py --jobs 3 --timeout 300 --decalage 400 --partie ${{ matrix.partie }}/3

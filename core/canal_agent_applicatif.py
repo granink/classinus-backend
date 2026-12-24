@@ -42,7 +42,7 @@ try:
     sys.modules.setdefault("canal_agent_applicatif", _this)
     sys.modules.setdefault("core.canal_agent_applicatif", _this)
 except Exception:
-    pass
+    logging.getLogger(__name__).debug("Erreur ignorée au chargement du module", exc_info=True)
 
 # Cle = (user_id, appareil_id), meme convention que canal_temps_reel.py
 # ("" = session web / PC, sinon identifiant natif) -- gardee ici pour la
@@ -164,7 +164,7 @@ async def connecter(user_id: str, appareil_id: str, websocket: WebSocket,
         try:
             await ancienne.close()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Erreur ignorée dans connecter", exc_info=True)
 
 
 async def deconnecter(user_id: str, appareil_id: str, websocket: WebSocket) -> None:
@@ -470,6 +470,7 @@ async def a_app_systeme_connecte(user_id: str) -> bool:
         async with _verrou_connexions:
             return any(cle[0] == user_id for cle in _relais_systeme)
     except Exception:
+        logging.getLogger(__name__).warning("a_app_systeme_connecte : erreur ignorée", exc_info=True)
         return False
 
 
@@ -492,6 +493,7 @@ async def a_app_telephone_connectee(user_id: str) -> bool:
                 for cle in _connexions
             )
     except Exception:
+        logging.getLogger(__name__).warning("a_app_telephone_connectee : erreur ignorée", exc_info=True)
         return False
 
 

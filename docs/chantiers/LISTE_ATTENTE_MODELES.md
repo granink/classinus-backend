@@ -42,13 +42,14 @@ Errors use stable codes (`LISTE_ATTENTE_*` in `core/erreurs.py`) with a French a
 - `api/liste_attente.py`: the HTTP layer.
 - `migrations/2026_11_16_liste_attente_modeles.sql`: tables, plans and texts.
 - `migrations/2026_11_17_liste_attente_unique.sql`: one row per user, plan names (Pro, Max, Ultra), plan points and the texts rewritten for a single list.
-- `test_liste_attente.py`: tests without network access.
+- `tests/test_liste_attente.py`: tests without network access.
 
 ## Model groups, lock and Max badge
 
 Added on 17 November 2026 at Bourama's request. The word "Coming soon" is gone from the picker: a model that costs credit shows a **lock**, and the frontier models (group 1) also carry a **Max** badge.
 
-- `modeles_llm.groupe` (1 to 5): 1 frontier, 2 to 4 other credit models, 5 very cheap and outside the credit. It is read with the rest of `modeles_llm` in `core/fournisseurs_llm.py`, so a missing column breaks nothing (no group, no badge). Muse Spark Open has no group yet.
+- `modeles_llm.groupe` (1 to 5): 1 Elite, 2 Powerful, 3 Advanced, 4 Standard, 5 Basic (very cheap and outside the credit). Since 16 December 2026 it is the only classification of a model: the `palier` and `niveau` columns no longer exist. See [model ranking by group](CLASSEMENT_MODELES_PAR_GROUPE.md).
+- The texts of this page fill the model names with a marker `{modeles:groupe_<n>}` (for example `{modeles:groupe_1}`), filled by `core/liste_attente.py` with the real models of the group.
 - Both model lists (`modeles_disponibles_pour_agent`, `modeles_reserve_abonnement_pour_agent`) send `groupe` and `libelles_badge` (the badge by language, from the texts `badge_groupe_<n>`).
 - The text under the key `reserve_abonnement` (renamed from `bientot` on 7 December 2026) is only the tooltip and accessible name of the lock. It lives only in Supabase, in French and English: no copy of it is left in the backend or the frontend code.
 - Placements still to confirm: Muse Spark 1.3, GPT-6 Luna, Gemini 4 Hydrogen and Grok 4.3. Migration: `migrations/2026_11_17_groupe_modeles.sql`.

@@ -22,11 +22,13 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from core.limitation_debit import limiteur, gestionnaire_limite_depassee
+from api.requetes_groupees import router as requetes_groupees_router
 from api.auth import utilisateur_courant, supabase
 from api.agents import router as agents_router
 from api.profiles import router as profiles_router
 from api.uploads import router as uploads_router
 from api.lecteurs import router as lecteurs_router
+from api.documents_apercu import router as documents_apercu_router
 from api.historique import router as historique_router
 from api.creations import router as creations_router  # 22/10/2026, Mes créations
 from api.notifications_push import router as notifications_push_router
@@ -88,19 +90,24 @@ from api.historique_reponses_qcm import router_historique_reponses_qcm
 from api.outils_registre import router as outils_registre_router
 from api.logos_sites import router as logos_sites_router
 from api.appareils_mobiles import router as appareils_mobiles_router
+from api.mes_sessions import router as mes_sessions_router
+from api.mes_notifications import router as mes_notifications_router
 from api.connexions import router as connexions_router
 from connexions.mcp_personnalises import router as mcp_personnalises_router
+from connexions.ressources_applications import router as ressources_applications_router
 from api.connexions_notion import router as connexions_notion_router
 from api.connexions_github import router as connexions_github_router
 from api.canal_temps_reel import router as canal_temps_reel_router
 from api.canal_agent_applicatif import router as canal_agent_applicatif_router
 from api.gemini_live import router as gemini_live_router
 from api.voix_bambara import router as voix_bambara_router  # 13/11/2026, relais du mode vocal bambara
+from api.messages_sites import router as messages_sites_router  # 18/12/2026, formulaires des sites publiés
 from api.partages_visuels import router as partages_visuels_router  # 22/11/2026, partage par lien d'un widget, d'une animation ou d'un dessin svg
 from api.avatar_napster import router as avatar_napster_router  # 16/11/2026, avatar Napster du mode vocal
 from api.minuteurs import router_minuteurs
 from api.liste_attente import router_liste_attente  # 16/11/2026, liste d'attente des modèles Bientôt
 from api.deblocage_paliers import router_deblocage_paliers  # 25/11/2026, déblocage de palier par personne
+from api.recherche_approfondie import router_recherche_approfondie  # 17/12/2026, état du bouton Recherche approfondie
 from api.deblocage_modeles import router_deblocage_modeles  # 26/11/2026, déblocage d'un modèle (tous ou liste d'adresses)
 from api.articles_blog_admin import router_articles_blog_admin  # 03/12/2026, écriture des articles du blog par l'admin
 from api.pages_site_admin import router_pages_site_admin  # 08/12/2026, textes et images des pages publiques
@@ -566,6 +573,8 @@ async def _lifespan(app: FastAPI):
         from profils_agents import prechauffer_noms_agents
         from taches_fond import lancer_en_fond
         lancer_en_fond(prechauffer_noms_agents, nom="prechauffage_noms_agents")
+        from core.pages_documentation import rafraichir_en_fond
+        rafraichir_en_fond()
         # Catalogue Vultr lu des le demarrage (01/12/2026) : aucun message ne l'attend.
         from adaptateur_vultr import prechauffer_catalogue_vultr
         lancer_en_fond(prechauffer_catalogue_vultr, nom="prechauffage_catalogue_vultr")
@@ -1008,7 +1017,7 @@ class GZipSaufChat:
         self._app_gzip = GZipMiddleware(app, minimum_size=500)
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] == "http" and scope["path"].startswith(("/api/chat", "/fichiers/")):
+        if scope["type"] == "http" and scope["path"].startswith(("/api/chat", "/api/lot", "/fichiers/")):
             await self._app_brut(scope, receive, send)
         else:
             await self._app_gzip(scope, receive, send)
@@ -1029,6 +1038,7 @@ app.include_router(agents_router)
 app.include_router(profiles_router)
 app.include_router(uploads_router)
 app.include_router(lecteurs_router)
+app.include_router(documents_apercu_router)
 app.include_router(historique_router)
 app.include_router(creations_router)
 app.include_router(chat_router)
@@ -1114,19 +1124,24 @@ app.include_router(router_historique_reponses_qcm)
 app.include_router(outils_registre_router)
 app.include_router(logos_sites_router)
 app.include_router(appareils_mobiles_router)
+app.include_router(mes_sessions_router)
+app.include_router(mes_notifications_router)
 app.include_router(connexions_router)
 app.include_router(mcp_personnalises_router)
+app.include_router(ressources_applications_router)
 app.include_router(connexions_notion_router)
 app.include_router(connexions_github_router)
 app.include_router(canal_temps_reel_router)
 app.include_router(canal_agent_applicatif_router)
 app.include_router(gemini_live_router)
 app.include_router(voix_bambara_router)  # 13/11/2026, relais du mode vocal bambara
+app.include_router(messages_sites_router)
 app.include_router(partages_visuels_router)  # 22/11/2026, partage par lien d'un widget, d'une animation ou d'un dessin svg
 app.include_router(avatar_napster_router)  # 16/11/2026, avatar Napster du mode vocal
 app.include_router(router_minuteurs)
 app.include_router(router_liste_attente)
 app.include_router(router_deblocage_paliers)
+app.include_router(router_recherche_approfondie)
 app.include_router(router_deblocage_modeles)
 app.include_router(router_articles_blog_admin)
 app.include_router(router_pages_site_admin)
@@ -1140,6 +1155,7 @@ app.include_router(fichiers_archive_router)  # 09/10/2026, relais des PDF Intern
 app.include_router(fichiers_externes_router)  # 10/10/2026, relais des fichiers de sites externes
 app.include_router(apercu_lien_router)
 app.include_router(rendu_animation_router)  # 07/10/2026, vidéo d'une animation du chat
+app.include_router(requetes_groupees_router)  # lectures d'ouverture regroupées
 
 
 @app.get("/health")

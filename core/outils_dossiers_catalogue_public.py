@@ -155,6 +155,7 @@ def gerer_dossier_catalogue_public(
             try:
                 nb_fichiers = len(_lister_fichiers_ids_dossier(d["id"]))
             except Exception:
+                logging.getLogger(__name__).warning("gerer_dossier_catalogue_public : erreur ignorée", exc_info=True)
                 nb_fichiers = 0
             # 13/09/2026 : chaque filtre est désormais une liste (un
             # dossier peut avoir plusieurs valeurs) -- affichage joint

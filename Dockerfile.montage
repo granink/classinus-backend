@@ -3,6 +3,9 @@
 # Tout ce qui est lent à installer l'est ici, une fois, à la construction de
 # l'image : ffmpeg, Node, paquets Remotion et navigateur de rendu Remotion.
 # Les outils d'IA lourds (Whisper, Demucs, Real-ESRGAN) ne sont pas inclus.
+# Manim (17/12/2026) : vidéos longues scène par scène (core/video_longue.py). Il demande cairo et
+# pango pour compiler, et LaTeX pour les formules (MathTex). LaTeX pèse plusieurs centaines de Mo :
+# construire avec --build-arg VIDEO_LONGUE_LATEX=0 pour s'en passer (les formules MathTex échoueront).
 FROM python:3.12-slim-bookworm
 
 WORKDIR /app
@@ -34,8 +37,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libcups2 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt constraints.txt ./
-RUN pip install --no-cache-dir -r requirements.txt -c constraints.txt
+ARG VIDEO_LONGUE_LATEX=1
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    pkg-config \
+    libcairo2-dev \
+    libpango1.0-dev \
+    && if [ "$VIDEO_LONGUE_LATEX" = "1" ]; then \
+        apt-get install -y --no-install-recommends texlive-latex-base texlive-latex-extra texlive-fonts-recommended dvisvgm; \
+    fi \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt requirements-manim.txt constraints.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -r requirements-manim.txt -c constraints.txt
 
 # Projet Remotion de base, déjà installé, avec son navigateur de rendu.
 # Mêmes paquets que ceux écrits par remotion_create_project de mcp-video.

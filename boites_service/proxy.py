@@ -86,12 +86,12 @@ async def _relayer(lecteur, ecrivain):
             ecrivain.write(morceau)
             await ecrivain.drain()
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Erreur ignorée dans _relayer", exc_info=True)
     finally:
         try:
             ecrivain.close()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Erreur ignorée dans _relayer", exc_info=True)
 
 
 def fabriquer_gestionnaire(registre: RegistreBoites):
@@ -132,18 +132,18 @@ def fabriquer_gestionnaire(registre: RegistreBoites):
                 ecrivain.write(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
                 await ecrivain.drain()
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Erreur ignorée dans gerer", exc_info=True)
         except Exception as e:
             logging.warning("proxy boîtes : %s", type(e).__name__)
             try:
                 ecrivain.write(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
                 await ecrivain.drain()
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Erreur ignorée dans gerer", exc_info=True)
         finally:
             try:
                 ecrivain.close()
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Erreur ignorée dans gerer", exc_info=True)
 
     return gerer

@@ -8,6 +8,7 @@
 import json
 import logging
 import httpx
+from correction_liens import CorrecteurLiens, corriger_flux
 from groq import Groq
 from core import sources_conversation
 from core.mcp_tools import parametres_outils, PARAMETRE_DELAI_OUTIL
@@ -15,7 +16,7 @@ from libelles_activite_ia import PARAMETRE_LIBELLE_OUTIL, arguments_sans_libelle
 # Meme chemin d'import que api/ et core/outils_action_agent.py : un seul module, donc un seul etat partage.
 from core.canal_agent_applicatif import retirer_messages_etudiant
 from core.plafond_outils_tour import plafond_tour
-from core.images_historique import images_a_garder
+from core.images_historique import DepotCaptures, images_a_garder
 from constantes_agent import GROQ_PRIMARY, GROQ_FALLBACKS, MODELES_AVEC_REASONING_EFFORT, DELAI_MAX_PAR_APPEL
 try:
     from reserve_tokens_sortie import reserve_tokens_sortie
@@ -23,11 +24,19 @@ except ImportError:
     from core.reserve_tokens_sortie import reserve_tokens_sortie
 from efforts_modeles import effort_valide_pour_modele, est_modele_avec_adaptateur
 from adaptateur_commun import CLE_ETAT_FOURNISSEUR, DELAI_APPEL_FOURNISSEUR_SECONDES
+try:
+    from plafonds_reglables import REDUCTIONS_PLAFOND_SORTIE_MAX, REPRISE_REFLEXION_CARACTERES, REPRISES_REFLEXION_MAX
+    from reserve_tokens_sortie import RESERVE_TOKENS_PRINCIPAL_GROQ
+except ImportError:
+    from core.plafonds_reglables import REDUCTIONS_PLAFOND_SORTIE_MAX, REPRISE_REFLEXION_CARACTERES, REPRISES_REFLEXION_MAX
+    from core.reserve_tokens_sortie import RESERVE_TOKENS_PRINCIPAL_GROQ
 from usage_llm import empreintes_de_la_requete, journaliser_usage
 from fournisseurs_llm import CONSIGNE_LANGUE_REFLEXION, DEEPSEEK_REASONING_EFFORT, ajouter_consigne_langue_reflexion, normaliser_effort_reflexion
+from detection_boucle_outils import DEBUT_CONSIGNE_VIGILANCE, SuiviBoucleOutils, cle_appel, detecter_appel_repete as _detecter_appel_repete
 from execution_outils import _AttenteConfirmation, _traiter_appels, cle_autorisation_appel
 from autorisations_outils import AutorisationsDuTour
 from routage_outils import (
+    note_outils_reserves_aux_comptes,
     _ecrire_outils_retenus,
     _separer_appels_garder_outils,
     NOM_OUTIL_GARDER_OUTILS,
@@ -79,7 +88,7 @@ def _nom_affiche(nom_outil):
             from connexions.mcp_personnalises import nom_reel_pour_outil
             return nom_reel_pour_outil(nom_outil) or nom_outil
         except Exception:
-            return nom_outil
+            return logging.getLogger(__name__).warning("_nom_affiche : erreur ignorée", exc_info=True) or nom_outil
     return nom_outil
 
 
@@ -91,7 +100,24 @@ def _serveur_pour_case_non_sensibles(nom_outil):
         from connexions.mcp_personnalises import est_outil_non_sensible, nom_serveur_pour_outil
         return (nom_serveur_pour_outil(nom_outil) or "") if est_outil_non_sensible(nom_outil) else None
     except Exception:
-        return None
+        return logging.getLogger(__name__).warning("_serveur_pour_case_non_sensibles : erreur ignorée", exc_info=True)
+
+
+# Debut de la consigne qui relance un modele dont la reflexion a ete coupee (voir
+# _consigne_reprise_reflexion). Elle ne sert qu'au passage en cours : elle n'est jamais gardee dans un
+# etat de reprise, que le bouton Continuer rejouerait en disant au modele que sa reflexion vient
+# d'etre interrompue (18/12/2026).
+DEBUT_CONSIGNE_REPRISE_REFLEXION = "Ta réflexion précédente a été interrompue"
+
+
+def _sans_consigne_reprise_reflexion(messages_agent):
+    """Copie de messages_agent sans la consigne temporaire de reprise de reflexion."""
+    return [
+        m for m in messages_agent
+        if not (isinstance(m, dict) and m.get("role") == "system"
+                and isinstance(m.get("content"), str)
+                and m["content"].startswith((DEBUT_CONSIGNE_REPRISE_REFLEXION, DEBUT_CONSIGNE_VIGILANCE)))
+    ]
 
 
 def _evenement_confirmation(attente, messages_agent, outils_mcp, table_routage, modele=GROQ_PRIMARY, reasoning_effort=None, agent_nom=None):
@@ -99,7 +125,7 @@ def _evenement_confirmation(attente, messages_agent, outils_mcp, table_routage, 
     try:
         arguments_dict = json.loads(appel["arguments"] or "{}")
     except Exception:
-        arguments_dict = {}
+        arguments_dict = logging.getLogger(__name__).warning("_evenement_confirmation : erreur ignorée", exc_info=True) or {}
     # Le délai choisi par le modèle est un réglage technique, pas une donnée à approuver.
     arguments_dict.pop(PARAMETRE_DELAI_OUTIL, None)
     # La phrase de la timeline est un texte d'affichage, pas une donnée à approuver.
@@ -127,7 +153,7 @@ def _evenement_confirmation(attente, messages_agent, outils_mcp, table_routage, 
         "agent_nom": agent_nom,
         "arguments": arguments_dict,
         "etat_reprise": {
-            "messages_agent": messages_agent,
+            "messages_agent": _sans_consigne_reprise_reflexion(messages_agent),
             "outils_mcp": outils_mcp,
             "table_routage": table_routage,
             "appel": appel,
@@ -151,7 +177,7 @@ def _evenement_reprise_agent(type_evenement, messages_agent, outils_mcp, table_r
     return {
         "type": type_evenement,
         "etat_reprise": {
-            "messages_agent": messages_agent,
+            "messages_agent": _sans_consigne_reprise_reflexion(messages_agent),
             "outils_mcp": outils_mcp,
             "table_routage": table_routage,
             "modele": modele,
@@ -247,36 +273,6 @@ def _evenement_arret_tour(arret, messages_agent, outils_mcp, table_routage, mode
     if any(isinstance(m, dict) and m.get("role") == "tool" for m in messages):
         etat_reprise = _evenement_reprise_agent("arret_tour", messages, outils_mcp, table_routage, modele, reasoning_effort, agent_nom)["etat_reprise"]
     return {"type": "arret_tour", "etat_reprise": etat_reprise}
-
-
-def _detecter_appel_repete(historique_appels, nouveaux_appels, tolerance):
-    """
-    Parcourt `nouveaux_appels` (lot du tour courant) a la suite de
-    `historique_appels` (liste de tuples (nom, arguments) deja executes ce
-    tour, dans l'ordre) et retourne le premier appel qui ferait atteindre
-    `tolerance` repetitions IDENTIQUES CONSECUTIVES (meme nom, memes
-    arguments), ou None si aucune repetition de ce type n'apparait dans ce
-    lot. Ne modifie pas `historique_appels` -- a l'appelant de l'etendre
-    une fois la decision prise (executer ou arreter).
-    """
-    dernier = historique_appels[-1] if historique_appels else None
-    compteur = 0
-    if dernier is not None:
-        for cle in reversed(historique_appels):
-            if cle == dernier:
-                compteur += 1
-            else:
-                break
-    for appel in nouveaux_appels:
-        cle = (appel["name"], arguments_sans_libelle(appel["arguments"]))
-        if cle == dernier:
-            compteur += 1
-        else:
-            dernier = cle
-            compteur = 1
-        if compteur >= tolerance:
-            return appel
-    return None
 
 
 def _effort_reflexion(modele, reasoning_effort):
@@ -407,14 +403,145 @@ class ReponseVideErreur(Exception):
     sans erreur. Levee seulement quand l'appelant la demande (erreur_si_vide=True), pour que
     l'erreur typee (core/erreur_tour.py, code vide) parte avec l'etat de reprise : si des
     outils avaient deja tourne, Continuer garde leurs resultats.
+
+    18/12/2026 (chantier reflexion-jamais-bloquee) : elle porte aussi la trace de ce qui s'est passe
+    (raison de fin, tokens de sortie, taille de la reflexion), jointe a l'evenement erreur_tour.
+    Les journaux du serveur ne remontent que quelques minutes : la base garde ainsi la preuve.
     """
+
+    def __init__(self, message="", fin=None, tokens_sortie=None, caracteres_reflexion=0, modele=None):
+        super().__init__(message)
+        self.fin = fin
+        self.tokens_sortie = tokens_sortie
+        self.caracteres_reflexion = caracteres_reflexion
+        self.modele = modele
+
+    def detail(self):
+        """Dict JSON de la trace, sans valeur vide."""
+        trace = {
+            "modele": self.modele, "fin": self.fin, "tokens_sortie": self.tokens_sortie,
+            "caracteres_reflexion": self.caracteres_reflexion or None,
+        }
+        return {cle: valeur for cle, valeur in trace.items() if valeur is not None}
+
+
+def _tokens_de_sortie(usage):
+    """Tokens de sortie (reflexion comprise) de l'usage d'un appel, ou None s'il est absent ou illisible."""
+    try:
+        from usage_llm import normaliser_usage
+    except ImportError:
+        from core.usage_llm import normaliser_usage
+    try:
+        normalise = normaliser_usage(usage)
+    except Exception:
+        return logging.getLogger(__name__).warning("_tokens_de_sortie : erreur ignorée", exc_info=True)
+    return normalise["sortie"] if normalise else None
+
+
+# Plafond de sortie adapte (18/12/2026, chantier reflexion-jamais-bloquee). La reserve de sortie est la
+# meme regle pour tous les modeles hors Groq, y compris ceux qu'on branchera plus tard : un modele dont
+# la limite est plus basse refuse l'appel avec une erreur 400, et la boucle reessaie avec la moitie.
+# Deux familles de messages : la limite de SORTIE du modele (on retient la valeur qui a marche pour ne
+# plus refaire l'essai a chaque appel) et la limite de CONTEXTE, qui depend du prompt du moment (on ne
+# retient rien : un prompt plus court plus tard accepterait la reserve entiere).
+_MOTS_LIMITE_SORTIE = ("max_tokens", "max_completion_tokens", "max_output_tokens", "output tokens", "maximum output")
+_MOTS_LIMITE_CONTEXTE = ("context length", "context_length", "context window", "maximum context", "too large")
+_PLAFONDS_SORTIE_ADAPTES = {}  # modele -> reserve qui a ete acceptee apres une reduction
+
+
+def _famille_refus_plafond(erreur):
+    """'sortie', 'contexte' ou None : l'erreur dit-elle que la reserve demandee est trop grande ?"""
+    if getattr(erreur, "status_code", None) != 400:
+        return None
+    texte = str(erreur).lower()
+    if any(mot in texte for mot in _MOTS_LIMITE_SORTIE):
+        return "sortie"
+    if any(mot in texte for mot in _MOTS_LIMITE_CONTEXTE):
+        return "contexte"
+    return None
+
+
+def _creer_flux_modele(client, modele, reserve, arguments):
+    """
+    Ouvre le flux du modele avec la reserve de sortie demandee. Si le fournisseur la refuse parce
+    qu'elle depasse sa limite (400), recommence avec la moitie, jusqu'a REDUCTIONS_PLAFOND_SORTIE_MAX
+    fois, sans jamais descendre sous la reserve de Groq (la cascade gratuite n'est pas concernee).
+    Toute autre erreur remonte telle quelle.
+    """
+    reserve_courante = min(reserve, _PLAFONDS_SORTIE_ADAPTES.get(modele, reserve)) if reserve > RESERVE_TOKENS_PRINCIPAL_GROQ else reserve
+    reductions = 0
+    while True:
+        try:
+            return client.chat.completions.create(max_completion_tokens=reserve_courante, **arguments)
+        except Exception as erreur:
+            famille = _famille_refus_plafond(erreur) if reserve_courante > RESERVE_TOKENS_PRINCIPAL_GROQ else None
+            moitie = reserve_courante // 2
+            if famille is None or reductions >= REDUCTIONS_PLAFOND_SORTIE_MAX or moitie < RESERVE_TOKENS_PRINCIPAL_GROQ:
+                raise
+            reductions += 1
+            logging.warning(
+                f"Plafond de sortie {reserve_courante} refuse par le fournisseur de {modele} ({famille}) : "
+                f"nouvel essai avec {moitie}."
+            )
+            reserve_courante = moitie
+            if famille == "sortie":
+                _PLAFONDS_SORTIE_ADAPTES[modele] = reserve_courante
+
+
+def _est_reponse_vide_fournisseur(erreur):
+    """Vrai pour ReponseVideFournisseur (core/adaptateur_commun.py), meme si le module a ete charge sous deux noms."""
+    return isinstance(erreur, RuntimeError) and any(c.__name__ == "ReponseVideFournisseur" for c in type(erreur).__mro__)
+
+
+class _FluxSansCoupureVide:
+    """
+    Enveloppe le flux du modele : une ReponseVideFournisseur levee par un adaptateur en fin de flux
+    (aucun mot ni outil) est gardee dans `coupures` au lieu de sortir de la boucle de lecture. La
+    boucle decide ensuite : reprendre la reflexion, lever l'erreur typee ou relever l'erreur d'origine.
+    """
+
+    def __init__(self, flux, coupures):
+        self._flux = flux
+        self._coupures = coupures
+
+    def __iter__(self):
+        try:
+            for morceau_lu in self._flux:
+                yield morceau_lu
+        except RuntimeError as erreur:
+            if not _est_reponse_vide_fournisseur(erreur):
+                raise
+            self._coupures.append(erreur)
+
+    def close(self):
+        try:
+            self._flux.close()
+        except Exception:
+            logging.getLogger(__name__).debug("Erreur ignorée dans close", exc_info=True)
+
+
+def _consigne_reprise_reflexion(reflexion):
+    """
+    Message systeme qui relance un modele dont la reflexion a ete coupee avant la reponse. Il ne
+    repart pas de zero : on lui redonne la fin de sa reflexion (REPRISE_REFLEXION_CARACTERES).
+    """
+    fin_reflexion = reflexion[-REPRISE_REFLEXION_CARACTERES:]
+    return (
+        DEBUT_CONSIGNE_REPRISE_REFLEXION + " avant que tu écrives la moindre réponse (limite de "
+        "longueur ou coupure du flux). Voici la fin de cette réflexion :\n\n<reflexion_interrompue>\n"
+        + fin_reflexion
+        + "\n</reflexion_interrompue>\n\nReprends exactement là où elle s'est arrêtée, sans recommencer le "
+        "raisonnement depuis le début : termine-le au plus court si nécessaire, puis écris tout de suite ta "
+        "réponse à l'utilisateur (ou appelle l'outil voulu)."
+    )
 
 
 def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                  appels_en_cours_a_finir=None, modele=GROQ_PRIMARY, reasoning_effort=None, agent_nom=None,
                  rattrapage_tool_code_restant=1, conversation_id=None,
                  catalogue_complet=None, table_routage_complet=None, user_id=None, arret=None,
-                 user_id_autorisations=None, erreur_si_vide=False, recherche_imposee=None):
+                 user_id_autorisations=None, erreur_si_vide=False, recherche_imposee=None,
+                 compte_connecte=True, reprises_reflexion_restantes=None):
     """
     Boucle d'agent generique sur le modele Groq utilise (par defaut
     GROQ_PRIMARY, mais peut recevoir n'importe quel modele Groq qui sait
@@ -431,12 +558,23 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
     Dès qu'il est levé, la boucle s'arrête sans exception (la cascade de chat() ne doit
     pas basculer sur un autre modèle) : plus d'appel au modèle, plus de nouvel outil.
 
+    `compte_connecte` : distinct de user_id, qui vaut None volontairement sur les chemins de reprise
+    alors que la personne est connectée. Faux seulement quand main.py sait que c'est un visiteur sans
+    compte : demander_outils lui explique alors qu'elle doit se connecter. Vrai par défaut, donc sans
+    information explicite rien ne change.
+
     `recherche_imposee` (07/12/2026) : requête à chercher sur le web avant le premier appel au
     modèle (bouton « Forcer une recherche web »), voir core/recherche_imposee.py.
 
     `erreur_si_vide` (01/11/2026) : si vrai, un passage du modele sans texte ni appel d'outil leve
     ReponseVideErreur au lieu de s'arreter en silence. Faux par defaut : la cascade de modeles
     gratuits garde son comportement.
+
+    `reprises_reflexion_restantes` (18/12/2026, chantier reflexion-jamais-bloquee) : nombre de fois ou
+    un passage dont la reflexion a ete coupee avant la reponse (plafond de sortie atteint ou flux
+    interrompu, sans texte ni outil) peut etre repris avec la fin de sa propre reflexion. None : la
+    valeur reglable REPRISES_REFLEXION_MAX. Seulement quand `erreur_si_vide` est vrai (chat du site) :
+    la cascade de modeles gratuits garde son comportement.
 
     Genere des evenements "statut"/"reponse"/"confirmation_requise".
     S'arrete (sans exception) des qu'une reponse finale a ete produite OU
@@ -546,6 +684,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
     # -- sert uniquement a _detecter_appel_repete, jamais vide entre deux
     # tours (nouvelle liste a chaque appel de _agent_groq).
     historique_appels_tour = []
+    suivi_boucle = SuiviBoucleOutils()
     # Notes de l'outil interne commenter deja montrees ce tour (25/11/2026) : plafonne une IA qui
     # n'appellerait plus que cet outil, jamais compte dans le budget d'aller-retours.
     nb_commentaires_tour = 0
@@ -563,6 +702,9 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                 break
             budget_courant = min(budget_courant + palier_extension, plafond_absolu)
         etape += 1
+        consigne_vigilance = suivi_boucle.consigne(etape, plafond_absolu)
+        if consigne_vigilance:
+            messages_agent.append({"role": "system", "content": consigne_vigilance})
         # Messages de l'etudiant arrives depuis le dernier aller-retour :
         # ajoutes AVANT l'appel au modele, apres les resultats d'outils deja
         # ranges dans messages_agent (ordre valide pour le tool calling).
@@ -611,15 +753,17 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         # limites a 4096, qui coupait les fichiers de code un peu longs.
         reserve_tokens = reserve_tokens_sortie(modele, GROQ_PRIMARY, GROQ_FALLBACKS)
 
-        completion = client_groq.chat.completions.create(
-            model=modele,
-            messages=_messages_pour_api(messages_agent, modele),
-            max_completion_tokens=reserve_tokens,
-            tools=outils_avec_libelle(outils_mcp, obligatoire=not isinstance(client_groq, Groq)) if outils_mcp else None,
-            stream=True,
-            timeout=_delai_appel_modele(client_groq),
-            **kwargs_reasoning,
-            **kwargs_tool_choice,
+        completion = _creer_flux_modele(
+            client_groq, modele, reserve_tokens,
+            dict(
+                model=modele,
+                messages=_messages_pour_api(messages_agent, modele),
+                tools=outils_avec_libelle(outils_mcp, obligatoire=not isinstance(client_groq, Groq)) if outils_mcp else None,
+                stream=True,
+                timeout=_delai_appel_modele(client_groq),
+                **kwargs_reasoning,
+                **kwargs_tool_choice,
+            ),
         )
 
         reponse_directe = False
@@ -648,13 +792,16 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         suivi_ecriture = SuiviEcritureOutils(noms_ignores=(NOM_OUTIL_DEMANDER_OUTILS,), nom_lisible_appel=_nom_lisible_appel)
 
         modele_reel_signale = False
-        for chunk in completion:
+        # Reflexion recue pendant ce passage et coupures de fin de flux d'un adaptateur (18/12/2026).
+        reflexion_recue = []
+        coupures_flux = []
+        for chunk in _FluxSansCoupureVide(completion, coupures_flux):
             # Arrêt demandé : on lâche le flux du modèle tout de suite (12/10/2026).
             if arret is not None and arret.est_demande():
                 try:
                     completion.close()
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Erreur ignorée dans _agent_groq", exc_info=True)
                 evenement_arret = _evenement_arret_tour(arret, messages_agent, outils_mcp, table_routage, modele, reasoning_effort, agent_nom)
                 if evenement_arret:
                     yield evenement_arret
@@ -689,6 +836,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
 
             raisonnement = _lire_raisonnement(delta)
             if raisonnement:
+                reflexion_recue.append(raisonnement)
                 for evenement in _traiter_fragment_raisonnement(etat_raisonnement, raisonnement, messages_agent):
                     yield evenement
 
@@ -727,6 +875,11 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
             messages=len(messages_agent), outils=len(outils_mcp or []), conversation=conversation_id,
             **empreintes_de_la_requete(messages_agent, outils_mcp),
         )
+
+        # Un adaptateur qui a fini sans mot ni outil a leve ReponseVideFournisseur, gardee par
+        # _FluxSansCoupureVide : sa raison de fin remplace celle, absente, du flux.
+        if coupures_flux and not dernier_finish_reason:
+            dernier_finish_reason = coupures_flux[0].fin
 
         if dernier_finish_reason == "length":
             logging.error(
@@ -768,7 +921,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                     catalogue_complet=catalogue_complet, table_routage_complet=table_routage_complet,
                     user_id=user_id, arret=arret,
                     user_id_autorisations=user_id_autorisations,
-                    erreur_si_vide=erreur_si_vide,
+                    erreur_si_vide=erreur_si_vide, compte_connecte=compte_connecte,
                 )
                 return
             else:
@@ -779,6 +932,41 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                     "type": "reponse",
                     "texte": "Désolé, je n'ai pas réussi à exécuter l'action demandée. Peux-tu réessayer ou reformuler ta demande ?",
                 }
+                return
+
+        # Reflexion coupee avant la reponse (18/12/2026, chantier reflexion-jamais-bloquee, demande de
+        # Bourama : la reflexion doit aller jusqu'au bout). Chez tous les fournisseurs la reflexion
+        # compte dans le plafond de sortie ; quand elle l'epuise, ou que le flux se coupe, le passage
+        # finit sans un mot. Au lieu de l'erreur "vide", on relance le modele avec la fin de sa
+        # propre reflexion. Seulement pour le chat du site (erreur_si_vide) : la cascade gratuite ne
+        # change pas. Nombre de reprises borne par REPRISES_REFLEXION_MAX, puis l'erreur typee part.
+        if reflexion_recue and not reponse_directe and not appels_en_cours \
+                and erreur_si_vide and dernier_finish_reason != "content_filter":
+            reprises_restantes = REPRISES_REFLEXION_MAX if reprises_reflexion_restantes is None else reprises_reflexion_restantes
+            if reprises_restantes > 0:
+                texte_reflexion = "".join(reflexion_recue)
+                logging.warning(
+                    f"Reflexion coupee avant la reponse sur {modele} (finish_reason={dernier_finish_reason}, "
+                    f"{len(texte_reflexion)} caracteres, usage : {dernier_usage}) -- reprise automatique "
+                    f"({reprises_restantes} restante(s))."
+                )
+                message_reprise = {"role": "system", "content": _consigne_reprise_reflexion(texte_reflexion)}
+                messages_agent.append(message_reprise)
+                try:
+                    yield from _agent_groq(
+                        client_groq, messages_agent, outils_mcp, table_routage,
+                        modele=modele, reasoning_effort=reasoning_effort, agent_nom=agent_nom,
+                        rattrapage_tool_code_restant=rattrapage_tool_code_restant,
+                        conversation_id=conversation_id,
+                        catalogue_complet=catalogue_complet, table_routage_complet=table_routage_complet,
+                        user_id=user_id, arret=arret,
+                        user_id_autorisations=user_id_autorisations,
+                        erreur_si_vide=erreur_si_vide, compte_connecte=compte_connecte,
+                        reprises_reflexion_restantes=reprises_restantes - 1,
+                    )
+                finally:
+                    # La consigne ne sert qu'a ce passage : elle ne reste pas dans les messages du tour.
+                    messages_agent[:] = [m for m in messages_agent if m is not message_reprise]
                 return
 
         if reponse_directe and not appels_en_cours:
@@ -795,7 +983,15 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                     f"Passage sans texte ni outil sur {modele} (finish_reason={dernier_finish_reason}, "
                     f"usage : {dernier_usage}) -- erreur envoyee au chat."
                 )
-                raise ReponseVideErreur(f"{modele} : aucun texte ni outil (finish_reason={dernier_finish_reason})")
+                raise ReponseVideErreur(
+                    f"{modele} : aucun texte ni outil (finish_reason={dernier_finish_reason})",
+                    fin=dernier_finish_reason, tokens_sortie=_tokens_de_sortie(dernier_usage),
+                    caracteres_reflexion=sum(len(m) for m in reflexion_recue), modele=modele,
+                )
+            if coupures_flux:
+                # Comme avant : un adaptateur qui a fini sans mot ni outil faisait une erreur, meme
+                # sans erreur_si_vide.
+                raise coupures_flux[0]
             return  # ni contenu ni outil (rare) : rien a faire de plus
 
         # BUG CORRIGE (2026-07-26, trouve par Bourama) : avant ce fix, la
@@ -854,7 +1050,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         # (aucun tool_calls sans tool_result correspondant). Porte
         # uniquement sur appels_normaux (garder_outils exclu).
         appel_repete = _detecter_appel_repete(historique_appels_tour, appels_normaux, tolerance_repetition)
-        historique_appels_tour.extend((a["name"], arguments_sans_libelle(a["arguments"])) for a in appels_normaux)
+        historique_appels_tour.extend(cle_appel(a) for a in appels_normaux)
         if appel_repete:
             logging.warning(
                 f"Répétition détectée sur {modele} -- même appel ({appel_repete['name']}) "
@@ -993,6 +1189,8 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                 # vide (aucun outil autorise du tout sur la plateforme) :
                 # meme reponse honnete dans les deux cas.
                 contenu_reponse = "Aucun outil supplémentaire n'est disponible pour cette conversation."
+                if not compte_connecte:
+                    contenu_reponse += note_outils_reserves_aux_comptes()
                 statut_fin = f"{nom_lisible_demande} : aucun outil disponible"
                 resultat_affichage = "Aucun outil supplémentaire n'est disponible pour cette conversation."
             else:
@@ -1148,6 +1346,8 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                         statut_fin = f"{nom_lisible_demande} : service à connecter"
                     else:
                         contenu_reponse = "Aucun outil correspondant à ces besoins n'existe dans le catalogue de Classinus."
+                        if not compte_connecte:
+                            contenu_reponse += note_outils_reserves_aux_comptes()
                         statut_fin = f"{nom_lisible_demande} : rien trouvé"
                     resultat_affichage = "\n".join(lignes_detail)
                 # Serveur MCP externe (27/10/2026, demande de Bourama) : quand rien ne répond au besoin,
@@ -1193,6 +1393,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
             except _AttenteConfirmation as attente:
                 yield _evenement_confirmation(attente, messages_agent, outils_mcp, table_routage, modele, reasoning_effort, agent_nom)
                 return
+            suivi_boucle.enregistrer(appels_normaux, messages_agent)
 
         # (2026-07-30, demande Bourama : round-trip standard apres
         # execution des outils, SANS EXCEPTION -- y compris pour les
@@ -1267,7 +1468,7 @@ def _ajouter_segment_texte(meta, type_segment, texte):
         segments.append({"type": type_segment, "texte": texte})
 
 
-def _capturer_reponse(generateur, accumulateur, meta=None, fichiers_generes_accumules=None):
+def _capturer_reponse(generateur, accumulateur, meta=None, fichiers_generes_accumules=None, correcteur=None, user_id=None):
     """
     Relaie tous les evenements d'un generateur tel quel, en accumulant au
     passage le texte des evenements "reponse" dans `accumulateur` (une
@@ -1311,21 +1512,33 @@ def _capturer_reponse(generateur, accumulateur, meta=None, fichiers_generes_accu
     liste sert a core/main.py pour ajouter un bloc equivalent, garanti
     par le code, au texte sauvegarde -- voir _texte_avec_fichiers_generes.
     """
+    # Liens recopies de travers par le modele : corriges avant l'affichage et l'enregistrement.
+    generateur = corriger_flux(generateur, correcteur or CorrecteurLiens())
     # Duree de chaque serie d'outils (06/12/2026, demande Bourama) : notee dans le premier segment de
     # la serie, pour que le compteur de temps survive a la reouverture d'une conversation.
     suivi_duree = SuiviDureeSerie(meta) if meta is not None else None
+    # Captures intégrées (data:image) : déposées dans R2 en arrière-plan, le message n'en garde que l'adresse
+    # (core/images_historique.py). On n'en attend la fin qu'ici, juste avant l'enregistrement du message.
+    depot = DepotCaptures(user_id) if meta is not None else None
     try:
-        yield from _relayer_evenements(generateur, accumulateur, meta, fichiers_generes_accumules, suivi_duree)
+        yield from _relayer_evenements(generateur, accumulateur, meta, fichiers_generes_accumules, suivi_duree, depot)
     finally:
         if suivi_duree is not None:
             suivi_duree.terminer()
+        if depot is not None:
+            retirees = depot.terminer(meta)
+            if retirees:
+                logging.warning("CAPTURES : %s image(s) non gardées dans le message (dépôt R2 impossible)", retirees)
 
 
-def _relayer_evenements(generateur, accumulateur, meta, fichiers_generes_accumules, suivi_duree):
+def _relayer_evenements(generateur, accumulateur, meta, fichiers_generes_accumules, suivi_duree, depot=None):
     """Corps de _capturer_reponse : relaie chaque evenement en capturant ce qui doit etre persiste."""
     for event in generateur:
         if suivi_duree is not None:
             suivi_duree.evenement(event["type"])
+        # Arret demande (13/12/2026) : note avec la reponse, pour la rouvrir comme interrompue.
+        if meta is not None and event["type"] == "arret_tour":
+            meta["interrompue"] = True
         if event["type"] == "reponse":
             accumulateur.append(event["texte"])
             if meta is not None:
@@ -1387,11 +1600,11 @@ def _relayer_evenements(generateur, accumulateur, meta, fichiers_generes_accumul
             # galerie survive à la réouverture d'une conversation (sans
             # ça, elle ne serait visible qu'en direct pendant le
             # streaming -- voir docstring de cette fonction).
-            # 19/12/2026 : les captures intégrées (data:image) ne sont plus gardées dans le
-            # message enregistré. Elles s'affichent en direct, mais plusieurs captures dans un
-            # tour dépassaient 5 Mo et la base refusait la réécriture du message, ce qui
-            # faisait perdre la suite de la conversation. Voir core/images_historique.py.
-            images_gardees = images_a_garder(event["images"])
+            # 19/12/2026 : une capture intégrée (data:image) pèse plusieurs centaines de Ko, et plusieurs
+            # dans un tour dépassaient 5 Mo, ce que la base refusait. Elle est donc déposée dans R2 et le
+            # message n'en garde que l'adresse : la galerie revient à la réouverture, sans alourdir le
+            # message. Voir core/images_historique.py.
+            images_gardees = depot.preparer(event["images"]) if depot is not None else images_a_garder(event["images"])
             if images_gardees:
                 meta["outils"][-1]["images"] = images_gardees
                 if meta.get("segments") and meta["segments"][-1]["type"] == "outil":

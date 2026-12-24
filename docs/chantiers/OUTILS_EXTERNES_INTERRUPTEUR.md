@@ -67,4 +67,4 @@ The table is kept apart from `registre_outils_plateforme` on purpose: inserting 
 
 ## Tests
 
-`test_exposition_externe.py`: closed by default, database outage, live opening and closing, same schema as the internal tool, identity taken from the token and never from the caller, non exposable tools, priority of hand-written tools. No network.
+`tests/test_exposition_externe.py`: closed by default, database outage, live opening and closing, same schema as the internal tool, identity taken from the token and never from the caller, non exposable tools, priority of hand-written tools. No network.

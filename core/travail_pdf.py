@@ -11,7 +11,7 @@ joints, l'envoi des résultats et l'enregistrement dans la bibliothèque sont da
 core/outils_travail_documents.py. Les fichiers d'origine ne sont jamais touchés.
 
 Les numéros de page sont comptés à partir de 1, comme à l'écran. Tout est fait avec
-PyMuPDF, déjà dans requirements.txt : aucune dépendance ajoutée.
+pypdf (pages et formulaires) et pdfplumber (tableaux), sous licences permissives.
 
 Limites connues, à dire à l'utilisateur quand elles se présentent :
 - un PDF protégé par mot de passe n'est pas ouvert ;
@@ -19,7 +19,13 @@ Limites connues, à dire à l'utilisateur quand elles se présentent :
 - seuls les formulaires PDF standard (AcroForm) sont remplis, pas les formulaires XFA.
 """
 
+import io
+import logging
 import re
+
+import pdfplumber
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import NameObject
 
 NB_MAX_FICHIERS_FUSION = 20
 NB_MAX_MORCEAUX = 20
@@ -29,21 +35,25 @@ class ErreurPdf(Exception):
     """Une demande invalide ou un PDF inutilisable. Le message est destiné au modèle."""
 
 
-def _ouvrir(contenu: bytes, nom: str = "le PDF"):
-    import fitz
-
+def _ouvrir(contenu: bytes, nom: str = "le PDF") -> PdfReader:
     try:
-        document = fitz.open(stream=contenu, filetype="pdf")
+        document = PdfReader(io.BytesIO(contenu))
+        protege = document.is_encrypted and not document.decrypt("")
+        if not protege:
+            len(document.pages)
     except Exception:
+        logging.getLogger(__name__).warning("PDF illisible : %s", nom, exc_info=True)
         raise ErreurPdf(f"{nom} est illisible (fichier abîmé ou ce n'est pas un PDF)") from None
-    if document.needs_pass:
-        document.close()
+    if protege:
         raise ErreurPdf(f"{nom} est protégé par un mot de passe : il ne peut pas être ouvert")
     return document
 
 
-def _octets(document) -> bytes:
-    return document.tobytes(garbage=3, deflate=True)
+def _octets(ecrivain: PdfWriter) -> bytes:
+    ecrivain.compress_identical_objects()
+    sortie = io.BytesIO()
+    ecrivain.write(sortie)
+    return sortie.getvalue()
 
 
 def lire_plages(texte, total: int) -> list[int]:
@@ -77,11 +87,7 @@ def lire_plages(texte, total: int) -> list[int]:
 
 
 def nombre_de_pages(contenu: bytes) -> int:
-    document = _ouvrir(contenu)
-    try:
-        return document.page_count
-    finally:
-        document.close()
+    return len(_ouvrir(contenu).pages)
 
 
 # Fusion
@@ -92,20 +98,11 @@ def fusionner(contenus: list[bytes], noms: list[str] | None = None) -> tuple[byt
         raise ErreurPdf("il faut au moins deux PDF à fusionner")
     if len(contenus) > NB_MAX_FICHIERS_FUSION:
         raise ErreurPdf(f"{NB_MAX_FICHIERS_FUSION} PDF au plus par fusion")
-    import fitz
-
-    resultat = fitz.open()
-    try:
-        for index, contenu in enumerate(contenus):
-            nom = (noms[index] if noms and index < len(noms) else None) or f"Le PDF {index + 1}"
-            source = _ouvrir(contenu, nom)
-            try:
-                resultat.insert_pdf(source)
-            finally:
-                source.close()
-        return _octets(resultat), resultat.page_count
-    finally:
-        resultat.close()
+    resultat = PdfWriter()
+    for index, contenu in enumerate(contenus):
+        nom = (noms[index] if noms and index < len(noms) else None) or f"Le PDF {index + 1}"
+        resultat.append(_ouvrir(contenu, nom))
+    return _octets(resultat), len(resultat.pages)
 
 
 # Découpage
@@ -137,17 +134,11 @@ def calculer_morceaux(total: int, plages=None, pages_par_morceau: int = 0) -> li
 
 def extraire_pages(contenu: bytes, indices: list[int]) -> bytes:
     """Un nouveau PDF avec seulement ces pages (indices à partir de 0), dans cet ordre."""
-    import fitz
-
     source = _ouvrir(contenu)
-    resultat = fitz.open()
-    try:
-        for indice in indices:
-            resultat.insert_pdf(source, from_page=indice, to_page=indice)
-        return _octets(resultat)
-    finally:
-        resultat.close()
-        source.close()
+    resultat = PdfWriter()
+    for indice in indices:
+        resultat.add_page(source.pages[indice])
+    return _octets(resultat)
 
 
 # Rotation
@@ -160,51 +151,103 @@ def tourner(contenu: bytes, angle, pages=None) -> tuple[bytes, int]:
         raise ErreurPdf("l'angle doit être un nombre : 90, 180 ou 270 (ou -90)") from None
     if angle % 90 != 0 or angle % 360 == 0:
         raise ErreurPdf("l'angle doit être un multiple de 90 degrés, différent de 0 (exemples : 90, 180, 270, -90)")
-    document = _ouvrir(contenu)
-    try:
-        indices = sorted(set(lire_plages(pages, document.page_count)))
-        for indice in indices:
-            page = document[indice]
-            page.set_rotation((page.rotation + angle) % 360)
-        return _octets(document), len(indices)
-    finally:
-        document.close()
+    document = PdfWriter(clone_from=_ouvrir(contenu))
+    indices = sorted(set(lire_plages(pages, len(document.pages))))
+    for indice in indices:
+        document.pages[indice].rotate(angle % 360)
+    return _octets(document), len(indices)
 
 
 # Formulaires
 
+_CASE_RADIO, _BOUTON_POUSSOIR, _LISTE_DEROULANTE = 1 << 15, 1 << 16, 1 << 17
+
+
+def _herite(objet, cle):
+    """La valeur d'une entrée de champ, héritée de ses parents si le widget ne la porte pas."""
+    while objet is not None:
+        if cle in objet:
+            return objet[cle]
+        parent = objet.get("/Parent")
+        objet = parent.get_object() if parent is not None else None
+    return None
+
+
+def _nom_complet(objet) -> str:
+    morceaux = []
+    while objet is not None:
+        if "/T" in objet:
+            morceaux.append(str(objet["/T"]))
+        parent = objet.get("/Parent")
+        objet = parent.get_object() if parent is not None else None
+    return ".".join(reversed(morceaux))
+
+
+def _type_du_champ(widget) -> str:
+    genre, drapeaux = _herite(widget, "/FT"), int(_herite(widget, "/Ff") or 0)
+    if genre == "/Tx":
+        return "Text"
+    if genre == "/Ch":
+        return "ComboBox" if drapeaux & _LISTE_DEROULANTE else "ListBox"
+    if genre == "/Sig":
+        return "Signature"
+    if drapeaux & _BOUTON_POUSSOIR:
+        return "Button"
+    return "RadioButton" if drapeaux & _CASE_RADIO else "CheckBox"
+
+
 def _champs(document) -> list:
-    """
-    Les champs de formulaire, sous forme (page, champ). La page est gardée avec le champ :
-    PyMuPDF détache un champ de sa page dès que celle-ci n'est plus référencée, et
-    champ.update() échouerait alors.
-    """
+    """Les champs de formulaire, sous forme (numéro de page à partir de 0, widget)."""
     champs = []
-    for numero in range(document.page_count):
-        page = document[numero]
-        for champ in page.widgets() or []:
-            champs.append((page, champ))
+    for numero, page in enumerate(document.pages):
+        for reference in page.get("/Annots") or []:
+            widget = reference.get_object()
+            if widget.get("/Subtype") == "/Widget" and _herite(widget, "/FT") is not None:
+                champs.append((numero, widget))
     return champs
+
+
+def _choix(widget) -> list | None:
+    options = _herite(widget, "/Opt")
+    if not options:
+        return None
+    return [str(o[1]) if isinstance(o, list) else str(o) for o in options]
 
 
 def lister_champs(contenu: bytes) -> list[dict]:
     """Les champs de formulaire du PDF : nom, type, valeur actuelle, choix possibles, page."""
-    document = _ouvrir(contenu)
-    try:
-        resultat = []
-        for page, champ in _champs(document):
-            if champ.field_type_string == "Signature":
-                continue  # une signature ne se remplit pas avec du texte
-            resultat.append({
-                "nom": champ.field_name,
-                "type": champ.field_type_string,
-                "valeur": champ.field_value,
-                "choix": list(champ.choice_values or []) or None,
-                "page": page.number + 1,
-            })
-        return resultat
-    finally:
-        document.close()
+    resultat = []
+    for numero, widget in _champs(_ouvrir(contenu)):
+        genre = _type_du_champ(widget)
+        if genre == "Signature":
+            continue  # une signature ne se remplit pas avec du texte
+        valeur = _herite(widget, "/V")
+        if genre in ("CheckBox", "RadioButton"):
+            valeur = str(valeur or "/Off").lstrip("/")
+        else:
+            valeur = "" if valeur is None else str(valeur)
+        resultat.append({
+            "nom": _nom_complet(widget),
+            "type": genre,
+            "valeur": valeur,
+            "choix": _choix(widget),
+            "page": numero + 1,
+        })
+    return resultat
+
+
+def _etat_coche(widget) -> str:
+    etats = (widget.get("/AP") or {}).get("/N") or {}
+    return next((str(e) for e in etats.keys() if e != "/Off"), "/Yes")
+
+
+def _cocher(widget, cochee: bool):
+    etat = NameObject(_etat_coche(widget) if cochee else "/Off")
+    porteur = widget
+    while "/T" not in porteur and porteur.get("/Parent") is not None:
+        porteur = porteur["/Parent"].get_object()
+    porteur[NameObject("/V")] = etat
+    widget[NameObject("/AS")] = etat
 
 
 def remplir_formulaire(contenu: bytes, valeurs: dict) -> tuple[bytes, list[str], list[str]]:
@@ -215,37 +258,37 @@ def remplir_formulaire(contenu: bytes, valeurs: dict) -> tuple[bytes, list[str],
     """
     if not isinstance(valeurs, dict) or not valeurs:
         raise ErreurPdf("aucune valeur à écrire : « valeurs » doit être un objet {nom du champ: valeur}")
-    document = _ouvrir(contenu)
-    try:
-        champs = _champs(document)
-        if not champs:
-            raise ErreurPdf(
-                "ce PDF n'a aucun champ de formulaire remplissable (document à plat, ou formulaire de type XFA)"
-            )
-        par_nom = {}
-        for _, champ in champs:
-            par_nom.setdefault((champ.field_name or "").casefold(), []).append(champ)
-        remplis, introuvables = [], []
-        for nom, valeur in valeurs.items():
-            cibles = par_nom.get(str(nom).casefold())
-            if not cibles:
-                introuvables.append(str(nom))
-                continue
-            for champ in cibles:
-                if champ.field_type_string == "CheckBox":
-                    champ.field_value = champ.on_state() if valeur in (True, "true", "True", "oui", "1", 1) else "Off"
-                else:
-                    champ.field_value = "" if valeur is None else str(valeur)
-                champ.update()
-            remplis.append(cibles[0].field_name)
-        if not remplis:
-            raise ErreurPdf(
-                "aucun de ces champs n'existe dans le PDF. Champs disponibles : "
-                + ", ".join(sorted({c.field_name for _, c in champs if c.field_name}))
-            )
-        return _octets(document), remplis, introuvables
-    finally:
-        document.close()
+    source = _ouvrir(contenu)
+    if not _champs(source):
+        raise ErreurPdf(
+            "ce PDF n'a aucun champ de formulaire remplissable (document à plat, ou formulaire de type XFA)"
+        )
+    document = PdfWriter(clone_from=source)
+    champs = _champs(document)
+    par_nom = {}
+    for numero, widget in champs:
+        par_nom.setdefault(_nom_complet(widget).casefold(), []).append((numero, widget))
+    remplis, introuvables = [], []
+    for nom, valeur in valeurs.items():
+        cibles = par_nom.get(str(nom).casefold())
+        if not cibles:
+            introuvables.append(str(nom))
+            continue
+        nom_reel = _nom_complet(cibles[0][1])
+        for numero, widget in cibles:
+            if _type_du_champ(widget) == "CheckBox":
+                _cocher(widget, valeur in (True, "true", "True", "oui", "1", 1))
+            else:
+                document.update_page_form_field_values(
+                    document.pages[numero], {nom_reel: "" if valeur is None else str(valeur)}, auto_regenerate=False
+                )
+        remplis.append(nom_reel)
+    if not remplis:
+        raise ErreurPdf(
+            "aucun de ces champs n'existe dans le PDF. Champs disponibles : "
+            + ", ".join(sorted({_nom_complet(w) for _, w in champs if _nom_complet(w)}))
+        )
+    return _octets(document), remplis, introuvables
 
 
 # Tableaux
@@ -271,9 +314,9 @@ def lire_tableaux(contenu: bytes, debut_page: int, fin_page: int, budget_caracte
     Les tableaux des pages demandées, en tableaux Markdown, bornés en pages et en caractères.
     Seules les pages à texte natif sont analysées : un scan n'a pas de tableau reconnaissable.
     """
-    document = _ouvrir(contenu)
-    try:
-        total = document.page_count
+    _ouvrir(contenu)  # mêmes messages d'erreur que les autres opérations
+    with pdfplumber.open(io.BytesIO(contenu), password="") as document:
+        total = len(document.pages)
         debut = max(1, int(debut_page or 1))
         fin = int(fin_page or 0)
         fin = total if fin <= 0 else min(fin, total)
@@ -286,14 +329,15 @@ def lire_tableaux(contenu: bytes, debut_page: int, fin_page: int, budget_caracte
         for numero in range(debut, fin + 1):
             if numero - debut >= pages_max:
                 break
-            page = document[numero - 1]
-            if not page.get_text("text").strip():
+            page = document.pages[numero - 1]
+            if not (page.extract_text() or "").strip():
                 sans_texte += 1
                 derniere = numero
                 continue
             try:
-                tableaux = page.find_tables().tables
+                tableaux = page.find_tables()
             except Exception:
+                logging.getLogger(__name__).warning("lire_tableaux : erreur ignorée", exc_info=True)
                 tableaux = []
             blocs_page = [
                 f"--- Page {numero}, tableau {position} ---\n{_tableau_markdown(tableau.extract())}"
@@ -318,5 +362,3 @@ def lire_tableaux(contenu: bytes, debut_page: int, fin_page: int, budget_caracte
                 "Lis ces pages avec le mode pages pour obtenir leur texte par reconnaissance de caractères.]"
             )
         return resultat
-    finally:
-        document.close()

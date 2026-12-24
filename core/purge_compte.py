@@ -27,7 +27,7 @@ leurs erreurs sont journalisées sans bloquer.
 import logging
 import os
 
-from core import config_skills, stockage_r2, tours_detaches
+from core import config_skills, images_sites, stockage_r2, tours_detaches
 from core.dedoublonnage_stockage import supprimer_stockage_si_dernier_usage
 
 
@@ -53,6 +53,8 @@ _TABLES_SIMPLES = (
     # Deblocages de palier (25/11/2026) : ON DELETE CASCADE existe aussi, cette etape double la securite.
     ("deblocages_paliers", "user_id"),
     # Partage par lien (22/11/2026) : ON DELETE CASCADE existe aussi, cette étape double la sécurité.
+    # Messages reçus par les sites publiés (18/12/2026) : avant les liens dont ils dépendent.
+    ("site_messages", "user_id"),
     ("partages_visuels", "user_id"),
     ("higgsfield_oauth_temp", "user_id"),
     ("platform_mcp_oauth_connections", "user_id"),
@@ -277,6 +279,18 @@ def _purger_images_produits(user_id: str) -> None:
         logging.error(f"ERREUR purge compte (images des produits pour {user_id}) : {e}")
 
 
+def _purger_captures_du_chat(user_id: str) -> None:
+    """Supprime les captures du chat (aperçus de site, captures du navigateur) déposées dans R2 pour le compte."""
+    try:
+        from core.images_historique import supprimer_dossier_du_compte
+
+        restants = supprimer_dossier_du_compte(user_id)
+        if restants:
+            logging.error(f"ERREUR purge compte (captures du chat : {restants} objets restants pour {user_id})")
+    except Exception as e:
+        logging.error(f"ERREUR purge compte (captures du chat pour {user_id}) : {e}")
+
+
 def _nettoyer_stockage_apres_suppression(supabase, user_id: str, lues: dict) -> None:
     """
     Objets hors base, après la transaction. Les lignes sont déjà supprimées : supprimer_stockage_si_dernier_usage ne
@@ -318,6 +332,8 @@ def supprimer_compte_atomique(supabase, user_id: str, email: str | None) -> dict
     _purger_sandboxes_execution_code(supabase, user_id)
     _purger_videos(user_id)
     _purger_images_produits(user_id)
+    _purger_captures_du_chat(user_id)
+    images_sites.effacer_images_du_compte(supabase, user_id)
 
     reponse = supabase.rpc(
         "purger_compte_atomique",

@@ -25,6 +25,8 @@
       "shared-mime-info",
       "fonts-liberation",
       "fonts-dejavu-core",
+      "fonts-crosextra-carlito",
+      "fonts-crosextra-caladea",
       "ffmpeg",
       "tesseract-ocr",
       "tesseract-ocr-fra",
@@ -32,7 +34,8 @@
       "npm",
       "libreoffice-writer",
       "libreoffice-calc",
-      "libreoffice-impress"
+      "libreoffice-impress",
+      "djvulibre-bin"
     ]
   }
 }

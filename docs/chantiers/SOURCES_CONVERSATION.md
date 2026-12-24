@@ -11,7 +11,7 @@ Numbering restarted at 1 in every message and sources were only known to the mes
 - The counter continues after the highest number already given in the conversation (`CompteurSources` in `core/sources_conversation.py`).
 - A source already seen (same address and same locator) keeps its number instead of getting a new one. Two pages of the same book are two sources.
 - The model receives a `<sources_precedentes>` block at the end of the system message: "number: title" for the 40 most recent sources, so it can cite them again with `[[n]]` without searching again.
-- The `<citations_sources>` instruction (`core/profils_agents.py`) also says where to place the marker: after the final punctuation, once per claim, never in a heading or code block.
+- The `<citations_sources>` instruction (`core/profils_agents.py`) also says where to place the marker: all sources grouped at the end of the paragraph (or of consecutive paragraphs drawn from the same sources), never in a heading or code block.
 
 ## Reading the sources and the "chat waits for nothing" rule
 - Reading happens in the database, through the SQL function `sources_de_conversation(p_user_id, p_conversation_id)` (migration `migrations/2026_12_05_sources_de_conversation.sql`). It does not bring back full tool results and filters on the user.
@@ -22,4 +22,11 @@ Numbering restarted at 1 in every message and sources were only known to the mes
 Before 05/12, numbers repeated from one message to the next. In that case a number means the source of the most recent message that used it; each chip first looks up the sources of its own message.
 
 ## Tests
-`test_sources_conversation.py`.
+`tests/test_sources_conversation.py`.
+
+## Deep research (19/12/2026)
+Bourama's report: deep research (`tavily_research`) did not follow the same source path as the simple web search.
+- Cause, checked on a real saved result: the tool does not return `{"results": [...]}` like `tavily_search`, but `{"content": report, "sources": [{url, title, favicon}], ...}`. The generic detection found no source, so no chip was shown and the model never received the `[[n]]` numbers.
+- Fix (`core/sources_recherche_approfondie.py`, wired in `core/execution_outils.py`): the `sources` list is read like any other source, numbered across the conversation by `CompteurSources`, and sent as the usual `sources` event.
+- The report's own markers (`[1][27]`, the position in Tavily's list) are rewritten to `[[n]]` with the conversation numbers before the model sees the report, so it cites the right sources. Existing `[[n]]`, markdown links `[x](url)` and unknown numbers are left untouched.
+- Tests: `tests/test_sources_recherche_approfondie.py`.

@@ -225,6 +225,48 @@ def lister_fichiers_ids_dossier(dossier_id: str) -> list:
     return [ligne["fichier_id"] for ligne in res.data]
 
 
+# 23/12/2026, demande Bourama (chat et pages sans attente inutile) :
+# lister() de api/dossiers_catalogue_public.py appelait
+# lister_fichiers_ids_dossier() une fois PAR dossier, soit environ 100
+# requêtes à la suite (0,2 s chacune) et plus de 20 s pour afficher la
+# bibliothèque publique. Cette fonction lit les rattachements de tous
+# les dossiers en un nombre minimal de requêtes groupées.
+_TAILLE_LOT_DOSSIERS = 100
+_TAILLE_PAGE_RATTACHEMENTS = 1000
+
+
+def lister_fichiers_ids_par_dossier(dossier_ids: list) -> dict:
+    """Renvoie {dossier_id: [fichier_id, ...]} pour tous les dossiers
+    demandés, avec une liste vide pour un dossier sans fichier.
+
+    Les ids sont envoyés par lots (longueur d'URL) et chaque lot est lu
+    page par page : Supabase coupe silencieusement une réponse à 1000
+    lignes, et un catalogue plus gros perdrait sinon des fichiers sans
+    aucune erreur. Le tri (dossier_id, fichier_id) rend les pages
+    stables d'une requête à l'autre."""
+    par_dossier: dict = {d: [] for d in dossier_ids}
+    for debut in range(0, len(dossier_ids), _TAILLE_LOT_DOSSIERS):
+        lot = dossier_ids[debut:debut + _TAILLE_LOT_DOSSIERS]
+        decalage = 0
+        while True:
+            res = (
+                supabase.table("fichiers_dossiers_catalogue_public")
+                .select("dossier_id, fichier_id")
+                .in_("dossier_id", lot)
+                .order("dossier_id")
+                .order("fichier_id")
+                .range(decalage, decalage + _TAILLE_PAGE_RATTACHEMENTS - 1)
+                .execute()
+            )
+            lignes = res.data or []
+            for ligne in lignes:
+                par_dossier[ligne["dossier_id"]].append(ligne["fichier_id"])
+            if len(lignes) < _TAILLE_PAGE_RATTACHEMENTS:
+                break
+            decalage += _TAILLE_PAGE_RATTACHEMENTS
+    return par_dossier
+
+
 def compter_contenu_dossier(dossier_id: str) -> dict:
     """16/09/2026, demande Bourama : "l'analytique dans l'app, combien
     d'éléments, de liens, de fichiers, de dossiers" : des vrais comptes

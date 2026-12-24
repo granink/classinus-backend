@@ -20,6 +20,14 @@ DeepSeek, modele principal de la cascade, qui recevait encore les 4096 pensees p
 valeur est reglable sans toucher au code (RESERVE_TOKENS_SORTIE_HORS_GROQ dans
 core/plafonds_reglables.py). Les modeles Claude, GPT, Gemini et Grok passent par leurs propres
 adaptateurs, qui ignorent cette reserve : rien ne change pour eux.
+
+18/12/2026 (chantier reflexion-jamais-bloquee, demande de Bourama) : la valeur passe de 32768 a
+131072. Chez tous les fournisseurs la reflexion compte dans le plafond de sortie, et un modele a
+raisonnement (glm-5.3) l'avait epuise sans ecrire un mot. La regle vaut pour tout modele hors Groq,
+present ou futur, sans table a tenir a jour : si un fournisseur refuse la reserve parce que sa limite
+est plus basse (erreur 400), la boucle d'agent reessaie avec la moitie (_creer_flux_modele dans
+core/boucle_agent.py). Les modeles Claude, GPT, Gemini et Grok gardent leurs adaptateurs ; leur
+reflexion coupee est reprise par la meme boucle (voir _agent_groq, reprises_reflexion_restantes).
 """
 
 from core.plafonds_reglables import RESERVE_TOKENS_SORTIE_HORS_GROQ

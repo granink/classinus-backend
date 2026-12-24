@@ -30,7 +30,7 @@ import secrets
 import unicodedata
 from datetime import datetime, timezone
 
-TYPES_PARTAGEABLES = ("widget", "animation", "svg")
+TYPES_PARTAGEABLES = ("widget", "animation", "svg", "fichier")
 LONGUEUR_MAX_TITRE = 120
 
 # Plafond de la colonne code dans la base : la variable d'environnement ne peut pas le dépasser.
@@ -80,6 +80,22 @@ SLUG_MIN, SLUG_MAX = 3, 60
 _MOTIF_SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 
+# 18/12/2026, demande de Bourama (lot 3) : le nom du lien devient aussi une adresse <nom>.classinus.com. Ces noms
+# servent déjà à Classinus (ou prêteraient à confusion) : aucun site ne peut les prendre.
+NOMS_RESERVES = frozenset({
+    "www", "app", "api", "admin", "staging", "test", "dev", "mail", "email", "smtp", "imap", "ftp", "cdn", "static",
+    "assets", "blog", "docs", "documentation", "help", "aide", "support", "status", "login", "signin", "signup",
+    "auth", "account", "compte", "billing", "pay", "payment", "paiement", "secure", "security", "securite",
+    "classinus", "clovis", "maame", "baobab", "djiguiya", "supabase", "vercel", "railway", "google", "anthropic",
+    "claude", "openai", "chatgpt", "microsoft", "apple", "facebook", "instagram", "whatsapp", "paypal", "stripe",
+    "partage", "decouvrir", "communaute", "produits", "perso", "root", "ns1", "ns2", "mx", "webmail", "autodiscover",
+})
+
+
+def nom_reserve(slug) -> bool:
+    return str(slug or "") in NOMS_RESERVES
+
+
 def slug_du_titre(valeur) -> str:
     base = unicodedata.normalize("NFKD", str(valeur or "")).encode("ascii", "ignore").decode("ascii").lower()
     return re.sub(r"[^a-z0-9]+", "-", base).strip("-")[:SLUG_MAX].strip("-")
@@ -105,7 +121,7 @@ def _donner_slug(client, partage_id: str, titre) -> str | None:
     if len(base) < SLUG_MIN:
         base = "page"
     for essai in range(5):
-        slug = base if essai == 0 and base != "page" else f"{base[:SLUG_MAX - 7]}-{secrets.token_hex(3)}"
+        slug = base if essai == 0 and base != "page" and not nom_reserve(base) else f"{base[:SLUG_MAX - 7]}-{secrets.token_hex(3)}"
         try:
             client.table("partages_visuels").update({"slug": slug}).eq("id", partage_id).execute()
             return slug
@@ -118,7 +134,7 @@ def personnaliser_lien(client, user_id: str, partage_id, slug) -> dict:
     """Change le nom du lien. L'ancien nom cesse de marcher, le lien par identifiant reste."""
     identifiant = _identifiant(partage_id)
     propre = slug_du_titre(slug)
-    if len(propre) < SLUG_MIN:
+    if len(propre) < SLUG_MIN or nom_reserve(propre):
         raise ErreurPartageVisuel("PARTAGE_VISUEL_NOM_INVALIDE")
     try:
         lignes = (client.table("partages_visuels").update({"slug": propre})
@@ -134,6 +150,11 @@ def personnaliser_lien(client, user_id: str, partage_id, slug) -> dict:
 
 
 def adresse_publique(cle: str) -> str:
+    """Adresse à donner : <nom>.classinus.com quand le domaine des sites est réglé (DOMAINE_SITES) et que la clé est un
+    nom de lien valide ; sinon l'adresse /partage/<clé>, qui marche toujours."""
+    domaine = (os.environ.get("DOMAINE_SITES") or "").strip().strip(".").lower()
+    if (domaine and SLUG_MIN <= len(cle) <= SLUG_MAX and _MOTIF_SLUG.match(cle) and not nom_reserve(cle)):
+        return f"https://{cle}.{domaine}"
     base = (os.environ.get("URL_SITE_PUBLIC") or "https://classinus.com").rstrip("/")
     return f"{base}/partage/{cle}"
 
@@ -141,6 +162,43 @@ def adresse_publique(cle: str) -> str:
 def _nettoyer_titre(valeur) -> str | None:
     propre = " ".join(str(valeur or "").split())
     return propre[:LONGUEUR_MAX_TITRE] or None
+
+
+# 19/12/2026, demande de Bourama : un document ou un fichier généré par Classinus se partage par lien. Le « code »
+# du partage est alors un petit JSON {url, nom, extension} : le fichier lui-même reste dans le stockage de
+# Classinus, seul son adresse est gardée. Seuls les fichiers du stockage de Classinus sont acceptés, jamais une
+# adresse quelconque (sinon le lien servirait à rediriger vers n'importe quel site).
+EXTENSION_MAX = 12
+
+
+def _fichier_de_classinus(url) -> bool:
+    from core.stockage_r2 import R2_PUBLIC_BASE_URL
+    texte = str(url or "")
+    base = (R2_PUBLIC_BASE_URL or "").rstrip("/")
+    return bool(base) and texte.startswith(f"{base}/fichiers/r2/") and len(texte) <= 2000
+
+
+def _normaliser_fichier(code: str) -> str:
+    """Rend le JSON propre d'un fichier à partager, ou refuse (adresse qui n'est pas de Classinus, JSON cassé)."""
+    import json
+    try:
+        brut = json.loads(code)
+    except ValueError:
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_FICHIER_INVALIDE")
+    if not isinstance(brut, dict) or not _fichier_de_classinus(brut.get("url")):
+        raise ErreurPartageVisuel("PARTAGE_VISUEL_FICHIER_INVALIDE")
+    nom = _nettoyer_titre(brut.get("nom")) or "fichier"
+    extension = re.sub(r"[^a-z0-9]", "", str(brut.get("extension") or "").lower())[:EXTENSION_MAX]
+    return json.dumps({"url": brut["url"], "nom": nom, "extension": extension}, ensure_ascii=False, sort_keys=True)
+
+
+def _lire_fichier(code: str) -> dict:
+    import json
+    try:
+        valeur = json.loads(code)
+    except ValueError:
+        return {}
+    return valeur if isinstance(valeur, dict) else {}
 
 
 def _empreinte(type_: str, code: str) -> str:
@@ -174,6 +232,9 @@ def creer_partage(client, user_id: str, type_, code, titre=None) -> dict:
         raise ErreurPartageVisuel("PARTAGE_VISUEL_VIDE")
     if len(code) > taille_max_code():
         raise ErreurPartageVisuel("PARTAGE_VISUEL_TROP_GRAND")
+    if type_ == "fichier":
+        code = _normaliser_fichier(code)
+        titre = titre or _lire_fichier(code).get("nom")
 
     empreinte = _empreinte(type_, code)
     existant = _partage_actif_existant(client, user_id, type_, empreinte)
@@ -215,8 +276,13 @@ def creer_partage(client, user_id: str, type_, code, titre=None) -> dict:
         logging.error("ERREUR SUPABASE (création partage visuel pour %s) : %s", user_id, e)
         raise ErreurPartageVisuel("PARTAGE_VISUEL_INDISPONIBLE")
     slug = _donner_slug(client, ligne["id"], ligne["titre"])
-    from core.brouillons_produits import creer_depuis_partage
-    creer_depuis_partage(client, user_id, ligne["id"], ligne["titre"], adresse_publique(slug or ligne["id"]))
+    if type_ == "fichier":
+        from core.apercu_fichier_partage import preparer_en_fond
+        preparer_en_fond(ligne["id"], _lire_fichier(code), ligne["titre"])
+    if type_ != "fichier":
+        # Un fichier partagé n'est pas un site : pas de brouillon de produit public.
+        from core.brouillons_produits import creer_depuis_partage
+        creer_depuis_partage(client, user_id, ligne["id"], ligne["titre"], adresse_publique(slug or ligne["id"]))
     return {
         "id": ligne["id"],
         "slug": slug,
@@ -280,6 +346,8 @@ def retirer_partage(client, user_id: str, partage_id) -> None:
         )
         from core.brouillons_produits import effacer_brouillon
         effacer_brouillon(client, user_id, identifiant)
+        from core.images_sites import effacer_images_du_lien
+        effacer_images_du_lien(client, user_id, identifiant)
     except ErreurPartageVisuel:
         raise
     except Exception as e:

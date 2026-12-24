@@ -27,6 +27,8 @@ from api.auth import utilisateur_courant, utilisateur_optionnel, supabase
 from api.agents import supprimer_agent_completement
 from api.journal import journaliser
 from core import config_skills, profils_publics, stockage_r2
+from core.deblocage_paliers import palier_pour_modeles
+from core.fournisseurs_llm import libelles_palier
 from core.limitation_debit import limiteur
 from core import purge_compte
 from core.erreurs import erreur_api
@@ -96,6 +98,10 @@ class ProfilPublic(BaseModel):
     lien_linkedin: str = ""
     whatsapp: str = ""
     email_contact: str = ""
+    # 15/12/2026 (demande de Bourama) : nom de l'abonnement affiché dans le bouton profil, par langue
+    # ({"fr": "Free", "en": "Free"}). Privé comme les champs plus haut : vide pour un visiteur externe.
+    # Le nom vient de Supabase (textes_modeles_llm, clés palier_nom_<palier>), jamais du code.
+    palier_libelles: dict = Field(default_factory=dict)
 
 
 class AgentDuCreateur(BaseModel):
@@ -125,6 +131,16 @@ class ProfilDetailPublic(ProfilPublic):
     # même convention "privée" que notifications_proactives_actives/est_createur
     # ci-dessus.
     agents_administres: List[AgentDuCreateur] = Field(default_factory=list)
+
+
+def _palier_libelles_de(user_id: str) -> dict:
+    """Nom, par langue, de l'abonnement de la personne (le plus bas si rien n'est débloqué). Jamais
+    d'erreur : sans nom, le bouton profil n'affiche simplement pas d'étiquette."""
+    try:
+        return libelles_palier(palier_pour_modeles(user_id))
+    except Exception as e:
+        logging.error(f"ERREUR (nom de l'abonnement, user={user_id}) : {e}")
+        return {}
 
 
 def _agents_administres_de(user_id: str) -> List[AgentDuCreateur]:
@@ -409,6 +425,7 @@ def obtenir_profil_public(user_id: str, utilisateur=Depends(utilisateur_optionne
         lien_linkedin=((ligne.get("lien_linkedin") or "") if est_le_proprietaire else ""),
         whatsapp=((ligne.get("whatsapp") or "") if est_le_proprietaire else ""),
         email_contact=((ligne.get("email_contact") or "") if est_le_proprietaire else ""),
+        palier_libelles=(_palier_libelles_de(user_id) if est_le_proprietaire else {}),
     )
 
 
@@ -729,6 +746,7 @@ def exporter_mes_donnees(request: Request, utilisateur=Depends(utilisateur_coura
         ("evenements_liste_attente", "evenements_liste_attente", "user_id"),
         ("deblocages_paliers", "deblocages_paliers", "user_id"),
         ("partages_visuels", "partages_visuels", "user_id"),
+        ("messages_des_sites", "site_messages", "user_id"),
     )
     for cle_export, table, colonne in tables_par_colonne_simple:
         try:

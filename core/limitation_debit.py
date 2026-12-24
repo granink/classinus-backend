@@ -63,7 +63,7 @@ def _cle_limitation(request: Request) -> str:
                 except Exception:
                     # Token invalide/expire : repli sur l'IP ; la route protegee
                     # renverra ensuite une 401.
-                    pass
+                    logging.getLogger(__name__).debug("Erreur ignorée dans _cle_limitation", exc_info=True)
 
     if cle is None:
         cle = f"ip:{get_remote_address(request)}"

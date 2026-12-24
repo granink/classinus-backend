@@ -10,7 +10,10 @@ import logging
 import re
 import concurrent.futures
 import requests
+from core import pages_documentation
+from core import document_long
 from core.sources_conversation import CompteurSources
+from core import sources_recherche_approfondie
 from core.mcp_tools import appeler_outil
 from registre_outils import OUTILS_SENSIBLES, est_outil_sensible_serveur_personnel
 from core.permissions_outils import AUTORISER, BLOQUER, ECRITURE, LECTURE, groupe_de_outil
@@ -18,6 +21,7 @@ from profils_agents import _nom_lisible_appel, _action_appel, _champs_domaines_a
 from libelles_activite_ia import champs_timeline_appel
 from historique_outils import champs_historique_outil
 from core import captures_modele
+from core import consignes_affichage
 from core.ressources_ui import marquer_source, separer_ressources_ui, NOTE_POUR_LE_MODELE
 
 class _AttenteConfirmation(Exception):
@@ -57,6 +61,7 @@ def _executer_un_appel(appel, table_routage, arret=None):
     try:
         arguments = json.loads(appel["arguments"] or "{}")
     except Exception:
+        logging.getLogger(__name__).warning("_executer_un_appel : erreur ignorée", exc_info=True)
         arguments = {}
     return appeler_outil(appel["name"], arguments, table_routage, arret=arret)
 
@@ -140,6 +145,7 @@ def _sources_github_depuis_arguments(appel):
     try:
         arguments = json.loads(appel["arguments"] or "{}")
     except Exception:
+        logging.getLogger(__name__).warning("_sources_github_depuis_arguments : erreur ignorée", exc_info=True)
         return []
 
     repo = (arguments.get("repo") or "").strip()
@@ -152,6 +158,7 @@ def _sources_github_depuis_arguments(appel):
             info = requests.get(f"https://api.github.com/repos/{repo}", timeout=5)
             branche = info.json().get("default_branch", "main") if info.status_code == 200 else "main"
         except Exception:
+            logging.getLogger(__name__).warning("_sources_github_depuis_arguments : erreur ignorée", exc_info=True)
             branche = "main"
 
     if arguments.get("action") == "lire_fichier":
@@ -384,13 +391,22 @@ def _extraire_sources(appel, resultat_brut):
     if sources:
         return sources
 
+    # Recherche approfondie (19/12/2026) : le résultat n'a pas la forme {"results": [...]} mais
+    # {"content": rapport, "sources": [...]}, voir core/sources_recherche_approfondie.py.
+    if appel["name"] == OUTIL_RECHERCHE_APPROFONDIE:
+        return sources_recherche_approfondie.sources_et_positions(resultat_brut)[0]
+
     if appel["name"] == "gerer_depot_github":
         try:
             action = json.loads(appel["arguments"] or "{}").get("action")
         except Exception:
+            logging.getLogger(__name__).warning("_extraire_sources : erreur ignorée", exc_info=True)
             action = None
         if action in ("explorer", "lire_fichier"):
             return _sources_github_depuis_arguments(appel)
+
+    if appel["name"] == "gerer_base_connaissance":
+        return pages_documentation.sources_depuis_texte(resultat_brut)
 
     if appel["name"] == "gerer_document_bibliotheque":
         return _sources_bibliotheque_depuis_texte(resultat_brut)
@@ -461,6 +477,7 @@ def cle_autorisation_appel(appel):
     try:
         arguments = json.loads(appel["arguments"] or "{}")
     except Exception:
+        logging.getLogger(__name__).warning("cle_autorisation_appel : erreur ignorée", exc_info=True)
         arguments = {}
     action = arguments.get("action")
     if action and f"{appel['name']}:{action}" in OUTILS_SENSIBLES:
@@ -470,6 +487,13 @@ def cle_autorisation_appel(appel):
 
 # Texte renvoyé à l'IA quand la personne a bloqué l'outil (24/11/2026). Il existe en français et en
 # anglais : l'IA répond dans la langue de la conversation. Aucun tiret double ni tiret long.
+OUTIL_RECHERCHE_APPROFONDIE = "tavily_research"
+TEXTE_RECHERCHE_APPROFONDIE_DEJA_LANCEE = (
+    "La recherche approfondie a déjà été lancée dans ce message et ne peut pas l'être une deuxième fois. "
+    "Appuie ta réponse sur son résultat ; si des informations manquent, dis-le à la personne et propose-lui "
+    "de relancer une recherche approfondie."
+)
+
 TEXTE_OUTIL_BLOQUE = (
     "Outil bloqué : l'utilisateur a bloqué « {nom} » dans les réglages de l'application. "
     "N'essaie pas de le relancer ni de contourner ce blocage. Dis-lui que cet outil est bloqué et qu'il "
@@ -513,12 +537,12 @@ def etat_permission_appel(appel, autorisations):
         return None
 
 
-def _refuser_appel_bloque(appel, messages_agent):
+def _refuser_appel_bloque(appel, messages_agent, texte_resultat=None, libelle_fin="bloqué"):
     """Refuse un appel d'outil bloqué par la personne, sans l'exécuter, avec les mêmes évènements que
     pour un outil exécuté (la ligne de la chronologie se ferme proprement) et un résultat que l'IA lit."""
     nom_lisible = _nom_lisible_appel(appel)
     nom_tl, texte_cours_tl, _, marque_tl = _champs_timeline(appel)
-    resultat = TEXTE_OUTIL_BLOQUE.format(nom=nom_lisible)
+    resultat = texte_resultat or TEXTE_OUTIL_BLOQUE.format(nom=nom_lisible)
     yield {
         "type": "statut",
         "texte": texte_cours_tl,
@@ -529,7 +553,7 @@ def _refuser_appel_bloque(appel, messages_agent):
         "action": _action_appel(appel),
         **_champs_domaines_appel(appel),
     }
-    yield {"type": "statut_termine", "texte": f"{nom_lisible} bloqué", "id_appel": appel["id"]}
+    yield {"type": "statut_termine", "texte": f"{nom_lisible} {libelle_fin}", "id_appel": appel["id"]}
     yield {
         "type": "outil_resultat",
         "nom_outil": appel["name"],
@@ -573,7 +597,7 @@ def _est_outil_sensible(appel, autorisations=None):
             if autorise_en_bloc(appel["name"], autorisations):
                 return False
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Erreur ignorée dans _est_outil_sensible", exc_info=True)
     # "Toujours autoriser" : cette action précise a déjà été autorisée pour de bon.
     return not (autorisations and cle in autorisations)
 
@@ -618,6 +642,20 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
                 yield from _refuser_appel_bloque(appel, messages_agent)
             else:
                 restants.append(appel)
+        appels = restants
+        if not appels:
+            return
+    # Recherche approfondie (17/12/2026, demande de Boumi) : une seule par message, meme si le modele insiste.
+    # Le modele ne la lance jamais seul : sans le bouton, l'outil n'est meme pas dans son catalogue.
+    if any(appel.get("name") == OUTIL_RECHERCHE_APPROFONDIE for appel in appels):
+        restants = []
+        for appel in appels:
+            if appel.get("name") == OUTIL_RECHERCHE_APPROFONDIE:
+                if getattr(compteur_sources, "recherches_approfondies", 0) >= 1:
+                    yield from _refuser_appel_bloque(appel, messages_agent, TEXTE_RECHERCHE_APPROFONDIE_DEJA_LANCEE, "déjà lancée")
+                    continue
+                compteur_sources.recherches_approfondies = getattr(compteur_sources, "recherches_approfondies", 0) + 1
+            restants.append(appel)
         appels = restants
         if not appels:
             return
@@ -718,6 +756,10 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
                 # et l'envoi au modele, pour qu'un HTML de widget ne soit jamais coupe ni envoye au LLM.
                 resultat, ressources_ui = separer_ressources_ui(resultat)
                 nom_tl, _, texte_fini_tl, marque_tl = _champs_timeline(appel)
+                # Long document : la personne voit où en est la rédaction à chaque appel.
+                avancement = document_long.texte_statut(resultat) if appel["name"] == "generer_document_long" else None
+                if avancement:
+                    texte_fini_tl, marque_tl = avancement, {}
                 yield {"type": "statut_termine", "texte": texte_fini_tl, "id_appel": appel["id"], **marque_tl}
                 # Généralisé (26/07, demande Bourama) : pour N'IMPORTE QUEL
                 # outil, présent ou futur -- pas de liste à maintenir, voir
@@ -764,6 +806,8 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
                 videos = _extraire_videos(appel, resultat)
                 urls_deja_sourcees = (
                     {s["url"] for s in sources}
+                    # Images des pages de Documentation : montrées par le modèle, jamais en "fichier généré".
+                    | {s.get(cle) for s in sources for cle in ("image", "image_sombre")}
                     | {i["url"] for i in images}
                     | {v["url"] for v in videos}
                 )
@@ -779,6 +823,12 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
                     }
                 contenu_pour_modele, captures_ce_appel = captures_modele.pour_le_modele(resultat)
                 images_vision.extend(captures_ce_appel)
+                # 21/12/2026, demande de Bourama : ce que devient un fichier, une image ou un son dans le chat
+                # n'est dit au modèle qu'ici, quand un outil vient d'en renvoyer un (une fois par famille et par
+                # échange), jamais dans le prompt système. Voir core/consignes_affichage.py.
+                note_affichage = consignes_affichage.notes_a_ajouter(fichiers_generes, messages_agent)
+                if note_affichage:
+                    contenu_pour_modele = f"{contenu_pour_modele}\n\n{note_affichage}"
                 if sources:
                     # Numeros sur TOUTE la conversation (05/12/2026, demande de
                     # Bourama) : une source deja connue (meme adresse, meme repere)
@@ -799,9 +849,19 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
                         f"{n}: {s['titre']}" + (f", {s['reperage']}" if s.get("reperage") else "")
                         for n, s in zip(numeros_sources, sources)
                     )
+                    note_rapport = ""
+                    if appel["name"] == OUTIL_RECHERCHE_APPROFONDIE:
+                        # Les marqueurs [k] du rapport sont réécrits en [[n]] (numéros de la conversation),
+                        # sinon le modèle citerait la position dans la liste de Tavily et non le numéro de la puce.
+                        contenu_pour_modele = sources_recherche_approfondie.marqueurs_vers_numeros(
+                            contenu_pour_modele, resultat, numeros_sources
+                        )
+                        note_rapport = (
+                            "Les marqueurs [[n]] déjà présents dans le rapport renvoient à ces mêmes sources. "
+                        )
                     contenu_pour_modele = (
-                        f"{contenu_pour_modele}\n\n[Sources a citer. A la fin de chaque affirmation de ta "
-                        f"reponse qui s'appuie sur l'une d'elles, apres le point, ecris son marqueur [[n]] :\n"
+                        f"{contenu_pour_modele}\n\n[Sources disponibles. {note_rapport}Cite avec [[n]] en suivant les regles de "
+                        f"<citations_sources> :\n"
                         f"{lignes_sources}\n]"
                     )
                     # Vaut pour TOUT outil sourcé (bibliotheque,

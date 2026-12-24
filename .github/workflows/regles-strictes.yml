@@ -1,0 +1,28 @@
+name: Règles strictes
+
+# Rien ne doit être fusionné dans main si ce contrôle est rouge.
+# Dans GitHub : Settings > Branches > règle sur main > "Require status checks to pass"
+# > cocher "Règles strictes". Les règles sont décrites en tête de CLAUDE.fr.md.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regles:
+    name: Règles strictes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Contrôler les règles strictes
+        run: python scripts/verifier_regles.py

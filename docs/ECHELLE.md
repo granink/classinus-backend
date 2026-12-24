@@ -22,6 +22,9 @@ Each module builds its own client with `core/client_http_supabase.py` (HTTP/1.1,
 
 No tracking table: application is checked by hand per environment. The real order (two name formats) comes from `python scripts/ordre_migrations.py`. See `migrations/LISEZ_MOI.md`.
 
+Since 2026-12-22: every new foreign key gets its index (the migration `2026_12_22_performance_index_et_politiques.sql` created all the missing ones), and RLS policies write `(select auth.uid())`, never a bare `auth.uid()`. A test (`tests/test_migrations_rls.py`) checks the second rule for migrations from that date.
+ Backup tables (copies made before a data recovery) keep a primary key and no rights for `anon` or `authenticated` (`2026_12_22b_sauvegardes_cle_primaire_et_droits.sql`).
+
 ## Reproducible builds
 
 `requirements.txt` keeps loose versions. `constraints.txt` pins the versions resolved on 2026-12-08 and is used by the Dockerfiles (Coolify, Render staging). Railpack (Railway production) reads `requirements.txt` only: pinning production too means replacing `requirements.txt` with the content of `constraints.txt`, a decision to make. Regenerate with `scripts/regenerer_constraints.sh`.

@@ -12,6 +12,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     shared-mime-info \
     fonts-liberation \
     fonts-dejavu-core \
+    fonts-crosextra-carlito \
+    fonts-crosextra-caladea \
     ffmpeg \
     tesseract-ocr \
     tesseract-ocr-fra \
@@ -21,6 +23,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libreoffice-writer \
     libreoffice-calc \
     libreoffice-impress \
+    djvulibre-bin \
+    texlive-latex-base \
+    texlive-latex-recommended \
+    texlive-latex-extra \
+    texlive-fonts-recommended \
+    texlive-science \
+    texlive-lang-french \
+    lmodern \
     && rm -rf /var/lib/apt/lists/*
 # nodejs et npm : requis par les outils Remotion du montage vidéo (remotion_create_project,
 # remotion_render). Sans eux la passerelle les déclare indisponibles. railpack.json les
@@ -29,9 +39,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # pas la version) refuse de démarrer sans elle ("libatomic.so.1: cannot open shared object file",
 # code 127), ce qui faisait échouer `playwright install` et donc tout le déploiement Coolify.
 # Elle doit être installée AVANT `playwright install --with-deps`, qui lance ce pilote.
+# texlive-* et lmodern (13/12/2026) : compilation des fichiers LaTeX avant livraison (core/compilation_latex.py).
+# libreoffice-calc sert aussi à recalculer les classeurs Excel générés (core/generation_excel_riche.py).
 # libreoffice-writer, -calc et -impress (05/12/2026) : conversion des anciens fichiers .doc, .xls et .ppt en
 # fichiers modernes pour les lecteurs de Classinus (core/conversion_office.py). Sans eux, la route répond
 # « indisponible » et le frontend garde l'ancien aperçu : rien ne casse.
+# djvulibre-bin (17/12/2026) : aperçu des livres DjVu (core/conversion_medias.py).
 
 COPY requirements.txt constraints.txt ./
 RUN pip install --no-cache-dir -r requirements.txt -c constraints.txt

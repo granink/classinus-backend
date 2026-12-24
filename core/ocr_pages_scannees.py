@@ -7,7 +7,7 @@ api/uploads.py:_extraire_texte_pdf).
 
 Plan validé avec Bourama le 26/09/2026, deux passes dans cet ordre :
 1) Tesseract (gratuit, local, aucun appel API) : la page est rendue en
-   image via PyMuPDF (aucune dépendance système en plus de Tesseract
+   image via pypdfium2 (aucune dépendance système en plus de Tesseract
    lui-même, contrairement à pdf2image qui nécessite poppler), puis
    reconnue en français.
 2) Si Tesseract échoue ou renvoie un résultat trop pauvre (scan de
@@ -33,12 +33,13 @@ def _rendre_page_en_image(chemin_pdf: str, numero_page: int) -> bytes | None:
     Rend une page de PDF en image PNG. numero_page est 0-indexé.
     """
     try:
-        import fitz
+        from core import pdf_rendu
 
-        document = fitz.open(chemin_pdf)
-        page = document[numero_page]
-        pixmap = page.get_pixmap(dpi=200)
-        return pixmap.tobytes("png")
+        with pdf_rendu.ouvrir(chemin_pdf) as document:
+            image = pdf_rendu.image_de_page(document, numero_page, 200 / 72)
+        sortie = io.BytesIO()
+        image.save(sortie, "PNG")
+        return sortie.getvalue()
     except Exception as e:
         logging.error(f"ERREUR RENDU PAGE PDF EN IMAGE (page {numero_page + 1}) : {e}")
         return None

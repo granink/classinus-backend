@@ -15,6 +15,12 @@ from pathlib import PurePosixPath
 from typing import Literal
 
 from mcp.server.mcpserver import Context, MCPServer as FastMCP
+from core.import_workspace import _preparer_import
+from core.execution_code_textes import (
+    _chemin_relatif_sur,
+    _message_refus,
+    _message_reseau,
+)
 
 mcp_execution_code = FastMCP("classinus-execution-code")
 _ROOT = "/home/user"
@@ -39,7 +45,7 @@ def _rpc_objet(nom: str, parametres: dict) -> dict:
         try:
             resultat = __import__("json").loads(resultat)
         except Exception:
-            return {}
+            return logging.getLogger(__name__).warning("_rpc_objet : erreur ignorée", exc_info=True) or {}
     if isinstance(resultat, list):
         if len(resultat) != 1 or not isinstance(resultat[0], dict):
             return {}
@@ -59,7 +65,7 @@ def _identite_interne(ctx: Context):
         user_id = requete.query_params.get("user_id")
         conversation_id = requete.query_params.get("conversation_id")
     except Exception:
-        return None, None, "Erreur : impossible d'authentifier la demande d'exécution de code."
+        return logging.getLogger(__name__).warning("_identite_interne : erreur ignorée", exc_info=True) or None, None, "Erreur : impossible d'authentifier la demande d'exécution de code."
     if not attendu or not recu or not hmac.compare_digest(attendu, recu):
         return None, None, "Erreur : demande d'exécution de code non autorisée."
     if not user_id or not conversation_id or len(conversation_id) > 200:
@@ -67,71 +73,8 @@ def _identite_interne(ctx: Context):
     return user_id, conversation_id, None
 
 
-def _chemin_relatif_sur(chemin: str) -> str:
-    if not isinstance(chemin, str):
-        raise ValueError("Le chemin doit être du texte.")
-    brut = chemin.strip().replace("\\", "/")
-    if not brut or brut.startswith("/") or brut.startswith("~") or "\x00" in brut:
-        raise ValueError("Le chemin doit être relatif au workspace.")
-    if any(ord(c) < 32 for c in brut):
-        raise ValueError("Le chemin contient un caractère de contrôle.")
-    if any(part in ("", ".", "..") for part in brut.split("/")):
-        raise ValueError("Le chemin est invalide.")
-    morceaux = PurePosixPath(brut).parts
-    if not morceaux:
-        raise ValueError("Le chemin est invalide.")
-    return "/".join(morceaux)
-
-
 def _chemin_distant(chemin: str) -> str:
     return f"{_ROOT}/{_chemin_relatif_sur(chemin)}"
-
-
-# Dossier du workspace où l'action importer_fichier dépose les fichiers joints du chat
-# (27/10/2026, demande Bourama). L'original reste intact dans la conversation.
-_DOSSIER_IMPORT = "fichiers_joints"
-
-
-def _nom_fichier_sur(nom) -> str:
-    """Dernier segment d'un nom de fichier, sans séparateur ni caractère interdit."""
-    base = str(nom or "").replace("\\", "/").split("/")[-1].strip()
-    base = "".join(c for c in base if c.isprintable() and c not in '<>:"|?*').strip(". ")
-    return base[:150] or "fichier"
-
-
-def _preparer_import(user_id: str, url_fichier: str, path: str):
-    """
-    Retrouve le fichier joint (par son lien réel, le compte et l'origine chat) et choisit sa
-    destination dans le workspace. Renvoie ((chemin_relatif, octets), None) ou (None, message).
-    Tout se fait AVANT la réservation de quota : un lien invalide ne consomme rien.
-    """
-    from core.lecture_media_conversation import formater_taille, retrouver_fichier
-    from core.limites_media import taille_max_import_code_octets
-
-    url = (url_fichier or "").strip()
-    if not url:
-        return None, "url_fichier manquant (le lien réel indiqué juste après le fichier joint)."
-    try:
-        trouve = retrouver_fichier(url, user_id)
-    except Exception as e:
-        logging.error("ERREUR relecture du fichier joint à importer: %s", type(e).__name__)
-        return None, "Impossible de relire ce fichier pour le moment, réessaie."
-    if trouve is None:
-        return None, "Ce fichier est introuvable, ou ne t'appartient pas."
-    ligne, octets = trouve
-    maximum = taille_max_import_code_octets()
-    if len(octets) > maximum:
-        return None, (
-            f"Ce fichier fait {formater_taille(len(octets))}, au-delà de la limite de "
-            f"{formater_taille(maximum)} pour l'espace d'exécution de code."
-        )
-    destination = (path or "").strip() or f"{_DOSSIER_IMPORT}/{_nom_fichier_sur(ligne.get('nom_fichier'))}"
-    try:
-        relatif = _chemin_relatif_sur(destination)
-    except ValueError as e:
-        return None, f"Chemin refusé : {e}"
-    return (relatif, octets), None
-
 
 
 def _tronquer(texte: str, maximum: int) -> str:
@@ -291,25 +234,6 @@ def _autoriser_domaine(user_id: str, conversation_id: str, valeur) -> str:
         "Il est joignable dès la prochaine action dans le workspace, même s'il est déjà ouvert. "
         "L'autorisation prend fin à la fermeture du workspace."
     )
-
-
-def _message_reseau(domaines: list[str], domaines_conversation=()) -> str:
-    domaines_conversation = list(domaines_conversation or ())
-    invitation = (
-        "Pour un domaine absent de ces listes, utilise demander_acces_reseau : l'utilisateur doit confirmer."
-    )
-    if not domaines and not domaines_conversation:
-        return (
-            "Le réseau sortant du workspace est entièrement bloqué : aucun domaine n'est autorisé. "
-            + invitation
-        )
-    texte = (
-        "Réseau sortant du workspace : seuls ces domaines sont joignables, tout le reste est bloqué. "
-        "Domaines autorisés par le serveur : " + (", ".join(domaines) if domaines else "aucun") + ". "
-    )
-    if domaines_conversation:
-        texte += "Domaines autorisés par l'utilisateur pour cette conversation : " + ", ".join(domaines_conversation) + ". "
-    return texte + "La liste du serveur ne peut pas être modifiée depuis le workspace. " + invitation
 
 
 def complement_description_domaines(user_id, conversation_id) -> str:
@@ -473,7 +397,7 @@ def _fichiers_workspace(sandbox, configuration: dict) -> str:
             total += taille_octets
         except Exception:
             ignores += 1
-            continue
+            logging.getLogger(__name__).warning("_fichiers_workspace : fichier ignoré", exc_info=True)
     if not fichiers:
         return "Aucun fichier exportable dans le workspace. Les fichiers trop volumineux ou indisponibles sont ignorés."
     from core.generation_code import generer_zip_depuis_fichiers
@@ -545,7 +469,7 @@ def _lire_octets_fichier(sandbox, distant: str, taille: int, timeout: int, limit
         try:
             _lancer_commande(sandbox, f"rm -rf {dossier}", 10, 15)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Erreur ignorée dans _lire_octets_fichier", exc_info=True)
 
 
 def _fichier_seul_workspace(sandbox, configuration: dict, path: str) -> str:
@@ -879,7 +803,7 @@ def _executer_action(sandbox, action: str, language: str, code: str, command: st
             try:
                 _lancer_commande(sandbox, f"rm -f -- {shlex.quote(temporaire)}", timeout_fichier, timeout_fichier + 10)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Erreur ignorée dans _executer_action", exc_info=True)
             return "Impossible de remplacer le fichier après préparation du changement."
         accord = "s" if remplacements > 1 else ""
         return (
@@ -1017,34 +941,9 @@ def _action_pour_reservation(action: str) -> str:
         # Pousser vers GitHub et publier une page lisent des fichiers du workspace (04/12/2026).
         "pousser_github": "read_file",
         "publier_page": "read_file",
+        # Ouvrir une image du workspace est une lecture de fichier (14/12/2026).
+        "voir_image": "read_file",
     }.get(action, action)
-
-
-def _message_refus(reservation: dict) -> str:
-    raison = reservation.get("reason")
-    if raison == "daily_limit":
-        return (
-            "La limite quotidienne de temps d'exécution de code est atteinte. "
-            f"Usage estimé : {reservation.get('used_seconds', 0)} secondes sur "
-            f"{reservation.get('limit_seconds', 0)} secondes. Les nouvelles exécutions "
-            "reprendront après le renouvellement quotidien du quota."
-        )
-    if raison == "monthly_limit":
-        return (
-            "La limite mensuelle de temps d'exécution de code est atteinte. "
-            f"Usage estimé : {reservation.get('used_seconds', 0)} secondes sur "
-            f"{reservation.get('limit_seconds', 0)} secondes. Les nouvelles exécutions "
-            "reprendront après le renouvellement mensuel du quota."
-        )
-    if raison == "budget_limit":
-        return (f"Le budget mensuel du service d'exécution de code est atteint : {reservation.get('spent_usd', 0)} USD utilisés sur {reservation.get('limit_usd', 0)} USD. " "Les nouvelles exécutions sont bloquées jusqu'au renouvellement du budget.")
-    if raison == "concurrency_limit":
-        return "Toutes les places d'exécution de code sont actuellement occupées. Ferme un workspace inutilisé ou réessaie lorsqu'une place se libère."
-    if raison == "busy":
-        return "Une autre action utilise déjà le workspace de cette conversation. Attends sa fin avant de lancer une nouvelle action."
-    if raison == "invalid_action":
-        return "Cette action n'est pas autorisée dans l'espace d'exécution de code."
-    return "Le service d'exécution de code ne peut pas vérifier sa configuration ou ses quotas. Aucune exécution n'a été lancée. Réessaie dans un instant."
 
 
 def _reserver_workspace(user_id: str, conversation_id: str, action: str):
@@ -1068,6 +967,17 @@ def _configuration_de(reservation: dict) -> dict:
     return configuration if isinstance(configuration, dict) else {}
 
 
+# Rendu au modèle quand la boîte gardée en pause n'existe plus chez le fournisseur. La durée de
+# conservation dépend de la configuration du serveur : aucun nombre de jours n'est écrit ici.
+_MESSAGE_WORKSPACE_SUPPRIME = (
+    "EXECUTION_CODE_WORKSPACE_SUPPRIME: le workspace de cette conversation a été fermé et supprimé après une "
+    "longue période sans utilisation. Ses fichiers ne sont plus disponibles et l'action demandée n'a pas été "
+    "exécutée. Explique-le à l'utilisateur avec tes propres mots, dans sa langue, sans détail technique, puis "
+    "propose la suite utile d'après la conversation (par exemple recréer les fichiers). Un nouveau workspace "
+    "vide s'ouvrira à la prochaine action."
+)
+
+
 def _travailler_dans_workspace(user_id: str, conversation_id: str, reservation: dict, nom_action: str, travail) -> str:
     """Ouvre ou reprend le workspace de la conversation, y fait travailler `travail(sandbox, configuration)`, puis
     enregistre la consommation. Sert à l'exécution de code ET au navigateur : une seule boîte par conversation,
@@ -1078,7 +988,7 @@ def _travailler_dans_workspace(user_id: str, conversation_id: str, reservation: 
     debut = time.monotonic()
     sandbox = None
     garder = bool(sandbox_id)
-    nouvelle_boite = False
+    workspace_supprime = False
     resultat = "EXECUTION_CODE_ERROR: le workspace n'a pas pu terminer l'action."
     try:
         classe = _classe_sandbox()
@@ -1099,6 +1009,7 @@ def _travailler_dans_workspace(user_id: str, conversation_id: str, reservation: 
                     # le coût de démarrage et un slot au prochain appel.
                     sandbox_id = None
                     garder = False
+                    workspace_supprime = True
                 raise
             sandbox.update_network(options_reseau)
 
@@ -1124,7 +1035,7 @@ def _travailler_dans_workspace(user_id: str, conversation_id: str, reservation: 
                 try:
                     classe.kill(sandbox_id)
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Erreur ignorée dans _travailler_dans_workspace", exc_info=True)
                 sandbox = None
                 sandbox_id = None
                 garder = False
@@ -1147,7 +1058,9 @@ def _travailler_dans_workspace(user_id: str, conversation_id: str, reservation: 
             nom_action, getattr(e, "status_code", None), type(e).__name__
         )
         code_http = getattr(e, "status_code", None)
-        if code_http in (429, 503) or "concurrent sandbox limit" in str(e).lower():
+        if workspace_supprime:
+            resultat = _MESSAGE_WORKSPACE_SUPPRIME
+        elif code_http in (429, 503) or "concurrent sandbox limit" in str(e).lower():
             resultat = (
                 "EXECUTION_CODE_PROVIDER_LIMIT: le fournisseur de boîtes refuse temporairement la création ou la reprise "
                 "d'un sandbox (capacité, quota ou limitation fournisseur). Réessaie plus tard."
@@ -1179,7 +1092,12 @@ def _lecteurs_workspace(sandbox, configuration: dict):
     """Lecteurs du workspace (texte et octets, chemins relatifs, None si absent), pour la publication d'une page et
     sa republication automatique (06/12/2026)."""
     timeout_fichier = max(1, int(configuration.get("file_operation_reserve_seconds", 10)))
-    limite_lecture = max(1024, int(configuration.get("max_download_bytes", 5000000)))
+    # Les images lourdes sont réduites à la publication : il faut pouvoir les lire en entier (17/12/2026).
+    try:
+        lecture_images = int(os.environ.get("PUBLICATION_IMAGE_LECTURE_MAX") or 15_000_000)
+    except ValueError:
+        lecture_images = 15_000_000
+    limite_lecture = max(1024, int(configuration.get("max_download_bytes", 5000000)), lecture_images)
 
     def lire_octets_relatif(chemin):
         try:
@@ -1224,6 +1142,44 @@ def _republier_sites_publies(sandbox, configuration: dict, user_id: str, convers
     return "\n\nSite publié mis à jour automatiquement au même lien : " + " ; ".join(adresses)
 
 
+def _voir_image(sandbox, configuration: dict, path: str, question: str, page: int = 1, url_fichier: str = "") -> str:
+    """Action voir_image (14/12/2026) : lit l'image du workspace, la réduit et renvoie l'enveloppe d'analyse
+    (core/voir_image_workspace.py). Les erreurs sont des phrases pour le modèle, jamais une exception."""
+    from core import voir_image_workspace as _vi
+
+    if str(url_fichier or "").strip():
+        # Document généré (Word, Excel, PowerPoint, PDF) : rendu de la page demandée, sans passer par le workspace.
+        try:
+            octets_document = _vi.retrouver_document_genere(url_fichier)
+            if len(octets_document) > _vi.octets_max():
+                return "Ce document est trop lourd pour être affiché."
+            return _vi.voir_image(octets_document, "document généré", question, page)
+        except _vi.ErreurImage as erreur:
+            return str(erreur)
+    relatif = _chemin_relatif_sur(path)
+    distant = _chemin_distant(path)
+    timeout_fichier = max(1, int(configuration.get("file_operation_reserve_seconds", 10)))
+    try:
+        taille = _taille_fichier(sandbox, distant, timeout_fichier)
+    except FileNotFoundError:
+        return f"Fichier introuvable : {relatif}"
+    except OSError:
+        return "Impossible de vérifier la taille de l'image."
+    if taille <= 0:
+        return f"Le fichier {relatif} est vide : l'image n'a pas été écrite en entier."
+    limite = _vi.octets_max()
+    if taille > limite:
+        return f"Le fichier fait {taille} octets, au-delà de la limite de {limite} octets : réduis-le d'abord (image avec Pillow, PDF en gardant moins de pages)."
+    # Une photo de plusieurs Mo est lue par morceaux : plus de temps qu'un fichier texte.
+    octets = _lire_octets_fichier(sandbox, distant, taille, max(timeout_fichier, 30), limite)
+    if octets is None:
+        return "Impossible de lire cette image dans le workspace."
+    try:
+        return _vi.voir_image(octets, relatif, question, page)
+    except _vi.ErreurImage as erreur:
+        return str(erreur)
+
+
 def _pousser_ou_publier(sandbox, configuration: dict, action: str, user_id: str, path: str, jeton_github,
                         repo: str, branch: str, mode: str, commit_message: str, title: str, share_id: str,
                         conversation_id: str = "") -> str:
@@ -1255,10 +1211,30 @@ def _pousser_ou_publier(sandbox, configuration: dict, action: str, user_id: str,
 
     try:
         from core.outils_generation_commun import _supabase_memoire
-        return publication.publier(
-            _supabase_memoire, user_id, _chemin_relatif_sur(path), lire_texte_relatif, lire_octets_relatif,
+        from core import controle_page_site as controle
+
+        relatif = _chemin_relatif_sur(path)
+        rapport = None
+        if relatif.lower().endswith((".html", ".htm")):
+            code = publication.assembler_site_ajuste(relatif, lire_texte_relatif, lire_octets_relatif)[0]
+            rapport = controle.controler(sandbox, _lancer_commande, code, relatif)
+        if rapport and controle.retenir(sandbox, relatif, rapport):
+            return controle.enveloppe(
+                "Page PAS encore publiée : le contrôle sur téléphone et ordinateur a trouvé des défauts. Corrige les "
+                "fichiers puis rappelle publier_page. Ne dis pas à la personne que le site est en ligne.", rapport)
+        texte = publication.publier(
+            _supabase_memoire, user_id, relatif, lire_texte_relatif, lire_octets_relatif,
             title, share_id, conversation_id=conversation_id,
         )
+        if not rapport:
+            return texte + ("\nContrôle visuel impossible cette fois : dis à la personne que tu n'as pas vu la page.")
+        if rapport.get("abandon"):
+            return controle.enveloppe(
+                texte + "\nLe lien est en ligne avec des défauts qui restent (voir ci-dessous) : donne-le à la personne "
+                "en lui disant lesquels, et propose de les corriger si elle le veut.", rapport)
+        return controle.enveloppe(
+            texte + "\nAvant de donner le lien, regarde le contrôle ci-dessous. S'il y a un défaut, corrige les "
+            "fichiers puis rappelle publier_page avec share_id = le partage_id (même adresse) pour le revoir.", rapport)
     except publication.ErreurPublication as e:
         return f"Erreur : {e}"
     except ErreurPartageVisuel as e:
@@ -1270,7 +1246,7 @@ def _pousser_ou_publier(sandbox, configuration: dict, action: str, user_id: str,
 
 @mcp_execution_code.tool()
 def gerer_execution_code(
-    action: Literal["run_code", "run_command", "write_file", "edit_file", "read_file", "search_files", "find_files", "list_files", "download_files", "importer_fichier", "run_background", "command_status", "command_stop", "network", "demander_acces_reseau", "close", "pousser_github", "publier_page"],
+    action: Literal["run_code", "run_command", "write_file", "edit_file", "read_file", "search_files", "find_files", "list_files", "download_files", "importer_fichier", "run_background", "command_status", "command_stop", "network", "demander_acces_reseau", "close", "pousser_github", "publier_page", "voir_image"],
     ctx: Context,
     language: Literal["python", "javascript", "typescript", "bash"] = "python",
     code: str = "",
@@ -1293,13 +1269,17 @@ def gerer_execution_code(
     commit_message: str = "",
     title: str = "",
     share_id: str = "",
+    question: str = "",
+    page: int = 1,
 ) -> str:
     """Execute du code ou gère les fichiers d'un workspace Linux isolé propre à cette conversation.
+    Sert aussi à traiter une image, une photo, un document ou des données avec Python (recadrer, redimensionner,
+    convertir, tracer un graphique, calculer), puis à vérifier le résultat avec voir_image.
 
     Actions : run_code exécute du code en Python, JavaScript, TypeScript ou Bash;
-    run_command lance une commande shell courte (60 secondes au plus, sinon elle est coupée);
+    run_command lance une commande shell courte (3 minutes au plus, sinon elle est coupée);
     run_background lance une commande LONGUE (installation de paquets, build, suite de tests) qui
-    continue en arrière-plan sans cette limite de 60 secondes et renvoie un job_id;
+    continue en arrière-plan sans cette limite et renvoie un job_id;
     command_status (paramètre job_id) renvoie l'état de cette tâche (en cours, terminée avec son
     code de sortie, arrêtée ou interrompue) et la fin de sa sortie : relis-la régulièrement, car un
     workspace inactif plus de quelques minutes est mis en pause et la tâche s'arrête;
@@ -1312,10 +1292,22 @@ def gerer_execution_code(
     fichier simple comme *.py) limite la recherche aux fichiers dont le nom correspond; une ligne de résultat
     trop longue (fichier minifié) est coupée; find_files cherche les noms
     de fichiers correspondant au motif glob pattern (ex. *.py), dans path ou tout le workspace si path est vide;
-    list_files liste le workspace. Pour travailler sur un dépôt GitHub public, vérifie d'abord network puis
+    list_files liste le workspace;
+    voir_image ouvre l'image du workspace donnée par path et renvoie sa taille en pixels et une analyse (ce qu'elle
+    montre, la position du sujet principal en pourcentages, le texte lisible), puis l'affiche à la personne :
+    utilise-la pour vérifier un résultat visuel (recadrage, graphique, image générée) AVANT de dire que c'est fait,
+    car tu ne vois pas les pixels toi-même; path peut aussi être un PDF, un Word, un Excel ou un PowerPoint du
+    workspace (rendu tel qu'il s'ouvre); pour un document que tu viens de générer avec generer_document_word,
+    generer_document_powerpoint, generer_document_excel ou generer_document_long, donne son lien dans url_fichier
+    (sans path) : tu vois alors la page ou la diapositive réelle et tu peux contrôler les images (coupées, trop
+    petites, mal placées) avant de livrer; page (à partir de 1, 1 par défaut) choisit la page ou la diapositive
+    affichée; question (optionnel) est ce que tu veux vérifier, par exemple « le visage
+    est-il entier et centré ? ». Pour travailler sur un dépôt GitHub public, vérifie d'abord network puis
     utilise run_command avec git clone --depth 1 https://github.com/OWNER/REPO.git dossier : travaille
     ensuite dans ce clone avec find_files, search_files, read_file et edit_file, plutôt que de parcourir
-    les fichiers un par un par l'API GitHub.
+    les fichiers un par un par l'API GitHub. Exception pour les skills : pour trouver, lire ou proposer un
+    skill (dossier avec un SKILL.md) d'un dépôt GitHub, même trouvé sur le web ou donné par un lien, ne clone
+    jamais le dépôt : utilise gerer_comportement_public avec explorer_github puis consulter_github.
     download_files prépare une archive ZIP de tout le workspace, ou, si path est donné, publie CE SEUL fichier avec son propre lien direct, sans ZIP (à utiliser pour envoyer une vidéo, un son ou une image à un service extérieur qui demande un lien); close ferme le workspace;
     importer_fichier copie dans le workspace un fichier que l'étudiant a joint à la conversation
     (paramètre url_fichier : le lien réel indiqué entre crochets après le fichier, jamais inventé),
@@ -1339,6 +1331,12 @@ def gerer_execution_code(
     Pour un domaine absent de la liste, demander_acces_reseau (paramètre domain, un nom de domaine
     exact) demande à l'utilisateur de l'autoriser : valable pour cette conversation seulement, effectif
     dès l'action suivante dans le workspace.
+    Sont préinstallés en général : Python 3 avec Pillow, numpy, pandas, matplotlib et scipy, ffmpeg (audio, vidéo),
+    Tesseract (OCR, langues fra et eng) et les polices DejaVu et Liberation : essaie avant d'installer quoi que ce soit.
+    Il n'y a pas de compilateur : si pip échoue faute de version précompilée, choisis une autre bibliothèque au lieu
+    d'insister.
+    Le disque du workspace est petit : n'installe pas de bibliothèque lourde (OpenCV, torch...) sauf nécessité, et
+    lance toute installation avec run_background.
     Les fichiers restent disponibles entre les actions d'une même conversation. Aucune confirmation
     utilisateur n'est demandée, sauf pour demander_acces_reseau. Les commandes et sorties sont bornées par la configuration actuelle.
     Pour une première création, un délai MCP de 180 secondes est prévu. Tout contenu du workspace
@@ -1368,7 +1366,7 @@ def gerer_execution_code(
         return "Aucune commande fournie."
     if action in ("command_status", "command_stop") and not _id_tache_valide(job_id):
         return "Indique job_id : l'identifiant renvoyé au lancement de la tâche."
-    if action in ("read_file", "write_file", "edit_file"):
+    if action in ("read_file", "write_file", "edit_file") or (action == "voir_image" and not str(url_fichier or "").strip()):
         try:
             _chemin_relatif_sur(path)
         except ValueError as e:
@@ -1447,7 +1445,7 @@ def gerer_execution_code(
                     "p_conserver_sandbox": True,
                 })
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Erreur ignorée dans gerer_execution_code", exc_info=True)
             logging.warning("ERREUR fermeture sandbox E2B: %s", type(e).__name__)
             return "Impossible de fermer le workspace maintenant. Il sera réessayé après une période d'inactivité."
         try:
@@ -1463,6 +1461,14 @@ def gerer_execution_code(
         sauvegarde_workspace.supprimer_en_arriere_plan(user_id, conversation_id)
         return "Workspace fermé. Les fichiers de ce workspace ont été supprimés."
 
+    if action == "voir_image":
+        resultat = _travailler_dans_workspace(
+            user_id, conversation_id, reservation, action,
+            lambda sandbox, config: _voir_image(sandbox, config, path, question, page, url_fichier),
+        )
+        # Pas de troncature ici : elle couperait l'enveloppe JSON et son image. L'image est déjà réduite.
+        return resultat
+
     if action in ("pousser_github", "publier_page"):
         resultat = _travailler_dans_workspace(
             user_id, conversation_id, reservation, action,
@@ -1471,6 +1477,9 @@ def gerer_execution_code(
                 conversation_id,
             ),
         )
+        from core import captures_modele
+        if resultat.startswith('{"' + captures_modele.MARQUE):
+            return resultat  # Comme voir_image : tronquer couperait l'image.
         return _tronquer(resultat, max(1000, int(configuration.get("max_output_chars", 20000))))
 
     def _travail(sandbox, config):
@@ -1478,6 +1487,9 @@ def gerer_execution_code(
             sandbox, action, language, code, command, path, content, config, fichier_importe,
             pattern, old_text, new_text, start_line, end_line, replace_all, glob, job_id,
         )
+        if action == "write_file" and path.lower().endswith((".html", ".htm")) and retour.startswith("Fichier écrit"):
+            from core import controle_page_site
+            retour += controle_page_site.methode_a_joindre(sandbox)
         if action in _ACTIONS_QUI_MODIFIENT:
             retour += _republier_sites_publies(sandbox, config, user_id, conversation_id)
         return retour

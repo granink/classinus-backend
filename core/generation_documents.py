@@ -16,16 +16,19 @@ utilisation (voir README_GENERATION.md) : un bucket public nommé
 """
 
 import html
-import html
+import io
 import logging
+import re
 import uuid
 
 import markdown as md_lib
-from weasyprint import HTML
+from weasyprint import HTML, URLFetcher
 
 from api.auth import supabase
 from core import stockage_r2
 from core.conversion_pdf import conversion_disponible, convertir_en_pdf
+from core.recalcul_excel import verifier_formules
+from core import conformite_documents, controle_visuel, langages_documents, langages_pptx, versions_documents
 
 BUCKET = "generations"
 
@@ -43,6 +46,10 @@ pre { background: #f2f2f2; padding: 10px; border-radius: 5px; overflow-x: auto; 
 table { border-collapse: collapse; width: 100%; }
 td, th { border: 1px solid #ddd; padding: 6px 10px; }
 """
+
+
+# Seules les données intégrées (data:) sont acceptées : ni fichier local, ni adresse réseau.
+CHERCHEUR_FERME = URLFetcher(allowed_protocols={"data"})
 
 
 def generer_pdf_depuis_markdown(titre: str, contenu_markdown: str) -> str:
@@ -69,7 +76,7 @@ def generer_pdf_depuis_markdown(titre: str, contenu_markdown: str) -> str:
     </html>
     """
 
-    pdf_bytes = HTML(string=html_complet).write_pdf()
+    pdf_bytes = HTML(string=html_complet, url_fetcher=CHERCHEUR_FERME).write_pdf()
 
     chemin = f"documents/{uuid.uuid4()}.pdf"
     try:
@@ -86,14 +93,12 @@ def generer_pdf_depuis_markdown(titre: str, contenu_markdown: str) -> str:
 # --- Word / Excel / PowerPoint, ajoutés le 25/07 ---------------------------
 #
 # Contrairement au PDF ci-dessus (gratuit, local, WeasyPrint), ces formats
-# ne sont pas "convertibles" directement en PDF sans dépendance lourde
-# (LibreOffice) -- décision Bourama du 25/07 : passer par CloudConvert
-# (service externe) plutôt que d'installer LibreOffice sur Railway. Voir
-# core/conversion_pdf.py pour le détail et les compromis.
+# sont convertibles en PDF avec LibreOffice, installé sur le serveur (voir
+# core/conversion_pdf.py).
 #
 # Chaque fonction ci-dessous renvoie un dict {"url": ..., "url_apercu": ...}
-# -- url_apercu est None si CLOUDCONVERT_API_KEY n'est pas configurée, ou si
-# la conversion échoue pour une autre raison (quota dépassé, etc.) : dans
+# -- url_apercu est None si LibreOffice est absent, ou si
+# la conversion échoue pour une autre raison (fichier abîmé, délai) : dans
 # ce cas le fichier original reste tout de même généré et téléchargeable,
 # seul l'aperçu visuel manque. Ne JAMAIS faire échouer toute la génération
 # à cause d'un souci d'aperçu, qui est une fonctionnalité secondaire par
@@ -104,26 +109,11 @@ MIME_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 MIME_PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 
 
-def _nom_feuille_excel(titre: str) -> str:
-    """
-    CORRECTIF 2026-07-31 (audit sécurité/UX) : `titre` vient du modèle et
-    était utilisé tel quel (juste tronqué à 31 caractères) comme nom de
-    feuille -- Excel interdit pourtant les caractères : \\ / ? * [ ] dans
-    un nom de feuille, ainsi qu'un nom vide ou commençant/finissant par
-    une apostrophe. Un titre parfaitement normal ("Budget : prévisions
-    2026", une date "01/08"...) suffisait à faire planter generer_xlsx.
-    """
-    interdits = ':\\/?*[]'
-    nettoye = "".join(c for c in (titre or "") if c not in interdits).strip("'").strip()
-    nettoye = nettoye[:31]
-    return nettoye or "Feuille1"
-
-
-def _uploader_avec_apercu(contenu_bytes: bytes, extension: str, content_type: str, nom_fichier: str) -> dict:
+def _uploader_avec_apercu(contenu_bytes: bytes, extension: str, content_type: str, nom_fichier: str, avec_apercu: bool = True) -> dict:
     """
     Upload le fichier original dans Supabase Storage, puis tente une
     conversion PDF pour l'aperçu (best-effort, voir note ci-dessus).
-    Renvoie {"url": url_original, "url_apercu": url_pdf_ou_None}.
+    Renvoie {"url": url_original, "url_apercu": url_pdf_ou_None, "chemin": chemin_du_fichier_original}.
     """
     chemin = f"documents/{uuid.uuid4()}.{extension}"
     try:
@@ -134,7 +124,7 @@ def _uploader_avec_apercu(contenu_bytes: bytes, extension: str, content_type: st
     url = stockage_r2.from_(BUCKET).get_public_url(chemin)
 
     url_apercu = None
-    if conversion_disponible():
+    if avec_apercu and conversion_disponible():
         try:
             pdf_bytes = convertir_en_pdf(contenu_bytes, nom_fichier)
             chemin_apercu = f"documents/{uuid.uuid4()}_apercu.pdf"
@@ -143,55 +133,387 @@ def _uploader_avec_apercu(contenu_bytes: bytes, extension: str, content_type: st
         except Exception as e:
             logging.warning(f"Aperçu PDF échoué pour {nom_fichier} (fichier original OK quand même) : {e}")
 
-    return {"url": url, "url_apercu": url_apercu}
+    return {"url": url, "url_apercu": url_apercu, "chemin": chemin}
 
 
-def generer_docx(titre: str, contenu_markdown: str) -> dict:
+def charger_document_word_precedent(url: str) -> bytes:
     """
-    Génère un document Word à partir de markdown : titres, gras, italique, liens, listes
-    (puces et numérotées, avec sous-niveaux), tableaux, citations, blocs de code, séparateurs,
-    page A4 avec numéros de page. La construction est dans core/generation_word_riche.py.
+    Relit un document Word généré plus tôt par generer_docx, pour y ajouter une suite. Seuls les liens de
+    NOS fichiers générés sont acceptés (documents/<identifiant>.docx dans notre stockage) : jamais une
+    adresse quelconque, donc aucun téléchargement vers un site extérieur.
+    Lève ValueError (message destiné au modèle) si le lien n'est pas valide ou si le fichier est introuvable.
+    """
+    prefixe = stockage_r2.from_(BUCKET).get_public_url("documents/")
+    url = (url or "").strip()
+    reste = url[len(prefixe):] if url.startswith(prefixe) else ""
+    chemin = "documents/" + reste.split("?")[0].split("#")[0]
+    if not re.fullmatch(r"documents/[0-9a-fA-F-]{36}\.docx", chemin):
+        raise ValueError(
+            "suite_du_document doit être le lien exact d'un document Word renvoyé par un appel précédent "
+            "de generer_document_word."
+        )
+    try:
+        return stockage_r2.from_(BUCKET).download(chemin)
+    except Exception:
+        raise ValueError("Le document précédent est introuvable : recommence le document depuis le début.")
+
+
+def charger_presentation_precedente(url: str) -> bytes:
+    """
+    Relit une présentation PowerPoint générée plus tôt par Classinus (documents/<identifiant>.pptx dans notre
+    stockage), pour en modifier un passage. Comme pour Word, seuls les liens de NOS fichiers sont acceptés :
+    jamais une adresse quelconque, donc aucun téléchargement vers un site extérieur.
+    Lève ValueError si le lien n'est pas valide ou si le fichier est introuvable.
+    """
+    prefixe = stockage_r2.from_(BUCKET).get_public_url("documents/")
+    url = (url or "").strip()
+    reste = url[len(prefixe):] if url.startswith(prefixe) else ""
+    chemin = "documents/" + reste.split("?")[0].split("#")[0]
+    if not re.fullmatch(r"documents/[0-9a-fA-F-]{36}\.pptx", chemin):
+        raise ValueError("Ce lien n'est pas celui d'une présentation PowerPoint créée par Classinus.")
+    try:
+        return stockage_r2.from_(BUCKET).download(chemin)
+    except Exception:
+        raise ValueError("La présentation est introuvable.")
+
+
+def _renseigner_sommaire(contenu: bytes) -> bytes:
+    """Remplit les numéros de page du sommaire d'après la pagination réelle (conversion locale, core/pagination_word.py).
+    Best-effort : sans conversion possible, le document reste valide, numéros vides que Word recalcule."""
+    from core.generation_word_riche import document_a_un_sommaire, renseigner_numeros_sommaire
+    from core.pagination_word import pages_du_document
+
+    if not document_a_un_sommaire(contenu):
+        return contenu
+    pages = pages_du_document(contenu)
+    return renseigner_numeros_sommaire(contenu, pages) if pages else contenu
+
+
+def _veut_pdf(formats) -> bool:
+    """Vrai si la liste `formats` demandée par le modèle contient le PDF (\"pdf\", \"PDF\", \".pdf\"...)."""
+    if isinstance(formats, str):
+        formats = [formats]
+    return any("pdf" in str(f).lower() for f in (formats or []))
+
+
+def _pdf_du_word(contenu: bytes, url_apercu) -> str:
+    """Lien d'un PDF fait à partir du même Word, donc avec la même mise en page : l'aperçu PDF déjà fabriqué quand il
+    existe, sinon une conversion locale (core/pagination_word.py). Chaîne vide si aucun PDF n'a pu être fait."""
+    if url_apercu:
+        return url_apercu
+    from core.pagination_word import pdf_du_fichier
+
+    pdf = pdf_du_fichier(contenu, "docx")
+    if not pdf:
+        return ""
+    chemin = f"documents/{uuid.uuid4()}.pdf"
+    try:
+        stockage_r2.from_(BUCKET).upload(chemin, pdf, {"content-type": "application/pdf"})
+    except Exception as e:
+        logging.error(f"ERREUR STOCKAGE (PDF du Word {chemin}) : {e}")
+        return ""
+    return stockage_r2.from_(BUCKET).get_public_url(chemin)
+
+
+def _version_word(titre: str, contenu_markdown: str, options: dict, style: dict, controler: bool) -> dict:
+    """Une autre version du même document Word : même contenu, style différent. Sans aperçu PDF d'envoi
+    (le quota de conversion externe est gardé pour le document principal). Renvoie {"url", "pages", "avertissements"}."""
+    from core.generation_word_riche import construire_document_word
+
+    avertissements = []
+    contenu = construire_document_word(
+        titre, contenu_markdown, avertissements=avertissements, **{**(options or {}), **style}
+    )
+    contenu = _renseigner_sommaire(contenu)
+    pages = None
+    analyse = controle_visuel.analyser_fichier(contenu, "word") if controler else None
+    if analyse:
+        pages = analyse["pages"]
+        avertissements += analyse["avertissements"]
+    resultat = _uploader_avec_apercu(contenu, "docx", MIME_DOCX, f"{titre}.docx", avec_apercu=False)
+    return {"url": resultat["url"], "pages": pages, "avertissements": avertissements}
+
+
+def generer_docx(
+    titre: str,
+    contenu_markdown: str,
+    options: dict = None,
+    document_existant: bytes = None,
+    avec_apercu: bool = True,
+    compter_pages: bool = False,
+    controler: bool = False,
+    autres_versions: list = None,
+    formats: list = None,
+    exigences: list = None,
+) -> dict:
+    """
+    Génère un document Word à partir de markdown : titres, gras, italique, souligné, barré, liens, listes
+    (puces et numérotées, avec sous-niveaux), tableaux, citations, blocs de code, séparateurs, formules,
+    images, sauts de page, alignements, page A4 avec numéros de page, couleurs, page de garde et sommaire.
+    La construction est dans core/generation_word_riche.py.
+
+    `options` : couleurs, police, police_titres, page_de_garde, sous_titre, auteur, date, sommaire, langue, filigrane.
+    `document_existant` : octets d'un Word déjà généré, auquel on ajoute le contenu (document long en
+    plusieurs appels). `avec_apercu=False` saute la conversion PDF (parties intermédiaires).
+    `compter_pages=True` ajoute au résultat "pages" : le nombre de pages réel du fichier (None si le comptage
+    n'est pas possible), d'après une conversion locale.
+    `controler=True` ajoute aux avertissements ce que le contrôle visuel du rendu a trouvé (voir
+    core/controle_visuel.py). La même conversion sert au contrôle et au comptage des pages.
+    `autres_versions` : styles supplémentaires (voir core/versions_documents.py) ; le résultat porte alors une liste
+    "versions" (une entrée par version fabriquée) si le document respecte le maximum de pages.
+    `formats` : si la liste contient "pdf", le résultat porte "url_pdf", un PDF fait à partir du même Word (même
+    mise en page). `exigences` : ce que la personne a demandé et que le serveur vérifie sur le fichier fini (voir
+    core/conformite_documents.py) ; elles s'ajoutent à celles gardées dans le fichier au premier appel. Les écarts
+    trouvés sont ajoutés aux avertissements.
+    Le résultat porte une liste "avertissements" (images introuvables, couleur invalide...).
     """
     from core.generation_word_riche import construire_document_word
 
-    contenu = construire_document_word(titre, contenu_markdown)
-    return _uploader_avec_apercu(contenu, "docx", MIME_DOCX, f"{titre}.docx")
+    avertissements = []
+    contenu = construire_document_word(
+        titre, contenu_markdown, document_existant=document_existant, avertissements=avertissements, **(options or {})
+    )
+    if avec_apercu:
+        contenu = _renseigner_sommaire(contenu)
+    styles = versions_documents.styles_valides(autres_versions, "word") if avec_apercu else []
+    avec_controle = bool(controler and avec_apercu and controle_visuel.actif())
+    pages = None
+    if avec_apercu and (avec_controle or styles or compter_pages):
+        # Une seule conversion locale sert au contrôle visuel, au maximum de pages des versions et au comptage.
+        analyse = controle_visuel.analyser_fichier(contenu, "word")
+        if analyse:
+            pages = analyse["pages"]
+            if avec_controle:
+                avertissements += analyse["avertissements"]
+    resultat = _uploader_avec_apercu(contenu, "docx", MIME_DOCX, f"{titre}.docx", avec_apercu=avec_apercu)
+    versions = []
+    if styles:
+        motif = versions_documents.motif_de_refus(pages, "word")
+        if motif:
+            avertissements.append(motif)
+        else:
+            for rang, style in enumerate(styles, start=1):
+                try:
+                    autre = {"langage": langages_documents.autre_langage(titre, (options or {}).get("langage"), rang), **style}
+                    versions.append(_version_word(titre, contenu_markdown, options, autre, avec_controle))
+                except Exception as e:
+                    logging.error(f"ERREUR version supplémentaire Word : {e}")
+                    avertissements.append("Une des autres versions n'a pas pu être fabriquée.")
+    pdf_produit = False
+    if avec_apercu and _veut_pdf(formats):
+        try:
+            resultat["url_pdf"] = _pdf_du_word(contenu, resultat.get("url_apercu"))
+        except Exception as e:
+            logging.error(f"ERREUR PDF du Word : {e}")
+            resultat["url_pdf"] = ""
+        pdf_produit = bool(resultat["url_pdf"])
+        if not pdf_produit:
+            avertissements.append(
+                "Le PDF n'a pas pu être fabriqué : donne le lien du Word et dis-le à la personne."
+            )
+    if avec_apercu and controler and conformite_documents.actif():
+        avertissements += conformite_documents.verifier_word(
+            contenu,
+            conformite_documents.fusionner_exigences(conformite_documents.exigences_du_document(contenu), exigences),
+            pdf_produit,
+        )
+    resultat["avertissements"] = avertissements
+    resultat["pages"] = pages
+    resultat["versions"] = versions
+    return resultat
 
 
-def generer_xlsx(titre: str, en_tetes: list, lignes: list) -> dict:
+_RE_CHEMIN_CLASSEUR = re.compile(r"documents/([0-9a-fA-F-]{36})\.xlsx")
+
+
+def charger_classeur_precedent(url: str) -> dict:
     """
-    Génère un classeur Excel à une feuille. `en_tetes` : liste de noms de
-    colonnes. `lignes` : liste de listes (une sous-liste par ligne,
-    valeurs dans le même ordre que en_tetes).
+    Relit les données d'un classeur Excel généré plus tôt par generer_xlsx avec suite_a_venir, pour y ajouter
+    une suite. Seuls les liens de NOS fichiers générés sont acceptés : jamais une adresse quelconque.
+    Lève ValueError (message destiné au modèle) si le lien n'est pas valide ou si le fichier est introuvable.
     """
-    import io
-    from openpyxl import Workbook
+    from core.generation_excel_riche import PARAMETRES as PARAMETRES_EXCEL, lire_source
 
-    classeur = Workbook()
-    feuille = classeur.active
-    feuille.title = _nom_feuille_excel(titre)  # voir _nom_feuille_excel : Excel interdit : \ / ? * [ ]
+    prefixe = stockage_r2.from_(BUCKET).get_public_url("documents/")
+    url = (url or "").strip()
+    reste = url[len(prefixe):] if url.startswith(prefixe) else ""
+    chemin = "documents/" + reste.split("?")[0].split("#")[0]
+    trouve = _RE_CHEMIN_CLASSEUR.fullmatch(chemin)
+    if not trouve:
+        raise ValueError(
+            "suite_du_classeur doit être le lien exact d'un classeur Excel renvoyé par un appel précédent "
+            "de generer_document_excel."
+        )
+    try:
+        brut = stockage_r2.from_(BUCKET).download(f"documents/{trouve.group(1)}{PARAMETRES_EXCEL['suffixe_source']}")
+        return lire_source(brut)
+    except Exception:
+        raise ValueError("Le classeur précédent est introuvable : recommence le classeur depuis le début.")
 
-    feuille.append(en_tetes)
-    for cellule in feuille[1]:
-        cellule.font = cellule.font.copy(bold=True)
-    for ligne in lignes:
-        feuille.append(ligne)
 
-    tampon = io.BytesIO()
-    classeur.save(tampon)
-    return _uploader_avec_apercu(tampon.getvalue(), "xlsx", MIME_XLSX, f"{titre}.xlsx")
-
-
-def generer_pptx(titre: str, diapositives: list, sous_titre: str = "", couleur_principale: str = "") -> dict:
+def generer_xlsx(
+    titre: str,
+    en_tetes: list = None,
+    lignes: list = None,
+    options: dict = None,
+    feuilles: list = None,
+    formats=None,
+    graphiques=None,
+    classeur_precedent: dict = None,
+    garder_source: bool = False,
+    mise_en_forme_conditionnelle: list = None,
+    listes_deroulantes: list = None,
+    tableau: bool = False,
+    controler: bool = False,
+) -> dict:
     """
-    Génère une présentation PowerPoint 16:9 : page de couverture, pages de section, puces,
-    notes de l'orateur, tableaux et graphiques modifiables. Les clés reconnues pour chaque
-    diapositive sont décrites dans core/generation_pptx_riche.py.
-    Renvoie {"url", "url_apercu", "avertissements"} ; avertissements liste ce qui n'a pas pu être ajouté.
+    Génère un classeur Excel : une ou plusieurs feuilles, couleurs et police choisies par l'IA, formats de colonnes,
+    largeurs adaptées, formules, graphiques, impression lisible. La construction est dans
+    core/generation_excel_riche.py.
+
+    Données : `en_tetes` + `lignes` (une feuille) ou `feuilles` (liste de {nom, en_tetes, lignes, formats,
+    graphiques, totaux, cellules, noms, commentaires, protection}). `options` : couleurs ({principale, accent, texte}), police.
+    `classeur_precedent` (voir charger_classeur_precedent) : on ajoute les données à un classeur déjà généré.
+    `garder_source=True` : garde les données à côté du fichier (partie intermédiaire d'un classeur long) et saute
+    la conversion PDF d'aperçu.
+    `mise_en_forme_conditionnelle`, `listes_deroulantes`, `tableau` : pour la feuille unique décrite par
+    `en_tetes` + `lignes` (avec `feuilles`, ces clés se mettent dans chaque feuille). Voir core/generation_excel_avance.py.
+    `controler=True` ajoute aux avertissements ce que le contrôle visuel du rendu a trouvé (core/controle_visuel.py :
+    cellules en ###, contenu qui touche le bord de la page imprimée).
+    Le résultat porte "titre" (celui du classeur, repris de la première partie pour une suite) et une liste
+    "avertissements" (valeurs corrigées, formules refusées...).
     """
+    from core.generation_excel_riche import (
+        PARAMETRES as PARAMETRES_EXCEL, construire_classeur, preparer_classeur, serialiser_source,
+    )
+
+    avertissements = []
+    plan = preparer_classeur(
+        titre, en_tetes, lignes, feuilles, options, classeur_precedent, avertissements, formats, graphiques,
+        mise_en_forme_conditionnelle, listes_deroulantes, tableau,
+    )
+    contenu = construire_classeur(plan, avertissements)
+    controle = {"verifie": True, "erreurs": [], "valeurs": []}
+    if not garder_source:
+        controle = verifier_formules(contenu)
+        if not controle["verifie"]:
+            avertissements.append("Les formules n'ont pas pu être vérifiées sur ce serveur.")
+        avertissements += [f"Formule en erreur, à corriger : {erreur}" for erreur in controle["erreurs"]]
+        if controler and controle_visuel.actif():
+            analyse = controle_visuel.analyser_fichier(contenu, "excel")
+            if analyse:
+                avertissements += analyse["avertissements"]
+    source = serialiser_source(plan) if garder_source else None
+    resultat = _uploader_avec_apercu(contenu, "xlsx", MIME_XLSX, f"{plan['titre']}.xlsx", avec_apercu=not garder_source)
+    if source is not None:
+        base = resultat["chemin"][: -len(".xlsx")]
+        try:
+            stockage_r2.from_(BUCKET).upload(
+                base + PARAMETRES_EXCEL["suffixe_source"], source, {"content-type": "application/json"}
+            )
+        except Exception as e:
+            logging.error(f"ERREUR SUPABASE STORAGE (upload source classeur {base}) : {e}")
+            raise
+    resultat["titre"] = plan["titre"]
+    resultat["avertissements"] = avertissements
+    resultat["valeurs"] = controle["valeurs"]
+    return resultat
+
+
+def _nombre_de_diapositives(contenu: bytes):
+    """Nombre de diapositives d'un .pptx, ou None si le fichier n'est pas lisible."""
+    try:
+        from pptx import Presentation
+
+        return len(Presentation(io.BytesIO(contenu)).slides)
+    except Exception as e:
+        logging.warning(f"Comptage des diapositives impossible : {e}")
+        return None
+
+
+def generer_pptx(
+    titre: str, diapositives: list, sous_titre: str = "", couleurs: dict = None,
+    decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
+    police_corps: str = "", partie_intermediaire: bool = False, autres_versions: list = None,
+    controler: bool = False, modele: bytes = None, transition: str = "", langage: str = "",
+) -> dict:
+    """
+    Génère une présentation PowerPoint 16:9, ou ajoute des diapositives à la présentation
+    située à `url_presentation`. Les réglages et les clés reconnues pour chaque diapositive sont
+    décrits dans core/generation_pptx_riche.py.
+    `modele` : octets d'un .pptx ou .potx de l'utilisateur dont la présentation reprend le thème et les mises en page
+    (ErreurModele s'il est inutilisable ; sans effet avec `url_presentation`, la suite gardant l'apparence du début).
+    `partie_intermediaire=True` : une suite sera ajoutée ensuite, donc ni aperçu PDF, ni contrôle visuel, ni
+    autres versions pour cette partie.
+    `controler=True` ajoute aux avertissements ce que le contrôle visuel du rendu a trouvé (core/controle_visuel.py).
+    `autres_versions` : styles supplémentaires (voir core/versions_documents.py), seulement pour une présentation
+    écrite en un seul appel et qui respecte le maximum de diapositives.
+    Renvoie {"url", "url_apercu", "avertissements", "versions"} ; avertissements liste ce qui n'a pas pu être
+    ajouté et ce que le contrôle visuel a trouvé.
+    """
+    from core.generation_pptx_riche import construire_presentation, lire_presentation
+
+    base = lire_presentation(url_presentation) if url_presentation else None
+    contenu, avertissements = construire_presentation(
+        titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, base,
+        police_corps=police_corps, modele=None if base else modele, transition=transition, langage=langage,
+    )
+    styles = (
+        versions_documents.styles_valides(autres_versions, "powerpoint")
+        if not partie_intermediaire and not url_presentation and not modele else []
+    )
+    if modele and autres_versions and not url_presentation:
+        avertissements.append("Les autres versions ne sont pas possibles avec un modèle : seule la version sur ton modèle est faite.")
+    avec_controle = bool(controler and not partie_intermediaire and controle_visuel.actif())
+    if avec_controle:
+        analyse = controle_visuel.analyser_fichier(contenu, "powerpoint")
+        if analyse:
+            avertissements += analyse["avertissements"]
+    if partie_intermediaire:
+        resultat = _uploader_avec_apercu(contenu, "pptx", MIME_PPTX, f"{titre}.pptx", avec_apercu=False)
+    else:
+        resultat = _uploader_avec_apercu(contenu, "pptx", MIME_PPTX, f"{titre}.pptx")
+    versions = []
+    if styles:
+        motif = versions_documents.motif_de_refus(_nombre_de_diapositives(contenu), "powerpoint")
+        if motif:
+            avertissements.append(motif)
+        else:
+            reglages = {
+                "couleurs": couleurs, "decor": decor, "police_titre": police_titre, "police_corps": police_corps,
+                "transition": transition,
+            }
+            # Chaque autre version prend, sauf demande, un autre langage visuel que la première.
+            noms = langages_pptx.NOMS
+            depart = noms.index(langages_pptx.nom_valide(langage) or langages_pptx.choisir_automatiquement(titre))
+            for rang, style in enumerate(styles, start=1):
+                try:
+                    autre = {"langage": noms[(depart + rang) % len(noms)], **style}
+                    versions.append(_version_pptx(titre, diapositives, sous_titre, titre_sommaire, reglages, autre, avec_controle))
+                except Exception as e:
+                    logging.error(f"ERREUR version supplémentaire PowerPoint : {e}")
+                    avertissements.append("Une des autres versions n'a pas pu être fabriquée.")
+    resultat["avertissements"] = avertissements
+    resultat["versions"] = versions
+    return resultat
+
+
+def _version_pptx(
+    titre: str, diapositives: list, sous_titre: str, titre_sommaire: str, reglages: dict, style: dict, controler: bool,
+) -> dict:
+    """Une autre version de la même présentation : mêmes diapositives, style différent. Sans aperçu PDF d'envoi.
+    Renvoie {"url", "avertissements"}."""
     from core.generation_pptx_riche import construire_presentation
 
-    contenu, avertissements = construire_presentation(titre, diapositives, sous_titre, couleur_principale)
-    resultat = _uploader_avec_apercu(contenu, "pptx", MIME_PPTX, f"{titre}.pptx")
-    resultat["avertissements"] = avertissements
-    return resultat
+    choix = {**reglages, **style}
+    contenu, avertissements = construire_presentation(
+        titre, diapositives, sous_titre, choix.get("couleurs"), choix.get("decor") or "",
+        choix.get("police_titre") or "", titre_sommaire, None, police_corps=choix.get("police_corps") or "",
+        transition=choix.get("transition") or "", langage=choix.get("langage") or "",
+    )
+    if controler:
+        analyse = controle_visuel.analyser_fichier(contenu, "powerpoint")
+        if analyse:
+            avertissements += analyse["avertissements"]
+    resultat = _uploader_avec_apercu(contenu, "pptx", MIME_PPTX, f"{titre}.pptx", avec_apercu=False)
+    return {"url": resultat["url"], "avertissements": avertissements}

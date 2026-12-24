@@ -12,9 +12,12 @@ ne fait qu'AFFICHER l'historique ; il n'écrit jamais dedans (l'écriture se
 fait uniquement depuis core/main.py, au moment de chaque échange).
 """
 
+import json
 import logging
+import unicodedata
+import re
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -22,6 +25,7 @@ from pydantic import BaseModel
 
 from api.auth import utilisateur_courant, supabase
 from core.erreurs import erreur_api
+from core.fichiers_fil import adresse, appliquer_choix, lister_fichiers
 
 router = APIRouter(prefix="/api/historique", tags=["historique"])
 
@@ -209,7 +213,55 @@ def obtenir_historique_agent(agent_id: str, utilisateur=Depends(utilisateur_cour
 # titre généré par IA, décision de Bourama : trop coûteux pour ce que ça
 # apporte), lignes sans conversation_id (NULL, d'avant cette fonctionnalité)
 # regroupées sous un fil "legacy" plutôt qu'ignorées.
-LONGUEUR_MAX_TITRE = 42
+# 4 premiers mots dans les barres latérales (19/12/2026, demande de Bourama) : 80 caractères laissent la place
+# à quatre mots même longs ; le frontend retire de toute façon le « … » final.
+LONGUEUR_MAX_TITRE = 80
+
+# Blocs que le navigateur écrit à la fin du message enregistré (texte collé, contexte ajouté, modèle choisi,
+# recherche approfondie, fichiers joints). Ils ne doivent jamais servir de titre (19/12/2026, demande de
+# Bourama : des titres « Texte collé joint » ou « Contexte ajouté par l'utilisateur » s'affichaient).
+_RE_DEBUT_BLOC_MESSAGE = re.compile(
+    r"(?:^|\n\n)\[(?P<balise>Texte collé joint|Contexte ajouté par l'utilisateur|Modèle choisi pour cette question"
+    r"|Recherche approfondie demandée)\]\n"
+    r"|(?:^|\n\n)\[(?:Image jointe|Audio joint|Vidéo jointe|Document joint|Archive jointe) : (?P<fichier>[^\]\n]+?)(?:\]| -- |$)"
+)
+
+
+def titre_depuis_message(contenu: Optional[str]) -> str:
+    """Titre d'un fil : ce que la personne a écrit, sans les blocs ajoutés à la fin du message.
+
+    Quand elle n'a rien écrit (texte collé seul, contexte seul, fichier seul), on prend le début du texte collé,
+    le nom du premier élément de contexte ou le nom du fichier. Renvoie "" s'il n'y a rien d'utilisable.
+    """
+    contenu = contenu or ""
+    debut = _RE_DEBUT_BLOC_MESSAGE.search(contenu)
+    if debut is None:
+        return " ".join(contenu.split())
+    ecrit = " ".join(contenu[: debut.start()].split())
+    if ecrit:
+        return ecrit
+    if debut.group("fichier"):
+        nom = debut.group("fichier").strip()
+        if nom.startswith("http"):
+            nom = nom.split("?")[0].rstrip("/").split("/")[-1]
+        return nom
+    balise = debut.group("balise")
+    reste = contenu[debut.end():]
+    if balise == "Texte collé joint":
+        # Le texte collé s'arrête au prochain bloc ajouté.
+        suite = _RE_DEBUT_BLOC_MESSAGE.search(reste)
+        return " ".join((reste[: suite.start()] if suite else reste).split())
+    if balise == "Contexte ajouté par l'utilisateur":
+        for ligne in reste.split("\n"):
+            if not ligne.startswith("- {"):
+                continue
+            try:
+                nom = str(json.loads(ligne[2:]).get("nom") or "").strip()
+            except (ValueError, AttributeError):
+                continue
+            if nom:
+                return nom
+    return ""
 
 
 class FilConversation(BaseModel):
@@ -260,7 +312,7 @@ def lister_fils_conversation(agent_id: str, utilisateur=Depends(utilisateur_cour
         if cle == "legacy":
             titre = "Avant l'historique par conversation"
         else:
-            titre = (fil["premier_message_user"] or "Conversation sans titre").strip()
+            titre = titre_depuis_message(fil["premier_message_user"]) or "Conversation sans titre"
             if len(titre) > LONGUEUR_MAX_TITRE:
                 titre = titre[:LONGUEUR_MAX_TITRE].rstrip() + "…"
         resultat.append(
@@ -424,7 +476,7 @@ def _fil_page_depuis_ligne(ligne: dict) -> FilPage:
         if cle == "legacy":
             titre = "Avant l'historique par conversation"
         else:
-            titre = (ligne.get("premier_message") or "Conversation sans titre").strip()
+            titre = titre_depuis_message(ligne.get("premier_message")) or "Conversation sans titre"
             if len(titre) > LONGUEUR_MAX_TITRE:
                 titre = titre[:LONGUEUR_MAX_TITRE].rstrip() + "…"
     return FilPage(
@@ -509,6 +561,71 @@ def lister_fils_pagines(
     )
 
 
+# Recherche dans les titres de l'historique (21/12/2026, demande de Bourama). Les titres sont calculés
+# ici à partir du premier message, il n'existe donc rien à interroger en base : on relit les fils par
+# paquets, avec un plafond, et on garde ceux dont le titre contient les mots cherchés.
+PAQUETS_RECHERCHE_MAX = 20
+RESULTATS_RECHERCHE_MAX = 100
+
+
+def _sans_accents(texte: str) -> str:
+    decompose = unicodedata.normalize("NFD", texte or "")
+    return "".join(c for c in decompose if not unicodedata.combining(c)).lower()
+
+
+@router.get("/{agent_id}/fils-recherche", response_model=List[FilPage])
+def rechercher_fils(
+    agent_id: str,
+    q: str = Query(..., min_length=1, max_length=100),
+    utilisateur=Depends(utilisateur_courant),
+):
+    mots = [m for m in _sans_accents(q).split() if m]
+    if not mots:
+        return []
+    trouves: List[FilPage] = []
+    vus = set()
+
+    def garder(ligne: dict) -> None:
+        fil = _fil_page_depuis_ligne(ligne)
+        if fil.cle in vus:
+            return
+        titre = _sans_accents(fil.titre)
+        if all(m in titre for m in mots):
+            vus.add(fil.cle)
+            trouves.append(fil)
+
+    try:
+        epingles = (
+            supabase.rpc(
+                "lister_fils_historique",
+                {"p_user": utilisateur.id, "p_agent": agent_id, "p_epingles": True},
+            ).execute()
+        ).data or []
+        for ligne in epingles:
+            garder(ligne)
+        curseur: dict = {}
+        for _ in range(PAQUETS_RECHERCHE_MAX):
+            parametres = {
+                "p_user": utilisateur.id,
+                "p_agent": agent_id,
+                "p_epingles": False,
+                "p_limite": TAILLE_PAGE_MAX + 1,
+                **curseur,
+            }
+            lignes = (supabase.rpc("lister_fils_historique", parametres).execute()).data or []
+            page = lignes[:TAILLE_PAGE_MAX]
+            for ligne in page:
+                garder(ligne)
+            if len(lignes) <= TAILLE_PAGE_MAX or not page or len(trouves) >= RESULTATS_RECHERCHE_MAX:
+                break
+            derniere = page[-1]
+            curseur = {"p_avant_activite": derniere["derniere_activite"], "p_avant_cle": derniere["cle"]}
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (rechercher_fils, user_id={utilisateur.id}, agent_id={agent_id}) : {e}")
+        raise erreur_api(500, "IMPOSSIBLE_DE_CHARGER_L_HISTORIQUE")
+    return trouves[:RESULTATS_RECHERCHE_MAX]
+
+
 @router.patch("/{agent_id}/fils/{cle}")
 def modifier_fil(
     agent_id: str,
@@ -573,17 +690,103 @@ def modifier_fil(
     return {"ok": True}
 
 
+class OrdreEpingles(BaseModel):
+    # Cles des fils epingles, du haut vers le bas de la liste voulue.
+    cles: List[str]
+
+
+@router.put("/{agent_id}/epingles/ordre")
+def ordonner_epingles(
+    agent_id: str,
+    ordre: OrdreEpingles,
+    utilisateur=Depends(utilisateur_courant),
+):
+    """
+    Range les conversations epinglees dans l'ordre voulu (18/12/2026, demande
+    Bourama : pouvoir monter ou descendre une conversation epinglee).
+    L'ordre des epingles suit `epingle_le` (le plus recent en haut) : on
+    reecrit donc ces dates, une par fil, avec un ecart d'une milliseconde.
+    Aucune migration : seuls les fils DEJA epingles sont touches, un fil non
+    epingle present dans la liste est ignore, et un epingle absent de la
+    liste garde sa place relative sous les autres.
+    """
+    if len(ordre.cles) > 1000:
+        raise erreur_api(400, "IMPOSSIBLE_DE_REORDONNER_LES_EPINGLES")
+    for cle in ordre.cles:
+        _verifier_cle_fil(cle)
+    try:
+        actuels = (
+            supabase.table("historique_fils_meta")
+            .select("cle, epingle_le")
+            .eq("user_id", utilisateur.id)
+            .eq("agent_id", agent_id)
+            .not_.is_("epingle_le", "null")
+            .order("epingle_le", desc=True)
+            .execute()
+        ).data or []
+        cles_epinglees = [ligne["cle"] for ligne in actuels]
+        voulues = [c for c in dict.fromkeys(ordre.cles) if c in cles_epinglees]
+        reste = [c for c in cles_epinglees if c not in voulues]
+        classement = voulues + reste
+        if not classement:
+            return {"ok": True}
+        maintenant = datetime.now(timezone.utc)
+        lignes = [
+            {
+                "user_id": utilisateur.id,
+                "agent_id": agent_id,
+                "cle": cle,
+                "epingle_le": (maintenant - timedelta(milliseconds=rang)).isoformat(),
+                "updated_at": maintenant.isoformat(),
+            }
+            for rang, cle in enumerate(classement)
+        ]
+        supabase.table("historique_fils_meta").upsert(
+            lignes, on_conflict="user_id,agent_id,cle"
+        ).execute()
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(
+            f"ERREUR SUPABASE (ordonner_epingles, user_id={utilisateur.id}, "
+            f"agent_id={agent_id}) : {e}"
+        )
+        raise erreur_api(500, "IMPOSSIBLE_DE_REORDONNER_LES_EPINGLES")
+    return {"ok": True}
+
+
+class ChoixFichiers(BaseModel):
+    garder: List[str] = []
+
+
+@router.get("/{agent_id}/fils/{cle}/fichiers")
+def fichiers_du_fil(agent_id: str, cle: str, utilisateur=Depends(utilisateur_courant)):
+    """Fichiers que la suppression de ce fil peut effacer, pour laisser la personne choisir."""
+    _verifier_cle_fil(cle)
+    lignes = lister_fichiers(supabase, utilisateur.id, agent_id, cle)
+    uniques = {l["chemin"]: l for l in lignes}
+    return {"fichiers": [{"chemin": c, "nom": l["nom"], "url": adresse(c)} for c, l in uniques.items()]}
+
+
 @router.delete("/{agent_id}/fils/{cle}")
-def supprimer_fil(agent_id: str, cle: str, utilisateur=Depends(utilisateur_courant)):
+def supprimer_fil(
+    agent_id: str, cle: str, choix: Optional[ChoixFichiers] = None, utilisateur=Depends(utilisateur_courant)
+):
     """
     Supprime DEFINITIVEMENT un fil : tous ses messages (les retours
     feedback_messages liés partent avec, ON DELETE CASCADE), les reponses
     de QCM de ce fil et sa ligne de metadonnees. Irreversible.
     Les signalements aux enseignants (table signalements) ne sont PAS
     touches : ils servent a la supervision pedagogique.
+    Sans corps de requete (anciennes applications, extensions), aucun fichier
+    n'est efface. Avec `garder`, les autres fichiers du fil le sont.
     """
     _verifier_cle_fil(cle)
     try:
+        if choix is not None:
+            fichiers = lister_fichiers(supabase, utilisateur.id, agent_id, cle)
+            if appliquer_choix(supabase, utilisateur.id, agent_id, fichiers, set(choix.garder)):
+                raise erreur_api(502, "FICHIERS_NON_EFFACES")
         supprimes = (
             _filtrer_fil(
                 supabase.table("historique_conversations")

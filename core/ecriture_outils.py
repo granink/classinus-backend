@@ -17,6 +17,7 @@ Les evenements sont regroupes (un toutes les INTERVALLE_SECONDES au plus) pour n
 flux quand le modele ecrit vite. Rien de ceci ne change ce que le modele ni les outils recoivent.
 """
 
+import logging
 import os
 import time
 
@@ -45,6 +46,7 @@ class SuiviEcritureOutils:
         try:
             return self._nom_lisible_appel({"name": nom, "arguments": ""})
         except Exception:
+            logging.getLogger(__name__).warning("_nom_lisible : erreur ignorée", exc_info=True)
             return nom
 
     def fragment(self, index, etat):

@@ -115,6 +115,7 @@ def empreinte(objet):
         texte = objet if isinstance(objet, str) else json.dumps(objet, sort_keys=True, default=str, ensure_ascii=False)
         return hashlib.sha256(texte.encode("utf-8")).hexdigest()[:4]
     except Exception:
+        logging.getLogger(__name__).warning("empreinte : erreur ignorée", exc_info=True)
         return "????"
 
 

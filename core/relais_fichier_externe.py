@@ -184,7 +184,7 @@ class RelaisExterne:
         try:
             self._amont.close()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Erreur ignorée dans fermer", exc_info=True)
 
 
 def _entier_env(nom, defaut):

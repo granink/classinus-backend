@@ -357,7 +357,7 @@ def traiter_minuteurs_a_notifier() -> int:
             if not reservation.data:
                 continue  # pris par une autre instance, ou termine entretemps
             corps = ligne.get("titre") or "Ton minuteur est terminé."
-            envoyer_notification_push(ligne["user_id"], "Minuteur terminé", corps, ROUTE_CHAT_APPLI)
+            envoyer_notification_push(ligne["user_id"], "Minuteur terminé", corps, ROUTE_CHAT_APPLI, categorie="minuteurs_rappels")
             traites += 1
         except Exception as e:
             logging.error(f"ERREUR notification minuteur id={ligne['id']} : {e}")

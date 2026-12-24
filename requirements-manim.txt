@@ -1,0 +1,3 @@
+# Manim pour les vidéos longues (17/12/2026), installé seulement dans Dockerfile.montage.
+# Version testée ici. Besoin système : libpango1.0-dev, libcairo2-dev, pkg-config, ffmpeg, LaTeX (voir Dockerfile.montage).
+manim==0.22.1

@@ -40,7 +40,7 @@ Le zip était la seule pièce jointe restée sur l'ancien fonctionnement. Dès q
 | `core/registre_outils.py`, `core/libelles_outils_anglais.py`, `core/main.py` | Libellé, libellé anglais, catégorie et moment où les outils sont donnés. |
 | `skills_plateforme/lecture-fichiers/` | Le skill de plateforme qui dit à l'IA quel outil lit quel fichier. |
 | `migrations/2026_11_30_outil_lire_zip_conversation.sql` | Déclare l'outil comme disponible côté plateforme. |
-| `test_lecture_zip_conversation.py` | Tests avec de vrais zips, Word et PDF, archives imbriquées, route d'envoi. |
+| `tests/test_lecture_zip_conversation.py` | Tests avec de vrais zips, Word et PDF, archives imbriquées, route d'envoi. |
 
 Aucune table ni colonne contenant des données utilisateur n'est ajoutée : l'archive est un fichier de chat ordinaire de la bibliothèque, déjà couvert par la suppression de compte et l'export des données.
 

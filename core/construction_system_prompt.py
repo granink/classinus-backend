@@ -57,8 +57,19 @@ def _regle_priorite_workspace_code():
         "Pour une page ou un petit site HTML que la personne veut voir en ligne, utilise l'action publier_page "
         "(path : la page .html) : elle renvoie un lien. Les autres pages .html du site, atteintes par ses liens "
         "relatifs, sont incluses, et les liens vers des sections (#...) fonctionnent : fais des liens relatifs "
-        "simples entre les pages. Après la publication, le lien se met à jour tout seul à chaque modification des "
+        "simples entre les pages. publier_page ouvre la page sur téléphone et sur ordinateur et te renvoie la "
+        "capture avec les défauts : corrige-les et rappelle publier_page avant de donner le lien. "
+        "Formulaires de contact : ils fonctionnent dans le lien, les messages arrivent à la personne dans Perso, Mes "
+        "créations, onglet Sites. Écris un <form> sans action, avec un name lisible et un label par champ (dont un "
+        "e-mail ou un textarea) et un bouton submit. N'écris aucun script qui intercepte l'envoi ou affiche un faux "
+        "remerciement, et ne demande jamais de mot de passe ni de carte bancaire. Mets une balise meta description "
+        "et, si une image s'y prête, og:image : elles servent à l'aperçu du lien partagé. "
+        "Après la publication, le lien se met à jour tout seul à chaque modification des "
         "fichiers du workspace, sans que tu republies : dis à la personne que son lien reste à jour. "
+        "Exception pour les skills : pour trouver, lire ou proposer un skill (dossier avec un SKILL.md) d'un dépôt "
+        "GitHub, y compris un dépôt trouvé sur le web ou donné par un lien, ne clone jamais le dépôt : utilise "
+        "gerer_comportement_public avec explorer_github (liste les skills du dépôt), consulter_github (lit un skill), "
+        "puis un bloc skills pour que la personne voie l'aperçu et l'ajoute elle-même. "
         "Pour les autres opérations distantes GitHub (branche, Pull Request, issue), utilise les outils "
         "GitHub prévus et conserve leurs confirmations explicites. Si le dépôt privé ne peut pas être "
         "cloné avec les accès disponibles, n'invente pas de jeton et n'en demande jamais un dans la conversation : "
@@ -249,7 +260,7 @@ def separer_partie_variable(system_prompt):
     return tete, queue
 
 
-def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longueur_reponse="neutre", fuseau_horaire=None, recherche_forcee=False, outil_force=None, sans_enseignant=False, mes_programmes=None, notions_pertinentes=None, signalements_pertinents=None, code_actif=False, persona_pedagogique=None, guide_actif=None, mode_source=None, actions_ecran=None, reponses_qcm_recentes=None, etat_editeur=None, configuration_etudiant=None, sommaire_memoire=None, client=None, libelles_client=None, origine=None, langue_interface="fr", skills_catalogue=None, bloc_connexions=None):
+def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longueur_reponse="neutre", fuseau_horaire=None, recherche_forcee=False, outil_force=None, sans_enseignant=False, mes_programmes=None, notions_pertinentes=None, signalements_pertinents=None, code_actif=False, persona_pedagogique=None, guide_actif=None, mode_source=None, actions_ecran=None, reponses_qcm_recentes=None, etat_editeur=None, configuration_etudiant=None, sommaire_memoire=None, client=None, libelles_client=None, origine=None, langue_interface="fr", skills_catalogue=None, bloc_connexions=None, recherche_approfondie=False):
     # Restauré le 14/08 (voir commentaire des constantes plus haut) : la
     # page Notion de l'agent (get_system_prompt) ne doit plus contenir QUE
     # la personnalité/le comportement propre à l'agent -- les 3 blocs fixes
@@ -668,7 +679,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
             "contenir aucun outil inventé ni pseudo-syntaxe d'appel (TOOL_CODE, "
             "nom_outil(...), nom_outil{...}, call:nom_outil{...})."
             + ("" if client_thonny else (
-                " Les blocs d'affichage mermaid/chart/carte/widget/animation/geometrie/svg/meteo/recette/itineraire/produits/etapes/suivi restent disponibles : "
+                " Les blocs d'affichage mermaid/chart/carte/widget/animation/geometrie/svg/meteo/produits/etapes/suivi restent disponibles : "
                 "ce sont des formats de sortie, pas des outils."
             ))
             + "\n"
@@ -758,6 +769,11 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
             "tavily_search avec une meilleure requête avant de répondre."
         )
 
+    if recherche_approfondie:
+        # Bouton « Recherche approfondie » (17/12/2026) : le modèle lance lui-même tavily_research, une seule fois.
+        from core.recherche_approfondie import CONSIGNE_RECHERCHE_APPROFONDIE
+        system_final += CONSIGNE_RECHERCHE_APPROFONDIE
+
     # Contexte système "date/heure actuelle" (2026-07-20) : sans ça, le
     # modèle ne sait pas qu'on est en 2026 et peut situer les événements
     # récents n'importe où par rapport à sa coupure d'entraînement.
@@ -776,6 +792,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
     try:
         fuseau = ZoneInfo(fuseau_horaire) if fuseau_horaire else ZoneInfo("UTC")
     except Exception:
+        logging.getLogger(__name__).warning("_construire_system_prompt : erreur ignorée", exc_info=True)
         fuseau = ZoneInfo("UTC")
     maintenant = datetime.now(fuseau)
     jours_fr = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
@@ -821,7 +838,7 @@ def _est_timeout(erreur):
     return "timeout" in str(erreur).lower()
 
 
-def _repli_si_reponse_partielle(reponse_accumulee):
+def _repli_si_reponse_partielle(reponse_accumulee, meta=None):
     """
     Bug signale par Bourama (04/09) : quand un modele de la cascade
     echoue APRES avoir deja streame du texte "reponse" visible cote
@@ -850,6 +867,9 @@ def _repli_si_reponse_partielle(reponse_accumulee):
     """
     if reponse_accumulee:
         reponse_accumulee.clear()
+        # Le texte retire de l'ecran ne doit pas revenir a la reouverture (13/12/2026).
+        if meta and meta.get("segments"):
+            meta["segments"] = [s for s in meta["segments"] if s.get("type") not in ("texte", "raisonnement")]
         return {"type": "reponse_annulee"}
     return None
 

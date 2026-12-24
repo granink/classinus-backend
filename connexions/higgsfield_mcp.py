@@ -15,6 +15,8 @@ import httpx
 from supabase import create_client, ClientOptions
 from core.client_http_supabase import nouveau_client_http_supabase
 from core.chiffrement_jetons import chiffrer_jeton, dechiffrer_jeton, dechiffrer_ligne
+from core.echecs_rafraichissement import deja_refuse, noter_echec
+from core.rafraichissement_jetons import verrou_connexion
 
 MCP_URL = "https://mcp.higgsfield.ai/mcp"
 RESOURCE_METADATA_URL = "https://mcp.higgsfield.ai/.well-known/oauth-protected-resource"
@@ -219,17 +221,28 @@ def obtenir_token_valide(user_id):
     cached = _cache.get(user_id)
     if cached and cached["until"] > now:
         return cached["token"]
+    # Un seul rafraichissement a la fois : le jeton de rafraichissement tourne (voir
+    # core/rafraichissement_jetons.py).
+    with verrou_connexion(("higgsfield", user_id)):
+        now = time.time()
+        cached = _cache.get(user_id)
+        if cached and cached["until"] > now:
+            return cached["token"]
+        return _lire_ou_rafraichir(user_id, now)
+
+
+def _lire_ou_rafraichir(user_id, now):
     result = _supabase.table("higgsfield_oauth_connections").select("*").eq("user_id", user_id).execute()
     if not result.data:
         _cache[user_id] = {"token": None, "until": now + CACHE_TTL}
         return None
     row = dechiffrer_ligne(result.data[0], ("access_token", "refresh_token", "client_secret"))
+    refresh_token = row.get("refresh_token")
     try:
         expires = datetime.fromisoformat(row["expires_at"])
         token = row["access_token"]
         if datetime.now(timezone.utc) + MARGE_RAFRAICHISSEMENT >= expires:
-            refresh_token = row.get("refresh_token")
-            if not refresh_token:
+            if not refresh_token or deja_refuse(("higgsfield", user_id), refresh_token):
                 _cache[user_id] = {"token": None, "until": now + CACHE_TTL}
                 return None
             payload = {
@@ -255,6 +268,8 @@ def obtenir_token_valide(user_id):
         return token
     except Exception as exc:
         logging.warning("Token Higgsfield à renouveler pour user %s: %s", user_id, exc)
+        if refresh_token:
+            noter_echec(("higgsfield", user_id), refresh_token, exc)
         _cache[user_id] = {"token": None, "until": now + CACHE_TTL}
         return None
 

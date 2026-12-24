@@ -52,8 +52,6 @@ _BALISES_REPRISES = (
 )
 # Début du passage de <liens> qui explique comment lire le contenu d'un lien (outils de lecture).
 _DEBUT_LECTURE_LIENS = "Quand un lien fait partie de ce qu'on te donne à lire"
-# Phrase de <recherche_documents> qui décrit la carte de fichier du site.
-_PHRASE_CARTE_FICHIER_SITE = " : l'interface propose alors l'aperçu, le téléchargement et l'ajout à la bibliothèque"
 
 _REGLE_LIENS = """<liens>
 Écris une URL seulement si elle vient réellement d'un outil ou de l'utilisateur, jamais générée ou supposée, même plausible. Si on t'en demande une et qu'aucun outil n'est disponible, dis-le clairement. Écris chaque lien sous la forme [texte](url) où le texte est le vrai nom de la ressource (nom du fichier, titre de l'article), jamais l'URL brute ni un texte générique comme « ici » ou « ce lien ».
@@ -100,8 +98,6 @@ def blocs_plateforme(avec_memoire):
     sections = []
     for balise in _BALISES_REPRISES:
         texte = _section(balise)
-        if balise == "recherche_documents":
-            texte = texte.replace(_PHRASE_CARTE_FICHIER_SITE, "")
         if texte:
             sections.append(texte)
     parties = ["\n\n" + sections[0]] if sections else [""]
