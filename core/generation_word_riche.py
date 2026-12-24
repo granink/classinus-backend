@@ -32,7 +32,7 @@ from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import qn
 from docx.shared import Cm, Mm, Pt, RGBColor
 
-from core import langages_documents
+from core import langages_documents, modele_rapport_word
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange
 from core.filigrane_word import ajouter_filigrane, texte_valide as filigrane_valide
 from core.normalisation_document import MARQUEUR_NOTE_DEBUT, MARQUEUR_NOTE_FIN, extraire_notes, normaliser_markdown
@@ -1280,7 +1280,7 @@ def _habiller_paragraphe_encadre(paragraphe, encadre: dict) -> None:
 
 
 def _preparer_document(theme: dict = None, mise_en_page: dict = None):
-    document = docx_lib.Document()
+    document = modele_rapport_word.ouvrir_base(theme)
     mise_en_page = mise_en_page or _mise_en_page_courante()
     section = document.sections[0]
     _appliquer_orientation(section, mise_en_page)
@@ -1368,7 +1368,11 @@ def construire_document_word(
         _memoriser_options(document, theme_resolu, langue, mise_en_page, en_tete, exigences)
         garde_ecrite = False
         if page_de_garde:
-            garde_ecrite = ajouter_page_de_garde(document, titre, sous_titre, auteur, date, theme_resolu, mise_en_page)
+            couverture = modele_rapport_word.garde_de(theme_resolu)
+            if couverture:
+                garde_ecrite = couverture(document, titre, sous_titre, auteur, date, theme_resolu)
+            else:
+                garde_ecrite = ajouter_page_de_garde(document, titre, sous_titre, auteur, date, theme_resolu, mise_en_page)
         elif titre:
             document.add_heading(str(titre), level=0)
         _ajouter_en_tete(document, en_tete, theme_resolu, garde_ecrite)

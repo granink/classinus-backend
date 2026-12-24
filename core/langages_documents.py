@@ -15,7 +15,6 @@ from core import langages_pptx
 
 CLASSIQUE = langages_pptx.CLASSIQUE
 NOMS = langages_pptx.NOMS
-nom_valide = langages_pptx.nom_valide
 choisir_automatiquement = langages_pptx.choisir_automatiquement
 
 # titres : souligne, barre, bandeau, filet, centre, simple (aucun ornement)
@@ -65,7 +64,19 @@ LANGAGES = {
         "titres": "centre", "titre_doc": "centre", "garde": "cadre", "tableau": "grille",
         "citation": "barre", "en_tete": "trait",
     },
+    # Word : dessiné dans modeles_documents/rapport.docx (core/modele_rapport_word.py). Il n'est jamais tiré au hasard.
+    "rapport": {
+        "resume": "à choisir pour un rapport, un bilan ou une étude : modèle dessiné avec couverture en aplat de couleur, titres hiérarchisés, tableaux à en-tête plein",
+        "titres": "souligne", "titre_doc": "souligne", "garde": "bande", "tableau": "plein",
+        "citation": "fond", "en_tete": "trait",
+    },
 }
+
+
+def nom_valide(valeur) -> str:
+    """Le nom du langage demandé s'il existe (sans tenir compte de la casse ni des accents), sinon ''."""
+    cle = langages_pptx.sans_accent(valeur).strip().lower()
+    return cle if cle in LANGAGES else ""
 
 
 def reglages(nom) -> dict:
@@ -80,7 +91,8 @@ def texte_sur(fond: str) -> str:
 
 def autre_langage(titre: str, langage, rang: int) -> str:
     """Le langage de la version numéro `rang` (1, 2...) d'un document : le suivant de celui de la première."""
-    depart = NOMS.index(nom_valide(langage) or choisir_automatiquement(titre))
+    premier = nom_valide(langage) or choisir_automatiquement(titre)
+    depart = NOMS.index(premier) if premier in NOMS else -1
     return NOMS[(depart + rang) % len(NOMS)]
 
 
