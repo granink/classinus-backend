@@ -31,5 +31,9 @@ fichiers source, modèle fourni, modification. Dockerfile : npm ci. Essayé avec
 Reste : l'ancien générateur sert encore à `generer_document_long` (format powerpoint). Pas de facturation propre aux
 appels internes (même règle que le document long). staging n'a pas été mis à jour.
 
-## Lot 7
-À faire avec de vrais modèles sur le serveur déployé (aucune clé hors du serveur).
+## Lot 7 (24/12) : essais réels sur le serveur
+Lot 8 déployé (ba630f6). Trois sujets : gemini-helium 60 s sans défaut ; glm-5.3 107 s, un graphique
+perdu (JSON illisible), deux textes peu lisibles ; claude-sonnet-5-6 échec, clé Anthropic refusée (401).
+Images pas encore jugées par Bourama.
+À corriger : clé Anthropic ; graphique refusé non réessayé ; contraste restant après correction ;
+voit_images non renseigné pour Claude, GPT, Grok, Mistral (donc pas de relecture sur image).
