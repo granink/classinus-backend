@@ -37,6 +37,8 @@ from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible,
 from core.filigrane_word import ajouter_filigrane, texte_valide as filigrane_valide
 from core.normalisation_document import MARQUEUR_NOTE_DEBUT, MARQUEUR_NOTE_FIN, extraire_notes, normaliser_markdown
 from core.notes_bas_de_page_word import NotesBasDePage, taille_note
+from core.page_de_garde_word import ajouter_page_de_garde
+from core.tableaux_word import ajuster_largeurs
 from core.textes_documents import langues_disponibles, texte_document
 from core.word_utilitaires_xml import (
     _ajouter_numeros_de_page,
@@ -58,7 +60,6 @@ from core.word_habillage import (
     _element_word,
     _fond_paragraphe,
     _habiller_langage,
-    _habiller_titre_de_garde,
 )
 
 PARAMETRES = {
@@ -121,15 +122,12 @@ PARAMETRES = {
             "image_indisponible": "[Image unavailable: {alt}]",
         },
     },
-    # Page de garde et sommaire
-    "garde_espace_avant_cm": 6,
-    "garde_taille_sous_titre_pt": 16,
-    "garde_taille_auteur_pt": 12,
-    "garde_espace_entre_pt": 24,
+    # Sommaire (la page de garde est dans core/page_de_garde_word.py)
     "sommaire_niveau_max": 3,
     "sommaire_retrait_cm": 0.6,
     "sommaire_titre_pt": 18,
     "sommaire_espace_pt": 3,
+    "sommaire_entrees_sans_saut": 8,  # un sommaire aussi court ne prend pas une page à lui seul
     "signet_prefixe": "_Toc",
     "signet_sommaire": "_classinus_sommaire",
     # Images : seules les adresses publiques sont téléchargées (protection SSRF dans core/securite_url.py)
@@ -165,7 +163,7 @@ PARAMETRES = {
     # Encadrés (fond coloré avec barre à gauche) : nom -> (fond, barre). None : dérivé de la couleur d'accent.
     "encadres": {
         "encadre": None, "definition": None, "exemple": None, "theoreme": None,
-        "info": ("E8F1FB", "2F6FB3"), "astuce": ("E9F6EC", "2E8B4F"), "succes": ("E9F6EC", "2E8B4F"),
+        "info": None, "astuce": ("E9F6EC", "2E8B4F"), "succes": ("E9F6EC", "2E8B4F"),
         "attention": ("FFF4DC", "D98E04"), "danger": ("FDEAEA", "C0392B"),
     },
     "noms_encadres": {
@@ -490,6 +488,7 @@ def _ajouter_tableau(document, lignes: list) -> None:
             elif numero_ligne % 2 == 0:
                 _griser_cellule(cellule, _theme_courant()["couleur_bande_tableau"])
     _habiller_tableau(tableau, _theme_courant())
+    ajuster_largeurs(tableau, _largeur_colonne_cm(), _mise_en_page_courante()["taille_police_pt"])
     for numero_ligne, ligne in enumerate(tableau.rows):
         proprietes = ligne._tr.get_or_add_trPr()
         proprietes.append(OxmlElement("w:cantSplit"))  # une ligne ne se coupe pas entre deux pages
@@ -1006,12 +1005,20 @@ def renseigner_numeros_sommaire(contenu_docx: bytes, pages_pdf: list) -> bytes:
     debut_sommaire = next((i for i, t in enumerate(pages) if _texte_normalise(_libelle("sommaire")) in t), 0)
     dernier = entrees[-1][1]
     fin_sommaire = next((i for i in range(debut_sommaire, len(pages)) if dernier and dernier in pages[i]), debut_sommaire)
+    derniere = region[-1]
+    suivant = derniere._p.getnext()
+    partagee = suivant is None or not suivant.xpath('./w:r/w:br[@w:type="page"]')
+    # Sur la page partagée, seul un titre seul sur sa ligne compte : les lignes du sommaire ont leurs points.
+    lignes = {_texte_normalise(l) for l in pages_pdf[fin_sommaire].splitlines()} if partagee and pages else set()
     courante = fin_sommaire + 1
     for paragraphe, titre in entrees:
-        trouvee = next((i for i in range(courante, len(pages)) if titre and titre in pages[i]), None)
-        if trouvee is None:
-            continue
-        courante = trouvee
+        if courante == fin_sommaire + 1 and titre in lignes:
+            trouvee = fin_sommaire  # la recherche dans les pages suivantes, elle, ne revient pas sur cette page
+        else:
+            trouvee = next((i for i in range(courante, len(pages)) if titre and titre in pages[i]), None)
+            if trouvee is None:
+                continue
+            courante = trouvee
         champ = paragraphe._p.xpath('./w:r[w:fldChar[@w:fldCharType="separate"]]')
         if champ:
             cible = champ[-1].getnext()
@@ -1087,9 +1094,12 @@ def _finaliser_sommaire(document, theme: dict) -> None:
             _ajouter_champ(paragraphe, "end")
         nouveaux.append(paragraphe)
 
-    saut = document.add_paragraph()
-    saut.add_run().add_break(WD_BREAK.PAGE)
-    nouveaux.append(saut)
+    if len(entrees) > PARAMETRES["sommaire_entrees_sans_saut"]:
+        saut = document.add_paragraph()
+        saut.add_run().add_break(WD_BREAK.PAGE)
+        nouveaux.append(saut)
+    else:
+        nouveaux[-1].paragraph_format.space_after = Pt(PARAMETRES["espace_apres_pt"] * 4)
 
     debut, fin = _creer_signet(identifiant, nom_signet)
     proprietes = nouveaux[0]._p.pPr
@@ -1104,35 +1114,6 @@ def _finaliser_sommaire(document, theme: dict) -> None:
         ancre.addprevious(element)
     for ancien in region:
         ancien.getparent().remove(ancien)
-
-
-def _ajouter_page_de_garde(document, titre, sous_titre, auteur, date, theme: dict = None) -> bool:
-    genre = langages_documents.reglages((theme or {}).get("langage"))["garde"]
-    centre = WD_ALIGN_PARAGRAPH.LEFT if genre in ("gauche", "bande") else WD_ALIGN_PARAGRAPH.CENTER
-    ajoute = False
-    if titre:
-        paragraphe = document.add_heading(str(titre), level=0)
-        paragraphe.alignment = centre
-        paragraphe.paragraph_format.space_before = Cm(PARAMETRES["garde_espace_avant_cm"])
-        _habiller_titre_de_garde(paragraphe, genre, theme or {})
-        ajoute = True
-    if sous_titre and str(sous_titre).strip():
-        paragraphe = document.add_paragraph(str(sous_titre).strip(), style="Subtitle")
-        paragraphe.alignment = centre
-        for morceau in paragraphe.runs:
-            morceau.font.size = Pt(PARAMETRES["garde_taille_sous_titre_pt"])
-        ajoute = True
-    for texte in (auteur, date):
-        if texte and str(texte).strip():
-            paragraphe = document.add_paragraph()
-            paragraphe.alignment = centre
-            paragraphe.paragraph_format.space_before = Pt(PARAMETRES["garde_espace_entre_pt"])
-            morceau = paragraphe.add_run(str(texte).strip())
-            morceau.font.size = Pt(PARAMETRES["garde_taille_auteur_pt"])
-            ajoute = True
-    if ajoute:
-        document.add_page_break()
-    return ajoute
 
 
 def _ajouter_en_tete(document, texte: str, theme: dict, avec_page_de_garde: bool) -> None:
@@ -1387,7 +1368,7 @@ def construire_document_word(
         _memoriser_options(document, theme_resolu, langue, mise_en_page, en_tete, exigences)
         garde_ecrite = False
         if page_de_garde:
-            garde_ecrite = _ajouter_page_de_garde(document, titre, sous_titre, auteur, date, theme_resolu)
+            garde_ecrite = ajouter_page_de_garde(document, titre, sous_titre, auteur, date, theme_resolu, mise_en_page)
         elif titre:
             document.add_heading(str(titre), level=0)
         _ajouter_en_tete(document, en_tete, theme_resolu, garde_ecrite)
