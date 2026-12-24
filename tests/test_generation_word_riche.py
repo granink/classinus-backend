@@ -247,6 +247,16 @@ class TestNumeroDEquationEtEnTete(unittest.TestCase):
         document, _ = self._document("# Texte", exigences=["colonnes:2", "pdf; x=y"])
         self.assertEqual(g._lire_options(document)["exigences"], "colonnes:2|pdf x y")
 
+    def test_des_reglages_de_plus_de_255_caracteres_sont_gardes(self):
+        en_tete = "Rapport d'activité 2026 " * 5
+        exigences = [f"exigence {i} " + "x" * 60 for i in range(12)]
+        document, contenu = self._document("# Texte", en_tete=en_tete, exigences=exigences)
+        self.assertGreater(len(document.core_properties.comments), 255)
+        suite = g.construire_document_word("Titre", "# Suite", document_existant=contenu)
+        options = g._lire_options(docx_lib.Document(io.BytesIO(suite)))
+        self.assertEqual(options["entete"], en_tete.strip()[:120])
+        self.assertEqual(options["exigences"].split("|"), [e[:80] for e in exigences])
+
     def test_texte_pour_memoire_sans_separateurs(self):
         self.assertEqual(g._texte_pour_memoire("a;b=c|d\ne", 50), "a b c d e")
         self.assertEqual(len(g._texte_pour_memoire("x" * 500, 20)), 20)

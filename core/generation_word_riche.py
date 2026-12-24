@@ -568,7 +568,7 @@ def _texte_pour_memoire(texte, longueur_max: int) -> str:
 def _memoriser_options(
     document, theme: dict, langue: str, mise_en_page: dict = None, en_tete: str = "", exigences=None
 ) -> None:
-    """Garde couleurs, polices, langue et mise en page dans les propriétés du fichier, pour continuer le document."""
+    """Garde couleurs, polices, langue et mise en page dans les propriétés du fichier, pour continuer le document (sans la limite de 255 caractères)."""
     mise_en_page = mise_en_page or _mise_en_page_courante()
     paires = {
         **theme["choix"], "police": theme["police"], "titres": theme["police_titres"], "langue": langue,
@@ -586,7 +586,7 @@ def _memoriser_options(
     retenues = [e for e in retenues if e]
     if retenues:
         paires["exigences"] = "|".join(retenues)
-    document.core_properties.comments = PARAMETRES["marque_options"] + ";".join(f"{c}={v}" for c, v in paires.items())
+    document.core_properties._element._get_or_add("description").text = PARAMETRES["marque_options"] + ";".join(f"{c}={v}" for c, v in paires.items())
 
 
 def _lire_options(document) -> dict:
