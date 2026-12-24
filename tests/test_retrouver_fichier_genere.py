@@ -166,11 +166,13 @@ def test_un_fichier_public_sans_copie_dans_la_bibliotheque_n_est_pas_rendu(monke
     assert lecteur.retrouver_fichier(lien_generation, "u1") is None
 
 
-def test_les_autres_origines_restent_fermees(monkeypatch):
-    contenu = b"copie d'une bibliotheque publique"
+@pytest.mark.parametrize("origine", ["bibliotheque", "publique", "code_partage"])
+def test_tout_fichier_de_la_personne_est_retrouve(monkeypatch, origine):
+    contenu = b"fichier range dans sa bibliotheque"
     url = f"{BASE}/fichiers/r2/bibliotheque/utilisateur/c.pdf"
-    _installer(monkeypatch, [_ligne(url, "utilisateur/c.pdf", "publique", contenu=contenu)], {("bibliotheque", "utilisateur/c.pdf"): contenu})
-    assert lecteur.retrouver_fichier(url, "u1") is None
+    _installer(monkeypatch, [_ligne(url, "utilisateur/c.pdf", origine, contenu=contenu)], {("bibliotheque", "utilisateur/c.pdf"): contenu})
+    assert lecteur.retrouver_fichier(url, "u1")[1] == contenu
+    assert lecteur.retrouver_fichier(url, "autre") is None
 
 
 @pytest.mark.parametrize("fin", ["../bibliotheque/utilisateur/b.pptx", "documents/abc.pptx?x=1", "documents/abc.pptx#f", "/documents/abc.pptx", ""])
