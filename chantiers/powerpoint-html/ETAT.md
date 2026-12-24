@@ -41,3 +41,7 @@ voit_images non renseigné pour Claude, GPT, Grok, Mistral (donc pas de relectur
 ## Corrections (branche fix/powerpoint-graphiques-contraste, pas encore dans main)
 Graphique : apostrophes réparées, et un graphique illisible est renvoyé au modèle. Contraste : après les
 corrections du modèle, texte forcé en noir ou blanc (sauf avec un modèle PowerPoint fourni).
+
+Vue des images, sondée sur le serveur le 24/12 (rien écrit en base) : mistral-5-nano oui ; mistral-5-flash a
+répondu une mauvaise couleur ; mistral-large-4 402 (crédit OpenRouter) ; Claude 401 (clé refusée) ; GPT plus
+de crédit ; Grok 403.
