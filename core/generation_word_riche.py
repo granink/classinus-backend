@@ -35,6 +35,7 @@ from docx.shared import Cm, Mm, Pt, RGBColor
 from core import langages_documents, modele_rapport_word
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange
 from core.filigrane_word import ajouter_filigrane, texte_valide as filigrane_valide
+from core.graphiques_word import ajouter_bloc_graphique
 from core.normalisation_document import MARQUEUR_NOTE_DEBUT, MARQUEUR_NOTE_FIN, extraire_notes, normaliser_markdown
 from core.notes_bas_de_page_word import NotesBasDePage, taille_note
 from core.page_de_garde_word import ajouter_page_de_garde
@@ -1344,9 +1345,7 @@ def construire_document_word(
         options = _lire_options(document)
         langue = _langue_valide(options["langue"])
         theme_resolu = _resoudre_theme(options, options["police"], options["titres"], titre, options["langage"])
-        mise_en_page = _mise_en_page_valide(
-            options["orientation"], options["marge"], options["taille"], options["interligne"]
-        )
+        mise_en_page = _mise_en_page_valide(*(options[c] for c in ("orientation", "marge", "taille", "interligne")))
     else:
         langue = _langue_valide(langue)
         # Un nouveau document a toujours un langage visuel : celui demandé, sinon un tiré du titre.
@@ -1385,16 +1384,14 @@ def construire_document_word(
         if sommaire:
             _ajouter_emplacement_sommaire(document)
 
-    texte_normalise, textes_notes, avertissements_notes = extraire_notes(
-        normaliser_markdown(contenu_markdown, "word", notes_vraies=True)
-    )
+    propre = normaliser_markdown(contenu_markdown, "word", notes_vraies=True)
+    texte_normalise, textes_notes, avertissements_notes = extraire_notes(propre)
     for message in avertissements_notes:
         _avertir(message)
     notes = None
     if textes_notes:
-        taille_notes = taille_note(
-            mise_en_page["taille_police_pt"], PARAMETRES["note_part_taille"], PARAMETRES["note_taille_min_pt"]
-        )
+        corps_pt, part = mise_en_page["taille_police_pt"], PARAMETRES["note_part_taille"]
+        taille_notes = taille_note(corps_pt, part, PARAMETRES["note_taille_min_pt"])
         notes = NotesBasDePage(document, taille_notes)
     rendu["notes"] = notes
     rendu["textes_notes"] = textes_notes
@@ -1462,6 +1459,9 @@ def construire_document_word(
                     encadre_courant = _style_encadre(nom_directive, directive.group("argument"), theme_resolu)
                 i += 1
                 continue
+        if suite := ajouter_bloc_graphique(document, lignes, i, theme_resolu, langue, _largeur_colonne_cm(), _avertir):
+            i, dernier_etait_tableau = suite, False
+            continue
         formule_affichee = _lire_formule_affichee(lignes, i)
         if formule_affichee:
             paragraphes_formule = _ajouter_formule_affichee(document, formule_affichee[0])
