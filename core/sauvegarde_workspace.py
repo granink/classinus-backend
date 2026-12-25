@@ -387,6 +387,30 @@ def sauvegarder_avant_pause(classe, session_id: str, sandbox_id: str) -> None:
 
 # Restauration
 
+_MESSAGE_SUPPRIME_AVEC_COPIE = (
+    "EXECUTION_CODE_WORKSPACE_SUPPRIME: le workspace de cette conversation a été fermé après une longue période "
+    "sans utilisation. Une copie de sauvegarde des fichiers existe : ils seront rechargés automatiquement à la "
+    "prochaine action. L'action demandée n'a pas été exécutée. Ne dis pas que les fichiers sont perdus : relance "
+    "l'action, puis suis ce que dit son résultat sur la restauration."
+)
+
+
+def message_workspace_supprime(user_id: str, conversation_id: str, message_sans_copie: str) -> str:
+    """Message pour l'IA quand la boîte a disparu : ne pas annoncer des fichiers perdus s'ils peuvent être
+    rechargés. Ne lève jamais : sans certitude qu'une copie existe, le message d'origine est rendu."""
+    try:
+        ligne = _lire_ligne(user_id, conversation_id)
+        if ligne is None:
+            return message_sans_copie
+        expire = _date(ligne.get("expire_le"))
+        if expire is not None and expire <= _maintenant():
+            return message_sans_copie
+        return _MESSAGE_SUPPRIME_AVEC_COPIE
+    except Exception as e:
+        logging.warning("ERREUR lecture de la copie du workspace: %s", type(e).__name__)
+        return message_sans_copie
+
+
 def _marqueur_present(sandbox) -> bool:
     return _reussie(_commande(sandbox, f"test -f {_MARQUEUR}", 20))
 

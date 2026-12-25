@@ -310,6 +310,19 @@ class TestSauvegardeWorkspace(unittest.TestCase):
             sw._derniere_purge = 0.0
             self.assertEqual(sw.purger_expirees(), 0)
 
+    def test_message_boite_supprimee_selon_la_copie(self):
+        def message():
+            return sw.message_workspace_supprime(UTILISATEUR, CONVERSATION, "PERDUS")
+
+        self.assertEqual(message(), "PERDUS")  # aucune copie
+        _ecrire("a.txt", b"A")
+        self._sauver()
+        self.assertIn("rechargés automatiquement", message())
+        self.base.tables[sw.TABLE][0]["expire_le"] = "2000-01-01T00:00:00+00:00"
+        self.assertEqual(message(), "PERDUS")  # copie expirée
+        with patch.object(sw, "_client", side_effect=RuntimeError("base absente")):
+            self.assertEqual(message(), "PERDUS")
+
     def test_hachage_du_dossier_stable_et_sans_caractere_dangereux(self):
         a = sw._dossier(UTILISATEUR, "../../etc/passwd")
         self.assertEqual(a, sw._dossier(UTILISATEUR, "../../etc/passwd"))

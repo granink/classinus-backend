@@ -1100,7 +1100,10 @@ def _travailler_dans_workspace(user_id: str, conversation_id: str, reservation: 
         )
         code_http = getattr(e, "status_code", None)
         if workspace_supprime:
-            resultat = _MESSAGE_WORKSPACE_SUPPRIME
+            from core import sauvegarde_workspace
+            resultat = sauvegarde_workspace.message_workspace_supprime(
+                user_id, conversation_id, _MESSAGE_WORKSPACE_SUPPRIME
+            )
         elif code_http in (429, 503) or "concurrent sandbox limit" in str(e).lower():
             resultat = (
                 "EXECUTION_CODE_PROVIDER_LIMIT: le fournisseur de boîtes refuse temporairement la création ou la reprise "
