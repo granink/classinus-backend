@@ -22,7 +22,7 @@ from botocore.exceptions import ClientError
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import StreamingResponse
 
-from core import config_skills, stockage_r2
+from core import adresses_protegees, config_skills, stockage_r2
 from core.erreurs import erreur_api
 
 router = APIRouter(prefix="/fichiers/r2", tags=["fichiers"])
@@ -109,6 +109,12 @@ def servir_fichier_r2(bucket_logique: str, chemin: str, request: Request):
     # avec authentification. Même réponse que pour un fichier absent.
     if bucket_logique == config_skills.BUCKET:
         raise erreur_api(404, "FICHIER_INTROUVABLE")
+    # Photos du chat : adresse signée et non expirée exigée quand la protection est en service.
+    if bucket_logique == "images-publiques" and chemin.startswith("chat/") and adresses_protegees.active():
+        if not adresses_protegees.signature_valide(
+            chemin[len("chat/"):], request.query_params.get("exp"), request.query_params.get("sig")
+        ):
+            raise erreur_api(404, "FICHIER_INTROUVABLE")
     if request.method == "HEAD":
         meta = _meta(bucket_logique, chemin)
         return Response(

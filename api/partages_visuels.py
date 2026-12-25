@@ -6,10 +6,13 @@ La logique est dans core/partages_visuels.py. Créer et arrêter un partage sont
 limités à ses propres partages). Ouvrir un lien est public : aucun compte n'est demandé, et la réponse ne contient
 que le type, le titre et le code du visuel.
 """
+import logging
+
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 
 from api.auth import utilisateur_courant
+from core import adresses_protegees
 from core.apercu_site import extraire as extraire_apercu
 from core.apercu_fichier_partage import apercu_fichier, image_du_partage
 from core.erreurs import erreur_api
@@ -76,7 +79,7 @@ def ouvrir(request: Request, response: Response, partage_id: str):
     # pour qu'un partage arrêté cesse de marcher tout de suite.
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     response.headers["Cache-Control"] = "no-store"
-    return resultat
+    return _avec_photos_du_proprietaire(resultat, resultat["id"])
 
 
 @router.get("/{partage_id}/version")
@@ -105,7 +108,22 @@ def apercu(request: Request, response: Response, partage_id: str):
     response.headers["Cache-Control"] = "no-store"
     if partage["type"] == "fichier":
         return {**apercu_fichier(_fichier_du_partage(partage), partage.get("titre")), "type": "fichier"}
-    return {**extraire_apercu(partage["code"], partage.get("titre")), "type": partage["type"]}
+    infos = {**extraire_apercu(partage["code"], partage.get("titre")), "type": partage["type"]}
+    return _avec_photos_du_proprietaire(infos, partage["id"])
+
+
+def _avec_photos_du_proprietaire(resultat: dict, identifiant: str) -> dict:
+    """Un lien partagé ou un site publié peut montrer une photo envoyée dans le chat par son propriétaire : elle est
+    signée pour les visiteurs. La photo d'une autre personne ne l'est pas."""
+    if not adresses_protegees.active() or "/images-publiques/chat/" not in str(resultat):
+        return resultat
+    try:
+        lignes = (_supabase_memoire.table("partages_visuels").select("user_id").eq("id", identifiant)
+                  .limit(1).execute().data)
+    except Exception as e:
+        logging.error("ERREUR SUPABASE (propriétaire du partage %s) : %s", identifiant, e)
+        return resultat
+    return adresses_protegees.signer_valeur(resultat, lignes[0]["user_id"]) if lignes else resultat
 
 
 def _fichier_du_partage(partage: dict) -> dict:

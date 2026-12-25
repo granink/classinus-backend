@@ -103,3 +103,7 @@ Le dépôt ne vérifie pas l'âge à l'inscription : c'est un choix du propriét
 Gardé volontairement : `journal_actions` (sécurité). Son `user_id` passe à NULL, et la ligne `compte.suppression_demandee` garde l'adresse e-mail. La politique de confidentialité le dit.
 
 Plaintes de droit d'auteur (`signalements_bibliotheque`) : la plainte est conservée, car elle documente la décision prise. Quand l'adresse e-mail de la personne qui l'a déposée est celle du compte supprimé, la fonction SQL remplace `plaignant_email`, `plaignant_nom` et `plaignant_organisation` (colonnes obligatoires, donc remplacées et non vidées). La politique de droit d'auteur le dit.
+
+## Photos du chat : adresses qui expirent
+
+Les adresses sont stockées sans signature. Le serveur les signe à la sortie pour leur propriétaire (valables 24 à 48 heures) et `/fichiers/r2` refuse une adresse non signée. Interrupteur sans redéploiement : ligne `protection_photos_chat` de `parametres_outils` (1 en service, 0 éteint). Couvre seulement `images-publiques/chat/`. Code : `core/adresses_protegees.py`.
