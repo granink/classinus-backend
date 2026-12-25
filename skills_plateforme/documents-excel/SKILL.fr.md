@@ -25,7 +25,7 @@ Travaille avec l'outil gerer_execution_code.
 2. Si elle manque : `pip install openpyxl`. Si l'installation échoue faute de réseau, appelle l'action network, puis demander_acces_reseau pour pypi.org si besoin. Si pip refuse à cause d'un environnement géré, crée un environnement virtuel : `python -m venv /home/user/venv` puis `/home/user/venv/bin/pip install openpyxl`.
 3. Si rien ne marche, dis-le et propose generer_document_excel pour ce qu'il sait faire (plusieurs feuilles, formules, formats, graphiques).
 
-Limites : une commande dure 3 minutes au plus, run_command accepte 10000 caractères, un fichier ou un script ne dépasse pas 1 Mo. Pour beaucoup de lignes, écris les données dans un fichier (write_file) et garde un script court qui les lit.
+Limites : une commande dure 3 minutes au plus, run_command accepte 10000 caractères, un fichier ou un script ne dépasse pas 10 Mo. Pour beaucoup de lignes, écris les données dans un fichier (write_file) et garde un script court qui les lit.
 
 ## 3. Construire le classeur
 
@@ -49,6 +49,10 @@ Choisis la méthode la plus simple qui convient :
 1. Copie le fichier joint dans le bac à sable avec importer_fichier (url_fichier : le lien réel indiqué après le fichier, jamais inventé).
 2. Ouvre-le avec `load_workbook(chemin)` pour le modifier. Pour seulement lire les valeurs calculées, utilise `load_workbook(chemin, data_only=True)` et n'enregistre JAMAIS ce classeur : il aurait perdu toutes ses formules.
 3. Enregistre sous un nouveau nom. L'original reste intact.
+
+## Images dans un classeur
+
+Seulement quand des images aideraient vraiment (un catalogue de produits, des fiches, un inventaire illustré ; pas un budget ni un tableau de chiffres). Avant d'écrire, demande à l'utilisateur en une courte phrase de ta façon s'il veut des images ; n'en ajoute aucune sans un oui. Si oui, cherche-les avec `rechercher_image` et garde seulement les résultats qui conviennent. Si rien de pertinent n'en sort, utilise un site d'images gratuites (le skill Conception d'interface en donne des exemples). Vérifie d'abord que le site est joignable (action `network`) ; seulement pour un site non joignable, dis dans le chat lequel tu veux utiliser, puis appelle `demander_acces_reseau`. Télécharge chaque image choisie dans le workspace (moins de 2 Mo), ouvre-la avec `voir_image`, puis insère-la avec `openpyxl.drawing.image.Image` et `ws.add_image`, à une taille adaptée à sa cellule (agrandis la ligne et la colonne pour qu'elle ne couvre aucune donnée).
 
 ## 5. Vérifier avant de livrer
 

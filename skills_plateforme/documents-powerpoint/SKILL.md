@@ -30,7 +30,7 @@ Use the sandbox (section 2) only for something the tool cannot do (free position
 - Include one slide per idea and a conclusion with next steps. Do not add an empty "Thank you" slide.
 - Use images only when provided by the user or when they support the content (see Images below). Add speaker notes when useful.
 
-In the sandbox (`gerer_execution_code`): check `python -c "import pptx"` and, if missing, `pip install python-pptx` (ask for network access to `pypi.org` if needed). Use 16:9 (`Inches(13.333)` by `Inches(7.5)`), the blank layout, one palette and one font, titles 32 to 40 pt and body 18 to 24 pt, never below 14 pt, and native charts (`CategoryChartData`). A command may run for at most 3 minutes, `run_command` accepts 10,000 characters and a file must not exceed 1 MB, images included.
+In the sandbox (`gerer_execution_code`): check `python -c "import pptx"` and, if missing, `pip install python-pptx` (ask for network access to `pypi.org` if needed). Use 16:9 (`Inches(13.333)` by `Inches(7.5)`), the blank layout, one palette and one font, titles 32 to 40 pt and body 18 to 24 pt, never below 14 pt, and native charts (`CategoryChartData`). A command may run for at most 3 minutes, `run_command` accepts 10,000 characters and a file must not exceed 10 MB, images included.
 
 ## 3. Modify an existing presentation
 
@@ -57,7 +57,7 @@ Finish with one sentence stating the number of slides, presentation storyline, a
 
 ## Images
 
-Only when images would really help (not for a contract, a letter, a plain report, figures). Before writing, ask the user in one short sentence of your own whether they want pictures; do not add any without a yes. If yes, find them with `rechercher_image` and keep only results that really fit. If nothing relevant comes out, use a free image site (the Interface design skill gives examples: that list is only an example, any other free and legal site that fits is possible). Check first that the site is reachable (`network` action): the example sites normally already are, so use them directly. Only for a site that is not reachable, say in the chat which one you would like to use, then call `demander_acces_reseau`. Download each chosen image into the workspace (under 1 MB), open it with `voir_image`, and keep only those that match what the slide or section says. Never use `generer_image` for a serious document: its quality is poor, so keep it for light, playful content.
+Only when images would really help (not for a contract, a letter, a plain report, figures). Before writing, ask the user in one short sentence of your own whether they want pictures; do not add any without a yes. If yes, find them with `rechercher_image` and keep only results that really fit. If nothing relevant comes out, use a free image site (the Interface design skill gives examples: that list is only an example, any other free and legal site that fits is possible). Check first that the site is reachable (`network` action): the example sites normally already are, so use them directly. Only for a site that is not reachable, say in the chat which one you would like to use, then call `demander_acces_reseau`. Download each chosen image into the workspace (under 2 MB), open it with `voir_image`, and keep only those that match what the slide or section says. Never use `generer_image` for a serious document: its quality is poor, so keep it for light, playful content.
 
 ## Look at the result before delivering
 
