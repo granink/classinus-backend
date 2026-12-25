@@ -37,6 +37,8 @@ The Word, Excel and PowerPoint platform skills (`skills_plateforme/documents-*`)
 
 The PDF skill (`documents-pdf`) follows the same split: the four PDF tools for merging, splitting, rotating and filling a standard form on attached PDFs, and the sandbox for everything else (watermark, password, OCR, precise layout). The reading skills (`lecture-pdf`, `lecture-fichiers`) point to the new `tableaux` mode.
 
+**Fallback (25 December 2026).** To change an existing document, Classinus does not recreate it, unless the person asks to redo it. When the tool is not enough, it edits the same file in the sandbox. The tool descriptions tell the model so, `gerer_execution_code` is offered together with `modifier_document_conversation` (`DEPENDANCES_OUTILS`), and a failed operation points to the sandbox.
+
 ## Limits
 
 - The files the user attached to the conversation, and the files Classinus generated for them (Word, Excel, PowerPoint, PDF, image, audio, video), found by the library link as well as by the generation link (20 December 2026). The scope stays strict on the account: an invented link, a link from another account, or a file the person never received returns nothing. The lookup is `retrouver_fichier` (`core/lecture_media_conversation.py`), so it also serves reading documents, zip archives, audio and video. Every edit creates a new file, the original is never overwritten.

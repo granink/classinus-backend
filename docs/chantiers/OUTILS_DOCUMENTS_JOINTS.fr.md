@@ -37,6 +37,8 @@ Les skills de plateforme Word, Excel et PowerPoint (`skills_plateforme/documents
 
 Le skill PDF (`documents-pdf`) suit le même partage : les quatre outils PDF pour fusionner, couper, tourner et remplir un formulaire standard sur des PDF joints, et le bac à sable pour tout le reste (filigrane, mot de passe, reconnaissance de texte, mise en page précise). Les skills de lecture (`lecture-pdf`, `lecture-fichiers`) renvoient vers le nouveau mode `tableaux`.
 
+**Secours (25 décembre 2026).** Pour modifier un document existant, Classinus ne le recrée pas, sauf si la personne demande de le refaire. Quand l'outil ne suffit pas, il modifie le même fichier dans le bac à sable. Les descriptions des outils le disent au modèle, `gerer_execution_code` est proposé avec `modifier_document_conversation` (`DEPENDANCES_OUTILS`), et un échec d'opération renvoie vers le bac à sable.
+
 ## Limites
 
 - Les fichiers que l'utilisateur a joints à la conversation, et ceux que Classinus a générés pour lui (Word, Excel, PowerPoint, PDF, image, audio, vidéo), par le lien de la bibliothèque comme par le lien de génération (20/12/2026). Le périmètre reste strict sur le compte : un lien inventé, venant d'un autre compte, ou d'un fichier que la personne n'a pas reçu ne renvoie rien. La recherche est dans `retrouver_fichier` (`core/lecture_media_conversation.py`) et sert donc aussi à la lecture des documents, des archives zip, des audios et des vidéos. Chaque modification crée un nouveau fichier, l'original n'est jamais écrasé.
