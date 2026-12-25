@@ -6,6 +6,7 @@ Aucun appel réseau ici : on transforme les choix de l'IA en une demande valide
 selon le catalogue (core/higgsfield_catalogue.py). Toute erreur est une
 ErreurHiggsfield avec un message lisible, que l'IA peut relayer telle quelle.
 """
+from core.adresses_protegees import pour_lecture_interne
 import re
 
 from core.higgsfield_catalogue import (
@@ -35,7 +36,7 @@ def _adresse_publique(valeur, libelle: str) -> str:
         return ""
     if not texte.startswith("https://"):
         raise ErreurHiggsfield(f"{libelle} doit être une adresse publique en https.")
-    return texte
+    return pour_lecture_interne(texte)
 
 
 def _entier_borne(valeur, mini: int, maxi: int, defaut: int) -> int:
