@@ -236,3 +236,41 @@ def voir_image(octets: bytes, chemin: str, question: str = "", page: int = 1) ->
         logging.error("ERREUR analyse image workspace : %s", type(erreur).__name__)
         analyse = None
     return enveloppe(chemin, largeur, hauteur, jpeg, analyse, entete)
+
+
+def voir_image_du_workspace(sandbox, configuration: dict, path: str, question: str, page: int = 1, url_fichier: str = "", user_id: str = "") -> str:
+    """Action voir_image (14/12/2026) : lit l'image du workspace, la réduit et renvoie l'enveloppe d'analyse
+    (core/voir_image_workspace.py). Les erreurs sont des phrases pour le modèle, jamais une exception."""
+    from core import outils_execution_code as oec
+
+    if str(url_fichier or "").strip():
+        # Document généré (Word, Excel, PowerPoint, PDF) : rendu de la page demandée, sans passer par le workspace.
+        try:
+            nom, octets_document = retrouver_document(url_fichier, user_id)
+            if len(octets_document) > octets_max():
+                return "Ce document est trop lourd pour être affiché."
+            return voir_image(octets_document, nom, question, page)
+        except ErreurImage as erreur:
+            return str(erreur)
+    relatif = oec._chemin_relatif_sur(path)
+    distant = oec._chemin_distant(path)
+    timeout_fichier = max(1, int(configuration.get("file_operation_reserve_seconds", 10)))
+    try:
+        taille = oec._taille_fichier(sandbox, distant, timeout_fichier)
+    except FileNotFoundError:
+        return f"Fichier introuvable : {relatif}"
+    except OSError:
+        return "Impossible de vérifier la taille de l'image."
+    if taille <= 0:
+        return f"Le fichier {relatif} est vide : l'image n'a pas été écrite en entier."
+    limite = octets_max()
+    if taille > limite:
+        return f"Le fichier fait {taille} octets, au-delà de la limite de {limite} octets : réduis-le d'abord (image avec Pillow, PDF en gardant moins de pages)."
+    # Une photo de plusieurs Mo est lue par morceaux : plus de temps qu'un fichier texte.
+    octets = oec._lire_octets_fichier(sandbox, distant, taille, max(timeout_fichier, 30), limite)
+    if octets is None:
+        return "Impossible de lire cette image dans le workspace."
+    try:
+        return voir_image(octets, relatif, question, page)
+    except ErreurImage as erreur:
+        return str(erreur)

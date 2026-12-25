@@ -279,7 +279,7 @@ def sauvegarder(sandbox, configuration: dict, user_id: str, conversation_id: str
         try:
             _commande(sandbox, f"rm -rf {_ARCHIVE} {_DOSSIER_MORCEAUX}", 20)
         except Exception:
-            pass
+            logging.getLogger(__name__).warning("Fichiers temporaires de sauvegarde non supprimés", exc_info=True)
 
 
 def _supprimer_anciennes_generations(dossier: str, generation_courante: str) -> None:
@@ -335,7 +335,7 @@ def demander_en_arriere_plan(sandbox, configuration: dict, user_id: str, convers
             with courant.etat:
                 courant.en_cours = False
         except Exception:
-            pass
+            logging.getLogger(__name__).warning("État de sauvegarde non remis à zéro", exc_info=True)
 
 
 def _boucle_arriere_plan(courant: _Suivi, sandbox, configuration, user_id, conversation_id) -> None:
@@ -454,7 +454,7 @@ def _restaurer(sandbox, configuration: dict, ligne: dict) -> str:
         try:
             _commande(sandbox, f"rm -rf {_DOSSIER_RESTAURATION}", 20)
         except Exception:
-            pass
+            logging.getLogger(__name__).warning("Dossier temporaire de restauration non supprimé", exc_info=True)
     _prolonger(ligne, configuration)
     quand = _date(ligne.get("sauvegarde_le"))
     date_texte = quand.strftime("%d/%m/%Y à %H:%M UTC") if quand else "date inconnue"
