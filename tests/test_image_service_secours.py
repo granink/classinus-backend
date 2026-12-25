@@ -12,8 +12,9 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 32
 
 
 class ServiceDeSecours(unittest.TestCase):
-    def _prefixe(self, cle_meta):
-        with mock.patch.object(gi, "_get_secret", lambda c: cle_meta if c == "MODEL_API_KEY" else None), \
+    def _prefixe(self, cle_meta, actif="true"):
+        secrets = {"MODEL_API_KEY": cle_meta, "IMAGE_META_ACTIF": actif}
+        with mock.patch.object(gi, "_get_secret", secrets.get), \
                 mock.patch.object(gi, "_generer_via_meta", return_value=PNG), \
                 mock.patch.object(gi, "_generer_via_pollinations", return_value=PNG), \
                 mock.patch.object(gi, "_televerser_image", return_value="url") as envoi:
@@ -25,3 +26,6 @@ class ServiceDeSecours(unittest.TestCase):
 
     def test_service_de_secours_prefixe(self):
         self.assertEqual(self._prefixe(None), gi.PREFIXE_SECOURS)
+
+    def test_meta_eteint_par_defaut(self):
+        self.assertEqual(self._prefixe("cle", actif=None), gi.PREFIXE_SECOURS)

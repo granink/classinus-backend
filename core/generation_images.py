@@ -3,9 +3,9 @@
 """
 Generation d'images, trois fournisseurs dans l'ordre de priorite :
 
-1. Meta Model API (Muse Image, modele muse-image-1.0) : utilise
-   uniquement si MODEL_API_KEY est configuree. C'est le fournisseur
-   demande par Bourama le 31/10/2026 pour l'outil generer_image.
+1. Meta Model API (Muse Image, modele muse-image-1.0) : eteint par
+   defaut depuis le 25/12/2026. Utilise seulement si IMAGE_META_ACTIF
+   vaut "true" et que MODEL_API_KEY est configuree.
 2. Together AI (Flux Schnell), environ 0,003 dollar par image :
    utilise si TOGETHER_API_KEY est configuree.
 3. Pollinations.ai (https://pollinations.ai) : gratuit, sans cle,
@@ -132,14 +132,24 @@ def _televerser_image(image_bytes: bytes, type_contenu: str = "image/png", prefi
     return stockage_r2.from_(BUCKET).get_public_url(chemin)
 
 
+def _cle_meta_image() -> str | None:
+    """Cle Meta pour les images, seulement si l'interrupteur IMAGE_META_ACTIF est allume.
+
+    MODEL_API_KEY sert aussi aux modeles Muse du chat et au detourage : elle ne suffit donc pas.
+    """
+    if (_get_secret("IMAGE_META_ACTIF") or "").strip().lower() != "true":
+        return None
+    return _get_secret("MODEL_API_KEY")
+
+
 def generer_image(prompt: str) -> str:
     """
-    Ordre essaye : Meta Model API si MODEL_API_KEY est configuree,
+    Ordre essaye : Meta Model API si elle est activee (voir _cle_meta_image),
     puis Together AI si sa cle est presente, puis Pollinations.
     Televerse le resultat et renvoie son URL publique.
     """
     fournisseurs = []
-    cle_meta = _get_secret("MODEL_API_KEY")
+    cle_meta = _cle_meta_image()
     if cle_meta:
         fournisseurs.append(("Meta Muse Image", lambda: _generer_via_meta(prompt, cle_meta)))
     cle_together = _get_secret("TOGETHER_API_KEY")
