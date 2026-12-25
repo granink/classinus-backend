@@ -50,7 +50,7 @@ from pptx.util import Inches, Pt
 
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange, teinte_tournee
 from core import langages_pptx, theme_pptx
-from core.formules_pptx import image_de_formule, lignes_de_formule, segments_en_ligne
+from core.formules_vectorielles import image_ou_tableau as image_de_formule, lignes_de_formule, segments_en_ligne
 from core.theme_pptx import MODE_ANCIEN, MODE_CLASSINUS, MODE_MODELE
 from core.lecture_contenu_pptx import (
     AUCUNE,
