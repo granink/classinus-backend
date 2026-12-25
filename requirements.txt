@@ -12,6 +12,7 @@ pytesseract
 Pillow
 python-docx
 latex2mathml
+ziamath
 mathml2omml
 openpyxl
 python-pptx

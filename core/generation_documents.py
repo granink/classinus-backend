@@ -19,6 +19,7 @@ import html
 import io
 import logging
 import re
+import time
 import uuid
 
 import markdown as md_lib
@@ -63,20 +64,11 @@ def generer_pdf_depuis_markdown(titre: str, contenu_markdown: str) -> str:
     (serveur MCP ou route REST) de transformer ça en message utilisateur
     clair, pas de logique de message d'erreur ici.
     """
-    html_corps = md_lib.markdown(contenu_markdown, extensions=["tables", "fenced_code"])
-    # CORRECTIF 2026-07-31 (audit sécurité/UX, même famille que le
-    # correctif Excel : un titre parfaitement normal comme "Analyse < 100
-    # unités & recommandations" suffisait à casser la mise en page du PDF
-    # (titre tronqué/disparu), puisqu'il était inséré brut dans le HTML.
-    # contenu_markdown n'est volontairement PAS touché ici : il passe déjà
-    # par md_lib.markdown() qui produit du HTML propre à partir du
-    # markdown écrit par le modèle.
-    html_complet = f"""
-    <html>
-      <head><meta charset="utf-8"><style>{CSS_DE_BASE}</style></head>
-      <body><h1>{html.escape(titre)}</h1>{html_corps}</body>
-    </html>
-    """
+    # Même mise en page que les documents du chat : les formules sont dessinées, le titre est échappé.
+    from core.generation_pdf_riche import construire_html
+
+    rendu = {"formules": 0, "images": 0, "graphiques": 0, "debut": time.monotonic(), "avertissements": [], "langue": "fr"}
+    html_complet = construire_html(titre, contenu_markdown, {"langue": "fr"}, rendu)
 
     pdf_bytes = HTML(string=html_complet, url_fetcher=CHERCHEUR_FERME).write_pdf()
 
