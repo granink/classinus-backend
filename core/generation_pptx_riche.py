@@ -49,7 +49,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange, teinte_tournee
-from core import graphiques_pptx, langages_pptx, theme_pptx
+from core import chiffres_pptx, graphiques_pptx, langages_pptx, theme_pptx
 from core.formules_vectorielles import image_ou_tableau as image_de_formule, lignes_de_formule, segments_en_ligne
 from core.theme_pptx import MODE_ANCIEN, MODE_CLASSINUS, MODE_MODELE
 from core.lecture_contenu_pptx import (
@@ -114,6 +114,8 @@ PARAMETRES = {
     "chiffres_par_ligne_max": 4,
     "tailles_chiffre_pt": [54, 44, 36, 28],
     "tailles_libelle_pt": [20, 18, 16, 14],
+    "part_unite_chiffre": 0.45,
+    "taille_unite_min_pt": 18,
     "tailles_citation_pt": [36, 32, 28, 24, 20],
     "taille_auteur_citation_pt": 20,
     "colonnes_max_par_tableau": 8,
@@ -1236,53 +1238,9 @@ class _Dessin:
                 diapositive.notes_slide.notes_text_frame.text = notes
         return premiere
 
-    def _carte(self, diapositive, x, y, largeur, hauteur) -> None:
-        """Fond d'une carte de chiffre clé, dans la forme du langage visuel (plat : bande à gauche)."""
-        t = self.theme
-        teinte = melange(t["fond"], t["accent"], 0.12)
-        genre = self.lang["cartes"] if self.struct else "plat"
-        if genre == "arrondi":
-            carte = self.forme(diapositive, MSO_SHAPE.ROUNDED_RECTANGLE, x, y, largeur, hauteur, teinte)
-            carte.adjustments[0] = 0.12
-        elif genre == "contour":
-            self._contour(diapositive, x, y, largeur, hauteur, t["accent"], 1.75)
-        elif genre == "haut":
-            self.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, largeur, hauteur, teinte)
-            self.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, largeur, 0.09, t["accent"])
-        else:
-            self.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, largeur, hauteur, teinte)
-            self.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, 0.09, hauteur, t["accent"])
-
     def chiffres(self, titre: str, chiffres: list, notes: str):
         """Chiffres clés en grandes cartes. chiffres : [(valeur, libellé)]."""
-        t = self.theme
-        diapositive, haut = self.entete(titre)
-        n = len(chiffres)
-        par_ligne = min(n, PARAMETRES["chiffres_par_ligne_max"]) if n <= PARAMETRES["chiffres_par_ligne_max"] else math.ceil(n / 2)
-        lignes = math.ceil(n / par_ligne)
-        ecart = 0.3
-        largeur = (self.zone - ecart * (par_ligne - 1)) / par_ligne
-        libre = self.hauteur_libre(haut)
-        hauteur = min(2.8, (libre - ecart * (lignes - 1)) / lignes)
-        debut = haut + max(0.0, (libre - (lignes * hauteur + ecart * (lignes - 1))) / 2)
-        for rang, (valeur, libelle) in enumerate(chiffres):
-            x = self.marge + (rang % par_ligne) * (largeur + ecart)
-            y = debut + (rang // par_ligne) * (hauteur + ecart)
-            self._carte(diapositive, x, y, largeur, hauteur)
-            interieur = largeur - 0.5
-            taille_valeur = next((s for s in PARAMETRES["tailles_chiffre_pt"] if _lignes_necessaires(valeur, s, interieur, 0.6) <= 1),
-                                 PARAMETRES["tailles_chiffre_pt"][-1])
-            haut_valeur = hauteur * 0.55
-            self.ligne(diapositive, valeur, x + 0.3, y + 0.1, interieur, haut_valeur, taille_valeur,
-                       t["principale"], True, t["police_titre"])
-            reste = hauteur - haut_valeur - 0.2
-            taille_libelle = next((s for s in PARAMETRES["tailles_libelle_pt"]
-                                   if _lignes_necessaires(libelle, s, interieur) * s * PARAMETRES["interligne"] / 72 <= reste),
-                                  PARAMETRES["tailles_libelle_pt"][-1])
-            self.ligne(diapositive, libelle, x + 0.3, y + 0.1 + haut_valeur, interieur, reste, taille_libelle)
-        if notes:
-            diapositive.notes_slide.notes_text_frame.text = notes
-        return diapositive
+        return chiffres_pptx.dessiner(self, titre, chiffres, notes, PARAMETRES, _lignes_necessaires)
 
     def citation(self, titre: str, texte: str, auteur: str, notes: str):
         """Une phrase mise en avant, en grand."""
