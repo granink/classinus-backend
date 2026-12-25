@@ -36,8 +36,8 @@ Dans le bac à sable (`gerer_execution_code`) : vérifie `python -c "import pptx
 
 Choisis la méthode la plus simple qui convient :
 
-- Pour un changement simple (remplacer un texte, ajouter ou supprimer une diapositive, changer les notes de l'orateur), appelle `modifier_document_conversation` avec le lien réel `url_fichier`. Aucun bac à sable n'est nécessaire et l'original reste intact. Lis d'abord le fichier avec `lire_document_conversation` pour connaître son contenu exact.
-- Pour tout ce qui demande un contrôle fin (mises en page, images, graphiques, position des formes), suis les étapes ci-dessous dans le bac à sable.
+- Pour remplacer un texte, ajouter ou supprimer une diapositive, changer les notes, la mise en forme du texte ou le fond, insérer une image ou un graphique, appelle `modifier_document_conversation` avec le lien réel `url_fichier`. Aucun bac à sable n'est nécessaire, l'original reste intact et rien d'autre ne change dans le fichier. Lis d'abord le fichier avec `lire_document_conversation` pour connaître son contenu exact.
+- Seulement pour ce que cet outil ne sait pas faire (thème, mises en page, déplacement des formes existantes), suis les étapes du bac à sable ci-dessous.
 
 1. Copie le fichier joint dans le bac à sable avec importer_fichier (url_fichier : le lien réel indiqué après le fichier, jamais inventé).
 2. Ouvre-le avec `Presentation(chemin)`, garde ses mises en page et son thème, et modifie seulement ce qui est demandé.

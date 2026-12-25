@@ -104,8 +104,8 @@ Installe tout en une seule commande au début (par exemple `pip install python-d
 
 Choisis la méthode la plus simple qui convient :
 
-- Pour un changement simple (remplacer un texte, ajouter ou supprimer un paragraphe, ajouter un titre ou un tableau), appelle `modifier_document_conversation` avec le lien réel `url_fichier`. Aucun bac à sable n'est nécessaire et l'original reste intact. Lis d'abord le fichier avec `lire_document_conversation` pour connaître son contenu exact.
-- Pour tout ce qui demande un contrôle fin (styles, mise en page, images, en-têtes et pieds de page), suis les étapes du bac à sable ci-dessous.
+- Pour remplacer un texte, ajouter ou supprimer un paragraphe, un titre ou un tableau, changer la mise en forme (gras, couleurs, taille, police, alignement), colorer un tableau, insérer une image ou un graphique, appelle `modifier_document_conversation` avec le lien réel `url_fichier`. Aucun bac à sable n'est nécessaire, l'original reste intact et rien d'autre ne change dans le fichier. Lis d'abord le fichier avec `lire_document_conversation` pour connaître son contenu exact.
+- Seulement pour ce que cet outil ne sait pas faire (mise en page, en-têtes et pieds de page, déplacement d'éléments), suis les étapes du bac à sable ci-dessous.
 
 1. Copie le fichier joint dans le bac à sable avec l'action importer_fichier (url_fichier : le lien réel indiqué après le fichier, jamais inventé).
 2. Ouvre-le avec `Document(chemin)` et modifie seulement ce qui est demandé : les styles, en-têtes et pieds de page existants restent.

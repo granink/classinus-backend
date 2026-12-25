@@ -132,23 +132,47 @@ def modifier_document_conversation(ctx: Context, url_fichier: str, operations: l
     ("apres" facultatif, sinon à la fin) ;
     {"action": "ajouter_titre", "texte": "...", "niveau": 1 à 3, "apres": "..."} ;
     {"action": "supprimer_paragraphe", "contenant": "...", "tous": false} ;
-    {"action": "ajouter_tableau", "en_tetes": [...], "lignes": [[...]], "apres": "..."}.
+    {"action": "ajouter_tableau", "en_tetes": [...], "lignes": [[...]], "apres": "..."} ;
+    {"action": "mettre_en_forme", "chercher": "des mots" OU "contenant": "texte d'un paragraphe" OU
+    "niveau": 1 (tous les titres de ce niveau), et au choix "gras", "italique", "souligne" (true/false),
+    "couleur_texte", "couleur_fond" (#1F4E79), "taille", "police", "alignement" (gauche, centre, droite,
+    justifie)} ;
+    {"action": "inserer_image", "url": "lien réel", "apres": "...", "largeur_cm": 10} ;
+    {"action": "inserer_graphique", "type": "colonnes|barres|ligne|camembert", "titre": "...",
+    "en_tetes": ["", "Ventes"], "lignes": [["Jan", 10]], "apres": "..."} ;
+    {"action": "colorer_tableau", "numero": 1, "couleur_entete": "#1F4E79",
+    "couleur_texte_entete": "#FFFFFF", "couleur_lignes": "#F2F2F2"}.
 
     Excel : {"action": "definir_cellule", "feuille": "Notes", "cellule": "B3", "valeur": 15}
     (une valeur qui commence par = est une formule ; "feuille" facultatif = feuille active) ;
     {"action": "ajouter_ligne", "valeurs": [...]} ; {"action": "ajouter_colonne", "en_tete": "...",
     "valeurs": [...]} ; {"action": "supprimer_ligne", "numero": 4} ;
     {"action": "ajouter_feuille", "nom": "..."} ;
-    {"action": "renommer_feuille", "feuille": "...", "nouveau_nom": "..."}.
+    {"action": "renommer_feuille", "feuille": "...", "nouveau_nom": "..."} ;
+    {"action": "mettre_en_forme", "plage": "A1:C1", et au choix "gras", "italique", "souligne",
+    "couleur_texte", "couleur_fond", "taille", "police", "alignement" (gauche, centre, droite),
+    "renvoi_ligne", "bordure" (true/false), "format_nombre" (ex. "#,##0 \"FCFA\"")} ;
+    {"action": "largeur_colonne", "colonne": "A:C", "largeur": 20} ;
+    {"action": "inserer_image", "url": "lien réel", "cellule": "E2", "largeur_cm": 8} ;
+    {"action": "inserer_graphique", "type": "colonnes|barres|ligne|camembert", "plage": "A1:B6"
+    (titres en première ligne, catégories en première colonne), "cellule": "D2", "titre": "..."}.
 
     PowerPoint : {"action": "remplacer_texte", "chercher": "...", "remplacer": "..."} ;
     {"action": "ajouter_diapositive", "titre": "...", "contenu": "...", "position": 2}
     ("position" facultatif, sinon à la fin) ; {"action": "supprimer_diapositive", "numero": 3} ;
-    {"action": "modifier_notes", "numero": 1, "texte": "..."}.
+    {"action": "modifier_notes", "numero": 1, "texte": "..."} ;
+    {"action": "mettre_en_forme", "numero": 2 (absent = toutes), "chercher": "..." (facultatif),
+    "titres_seuls": false, et au choix "gras", "italique", "souligne", "couleur_texte", "taille", "police",
+    "alignement"} ;
+    {"action": "fond_diapositive", "numero": 2 (absent = toutes), "couleur": "#0B1F33"} ;
+    {"action": "inserer_image", "numero": 2, "url": "lien réel", "gauche_cm": 2, "haut_cm": 5,
+    "largeur_cm": 10} (positions facultatives, sinon centrée) ;
+    {"action": "inserer_graphique", "numero": 2, "type": "...", "titre": "...", "en_tetes": [...],
+    "lignes": [[...]]} (mêmes positions que l'image).
 
     Limites à dire à l'utilisateur si elles le concernent : les anciens formats (.doc, .xls,
-    .ppt) ne sont pas modifiables ; ce sont les opérations ci-dessus, pas la mise en page fine
-    (couleurs, polices, images).
+    .ppt) ne sont pas modifiables ; seules les opérations ci-dessus sont possibles (pas de
+    déplacement des éléments déjà présents ni de changement de thème).
     """
     user_id = _utilisateur(ctx)
     if not user_id:

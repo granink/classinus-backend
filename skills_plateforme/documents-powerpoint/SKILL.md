@@ -36,8 +36,8 @@ In the sandbox (`gerer_execution_code`): check `python -c "import pptx"` and, if
 
 Choose the simplest method that fits:
 
-- For a simple change (replace a text, add or delete a slide, change the speaker notes), call `modifier_document_conversation` with the real `url_fichier` link. No sandbox is needed and the original stays unchanged. Read the file first with `lire_document_conversation` to know its exact content.
-- For anything that needs fine control (layouts, images, charts, positioning of shapes), follow the steps below in the sandbox.
+- To replace text, add or delete a slide, change notes, text formatting or background, insert an image or a chart, call `modifier_document_conversation` with the real `url_fichier` link. No sandbox is needed, the original stays unchanged and nothing else in the file changes. Read the file first with `lire_document_conversation` to know its exact content.
+- Only for what this tool cannot do (theme, layouts, moving existing shapes), follow the sandbox steps below.
 
 1. Copy the attached file into the sandbox with `importer_fichier` (use the real `url_fichier` link shown after the attachment; never invent one).
 2. Open it with `Presentation(path)`, preserve its layouts and theme, and change only what was requested.
