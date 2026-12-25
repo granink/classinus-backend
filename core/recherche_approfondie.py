@@ -7,6 +7,7 @@ REGLES :
   catalogue que pour un message envoye avec le bouton. Sans le bouton, il n'existe pas pour lui.
 - Quand la personne clique, le modele est force de l'utiliser, quelle que soit la demande, et une seule fois dans
   ce message (garde dans core/execution_outils.py).
+- Seule une recherche qui aboutit reste comptee (core/suivi_recherche_approfondie.py).
 - Quota par mois, compte par personne dans usages_recherche_approfondie (voir migrations/2026_12_17_*). Le mois
   commence le 1er (UTC). Rien n'est ecrit en dur ici : la limite de chaque abonnement est dans
 abonnements.recherches_approfondies_par_mois (vide = illimite) et une personne illimitee a
@@ -117,6 +118,17 @@ def consommer(user_id) -> None:
         raise ErreurRechercheApprofondie("RECHERCHE_APPROFONDIE_INDISPONIBLE", 503) from None
     if not isinstance(total, int) or total < 0:
         raise ErreurRechercheApprofondie("RECHERCHE_APPROFONDIE_LIMITE_ATTEINTE", 429, maximum=limite)
+
+
+def rembourser(user_id) -> None:
+    """Rend la recherche reservee qui n'a pas abouti (core/suivi_recherche_approfondie.py). Sans effet pour une
+    personne sans limite, qui n'a rien reserve. Une panne est journalisee et ne casse jamais la reponse."""
+    try:
+        if limite_mensuelle(user_id) is None:
+            return
+        supabase.rpc("rembourser_recherche_approfondie", {"p_user": user_id, "p_mois": _mois_courant()}).execute()
+    except Exception as e:
+        logging.error("Recherche approfondie non remboursee (%s) : %s", type(e).__name__, e)
 
 
 def filtrer_catalogue_recherche_approfondie(outils_pour_llm, table_routage, recherche_approfondie):
