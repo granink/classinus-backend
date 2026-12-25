@@ -52,6 +52,15 @@ Les couleurs et les polices étaient déjà choisies par le modèle, mais la str
 - **La couverture et le fond sont dans les mises en page**, donc changer le thème dans PowerPoint restyle toujours chaque diapositive. Les animations et les transitions marchent avec chaque langage.
 - **Mode libre :** seulement quand la personne, après une première livraison, veut plus de variété que les langages n'en donnent, le modèle construit le fichier lui-même dans le bac à sable. Jamais comme premier geste.
 
+## Graphiques (25 décembre 2026)
+
+Les graphiques restent de vrais graphiques PowerPoint, habillés par `core/graphiques_pptx.py`.
+
+- **Colonnes et barres :** les valeurs sont écrites, sans échelle ni quadrillage. Au-delà de 12 valeurs, l'échelle pâle remplace les valeurs.
+- **Courbes :** échelle pâle et dernière valeur de chaque ligne. Deux fins proches sont écrites l'une au-dessus, l'autre au-dessous.
+- **Série unique :** son nom (souvent l'unité) est écrit au-dessus du graphique, sans titre dans le graphique.
+- **Ordre et nombres :** les barres horizontales suivent l'ordre donné ; les milliers sont séparés et les décimales conservées (deux au plus).
+
 ## Ce qui n'est pas fait
 
 - Pas d'autre animation par forme, pas d'effet de sortie, pas de minutage automatique : une présentation qui défile seule est une autre fonction.

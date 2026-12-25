@@ -41,7 +41,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.dml.color import RGBColor
-from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
+from pptx.enum.chart import XL_CHART_TYPE
 from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE, PP_PLACEHOLDER
 from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from lxml import etree
@@ -49,7 +49,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange, teinte_tournee
-from core import langages_pptx, theme_pptx
+from core import graphiques_pptx, langages_pptx, theme_pptx
 from core.formules_vectorielles import image_ou_tableau as image_de_formule, lignes_de_formule, segments_en_ligne
 from core.theme_pptx import MODE_ANCIEN, MODE_CLASSINUS, MODE_MODELE
 from core.lecture_contenu_pptx import (
@@ -953,38 +953,15 @@ class _Dessin:
     def graphique(self, diapositive, prepare, donnees: dict, gauche, haut, largeur, hauteur):
         t = self.theme
         type_graphique, jeu = prepare
+        nom = graphiques_pptx.nom_a_afficher(donnees)
+        if nom:
+            self.ligne(diapositive, nom, gauche, haut, largeur, 0.35, 14, t["discret"])
+            haut, hauteur = haut + 0.4, hauteur - 0.4
         forme = diapositive.shapes.add_chart(
             type_graphique, Inches(gauche), Inches(haut), Inches(largeur), Inches(hauteur), jeu)
-        graphique = forme.chart
-        graphique.font.size = Pt(PARAMETRES["taille_graphique_pt"])
-        graphique.font.name = t["police"]
-        graphique.font.color.rgb = _couleur(t["texte"])
-        camembert = type_graphique == XL_CHART_TYPE.PIE
-        graphique.has_legend = len(donnees.get("series")) > 1 or camembert
-        if graphique.has_legend:
-            graphique.legend.position = XL_LEGEND_POSITION.BOTTOM
-            graphique.legend.include_in_layout = False
-        palette = t["series"]
-        if camembert:
-            trace = graphique.plots[0]
-            trace.has_data_labels = True
-            trace.data_labels.number_format = "0%"
-            trace.data_labels.number_format_is_linked = False
-            trace.data_labels.show_percentage = True
-            trace.data_labels.show_value = False
-            for n, point in enumerate(trace.series[0].points):
-                point.format.fill.solid()
-                point.format.fill.fore_color.rgb = _couleur(palette[n % len(palette)])
-            return
-        for n, serie in enumerate(graphique.plots[0].series):
-            couleur = _couleur(palette[n % len(palette)])
-            if type_graphique == XL_CHART_TYPE.LINE_MARKERS:
-                serie.format.line.color.rgb = couleur
-                serie.marker.format.fill.solid()
-                serie.marker.format.fill.fore_color.rgb = couleur
-            else:
-                serie.format.fill.solid()
-                serie.format.fill.fore_color.rgb = couleur
+        graphiques_pptx.habiller(
+            forme.chart, type_graphique, t, PARAMETRES["taille_graphique_pt"], _couleur(t["texte"]),
+            _couleur(melange(t["texte"], t["fond"], 0.88)), [_couleur(c) for c in t["series"]])
 
     def image(self, diapositive, visuel: dict, gauche, haut, largeur, hauteur):
         contenu, px_l, px_h = visuel["fichier"]

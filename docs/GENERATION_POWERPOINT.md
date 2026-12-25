@@ -52,6 +52,15 @@ Colors and fonts were already chosen by the model, but the structure of the slid
 - **Cover and background live in the layouts**, so changing the theme in PowerPoint still restyles every slide. Animations and transitions work with every language.
 - **Free mode:** only when the person, after a first delivery, asks for more variety than the languages give, the model builds the file itself in the sandbox. Never as the first step.
 
+## Charts (25 December 2026)
+
+Charts stay real PowerPoint charts, styled by `core/graphiques_pptx.py`.
+
+- **Columns and bars:** values are written on them, with no scale and no gridlines. Above 12 values, a pale scale replaces the values.
+- **Lines:** pale scale and the last value of each line. Two close ends are written one above, the other below.
+- **Single series:** its name (often the unit) is written above the chart, with no title inside the chart.
+- **Order and numbers:** horizontal bars follow the given order; thousands are separated and decimals kept (two at most).
+
 ## What is not done
 
 - No other per-shape animation, no exit effect, no automatic timing: a presentation that moves by itself is a different feature.

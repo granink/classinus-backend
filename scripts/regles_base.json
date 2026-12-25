@@ -42,7 +42,7 @@
   "connexions/mcp_personnalises.py": 1834,
   "core/boucle_agent.py": 1650,
   "core/fournisseurs_llm.py": 1652,
-  "core/generation_pptx_riche.py": 1916,
+  "core/generation_pptx_riche.py": 1893,
   "core/generation_word_riche.py": 1582,
   "core/main.py": 2326,
   "core/outils_execution_code.py": 1593,
