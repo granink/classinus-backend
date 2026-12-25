@@ -21,6 +21,7 @@ from urllib.parse import unquote
 
 import requests
 
+from core.adresses_protegees import pour_lecture_interne
 from core import stockage_r2, zip_chat
 from core.generation_archives import BUCKET
 from core.securite_chemins import chemin_relatif_sur
@@ -33,7 +34,7 @@ def _telecharger(url: str) -> bytes:
     prefixe = stockage_r2.from_(BUCKET).get_public_url("")
     if url.startswith(prefixe):
         return stockage_r2.from_(BUCKET).download(unquote(url[len(prefixe):].split("?", 1)[0]))
-    reponse = requests.get(url, timeout=30)
+    reponse = requests.get(pour_lecture_interne(url), timeout=30)
     reponse.raise_for_status()
     return reponse.content
 

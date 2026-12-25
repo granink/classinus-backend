@@ -109,3 +109,5 @@ Plaintes de droit d'auteur (`signalements_bibliotheque`) : la plainte est conser
 ## Photos du chat : adresses qui expirent
 
 Les adresses sont stockées sans signature. Le serveur les signe à la sortie pour leur propriétaire (valables 24 à 48 heures) et `/fichiers/r2` refuse une adresse non signée. Interrupteur sans redéploiement : ligne `protection_photos_chat` de `parametres_outils` (1 en service, 0 éteint). Couvre seulement `images-publiques/chat/`. Code : `core/adresses_protegees.py`.
+
+Les autres fichiers personnels (bibliothèque, documents créés, captures, aperçus) suivent le même principe, réglé par `protection_fichiers` (nombre d'heures, 0 pour éteindre) : une adresse sans signature valide n'ouvre qu'un fichier créé dans ce délai. La signature est ajoutée pour toute personne connectée, car un même fichier peut servir à plusieurs personnes : quelqu'un qui a un compte et qui détient déjà une adresse peut donc la renouveler.

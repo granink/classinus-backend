@@ -17,6 +17,7 @@ le reste du backend (chat compris) pendant un téléchargement.
 
 import mimetypes
 import re
+from datetime import datetime, timedelta, timezone
 
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, Request, Response
@@ -103,6 +104,18 @@ def _reponse_plage_invalide(bucket_logique: str, chemin: str) -> Response:
     )
 
 
+def _verifier_acces_personnel(bucket_logique: str, chemin: str, request: Request) -> None:
+    """Protection en service : sans signature valide, seul un fichier récent s'ouvre."""
+    heures = adresses_protegees.heures_libres()
+    if not heures or adresses_protegees.signature_valide(
+        f"{bucket_logique}/{chemin}", request.query_params.get("exp"), request.query_params.get("sig")
+    ):
+        return
+    modifie = _meta(bucket_logique, chemin).get("LastModified")
+    if not modifie or datetime.now(timezone.utc) - modifie > timedelta(hours=heures):
+        raise erreur_api(404, "FICHIER_INTROUVABLE")
+
+
 @router.api_route("/{bucket_logique}/{chemin:path}", methods=["GET", "HEAD"])
 def servir_fichier_r2(bucket_logique: str, chemin: str, request: Request):
     # Les fichiers de skills sont privés : ils ne sortent que par /api/skills,
@@ -116,6 +129,8 @@ def servir_fichier_r2(bucket_logique: str, chemin: str, request: Request):
             chemin[len("chat/"):], request.query_params.get("exp"), request.query_params.get("sig")
         ):
             raise erreur_api(404, "FICHIER_INTROUVABLE")
+    elif adresses_protegees.est_autre_fichier_personnel(bucket_logique, chemin):
+        _verifier_acces_personnel(bucket_logique, chemin, request)
     if request.method == "HEAD":
         meta = _meta(bucket_logique, chemin)
         return Response(

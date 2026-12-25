@@ -115,7 +115,7 @@ def apercu(request: Request, response: Response, partage_id: str):
 def _avec_photos_du_proprietaire(resultat: dict, identifiant: str) -> dict:
     """Un lien partagé ou un site publié peut montrer une photo envoyée dans le chat par son propriétaire : elle est
     signée pour les visiteurs. La photo d'une autre personne ne l'est pas."""
-    if not adresses_protegees.active() or "/images-publiques/chat/" not in str(resultat):
+    if "/fichiers/r2/" not in str(resultat):
         return resultat
     try:
         lignes = (_supabase_memoire.table("partages_visuels").select("user_id").eq("id", identifiant)

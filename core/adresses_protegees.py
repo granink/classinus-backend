@@ -8,6 +8,12 @@ dans les réponses JSON et les flux du chat, seulement pour la personne proprié
 dans le chemin), retirée de ce que les clients renvoient, et vérifiée par /fichiers/r2.
 
 Interrupteur : ligne `protection_photos_chat` de la table parametres_outils. 1 : en service. Sinon : rien ne change.
+
+Autres fichiers personnels (bibliothèque, documents créés, captures, aperçus) : même principe, avec deux différences.
+Leur chemin ne dit pas à qui ils sont (un même fichier peut servir à plusieurs personnes), la signature est donc
+ajoutée pour toute personne connectée. Et un fichier récent reste ouvert sans signature, parce que le lien écrit
+au fil d'une réponse arrive en morceaux et ne peut pas être signé. Interrupteur : ligne `protection_fichiers`,
+valeur = nombre d'heures pendant lesquelles un fichier récent reste ouvert. 0 ou absente : hors service.
 """
 import contextvars
 import hashlib
@@ -16,6 +22,7 @@ import logging
 import os
 import re
 import time
+from urllib.parse import unquote
 
 _PREFIXE = "/fichiers/r2/images-publiques/chat/"
 _DUREE_JOUR = 86400
@@ -25,6 +32,14 @@ _MOTIF = re.compile(
     r"((?:https?://[^\s\"'<>()\[\]\\]+)?" + re.escape(_PREFIXE) + r"([0-9a-fA-F-]{8,})/[A-Za-z0-9._-]+\.[A-Za-z0-9]+)"
     r"(?:\?exp=\d+&sig=[0-9a-f]+)?"
 )
+_BASE = "/fichiers/r2/"
+_MOTIF_AUTRES = re.compile(
+    r"((?:https?://[^\s\"'<>()\[\]\\]+)?" + re.escape(_BASE)
+    + r"((?:generations|captures-chat|images-publiques/apercus|bibliotheque(?!/publique/))/"
+    + r"[^\s\"'<>()\[\]\\?#]*[A-Za-z0-9_]))"
+    + r"(?:\?exp=\d+&sig=[0-9a-f]+)?"
+)
+_etat_autres = {"heures": 0, "lu_a": 0.0}
 _requete: contextvars.ContextVar = contextvars.ContextVar("classinus_personne_requete", default=None)
 _etat = {"actif": False, "lu_a": 0.0}
 
@@ -44,24 +59,58 @@ def active() -> bool:
     return _etat["actif"]
 
 
+def heures_libres() -> int:
+    """Protection des autres fichiers personnels : 0 si hors service, sinon la durée d'ouverture d'un fichier récent."""
+    if _etat_autres["lu_a"] and time.monotonic() - _etat_autres["lu_a"] < _DELAI_RELECTURE_S:
+        return _etat_autres["heures"]
+    try:
+        from api.auth import supabase
+
+        res = supabase.table("parametres_outils").select("valeur").eq("cle", "protection_fichiers").limit(1).execute()
+        _etat_autres["heures"] = int(res.data[0]["valeur"]) if res.data else 0
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (lecture protection_fichiers) : {e}")
+    _etat_autres["lu_a"] = time.monotonic()
+    return _etat_autres["heures"]
+
+
+def est_autre_fichier_personnel(bucket: str, chemin: str) -> bool:
+    return (
+        bucket in ("generations", "captures-chat")
+        or (bucket == "bibliotheque" and not chemin.startswith("publique/"))
+        or (bucket == "images-publiques" and chemin.startswith("apercus/"))
+    )
+
+
 def _signature(chemin: str, expire: int) -> str:
     cle = hashlib.sha256(("adresses:" + (os.environ.get("R2_SECRET_ACCESS_KEY") or "")).encode()).digest()
     return hmac.new(cle, f"{chemin}:{expire}".encode(), hashlib.sha256).hexdigest()[:32]
 
 
-def _signee(adresse: str) -> str:
-    # Expiration arrondie au jour : la même photo garde la même adresse toute la journée (cache du navigateur),
-    # et reste valable entre 24 et 48 heures.
+def _avec_signature(adresse: str, chemin: str) -> str:
+    # Expiration arrondie au jour : le même fichier garde la même adresse toute la journée (cache du navigateur),
+    # et elle reste valable entre 24 et 48 heures.
     expire = (int(time.time()) // _DUREE_JOUR + 2) * _DUREE_JOUR
-    chemin = adresse.split(_PREFIXE, 1)[1]
     return f"{adresse}?exp={expire}&sig={_signature(chemin, expire)}"
 
 
+def _signee(adresse: str) -> str:
+    return _avec_signature(adresse, adresse.split(_PREFIXE, 1)[1])
+
+
+def _signee_autre(trouve: re.Match) -> str:
+    return _avec_signature(trouve.group(1), unquote(trouve.group(2)))
+
+
 def signer_texte(texte: str, proprietaire) -> str:
-    """Signe les adresses de photos du chat qui appartiennent à `proprietaire`. Les autres restent telles quelles."""
-    if not proprietaire or _PREFIXE not in texte or not active():
+    """Signe les adresses protégées d'un texte. Les photos du chat : seulement celles de `proprietaire`."""
+    if not proprietaire or _BASE not in texte:
         return texte
-    return _MOTIF.sub(lambda m: _signee(m.group(1)) if m.group(2) == str(proprietaire) else m.group(0), texte)
+    if _PREFIXE in texte and active():
+        texte = _MOTIF.sub(lambda m: _signee(m.group(1)) if m.group(2) == str(proprietaire) else m.group(0), texte)
+    if heures_libres():
+        texte = _MOTIF_AUTRES.sub(_signee_autre, texte)
+    return texte
 
 
 def signer_valeur(valeur, proprietaire):
@@ -76,9 +125,10 @@ def signer_valeur(valeur, proprietaire):
 
 
 def sans_signature(texte: str) -> str:
-    if _PREFIXE not in texte:
+    if _BASE not in texte:
         return texte
-    return _MOTIF.sub(lambda m: m.group(1), texte)
+    texte = _MOTIF.sub(lambda m: m.group(1), texte)
+    return _MOTIF_AUTRES.sub(lambda m: m.group(1), texte)
 
 
 def signature_valide(chemin: str, expire: str | None, signature: str | None) -> bool:
@@ -90,22 +140,24 @@ def signature_valide(chemin: str, expire: str | None, signature: str | None) -> 
 def pour_lecture_interne(url: str) -> str:
     """Adresse signée pour une lecture faite par le serveur lui-même (ou un service appelé par lui). Pendant la
     requête d'une personne connectée, les photos d'une autre personne ne sont pas signées."""
-    if not isinstance(url, str) or _PREFIXE not in url or not active():
+    if not isinstance(url, str) or _BASE not in url:
         return url
     trouve = _MOTIF.match(url)
-    if not trouve:
-        return url
-    personne = (_requete.get() or {}).get("id")
-    if personne and trouve.group(2) != personne:
-        return url
-    return _signee(trouve.group(1))
+    if trouve:
+        personne = (_requete.get() or {}).get("id")
+        if not active() or (personne and trouve.group(2) != personne):
+            return url
+        return _signee(trouve.group(1))
+    trouve = _MOTIF_AUTRES.match(url)
+    return _signee_autre(trouve) if trouve and heures_libres() else url
 
 
-def noter_personne(identifiant) -> None:
+def noter_personne(identifiant):
     """Appelée par l'authentification : dit à qui appartient la requête en cours."""
     porteur = _requete.get()
     if porteur is not None and identifiant:
         porteur["id"] = str(identifiant)
+    return identifiant
 
 
 class MiddlewareAdressesProtegees:
@@ -144,7 +196,7 @@ def _Entree(scope, receive):
                 break
         etat["lu"] = True
         corps = b"".join(morceaux)
-        if _PREFIXE.encode() in corps and b"sig=" in corps:
+        if _BASE.encode() in corps and b"sig=" in corps:
             # \u0026 : certains clients échappent le « & » de la signature.
             texte = corps.decode("utf-8", "surrogateescape").replace("\\u0026", "&")
             corps = sans_signature(texte).encode("utf-8", "surrogateescape")
@@ -171,7 +223,7 @@ def _Sortie(send, porteur):
             return await send(message)
 
         def signer(octets: bytes) -> bytes:
-            if _PREFIXE.encode() not in octets:
+            if _BASE.encode() not in octets:
                 return octets
             texte = octets.decode("utf-8", "surrogateescape")
             return signer_texte(texte, porteur.get("id")).encode("utf-8", "surrogateescape")

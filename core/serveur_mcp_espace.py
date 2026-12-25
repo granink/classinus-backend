@@ -111,6 +111,7 @@ from core.description_multimedia import (
     decrire_image_bibliotheque as _decrire_image_bibliotheque,
     transcrire_audio_bibliotheque as _transcrire_audio_bibliotheque,
 )
+from core.adresses_protegees import noter_personne, pour_lecture_interne
 from core.generation_images import generer_image as _generer_image
 from core.fonctions_desactivees import articles_masques, retirer_du_serveur_mcp
 from core.codes_partage import (
@@ -234,12 +235,11 @@ def _user_id_authentifie(ctx: Context) -> str | None:
     """
     Point d'entrée UNIQUE pour récupérer l'identité de l'appelant dans ce
     fichier. Rebranché (voir Partie 2, core/mcp_auth_public.py) sur la
-    vraie vérification de jeton OAuth Supabase -- l'identité vient
-    exclusivement du jeton déjà validé par la librairie mcp avant
-    l'exécution de l'outil, plus jamais d'un query param "user_id" fourni
+    vraie vérification de jeton OAuth Supabase : l'identité vient du jeton
+    déjà validé par la librairie mcp, jamais d'un paramètre "user_id" fourni
     en clair par l'appelant.
     """
-    return _user_id_verifie(ctx)
+    return noter_personne(_user_id_verifie(ctx))
 
 
 # --- Bibliothèque personnelle -----------------------------------------
@@ -509,7 +509,7 @@ def ajouter_document_bibliotheque(
 
     if url_fichier:
         try:
-            reponse = requests.get(url_fichier, timeout=30)
+            reponse = requests.get(pour_lecture_interne(url_fichier), timeout=30)
             reponse.raise_for_status()
             contenu = reponse.content
         except Exception as e:
@@ -1166,7 +1166,7 @@ def publier_fichier_catalogue_public(
         return "Erreur : fournis url_fichier (lien réel d'un fichier déjà joint dans la conversation) ou contenu_base64."
     if url_fichier:
         try:
-            reponse = requests.get(url_fichier, timeout=30)
+            reponse = requests.get(pour_lecture_interne(url_fichier), timeout=30)
             reponse.raise_for_status()
             contenu = reponse.content
         except Exception as e:
@@ -2537,7 +2537,7 @@ def generer_image(prompt: str, ctx: Context) -> list[Image | str] | str:
             logging.error(f"ERREUR sauvegarde bibliotheque (generer_image mcp_espace) : {e}")
 
     try:
-        reponse = requests.get(url, timeout=30)
+        reponse = requests.get(pour_lecture_interne(url), timeout=30)
         reponse.raise_for_status()
         _sauvegarder(reponse.content)
         return [Image(data=reponse.content, format="png"), url_telechargement]
