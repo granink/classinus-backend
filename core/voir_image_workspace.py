@@ -204,6 +204,10 @@ def voir_image(octets: bytes, chemin: str, question: str = "", page: int = 1) ->
 
         extension = conversion_office.est_document_office(octets, chemin)
         if extension:
+            if extension == ".xlsx":
+                from core.apercu_classeur import ajuster_a_la_largeur
+
+                octets = ajuster_a_la_largeur(octets)
             octets = rendre_document_office(octets, extension)
             nature = {".pptx": "Présentation", ".ppt": "Présentation", ".odp": "Présentation",
                       ".xlsx": "Classeur", ".xls": "Classeur", ".ods": "Classeur"}.get(extension, "Document")
@@ -217,6 +221,11 @@ def voir_image(octets: bytes, chemin: str, question: str = "", page: int = 1) ->
             f"{nature} {chemin} : {unite} {numero} sur {total}, rendue en {largeur}×{hauteur} pixels. "
             "C'est le rendu réel du fichier tel qu'il s'ouvre : une image coupée ou trop petite se voit ici."
         )
+        if nature == "Classeur":
+            entete = (
+                f"{nature} {chemin} : page {numero} sur {total}, rendue en {largeur}×{hauteur} pixels. Chaque feuille "
+                "est ajustée à la largeur pour montrer toutes ses colonnes : une image coupée ou trop petite se voit ici."
+            )
     else:
         jpeg, largeur, hauteur = preparer_image(octets)
     from core.description_multimedia import analyser_image_pour_modele
