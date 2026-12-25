@@ -247,6 +247,7 @@ class TestOutilsMcp(unittest.TestCase):
 
         self.o = o
         self.word = o.generer_document_word.fn if hasattr(o.generer_document_word, "fn") else o.generer_document_word
+        self.ppt = o.generer_document_powerpoint.fn if hasattr(o.generer_document_powerpoint, "fn") else o.generer_document_powerpoint
 
     def _resultat(self):
         return {
@@ -294,6 +295,15 @@ class TestOutilsMcp(unittest.TestCase):
                 autres_versions=[STYLE_A],
             )
         self.assertIn("plusieurs versions sont impossibles", texte)
+
+    def test_powerpoint_partie_intermediaire_indique_comment_continuer(self):
+        resultat = {"url": "https://api.test/documents/1.pptx", "url_apercu": None, "avertissements": [], "versions": []}
+        with patch.object(self.o, "_generer_pptx", return_value=resultat) as generer, \
+                patch.object(self.o, "_sauvegarder_generation_bibliotheque") as bibliotheque:
+            texte = self.ppt("Deck", [{"titre": "A"}], {}, MagicMock(), partie_intermediaire=True)
+        self.assertTrue(generer.call_args.kwargs["partie_intermediaire"])
+        bibliotheque.assert_not_called()
+        self.assertIn("url_presentation", texte)
 
     def test_les_descriptions_expliquent_controle_et_versions_avec_les_valeurs_du_moment(self):
         with patch.dict(os.environ, {"DOCUMENTS_VERSIONS_PAGES_MAX": "6"}):

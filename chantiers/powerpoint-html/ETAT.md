@@ -45,3 +45,9 @@ corrections du modèle, texte forcé en noir ou blanc (sauf avec un modèle Powe
 Vue des images, sondée sur le serveur le 24/12 (rien écrit en base) : mistral-5-nano oui ; mistral-5-flash a
 répondu une mauvaise couleur ; mistral-large-4 402 (crédit OpenRouter) ; Claude 401 (clé refusée) ; GPT plus
 de crédit ; Grok 403.
+
+## Retour sur l'ancien générateur (25/12)
+`generer_document_powerpoint` est rebranché sur `generer_pptx` (ancien générateur), sur demande de Bourama :
+le commit 4a5ba2b est annulé (outil, skill PowerPoint, Dockerfile npm ci, test remis). Le code de la chaîne HTML
+reste dans `core/presentation_html`, débranché et intact, pour y revenir plus tard. Champs `images` et
+`fichiers_source` non conservés (retour strict).
