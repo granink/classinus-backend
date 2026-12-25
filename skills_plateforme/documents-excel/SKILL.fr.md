@@ -41,6 +41,8 @@ Limites : une commande dure 3 minutes au plus, run_command accepte 10000 caract�
 
 ## 4. Modifier un classeur existant
 
+Ne recrée jamais un fichier existant pour le modifier, sauf si la personne demande de le refaire. Si un outil ne sait pas faire le changement, fais-le sur le même fichier dans le bac à sable.
+
 Choisis la méthode la plus simple qui convient :
 
 - Pour changer des cellules, des lignes, des colonnes ou des feuilles, mettre en forme (couleurs, gras, format des nombres, bordures, largeur), insérer une image ou un graphique, appelle `modifier_document_conversation` avec le lien réel `url_fichier`. Aucun bac à sable n'est nécessaire, l'original reste intact et rien d'autre ne change dans le fichier. Lis d'abord le fichier avec `lire_document_conversation` pour connaître son contenu exact.

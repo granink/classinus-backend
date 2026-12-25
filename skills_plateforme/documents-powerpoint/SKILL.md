@@ -34,6 +34,8 @@ In the sandbox (`gerer_execution_code`): check `python -c "import pptx"` and, if
 
 ## 3. Modify an existing presentation
 
+Never recreate an existing file to modify it, unless the person asks you to redo it. If a tool cannot make the change, do it on the same file in the sandbox. To move a slide, reorder the elements of `prs.slides._sldIdLst`.
+
 Choose the simplest method that fits:
 
 - To replace text, add or delete a slide, change notes, text formatting or background, insert an image or a chart, call `modifier_document_conversation` with the real `url_fichier` link. No sandbox is needed, the original stays unchanged and nothing else in the file changes. Read the file first with `lire_document_conversation` to know its exact content.

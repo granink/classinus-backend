@@ -126,6 +126,13 @@ def modifier_document_conversation(ctx: Context, url_fichier: str, operations: l
     "action". Si une seule échoue, rien n'est livré et le message dit laquelle. Numéros de
     ligne, de diapositive et de feuille comptés à partir de 1.
 
+    SECOURS, pour tout ce que les opérations ci-dessous ne font pas (déplacer ou réordonner des
+    diapositives ou des paragraphes, déplacer ou remplacer une image déjà présente, thème, mises en
+    page) : modifie le MÊME fichier avec gerer_execution_code (importer_fichier avec son
+    lien, puis python-pptx, python-docx ou openpyxl, puis voir_image pour contrôler, puis
+    download_files avec path). Ne change que ce qui est demandé. Ne recrée JAMAIS un document
+    existant pour le modifier, sauf si la personne demande de le refaire.
+
     Word : {"action": "remplacer_texte", "chercher": "...", "remplacer": "..."} (partout : corps,
     tableaux, en-têtes, pieds de page, la mise en forme est gardée) ;
     {"action": "ajouter_paragraphe", "texte": "...", "apres": "texte d'un paragraphe existant"}
@@ -171,7 +178,7 @@ def modifier_document_conversation(ctx: Context, url_fichier: str, operations: l
     "lignes": [[...]]} (mêmes positions que l'image).
 
     Limites à dire à l'utilisateur si elles le concernent : les anciens formats (.doc, .xls,
-    .ppt) ne sont pas modifiables ; seules les opérations ci-dessus sont possibles (pas de
+    .ppt) ne sont pas modifiables ; avec cet outil, seules les opérations ci-dessus sont possibles (pas de
     déplacement des éléments déjà présents ni de changement de thème).
     """
     user_id = _utilisateur(ctx)
@@ -185,7 +192,10 @@ def modifier_document_conversation(ctx: Context, url_fichier: str, operations: l
         try:
             octets, comptes_rendus = office.modifier_fichier_office(famille, contenu, operations)
         except office.ErreurOperation as e:
-            return f"Aucune modification livrée, {e}."
+            return (
+                f"Aucune modification livrée, {e}. Ne recrée pas le document : fais cette modification "
+                "sur le même fichier avec gerer_execution_code (importer_fichier, puis download_files avec path)."
+            )
         except Exception as e:
             logging.error(f"ERREUR modification du fichier ({nom}) : {e}")
             return f"Le fichier « {nom} » n'a pas pu être modifié (fichier abîmé ou protégé), rien n'a été livré."

@@ -102,6 +102,8 @@ Installe tout en une seule commande au début (par exemple `pip install python-d
 
 ## 3. Modifier un document existant
 
+Ne recrée jamais un fichier existant pour le modifier, sauf si la personne demande de le refaire. Si un outil ne sait pas faire le changement, fais-le sur le même fichier dans le bac à sable.
+
 Choisis la méthode la plus simple qui convient :
 
 - Pour remplacer un texte, ajouter ou supprimer un paragraphe, un titre ou un tableau, changer la mise en forme (gras, couleurs, taille, police, alignement), colorer un tableau, insérer une image ou un graphique, appelle `modifier_document_conversation` avec le lien réel `url_fichier`. Aucun bac à sable n'est nécessaire, l'original reste intact et rien d'autre ne change dans le fichier. Lis d'abord le fichier avec `lire_document_conversation` pour connaître son contenu exact.

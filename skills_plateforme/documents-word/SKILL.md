@@ -102,6 +102,8 @@ Install everything in one single command at the start (for example `pip install 
 
 ## 3. Modify an existing document
 
+Never recreate an existing file to modify it, unless the person asks you to redo it. If a tool cannot make the change, do it on the same file in the sandbox.
+
 Choose the simplest method that fits:
 
 - To replace text, add or delete a paragraph, heading or table, change formatting (bold, colours, size, font, alignment), colour a table, insert an image or a chart, call `modifier_document_conversation` with the real `url_fichier` link. No sandbox is needed, the original stays unchanged and nothing else in the file changes. Read the file first with `lire_document_conversation` to know its exact content.

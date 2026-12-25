@@ -299,6 +299,8 @@ def _formater_resultat_document(resultat: dict) -> str:
 _DOC_WORD = (
     "Génère un document Word (.docx) à partir d'un titre et d'un contenu markdown. Renvoie l'URL du "
     "fichier et, si possible, un aperçu PDF affiché dans la conversation.\n\n"
+    "Pour MODIFIER un document existant, ne le recrée pas : modifier_document_conversation, sinon "
+    "gerer_execution_code sur le même fichier. La suite d'un long document reste permise ici.\n\n"
     "Contenu : titres #/##/###/####, **gras**, *italique*, <u>souligné</u>, ~~barré~~, `code`, "
     "[liens](https://...), listes à puces (- ) et numérotées (1. ) avec sous-niveaux par indentation, "
     "tableaux (| a | b | avec ligne |---|---|), citations (> ), blocs de code (```), séparateurs (---).\n"
@@ -599,6 +601,8 @@ generer_document_long = mcp_generation.tool()(generer_document_long)
 
 
 _DOC_EXCEL = (
+    "Pour MODIFIER un classeur existant, ne le recrée pas : modifier_document_conversation, sinon "
+    "gerer_execution_code sur le même fichier.\n\n"
     "Génère un classeur Excel (.xlsx). Renvoie l'URL du fichier et, si possible, un aperçu PDF affiché "
     "dans la conversation.\n\n"
     "Données : soit en_tetes (noms des colonnes, ex. [\"Nom\", \"Note\"]) et lignes (une sous-liste par ligne, "
@@ -786,6 +790,10 @@ def generer_document_powerpoint(
     url_modele: str = "", transition: str = "", langage: str = "",
 ) -> str:
     """
+    Pour MODIFIER une présentation existante, ne la recrée pas : modifier_document_conversation, ou
+    gerer_execution_code pour déplacer des diapositives, changer des images ou la mise en page.
+    `url_presentation` sert seulement à ajouter des diapositives à la fin.
+
     Génère une présentation PowerPoint (.pptx) 16:9 avec une page de couverture automatique
     (`titre`, `sous_titre` facultatif) et une diapositive par élément de `diapositives`.
     Chaque élément est un dict avec : "titre" ; "contenu" (markdown : puces, sous-puces, **gras**,

@@ -41,6 +41,8 @@ Limits: each command may run for at most 3 minutes; `run_command` accepts up to 
 
 ## 4. Modify an existing workbook
 
+Never recreate an existing file to modify it, unless the person asks you to redo it. If a tool cannot make the change, do it on the same file in the sandbox.
+
 Choose the simplest method that fits:
 
 - To change cells, rows, columns or sheets, format them (colours, bold, number format, borders, width), insert an image or a chart, call `modifier_document_conversation` with the real `url_fichier` link. No sandbox is needed, the original stays unchanged and nothing else in the file changes. Read the file first with `lire_document_conversation` to know its exact content.
