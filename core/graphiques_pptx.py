@@ -103,6 +103,8 @@ def habiller(graphique, type_graphique, theme: dict, taille_pt: int, couleur_tex
     if graphique.has_legend:
         graphique.legend.position = XL_LEGEND_POSITION.BOTTOM
         graphique.legend.include_in_layout = False
+        # Écrite aussi sur la légende : l'aperçu de l'application y lit la couleur du texte.
+        graphique.legend.font.color.rgb = couleur_texte
 
     if camembert:
         traces.has_data_labels = True
@@ -133,6 +135,7 @@ def habiller(graphique, type_graphique, theme: dict, taille_pt: int, couleur_tex
     ecrire = not courbes and len(toutes) <= MAX_VALEURS_ECRITES
     abscisses, echelle = graphique.category_axis, graphique.value_axis
     abscisses.has_major_gridlines = False
+    abscisses.tick_labels.font.color.rgb = echelle.tick_labels.font.color.rgb = couleur_texte
     if min(toutes) < 0:
         abscisses.tick_label_position = XL_TICK_LABEL_POSITION.LOW
     # PowerPoint empile les barres horizontales de bas en haut : on rétablit l'ordre donné.
@@ -142,6 +145,9 @@ def habiller(graphique, type_graphique, theme: dict, taille_pt: int, couleur_tex
     echelle.tick_labels.number_format_is_linked = False
     echelle.visible = not ecrire
     echelle.has_major_gridlines = not ecrire
+    # Des nombres entiers sur une petite échelle : un pas de 1, sinon les graduations se répètent (0, 1, 1, 2).
+    if not ecrire and "." not in format_nombres and max(toutes) - min(0, min(toutes)) <= 10:
+        echelle.major_unit = 1
     if not ecrire:
         echelle.major_gridlines.format.line.color.rgb = couleur_grille
         echelle.format.line.fill.background()

@@ -20,7 +20,7 @@
   "core/dossiers_catalogue_public.py": 3,
   "core/execution_outils.py": 1,
   "core/generation_images.py": 1,
-  "core/generation_pptx_riche.py": 2,
+  "core/generation_pptx_riche.py": 1,
   "core/lecture_urls_externes.py": 1,
   "core/libelles_activite_ia.py": 4,
   "core/main.py": 6,

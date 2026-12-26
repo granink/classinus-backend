@@ -11,6 +11,7 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.util import Inches, Pt
 
 from core.couleurs_documents import melange
+from core.style_rapport_pptx import sans_ombre
 
 # Un nombre, puis une unité courte et sans chiffre : collée seulement si c'est un symbole (12%, 40€).
 _VALEUR_AVEC_UNITE = re.compile(
@@ -49,6 +50,8 @@ def carte(dessin, diapositive, x, y, largeur, hauteur) -> None:
     if genre == "arrondi":
         carte = dessin.forme(diapositive, MSO_SHAPE.ROUNDED_RECTANGLE, x, y, largeur, hauteur, teinte)
         carte.adjustments[0] = 0.12
+    elif genre == "filet":
+        sans_ombre(dessin.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, largeur, 0.012, melange(t["fond"], t["texte"], 0.25)))
     elif genre == "contour":
         dessin._contour(diapositive, x, y, largeur, hauteur, t["accent"], 1.75)
     elif genre == "haut":
