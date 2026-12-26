@@ -229,7 +229,7 @@ class TestPowerPoint(unittest.TestCase):
         resultat = self.gd.generer_pptx(
             "Deck", self.DIAPOS, couleurs={}, partie_intermediaire=True, autres_versions=[STYLE_A]
         )
-        self.assertEqual(len(resultat["versions"]), 1)
+        self.assertEqual(len(resultat["versions"]), 2)  # trois cartes toujours, même si le modèle ne donne qu'un style
         self.assertFalse(_faux_envoi.appels[0]["avec_apercu"])
 
     def test_le_controle_visuel_d_une_presentation_est_demande_par_l_appelant(self):
