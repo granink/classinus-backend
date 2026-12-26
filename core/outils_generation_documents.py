@@ -921,11 +921,6 @@ def generer_document_powerpoint(
             f"le reste ({', '.join(etrangers[:5])}). Réécris les noms de séries et les catégories dans la langue "
             "de la présentation, puis rappelle l'outil."
         )
-    url_presentation = _versions_documents.sans_ancre(url_presentation)
-    if not url_presentation and not (url_modele or "").strip():
-        refus = _versions_documents.refus_sans_propositions(autres_versions, "powerpoint")
-        if refus:
-            return refus
     try:
         modele = None
         if (url_modele or "").strip() and not url_presentation:
