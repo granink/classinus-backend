@@ -87,13 +87,19 @@ def _bloc_langage_document() -> str:
 
 
 _BLOC_VERSIONS = (
-    "\n\nPlusieurs versions : autres_versions = liste d'au plus {autres} styles supplémentaires, par exemple "
-    "[{\"couleurs\": {\"principale\": \"...\", \"accent\": \"...\", \"texte\": \"...\"}, {reglages}}]. "
-    "Le serveur fabrique le même contenu avec chaque style et renvoie un lien par version. À utiliser seulement "
-    "quand voir plusieurs apparences aide la personne à choisir (CV, lettre de motivation, plaquette, "
-    "présentation, document à imprimer ou à envoyer), jamais pour une note rapide, un examen, un document "
-    "utilitaire, ni pour un document écrit en plusieurs appels. Choisis des styles vraiment différents (autres "
-    "couleurs et autre police). Maximum {plafond} {unite} : au delà, seule la première version est faite."
+    "\n\nPlusieurs versions, toujours : le serveur fabrique le même contenu en plusieurs apparences et renvoie un "
+    "lien par version. Donne dans autres_versions {autres} styles vraiment différents du premier (autres couleurs "
+    "et autre police), par exemple [{\"couleurs\": {\"principale\": \"...\", \"accent\": \"...\", "
+    "\"texte\": \"...\"}, {reglages}}]. Sans eux, le document n'est pas créé. Au delà de {plafond} {unite}, ne fais "
+    "pas tout d'un coup : écris d'abord le début seulement ({partie}), présente ses versions, attends le choix de "
+    "la personne, puis écris la suite à partir du lien choisi."
+)
+
+
+_CHOIX_DU_DEBUT = (
+    "\nCe sont les versions du DÉBUT seulement. Arrête-toi ici : présente chaque version avec son lien, demande à "
+    "la personne laquelle elle préfère et attends sa réponse avant d'écrire la suite. La suite partira du lien "
+    "qu'elle aura choisi."
 )
 
 
@@ -108,6 +114,7 @@ def _blocs_qualite(genre: str) -> str:
         "{reglages}": reglages,
         "{plafond}": str(_versions_documents.plafond(genre)),
         "{unite}": "diapositives" if genre == "powerpoint" else "pages",
+        "{partie}": "partie_intermediaire=true" if genre == "powerpoint" else "suite_a_venir=true",
     }
     versions = _BLOC_VERSIONS
     for cle, valeur in valeurs.items():
@@ -209,7 +216,10 @@ def generer_document(
 ) -> str:
     try:
         source_precedente = None
-        suite = (suite_du_document or "").strip()
+        suite = _versions_documents.sans_ancre(suite_du_document)
+        refus = None if suite else _versions_documents.refus_sans_propositions(autres_versions, "pdf")
+        if refus:
+            return refus
         if suite:
             try:
                 source_precedente = _charger_source_pdf_precedente(suite)
@@ -234,11 +244,19 @@ def generer_document(
         try:
             resultat = _generer_pdf_riche(
                 titre, contenu_markdown, options, source_precedente, controler=not suite_a_venir,
-                autres_versions=None if (suite or suite_a_venir) else autres_versions,
+                autres_versions=autres_versions,
             )
         except ValueError as e:
             return f"Erreur : {e}"
         avertissements = "".join(f"\nAttention : {a}" for a in resultat.get("avertissements") or [])
+        if suite_a_venir and not suite:
+            if resultat.get("versions"):
+                _versions_documents.marquer_versions(resultat)
+                return (
+                    f"Début, version 1 : {resultat['url']}" + avertissements
+                    + _phrase_versions(resultat["versions"], resultat.get("avertissements")) + _CHOIX_DU_DEBUT
+                    + "\nEnsuite, rappelle generer_document avec suite_du_document = le lien choisi."
+                )
         if suite_a_venir:
             return (
                 f"Partie enregistrée : {resultat['url']}\n"
@@ -249,14 +267,16 @@ def generer_document(
         titre_final = source_precedente["titre"] if source_precedente else titre
         nom_principal = _ranger_versions(ctx, resultat, titre_final, "pdf", "application/pdf")
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, "application/pdf")
+        url_propre = resultat["url"]
+        _versions_documents.marquer_versions(resultat)
         texte = (
             f"Document généré : {resultat['url']}" + avertissements
             + _phrase_pages(resultat.get("pages"), pages_demandees, "generer_document")
             + _phrase_versions(resultat.get("versions"), resultat.get("avertissements"))
-            + _regarder_le_rendu(resultat["url"], "pdf")
+            + _regarder_le_rendu(url_propre, "pdf")
         )
-        if autres_versions and (suite or suite_a_venir):
-            texte += "\nAttention : plusieurs versions sont impossibles pour un document écrit en plusieurs appels."
+        if autres_versions and suite:
+            texte += "\nAttention : les versions se choisissent au début du document, pas sur la suite."
         return texte
     except Exception as e:
         logging.error(f"ERREUR outil generation : {e}")
@@ -406,7 +426,10 @@ def generer_document_word(
 ) -> str:
     try:
         document_existant = None
-        suite = (suite_du_document or "").strip()
+        suite = _versions_documents.sans_ancre(suite_du_document)
+        refus = None if suite else _versions_documents.refus_sans_propositions(autres_versions, "word")
+        if refus:
+            return refus
         if suite:
             try:
                 document_existant = _charger_document_word_precedent(
@@ -435,10 +458,18 @@ def generer_document_word(
         }
         resultat = _generer_docx(
             titre, contenu_markdown, options=options, document_existant=document_existant,
-            avec_apercu=not suite_a_venir, compter_pages=bool(pages_demandees) and not suite_a_venir,
-            controler=not suite_a_venir, autres_versions=None if (suite or suite_a_venir) else autres_versions,
+            avec_apercu=not suite_a_venir or bool(autres_versions and not suite), compter_pages=bool(pages_demandees) and not suite_a_venir,
+            controler=not suite_a_venir, autres_versions=autres_versions,
             formats=formats, exigences=exigences,
         )
+        if suite_a_venir and resultat.get("versions"):
+            _versions_documents.marquer_versions(resultat)
+            texte = (
+                f"Début, version 1 : {resultat['url']}"
+                + "".join(f"\nAttention : {a}" for a in resultat.get("avertissements") or [])
+                + _phrase_versions(resultat["versions"], resultat.get("avertissements")) + _CHOIX_DU_DEBUT
+            )
+            return texte + "\nEnsuite, rappelle generer_document_word avec suite_du_document = le lien choisi."
         if suite_a_venir:
             texte = (
                 f"Partie enregistrée : {resultat['url']}\n"
@@ -452,6 +483,8 @@ def generer_document_word(
         mime_docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         nom_principal = _ranger_versions(ctx, resultat, titre, "docx", mime_docx)
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, mime_docx)
+        url_propre = resultat["url"]
+        _versions_documents.marquer_versions(resultat)
         texte = _formater_resultat_document(resultat)
         if resultat.get("url_pdf"):
             _sauvegarder_generation_bibliotheque(
@@ -460,9 +493,9 @@ def generer_document_word(
             texte += f"\nVersion PDF (même mise en page) : {resultat['url_pdf']}"
         texte += _phrase_pages(
             resultat.get("pages"), pages_demandees, "generer_document_word"
-        ) + _phrase_versions(resultat.get("versions"), resultat.get("avertissements")) + _regarder_le_rendu(resultat["url"], "word")
-        if autres_versions and (suite or suite_a_venir):
-            texte += "\nAttention : plusieurs versions sont impossibles pour un document écrit en plusieurs appels."
+        ) + _phrase_versions(resultat.get("versions"), resultat.get("avertissements")) + _regarder_le_rendu(url_propre, "word")
+        if autres_versions and suite:
+            texte += "\nAttention : les versions se choisissent au début du document, pas sur la suite."
         return texte
     except Exception as e:
         logging.error(f"ERREUR outil generation : {e}")
@@ -727,6 +760,13 @@ def generer_document_excel(
             )
         except ValueError as e:
             return f"Erreur : {e}"
+        if suite_a_venir and resultat.get("versions"):
+            texte = (
+                f"Début, version 1 : {resultat['url']}"
+                + "".join(f"\nAttention : {a}" for a in resultat.get("avertissements") or [])
+                + _phrase_versions(resultat["versions"], resultat.get("avertissements")) + _CHOIX_DU_DEBUT
+            )
+            return texte + "\nEnsuite, rappelle generer_document_word avec suite_du_document = le lien choisi."
         if suite_a_venir:
             texte = (
                 f"Partie enregistrée : {resultat['url']}\n"
@@ -876,6 +916,11 @@ def generer_document_powerpoint(
             f"le reste ({', '.join(etrangers[:5])}). Réécris les noms de séries et les catégories dans la langue "
             "de la présentation, puis rappelle l'outil."
         )
+    url_presentation = _versions_documents.sans_ancre(url_presentation)
+    if not url_presentation and not (url_modele or "").strip():
+        refus = _versions_documents.refus_sans_propositions(autres_versions, "powerpoint")
+        if refus:
+            return refus
     try:
         modele = None
         if (url_modele or "").strip() and not url_presentation:
@@ -885,10 +930,17 @@ def generer_document_powerpoint(
         resultat = _generer_pptx(
             titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, url_presentation,
             police_corps=police_corps, partie_intermediaire=partie_intermediaire, controler=True, modele=modele,
-            autres_versions=None if (url_presentation or partie_intermediaire) else autres_versions,
+            autres_versions=autres_versions,
             transition=transition, langage=langage,
         )
         mime_pptx = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        if partie_intermediaire and resultat.get("versions"):
+            _versions_documents.marquer_versions(resultat)
+            return (
+                _formater_resultat_document(resultat)
+                + _phrase_versions(resultat["versions"], resultat.get("avertissements")) + _CHOIX_DU_DEBUT
+                + "\nEnsuite, rappelle generer_document_powerpoint avec url_presentation = le lien choisi."
+            )
         if partie_intermediaire:
             return _formater_resultat_document(resultat) + (
                 "\nPartie enregistrée : rappelle generer_document_powerpoint avec url_presentation égal à ce lien "
@@ -896,11 +948,13 @@ def generer_document_powerpoint(
             )
         nom_principal = _ranger_versions(ctx, resultat, titre, "pptx", mime_pptx)
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, mime_pptx)
+        url_propre = resultat["url"]
+        _versions_documents.marquer_versions(resultat)
         texte = _formater_resultat_document(resultat) + _phrase_versions(
             resultat.get("versions"), resultat.get("avertissements")
-        ) + _regarder_le_rendu(resultat["url"], "powerpoint")
-        if autres_versions and (url_presentation or partie_intermediaire):
-            texte += "\nAttention : plusieurs versions sont impossibles pour une présentation écrite en plusieurs appels."
+        ) + _regarder_le_rendu(url_propre, "powerpoint")
+        if autres_versions and url_presentation:
+            texte += "\nAttention : les versions se choisissent au début de la présentation, pas sur la suite."
         return texte
     except _ErreurModele as e:
         # Modèle inutilisable : la phrase est faite pour l'IA, qui peut en parler à l'utilisateur.

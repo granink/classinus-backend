@@ -37,6 +37,8 @@ Rules:
 
 The `autres_versions` parameter (a list of styles) asks for extra versions of the same content. Each style picks colors and fonts (Word and PDF: `couleurs`, `police`, `police_titres`; PowerPoint: `couleurs`, `decor`, `police_titre`, `police_corps`). The model chooses the styles itself, no theme is imposed. The server builds each version without the model rewriting the text.
 
+Since 26 December 2026, versions are systematic: for a new Word, PDF or PowerPoint document, the model must propose the styles (with their colors), otherwise the file is not created. For a document written over several calls, only the beginning gets versions, the person chooses, then the rest starts from the chosen link. A presentation built on the person's own template has one version. The links of a set end with `#version-N-lot-X`, which makes the site show the choose button.
+
 Safeguards, because each version costs build time:
 
 - A maximum number of versions, pages and slides (table below). Above the maximum, only the first version is made and the answer says so.
