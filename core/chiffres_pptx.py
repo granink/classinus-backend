@@ -41,7 +41,7 @@ def _lignes_valeur(valeur: str, taille: int, largeur_po: float, parametres: dict
     return max(1, math.ceil(total / (largeur_po * 72)))
 
 
-def _carte(dessin, diapositive, x, y, largeur, hauteur) -> None:
+def carte(dessin, diapositive, x, y, largeur, hauteur) -> None:
     """Fond d'une carte, dans la forme du langage visuel (plat : bande à gauche)."""
     t = dessin.theme
     teinte = melange(t["fond"], t["accent"], 0.12)
@@ -93,7 +93,7 @@ def dessiner(dessin, titre: str, chiffres: list, notes: str, parametres: dict, l
     for rang, (valeur, libelle) in enumerate(chiffres):
         x = dessin.marge + (rang % par_ligne) * (largeur + ecart)
         y = debut + (rang // par_ligne) * (hauteur + ecart)
-        _carte(dessin, diapositive, x, y, largeur, hauteur)
+        carte(dessin, diapositive, x, y, largeur, hauteur)
         _, cadre = dessin.zone_texte(diapositive, x + 0.3, y + marge, interieur, hauteur - marge - 0.05)
         cadre.margin_top = cadre.margin_bottom = Inches(0.05)
         nombre, unite = couper_unite(valeur)

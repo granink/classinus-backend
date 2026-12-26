@@ -52,6 +52,14 @@ Colors and fonts were already chosen by the model, but the structure of the slid
 - **Cover and background live in the layouts**, so changing the theme in PowerPoint still restyles every slide. Animations and transitions work with every language.
 - **Free mode:** only when the person, after a first delivery, asks for more variety than the languages give, the model builds the file itself in the sandbox. Never as the first step.
 
+## Filling the page (26 December 2026)
+
+Columns are drawn by `core/colonnes_pptx.py`.
+
+- **Single-sentence columns:** one card per column, shaped by the visual language, in the middle of the page, without a bullet. A text too long for a card keeps the ordinary layout.
+- **Other columns:** the block is vertically centred when it fits on one page.
+- **Process:** taller boxes, larger text at the same size in every step; a number stays on the same line as the word that follows it.
+
 ## Charts (25 December 2026)
 
 Charts stay real PowerPoint charts, styled by `core/graphiques_pptx.py`.

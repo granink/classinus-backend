@@ -52,6 +52,14 @@ Les couleurs et les polices étaient déjà choisies par le modèle, mais la str
 - **La couverture et le fond sont dans les mises en page**, donc changer le thème dans PowerPoint restyle toujours chaque diapositive. Les animations et les transitions marchent avec chaque langage.
 - **Mode libre :** seulement quand la personne, après une première livraison, veut plus de variété que les langages n'en donnent, le modèle construit le fichier lui-même dans le bac à sable. Jamais comme premier geste.
 
+## Remplissage de la page (26 décembre 2026)
+
+Les colonnes sont dessinées par `core/colonnes_pptx.py`.
+
+- **Colonnes d'une seule phrase :** une carte par colonne, dans la forme du langage visuel, au milieu de la page, sans puce. Un texte trop long pour une carte garde la présentation ordinaire.
+- **Autres colonnes :** le bloc est centré verticalement quand il tient sur une page.
+- **Processus :** cases plus hautes, texte plus grand et de même taille dans toutes les étapes ; un nombre reste sur la même ligne que le mot qui le suit.
+
 ## Graphiques (25 décembre 2026)
 
 Les graphiques restent de vrais graphiques PowerPoint, habillés par `core/graphiques_pptx.py`.
