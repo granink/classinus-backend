@@ -8,7 +8,8 @@ modèle réécrive le texte : c'est rapide et ça ne coûte pas de jetons en plu
 
 Garde-fous, parce que chaque version coûte du temps de fabrication (conversion, contrôle, envoi) :
 - un maximum de versions, de pages et de diapositives, réglable par variables d'environnement ;
-- jamais pour un document écrit en plusieurs appels (le style du début est gardé pour la suite) ;
+- le modèle doit toujours proposer les styles, sinon le document n'est pas créé ;
+- pour un document écrit en plusieurs appels, seul le début est décliné, la suite reprend la version choisie ;
 - si le nombre de pages n'a pas pu être vérifié, aucune autre version n'est faite.
 
 Réglages (variables d'environnement, lues à chaque appel) :
@@ -16,6 +17,7 @@ Réglages (variables d'environnement, lues à chaque appel) :
     DOCUMENTS_VERSIONS_PAGES_MAX       pages au plus pour un Word ou un PDF (8)
     DOCUMENTS_VERSIONS_DIAPOS_MAX      diapositives au plus pour une présentation (15)
 """
+import hashlib
 import os
 
 PARAMETRES = {
@@ -81,6 +83,36 @@ def styles_valides(autres_versions, genre: str) -> list:
         if style:
             styles.append(style)
     return styles[: max(versions_max() - 1, 0)]
+
+
+def refus_sans_propositions(autres_versions, genre: str):
+    """Phrase d'erreur si le modèle n'a pas proposé assez de styles complets pour un nouveau document, sinon None.
+
+    C'est au modèle de proposer les apparences : chacune doit avoir ses couleurs."""
+    attendus = max(versions_max() - 1, 0)
+    complets = [style for style in styles_valides(autres_versions, genre) if style.get("couleurs")]
+    if len(complets) >= attendus:
+        return None
+    return (
+        f"Erreur : document non créé. Propose dans autres_versions {attendus} style(s) différents du premier, "
+        "chacun avec ses couleurs (et une autre police), puis rappelle l'outil avec le même contenu."
+    )
+
+
+def marquer_versions(resultat: dict) -> None:
+    """Ajoute à chaque lien d'un lot de versions une ancre #version-N-lot-X : le site affiche alors le bouton de choix.
+
+    L'ancre n'est jamais envoyée au serveur de fichiers, le lien reste le même fichier."""
+    versions = resultat.get("versions") or []
+    if not versions:
+        return
+    lot = hashlib.sha1(str(resultat["url"]).encode("utf-8")).hexdigest()[:8]
+    for numero, element in enumerate([resultat, *versions], 1):
+        element["url"] = f"{sans_ancre(element['url'])}#version-{numero}-lot-{lot}"
+
+
+def sans_ancre(url: str) -> str:
+    return (url or "").strip().split("#")[0]
 
 
 def motif_de_refus(nombre, genre: str):

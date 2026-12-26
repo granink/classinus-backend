@@ -282,7 +282,7 @@ def generer_docx(
     )
     if avec_apercu:
         contenu = _renseigner_sommaire(contenu)
-    styles = versions_documents.styles_valides(autres_versions, "word") if avec_apercu else []
+    styles = versions_documents.styles_valides(autres_versions, "word") if avec_apercu and not document_existant else []
     avec_controle = bool(controler and avec_apercu and controle_visuel.actif())
     pages = None
     if avec_apercu and (avec_controle or styles or compter_pages):
@@ -467,7 +467,7 @@ def generer_pptx(
     )
     styles = (
         versions_documents.styles_valides(autres_versions, "powerpoint")
-        if not partie_intermediaire and not url_presentation and not modele else []
+        if not url_presentation and not modele else []
     )
     if modele and autres_versions and not url_presentation:
         avertissements.append("Les autres versions ne sont pas possibles avec un modèle : seule la version sur ton modèle est faite.")

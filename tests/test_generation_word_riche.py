@@ -549,6 +549,10 @@ class TestOutilMcp(unittest.TestCase):
     URL = "https://api.test/fichiers/r2/documents-ia/documents/123e4567-e89b-12d3-a456-426614174000.docx"
 
     def setUp(self):
+        # Les propositions obligatoires sont testées à part (TestPropositionsObligatoires).
+        refus = patch("core.versions_documents.refus_sans_propositions", return_value=None)
+        refus.start()
+        self.addCleanup(refus.stop)
         from core import outils_generation_documents as o
 
         self.o = o

@@ -35,6 +35,8 @@ Règles :
 
 Le paramètre `autres_versions` (liste de styles) demande des versions supplémentaires du même contenu. Chaque style choisit des couleurs et des polices (Word et PDF : `couleurs`, `police`, `police_titres` ; PowerPoint : `couleurs`, `decor`, `police_titre`, `police_corps`). Le modèle choisit lui-même les styles, aucun thème n'est imposé. Le serveur fabrique chaque version sans que le modèle réécrive le texte.
 
+Depuis le 26 décembre 2026, les versions sont systématiques : pour un nouveau document Word, PDF ou PowerPoint, le modèle doit proposer les styles (avec leurs couleurs), sinon le fichier n'est pas créé. Pour un document écrit en plusieurs appels, seul le début est décliné, la personne choisit, puis la suite part du lien choisi. Une présentation faite sur le modèle de la personne n'a qu'une version. Les liens d'un lot se terminent par `#version-N-lot-X`, ce qui affiche le bouton de choix sur le site.
+
 Garde-fous, parce que chaque version coûte du temps de fabrication :
 
 - Un maximum de versions, de pages et de diapositives (tableau ci-dessous). Au delà du maximum, seule la première version est faite et la réponse le dit.
