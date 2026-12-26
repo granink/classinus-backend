@@ -49,7 +49,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange, teinte_tournee
-from core import chiffres_pptx, colonnes_pptx, graphiques_pptx, langages_pptx, theme_pptx, variete_pptx
+from core import chiffres_pptx, colonnes_pptx, graphiques_pptx, langages_pptx, style_rapport_pptx, theme_pptx, variete_pptx
 from core.formules_vectorielles import image_ou_tableau as image_de_formule, lignes_de_formule, segments_en_ligne
 from core.theme_pptx import MODE_ANCIEN, MODE_CLASSINUS, MODE_MODELE
 from core.lecture_contenu_pptx import (
@@ -1247,7 +1247,7 @@ class _Dessin:
         self.style(execution, taille, t["texte"], False, t["police_titre"])
         execution.font.italic = True
         if auteur:
-            self.ligne(diapositive, "— " + auteur, self.marge + 0.5, y + hauteur_texte + 0.3, largeur, 0.5,
+            self.ligne(diapositive, auteur, self.marge + 0.5, y + hauteur_texte + 0.3, largeur, 0.5,
                        PARAMETRES["taille_auteur_citation_pt"], t["accent"], True)
         if notes:
             diapositive.notes_slide.notes_text_frame.text = notes
@@ -1770,8 +1770,8 @@ def construire_presentation(
             langage = langages_pptx.CLASSIQUE
         elif not base:
             langage = langages_pptx.nom_valide(langage) or langages_pptx.choisir_automatiquement(_texte_propre(titre))
-        style = _palette(couleurs, _texte_propre(titre), _texte_propre(decor).lower(), _texte_propre(police_titre),
-                         _texte_propre(police_corps), langage)
+        style = style_rapport_pptx.police(_palette(couleurs, _texte_propre(titre), _texte_propre(decor).lower(),
+                                          _texte_propre(police_titre), _texte_propre(police_corps), langage))
     transition_generale = _lire_transition(transition, "la présentation", avertissements)
     reglages = {
         "couleurs": {"fond": style["fond"], "texte": style["texte"], "principale": style["series"][0],
@@ -1784,7 +1784,7 @@ def construire_presentation(
         theme_pptx.installer_theme(presentation, style, geo, _Dessin(presentation, style, gabarit_nouveau))
     gabarit = theme_pptx.gabarit_de(presentation, mode, geo)
     theme_pptx.memoriser_mode(presentation, mode, reglages)
-    dessin = _Dessin(presentation, style, gabarit)
+    dessin = style_rapport_pptx.appliquer(_Dessin(presentation, style, gabarit), PARAMETRES, _lignes_necessaires)
 
     demandes = _normaliser_diapositives(diapositives)
     if len(demandes) > PARAMETRES["diapositives_max"]:

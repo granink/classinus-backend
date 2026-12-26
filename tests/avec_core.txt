@@ -53,3 +53,4 @@ test_consignes_affichage.py
 test_fichiers_fil.py
 test_titre_fil_historique.py
 test_schema_versions_exigees.py
+test_style_rapport_pptx.py

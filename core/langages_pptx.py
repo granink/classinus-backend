@@ -64,9 +64,15 @@ LANGAGES = {
         "couverture": "cadre", "entete": "centre", "decor_contenu": "cadre", "fond": "plein",
         "cartes": "plat", "etapes": ("droit", "teinte"), "puces": ("◆", "›"),
     },
+    "rapport": {
+        "resume": "pour un bilan ou une étude : empattements, lignes séparées par des filets fins, anneau pour les proportions, grands numéros pour les étapes, sans cartes",
+        "couverture": "sobre", "entete": "epure", "decor_contenu": "aucun", "fond": "plein",
+        "cartes": "filet", "etapes": ("droit", "contour"), "puces": ("•", "·"),
+    },
 }
 
-NOMS = tuple(LANGAGES)
+# Langages tirés au hasard et partagés avec Word. "rapport" en PowerPoint se demande seulement.
+NOMS = tuple(n for n in LANGAGES if n != "rapport")
 
 
 def sans_accent(texte: str) -> str:
