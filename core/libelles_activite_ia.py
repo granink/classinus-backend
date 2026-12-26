@@ -27,6 +27,8 @@ import logging
 import json
 import re
 
+from core.versions_documents import schema_versions_exigees
+
 PARAMETRE_LIBELLE_OUTIL = "libelle_activite"
 # Environ 15 mots demandés à l'IA (26/11/2026) : la limite laisse de la marge aux langues aux mots longs.
 LONGUEUR_MAX_LIBELLE = 160
@@ -112,7 +114,8 @@ def outils_avec_libelle(outils, obligatoire=True):
             continue
         parametres = schema_avec_libelle(fonction.get("parameters"))
         if obligatoire:
-            parametres = _exiger_libelle(parametres)
+            # Même règle pour les versions d'un document : exigées par le serveur, donc par le schéma.
+            parametres = schema_versions_exigees(_exiger_libelle(parametres))
         resultat.append({**outil, "function": {**fonction, "parameters": parametres}})
     return resultat
 
