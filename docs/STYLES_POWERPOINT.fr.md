@@ -1,0 +1,10 @@
+# Styles des versions PowerPoint
+
+La première version d'une présentation prend l'un des 8 langages de `core/langages_pptx.py`. Les autres versions
+ont une mise en page imposée par le serveur (`core/styles_imposes_pptx.py`) : `affiche`, puis `rapport`. Le modèle
+choisit toujours les couleurs et les polices.
+
+Un style imposé est un module `core/style_<nom>_pptx.py` avec une classe `Style`. Tant que le module manque, sa
+version prend un autre des 8 langages.
+
+`affiche` : très grand titre de couverture, listes numérotées, premier chiffre dominant, frise à pastilles.
