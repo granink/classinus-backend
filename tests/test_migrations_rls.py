@@ -34,7 +34,9 @@ class MigrationsRlsTests(unittest.TestCase):
             if d is None or d < (2026, 12, 22):
                 continue
             sans_commentaires = re.sub(r"--[^\n]*", "", p.read_text(encoding="utf-8"))
-            if re.search(r"(?<!select )auth\.uid\(\)", sans_commentaires, re.I):
+            # La valeur par défaut d'une colonne n'est pas une politique, et Postgres y refuse une sous-requête.
+            sans_defauts = re.sub(r"\bdefault\s+auth\.uid\(\)", "", sans_commentaires, flags=re.I)
+            if re.search(r"(?<!select )auth\.uid\(\)", sans_defauts, re.I):
                 fautifs.append(p.name)
         self.assertEqual(fautifs, [], "auth.uid() nu dans : " + ", ".join(fautifs))
 
