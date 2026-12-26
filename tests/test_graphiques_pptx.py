@@ -2,6 +2,8 @@ import io
 import unittest
 
 from pptx import Presentation
+from pptx.enum.chart import XL_LABEL_POSITION
+from pptx.oxml.ns import qn
 
 from core import generation_pptx_riche
 
@@ -42,6 +44,16 @@ class HabillageDesGraphiques(unittest.TestCase):
         for serie in graphique.plots[0].series:
             self.assertTrue(serie.points[2].data_label._dLbl is not None)
         self.assertNotIn("Ventes", textes)
+
+    def test_camembert_pourcentages_lisibles_sur_chaque_part(self):
+        graphique, _ = _graphique("camembert", [("Part", [60, 37, 3])])
+        parts = graphique.plots[0].series[0].points
+        for rang in range(3):
+            xml = parts[rang].data_label._dLbl
+            self.assertEqual(xml.find(qn("c:showPercent")).get("val"), "1")
+            self.assertEqual(xml.find(qn("c:showVal")).get("val"), "0")
+        self.assertEqual(parts[0].data_label.position, XL_LABEL_POSITION.CENTER)
+        self.assertEqual(parts[2].data_label.position, XL_LABEL_POSITION.OUTSIDE_END)
 
 
 if __name__ == "__main__":
