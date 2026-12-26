@@ -380,8 +380,11 @@ class OutilTest(unittest.TestCase):
 
     def test_outil_visible_dans_le_registre(self):
         # Lecture du fichier : d'autres tests remplacent le module registre_outils par un faux.
-        with open(os.path.join(RACINE, "core", "registre_outils.py"), encoding="utf-8") as f:
-            source = f.read()
+        # Le registre est coupé en plusieurs fichiers (règle des 1500 lignes) : on lit les trois.
+        source = ""
+        for nom in ("registre_outils.py", "registre_outils_serveurs.py", "registre_outils_affichage.py"):
+            with open(os.path.join(RACINE, "core", nom), encoding="utf-8") as f:
+                source += f.read()
         ligne = next(l for l in source.splitlines() if l.strip().startswith('"generer_document_long": {"label"'))
         libelle = ligne.split('"label": "', 1)[1].split('"', 1)[0]
         self.assertLessEqual(len(libelle), 28)

@@ -55,8 +55,12 @@ class TestGoogleWorkspaceMcpConfiguration(unittest.TestCase):
     def setUpClass(cls):
         with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "connexions", "oauth_generique.py"), encoding="utf-8") as fichier:
             cls.oauth_source = fichier.read()
-        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core", "registre_outils.py"), encoding="utf-8") as fichier:
-            cls.registre_source = fichier.read()
+        # Le registre est coupé en plusieurs fichiers (règle des 1500 lignes) : on lit les trois.
+        racine = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        cls.registre_source = ""
+        for nom in ("registre_outils.py", "registre_outils_serveurs.py", "registre_outils_affichage.py"):
+            with open(os.path.join(racine, "core", nom), encoding="utf-8") as fichier:
+                cls.registre_source += fichier.read()
 
     def test_les_huit_services_google_ont_les_scopes_requis_aux_operations_exposees(self):
         exigences = {

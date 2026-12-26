@@ -108,7 +108,7 @@ def consulter_dossier_catalogue_public(dossier_id: str, ctx: Context) -> str:
         f = res.data
         ligne = f"- [fichier] {f.get('nom')} ({f.get('type_mime', 'inconnu')}) [id: {f_id}]"
         if f.get("description"):
-            ligne += f" -- {f['description']}"
+            ligne += f" : {f['description']}"
         if f.get("url_publique"):
             ligne += f" ({f['url_publique']})"
         lignes.append(ligne)
@@ -145,8 +145,8 @@ def creer_dossier_catalogue_public(
     statut = (statut or "").strip()
     if statut not in STATUTS_DOSSIER_CATALOGUE_PUBLIC_VALIDES:
         return (
-            "Erreur : `statut` doit valoir exactement \"contribution_libre\" ou \"privee\" -- "
-            "fais choisir explicitement à l'utilisateur avant de rappeler cet outil."
+            "Erreur : `statut` doit valoir exactement \"contribution_libre\" ou \"privee\". "
+            "Fais choisir explicitement à l'utilisateur avant de rappeler cet outil."
         )
     parent_id = (dossier_parent_id or "").strip() or None
     if parent_id and _obtenir_dossier_public(parent_id) is None:
