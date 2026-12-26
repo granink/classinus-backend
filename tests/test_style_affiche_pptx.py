@@ -48,3 +48,20 @@ def test_sans_module_rapport_la_rotation_complete(monkeypatch):
     monkeypatch.setattr(styles_imposes_pptx, "disponibles", lambda: ("affiche",))
     faites = styles_imposes_pptx.versions([{"couleurs": {}}, {"couleurs": {}}], "moderne", langages_pptx.NOMS, 2)
     assert faites[0]["langage"] == "affiche" and faites[1]["langage"] in langages_pptx.NOMS
+
+
+def test_la_premiere_version_reste_un_des_huit():
+    assert styles_imposes_pptx.premier("affiche") == ""
+    assert styles_imposes_pptx.premier("epure") == "epure"
+
+
+def test_la_chaine_fabrique_affiche_en_deuxieme(monkeypatch):
+    from core import generation_documents
+
+    monkeypatch.setattr(generation_documents, "_uploader_avec_apercu",
+                        lambda c, *a, **k: {"url": "u", "url_apercu": None, "avertissements": []})
+    autres = [{"couleurs": {"principale": "8B1E3F"}}, {"couleurs": {"principale": "1E3A8B"}}]
+    resultat = generation_documents.generer_pptx("Bilan", DIAPOS, couleurs={"principale": "3F5512"},
+                                                 langage="affiche", autres_versions=autres)
+    faits = [v["reglages"]["langage"] for v in resultat["versions"]]
+    assert faits[0] == "affiche" and len(faits) == 2

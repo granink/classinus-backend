@@ -13,7 +13,7 @@ import copy
 import json
 import logging
 
-from core import langages_documents, langages_pptx
+from core import langages_documents, langages_pptx, styles_imposes_pptx
 from core.versions_documents import sans_ancre
 
 TABLE = "brouillons_documents"
@@ -69,6 +69,8 @@ def garder(user_id: str, resultat: dict, genre: str, source: dict) -> None:
     try:
         source = copy.deepcopy(source)
         options = source["options"]
+        if genre == "powerpoint" and resultat.get("versions"):
+            options["langage"] = styles_imposes_pptx.premier(options.get("langage"))
         options["langage"] = _langage_retenu(genre, source["titre"], options.get("langage"))
         lignes = [{"user_id": user_id, "url": sans_ancre(resultat["url"]), "genre": genre, "source": source}]
         for version in resultat.get("versions") or []:
