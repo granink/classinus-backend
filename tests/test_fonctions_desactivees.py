@@ -44,7 +44,13 @@ class Catalogue(unittest.TestCase):
         """Une faute de frappe ferait échouer le démarrage du serveur (remove_tool)."""
         source = "".join(
             (RACINE / "core" / nom).read_text(encoding="utf-8")
-            for nom in ("serveur_mcp_espace.py", "outils_signalements_espace.py")
+            for nom in (
+                "serveur_mcp_espace.py",
+                "outils_signalements_espace.py",
+                "outils_catalogue_public_espace.py",
+                "outils_comportements_memoire_espace.py",
+                "outils_historique_connaissance_espace.py",
+            )
         )
         declares = set(re.findall(r'name="(clovis_[a-z_]+)"', source))
         for noms in f.OUTILS_MCP_PUBLIC_PAR_FONCTION.values():
