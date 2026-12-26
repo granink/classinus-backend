@@ -99,6 +99,36 @@ def refus_sans_propositions(autres_versions, genre: str):
     )
 
 
+def schema_versions_exigees(schema):
+    """Schéma d'outil où `autres_versions` est obligatoire et décrit style par style (copie).
+
+    Le serveur refuse un nouveau document sans ces styles (refus_sans_propositions) : le modèle doit le lire dans
+    le schéma, pas le découvrir par l'erreur. Une suite de document passe une liste vide. Sans effet sur les
+    outils qui n'ont pas ce champ."""
+    proprietes = schema.get("properties") if isinstance(schema, dict) else None
+    if not isinstance(proprietes, dict) or "autres_versions" not in proprietes:
+        return schema
+    attendus = max(versions_max() - 1, 0)
+    if not attendus:
+        return schema
+    genre = "powerpoint" if "diapositives" in proprietes else "word"
+    reglages = {cle: {"type": "string"} for cle in PARAMETRES["cles_style"][genre]}
+    noms_couleurs = ("fond", "texte", "principale", "accent", "couverture") if genre == "powerpoint" else (
+        "principale", "accent", "texte")
+    reglages["couleurs"] = {"type": "object", "properties": {nom: {"type": "string"} for nom in noms_couleurs}}
+    champ = {
+        "type": "array",
+        "items": {"type": "object", "properties": reglages, "required": ["couleurs"]},
+        "description": (
+            f"Obligatoire pour un nouveau document : {attendus} style(s) vraiment différents du premier, chacun "
+            "avec ses couleurs et une autre police. Liste vide seulement pour la suite d'un document ou une "
+            "présentation faite sur le modèle de la personne."
+        ),
+    }
+    requis = [nom for nom in schema.get("required") or [] if nom != "autres_versions"]
+    return {**schema, "properties": {**proprietes, "autres_versions": champ}, "required": [*requis, "autres_versions"]}
+
+
 def marquer_versions(resultat: dict) -> None:
     """Ajoute à chaque lien d'un lot de versions une ancre #version-N-lot-X : le site affiche alors le bouton de choix.
 

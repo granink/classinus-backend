@@ -27,6 +27,7 @@ from core import modification_fichiers_office as office
 from core import travail_pdf as pdf
 from core.extraction_documents import type_document
 from core.lecture_media_conversation import formater_taille, retrouver_fichier
+from core import brouillons_documents as brouillons
 from core.limites_media import taille_max_document_travail_octets
 from core.outils_generation_commun import mcp_generation, Context, _sauvegarder_generation_bibliotheque
 
@@ -109,6 +110,41 @@ def _ligne_fichier(resultat: dict) -> str:
     return resultat["url"]
 
 
+_EXTENSIONS_BROUILLON = {"word": "docx", "pdf": "pdf", "powerpoint": "pptx"}
+
+
+def _modifier_depuis_brouillon(ctx: Context, user_id: str, url_fichier: str, operations: list) -> str:
+    """Retouche le brouillon d'un document créé par Classinus puis le refabrique."""
+    brouillon = brouillons.charger(url_fichier, user_id)
+    if brouillon is None:
+        return (
+            "Aucun brouillon gardé pour ce fichier. Utilise les opérations sur fichier de cet outil "
+            "(lis-le d'abord avec lire_document_conversation)."
+        )
+    voir = [o for o in operations if isinstance(o, dict) and o.get("action") == brouillons.ACTION_VOIR]
+    if voir:
+        debut = voir[0].get("debut")
+        return brouillons.afficher(brouillon, debut if isinstance(debut, int) and debut > 0 else 0)
+    genre = brouillon["genre"]
+    try:
+        source, comptes_rendus = brouillons.retoucher(brouillon, operations)
+        resultat = brouillons.fabriquer(genre, source)
+    except ValueError as e:
+        return f"Aucune modification livrée, {e}."
+    extension = _EXTENSIONS_BROUILLON[genre]
+    type_mime = MIMES_OFFICE.get(extension, MIME_PDF)
+    nom = f"{_racine(source['titre'])}.{extension}"
+    _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom, type_mime)
+    brouillons.garder(user_id, resultat, genre, source)
+    texte = f"Fichier modifié : {_ligne_fichier(resultat)}"
+    if resultat.get("url_pdf"):
+        _sauvegarder_generation_bibliotheque(ctx, resultat["url_pdf"], f"{_racine(source['titre'])}.pdf", MIME_PDF)
+        texte += f"\nVersion PDF (même mise en page) : {resultat['url_pdf']}"
+    texte += "".join(f"\nAttention : {a}" for a in resultat.get("avertissements") or [])
+    lignes = "\n".join(f"{i}. {c}" for i, c in enumerate(comptes_rendus, start=1))
+    return f"{texte}\nModifications faites :\n{lignes}\nL'original est resté intact."
+
+
 @mcp_generation.tool()
 def modifier_document_conversation(ctx: Context, url_fichier: str, operations: list) -> str:
     """
@@ -119,6 +155,27 @@ def modifier_document_conversation(ctx: Context, url_fichier: str, operations: l
     que tu as toi même généré : modifie-le au lieu de le refaire de zéro, pour garder ce qu'il a
     déjà. Pour créer un fichier neuf, utilise les outils de génération.
     Lis d'abord le fichier avec lire_document_conversation pour connaître son contenu exact.
+
+    DOCUMENT QUE TU AS CRÉÉ (Word, PDF, PowerPoint) : son brouillon est gardé. C'est la voie
+    normale et la plus sûre : n'envoie que ce qui change, le serveur refabrique le fichier avec la
+    même mise en page. Commence par [{"action": "voir_brouillon"}], puis (sans mélanger avec les
+    opérations sur fichier plus bas) :
+    {"action": "brouillon_remplacer", "chercher": "...", "remplacer": "...", "tous": false} ;
+    {"action": "brouillon_titre", "titre": "..."} ;
+    {"action": "brouillon_style", puis les réglages à changer : "couleurs", "police", "langage"...}.
+    Word et PDF (le contenu est en markdown) :
+    {"action": "brouillon_inserer", "texte": "...", "apres_section": "titre"} (ou "avant_section",
+    "apres", "avant" un passage exact ; sans repère, à la fin) ;
+    {"action": "brouillon_supprimer", "section": "titre"} (ou "debut" et "fin", passages exacts) ;
+    {"action": "brouillon_deplacer", "section": "Partie 3", "avant_section": "Partie 2"}.
+    PowerPoint (numéros des diapositives du brouillon, couverture et sommaire non comptés) :
+    {"action": "brouillon_modifier_diapositive", "numero": 2, "champs": {"puces": [...]}}
+    (une valeur null retire le champ) ;
+    {"action": "brouillon_ajouter_diapositive", "diapositive": {...}, "position": 3} ;
+    {"action": "brouillon_supprimer_diapositive", "numero": 3} ;
+    {"action": "brouillon_deplacer_diapositive", "numero": 3, "position": 2}.
+    Si la réponse dit qu'aucun brouillon n'est gardé (fichier joint, fichier retouché à la main
+    ou ancien), utilise les opérations sur fichier ci-dessous.
 
     `url_fichier` : le lien réel du fichier (celui du fichier joint, ou celui que la génération
     t'a rendu), jamais inventé.
@@ -185,6 +242,8 @@ def modifier_document_conversation(ctx: Context, url_fichier: str, operations: l
     if not user_id:
         return "Erreur : utilisateur non authentifié."
     try:
+        if brouillons.est_une_retouche(operations):
+            return _modifier_depuis_brouillon(ctx, user_id, url_fichier, operations)
         charge = _charger(url_fichier, user_id, office.FAMILLES_MODIFIABLES)
         if isinstance(charge, str):
             return charge
