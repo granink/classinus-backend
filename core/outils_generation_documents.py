@@ -11,6 +11,7 @@ déplacement de code.
 
 import logging
 
+from core import brouillons_documents as _brouillons
 from core.texte_genere import libelles_etrangers
 from core.generation_documents import (
     generer_docx as _generer_docx,
@@ -149,6 +150,7 @@ def _ranger_versions(ctx, resultat: dict, titre: str, extension: str, type_mime:
 
 _DOC_PDF = (
     "Génère un document PDF à partir d'un titre et d'un contenu markdown. Renvoie le lien public du PDF.\n\n"
+    "Pour MODIFIER un PDF que tu as créé, ne le réécris pas : modifier_document_conversation, avec voir_brouillon.\n\n"
     "Contenu : titres #/##/###/####, **gras**, *italique*, <u>souligné</u>, ~~barré~~, `code`, "
     "[liens](https://...), listes à puces et numérotées, tableaux (| a | b | avec ligne |---|---|), "
     "citations (> ), blocs de code (```), séparateurs (---).\n"
@@ -189,6 +191,10 @@ _DOC_PDF = (
     "et les options du début sont gardés, le sommaire est refait). Mets suite_a_venir=false uniquement "
     "au dernier appel : c'est lui qui livre le document final."
 )
+
+
+def _utilisateur_de(ctx) -> str:
+    return (ctx.request_context.request.query_params.get("user_id") or "") if ctx is not None else ""
 
 
 def generer_document(
@@ -248,6 +254,9 @@ def generer_document(
             )
         except ValueError as e:
             return f"Erreur : {e}"
+        _brouillons.garder_texte(
+            _utilisateur_de(ctx), resultat, "pdf", titre, contenu_markdown, options, url_precedente=suite,
+        )
         avertissements = "".join(f"\nAttention : {a}" for a in resultat.get("avertissements") or [])
         if suite_a_venir and not suite:
             if resultat.get("versions"):
@@ -319,7 +328,7 @@ def _formater_resultat_document(resultat: dict) -> str:
 _DOC_WORD = (
     "Génère un document Word (.docx) à partir d'un titre et d'un contenu markdown. Renvoie l'URL du "
     "fichier et, si possible, un aperçu PDF affiché dans la conversation.\n\n"
-    "Pour MODIFIER un document existant, ne le recrée pas : modifier_document_conversation, sinon "
+    "Pour MODIFIER un document existant, ne le recrée pas : modifier_document_conversation (voir_brouillon pour un document que tu as créé), sinon "
     "gerer_execution_code sur le même fichier. La suite d'un long document reste permise ici.\n\n"
     "Contenu : titres #/##/###/####, **gras**, *italique*, <u>souligné</u>, ~~barré~~, `code`, "
     "[liens](https://...), listes à puces (- ) et numérotées (1. ) avec sous-niveaux par indentation, "
@@ -461,6 +470,10 @@ def generer_document_word(
             avec_apercu=not suite_a_venir or bool(autres_versions and not suite), compter_pages=bool(pages_demandees) and not suite_a_venir,
             controler=not suite_a_venir, autres_versions=autres_versions,
             formats=formats, exigences=exigences,
+        )
+        _brouillons.garder_texte(
+            _utilisateur_de(ctx), resultat, "word", titre, contenu_markdown, options,
+            url_precedente=suite, formats=formats,
         )
         if suite_a_venir and resultat.get("versions"):
             _versions_documents.marquer_versions(resultat)
@@ -830,7 +843,8 @@ def generer_document_powerpoint(
     url_modele: str = "", transition: str = "", langage: str = "",
 ) -> str:
     """
-    Pour MODIFIER une présentation existante, ne la recrée pas : modifier_document_conversation, ou
+    Pour MODIFIER une présentation existante, ne la recrée pas : modifier_document_conversation (voir_brouillon
+    pour une présentation que tu as créée), ou
     gerer_execution_code pour déplacer des diapositives, changer des images ou la mise en page.
     `url_presentation` sert seulement à ajouter des diapositives à la fin.
 
@@ -933,6 +947,15 @@ def generer_document_powerpoint(
             autres_versions=autres_versions,
             transition=transition, langage=langage,
         )
+        if not (url_modele or "").strip():
+            _brouillons.garder_presentation(
+                _utilisateur_de(ctx), resultat, titre, sous_titre, diapositives,
+                {
+                    "couleurs": couleurs, "decor": decor, "police_titre": police_titre, "police_corps": police_corps,
+                    "titre_sommaire": titre_sommaire, "transition": transition, "langage": langage,
+                },
+                url_precedente=url_presentation,
+            )
         mime_pptx = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
         if partie_intermediaire and resultat.get("versions"):
             _versions_documents.marquer_versions(resultat)

@@ -505,7 +505,8 @@ def generer_pdf_riche(
             for rang, style in enumerate(styles, start=1):
                 try:
                     autre = {"langage": langages_documents.autre_langage(titre, options.get("langage"), rang), **style}
-                    resultat["versions"].append(_rendre_et_stocker(titre, markdown, {**options, **autre}, controler))
+                    version = _rendre_et_stocker(titre, markdown, {**options, **autre}, controler)
+                    resultat["versions"].append({**version, "reglages": autre})
                 except Exception as erreur:
                     logging.error(f"ERREUR version supplémentaire PDF : {erreur}")
                     resultat["avertissements"].append("Une des autres versions n'a pas pu être fabriquée.")
