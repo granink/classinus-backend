@@ -39,6 +39,8 @@ Le paramètre `autres_versions` (liste de styles) demande des versions suppléme
 
 Depuis le 26 décembre 2026, les versions sont systématiques : pour un nouveau document Word, PDF ou PowerPoint, le modèle doit proposer les styles (avec leurs couleurs), sinon le fichier n'est pas créé. Pour un document écrit en plusieurs appels, seul le début est décliné, la personne choisit, puis la suite part du lien choisi. Une présentation faite sur le modèle de la personne n'a qu'une version. Les liens d'un lot se terminent par `#version-N-lot-X`, ce qui affiche le bouton de choix sur le site.
 
+Le schéma d'outil envoyé au modèle marque `autres_versions` comme obligatoire et décrit chaque style : le modèle les donne dès le premier appel au lieu de l'apprendre par un refus. Seule exception, les modèles Groq, qui rejettent tout l'appel quand un champ requis manque.
+
 Garde-fous, parce que chaque version coûte du temps de fabrication :
 
 - Un maximum de versions, de pages et de diapositives (tableau ci-dessous). Au delà du maximum, seule la première version est faite et la réponse le dit.
