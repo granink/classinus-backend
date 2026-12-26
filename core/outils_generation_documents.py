@@ -812,8 +812,14 @@ def generer_document_powerpoint(
     racine dans une phrase est dessinée. Un élément avec seulement un "titre" devient une page de
     section. Mises en page en plus du texte : "colonnes" (2 ou 3 éléments, texte ou {"titre":
     ..., "contenu": ...}), "chiffres" ([{"valeur": "87 %", "libelle": "..."}], 8 au plus par
-    page) et "citation" (texte ou {"texte": ..., "auteur": ...}). Varie les mises en page au lieu
-    de tout écrire en puces ; un long texte se met tout seul en deux colonnes plutôt que sur
+    page) et "citation" (texte ou {"texte": ..., "auteur": ...}).
+
+    AVANT d'écrire chaque diapositive, choisis sa forme selon l'idée : des valeurs comparées ou qui
+    évoluent : "graphique" ; un ou quelques chiffres importants : "chiffres" ; des étapes dans l'ordre
+    ou une boucle : "schema" ; plusieurs éléments comparés sur plusieurs critères : "tableau" ; deux ou
+    trois options face à face : "colonnes" ; une phrase forte : "citation". Les puces ne servent que si
+    aucune de ces formes ne convient. N'invente jamais un chiffre pour obtenir un graphique.
+    Un long texte se met tout seul en deux colonnes plutôt que sur
     plusieurs pages. Pour expliquer une suite d'étapes ou une boucle, utilise "schema" : {"type":
     "processus" (étapes en ligne reliées par des flèches) ou "cycle" (étapes en cercle, la dernière
     renvoie à la première), "etapes": [texte court ou {"titre": ..., "texte": ...}]} ; 2 à 8
