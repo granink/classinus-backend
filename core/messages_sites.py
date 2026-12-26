@@ -91,7 +91,7 @@ def recevoir(client, cle, champs, piege: str = "", duree_ms: int = 0) -> None:
 
             envoyer_notification_push(
                 proprietaire, "Nouveau message / New message", lignes[0].get("titre") or "Classinus",
-                url="/perso/mes-creations?onglet=sites")
+                url="/bibliotheque/creations?onglet=sites")
         except Exception as e:
             logging.warning("SITES : notification impossible : %s", type(e).__name__)
 

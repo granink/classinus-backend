@@ -34,7 +34,7 @@ def _api(ctx: Context, methode: str, chemin: str, params=None, body=None):
     user_id = _user_id(ctx)
     token = obtenir_token_valide(user_id)
     if not token:
-        return {"erreur": "Compte Netlify non connecté. Connecte Netlify dans Personnaliser > Applications connectées."}
+        return {"erreur": "Compte Netlify non connecté. Connecte Netlify dans Paramètres, Plugins."}
     try:
         response = requests.request(
             methode, API + chemin,
