@@ -49,7 +49,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange, teinte_tournee
-from core import chiffres_pptx, colonnes_pptx, graphiques_pptx, langages_pptx, theme_pptx
+from core import chiffres_pptx, colonnes_pptx, graphiques_pptx, langages_pptx, theme_pptx, variete_pptx
 from core.formules_vectorielles import image_ou_tableau as image_de_formule, lignes_de_formule, segments_en_ligne
 from core.theme_pptx import MODE_ANCIEN, MODE_CLASSINUS, MODE_MODELE
 from core.lecture_contenu_pptx import (
@@ -1110,7 +1110,7 @@ class _Dessin:
         else:
             self.image(diapositive, visuel, gauche, haut, largeur, hauteur)
 
-    def contenu(self, titre: str, flux: list, visuels: list, notes: str):
+    def contenu(self, titre: str, flux: list, visuels: list, notes: str, anime: bool = False):
         """Répartit une diapositive demandée sur autant de pages que nécessaire."""
         haut_plan = self.geometrie_titre(f"{titre} (10/10)".strip())[2]
         hauteur = self.hauteur_libre(haut_plan)
@@ -1189,7 +1189,7 @@ class _Dessin:
                 gauche, haut_texte, largeur_case, hauteur_case = case_texte
                 extra = _extra_espace(page, taille, largeur_case, hauteur_case)
                 self.flux(diapositive, page, gauche, haut_texte, largeur_case, taille, extra)
-            elif page:
+            elif page and not variete_pptx.dessiner(self, diapositive, entree, pages_de_texte, haut, anime, _hauteur_element):
                 extra = 0.0 if entree["visuel"] is None and pages_de_texte > 1 else _extra_espace(page, taille, largeur_texte, self.hauteur_libre(haut))
                 self.flux(diapositive, page, self.marge, haut, largeur_texte, taille, extra)
             if entree["visuel"]:
@@ -1834,7 +1834,7 @@ def construire_presentation(
         prets = _preparer_visuels(visuels, fichiers, rang, dessin.zone, avertissements)
         largeur_max = dessin.zone * (PARAMETRES["part_texte_avec_visuel"] if prets else 1)
         elements = _preparer_formules(flux, style["texte"], largeur_max, rang, avertissements)
-        dessin.contenu(titre_diapo, elements, prets, notes)
+        dessin.contenu(titre_diapo, elements, prets, notes, bool(donnees.get("animation")))
 
     if marque:
         plages.append((*marque, len(presentation.slides)))

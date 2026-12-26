@@ -60,6 +60,13 @@ Les colonnes sont dessinées par `core/colonnes_pptx.py`.
 - **Autres colonnes :** le bloc est centré verticalement quand il tient sur une page.
 - **Processus :** cases plus hautes, texte plus grand et de même taille dans toutes les étapes ; un nombre reste sur la même ligne que le mot qui le suit.
 
+## Variété entre les pages (26 décembre 2026)
+
+`core/variete_pptx.py` dessine une liste courte de trois façons qui alternent d'une page à la suivante : la liste habituelle, des cartes côte à côte, ou des bandes les unes sous les autres. Le texte n'est pas modifié, et les couleurs, les polices et la forme des cartes restent celles du langage visuel.
+
+- **Pages concernées :** 3 à 6 puces de 120 caractères au plus, sur une seule page, sans numéro, sous-puce, formule, code, image, tableau ni graphique.
+- **Jamais :** avec le langage `classique`, avec un modèle fourni par la personne, ou quand une animation est demandée.
+
 ## Graphiques (25 décembre 2026)
 
 Les graphiques restent de vrais graphiques PowerPoint, habillés par `core/graphiques_pptx.py`.
