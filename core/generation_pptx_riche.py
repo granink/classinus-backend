@@ -45,7 +45,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange, teinte_tournee
-from core import langages_pptx, style_rapport_pptx, theme_pptx
+from core import langages_pptx, style_rapport_pptx, styles_imposes_pptx, theme_pptx
 from core.formules_vectorielles import image_ou_tableau as image_de_formule, lignes_de_formule, segments_en_ligne
 from core.theme_pptx import MODE_ANCIEN, MODE_CLASSINUS, MODE_MODELE
 from core.lecture_contenu_pptx import (
@@ -1313,10 +1313,10 @@ def construire_presentation(
     }
     if mode == MODE_CLASSINUS and not base:
         gabarit_nouveau = theme_pptx.gabarit_ancien(presentation, geo)
-        theme_pptx.installer_theme(presentation, style, geo, _Dessin(presentation, style, gabarit_nouveau))
+        theme_pptx.installer_theme(presentation, style, geo, styles_imposes_pptx.dessin(_Dessin, presentation, style, gabarit_nouveau))
     gabarit = theme_pptx.gabarit_de(presentation, mode, geo)
     theme_pptx.memoriser_mode(presentation, mode, reglages)
-    dessin = style_rapport_pptx.appliquer(_Dessin(presentation, style, gabarit), PARAMETRES, _lignes_necessaires)
+    dessin = style_rapport_pptx.appliquer(styles_imposes_pptx.dessin(_Dessin, presentation, style, gabarit), PARAMETRES, _lignes_necessaires)
 
     demandes = _normaliser_diapositives(diapositives)
     if len(demandes) > PARAMETRES["diapositives_max"]:

@@ -84,7 +84,7 @@ def sans_accent(texte: str) -> str:
 def nom_valide(valeur) -> str:
     """Le nom du langage demandé s'il existe (sans tenir compte de la casse ni des accents), sinon ''."""
     cle = sans_accent(valeur).strip().lower().replace("é", "e")
-    return cle if cle in LANGAGES else ""
+    return cle if cle in LANGAGES or cle in ("affiche", "rapport") else ""
 
 
 def choisir_automatiquement(titre: str) -> str:

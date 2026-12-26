@@ -31,7 +31,7 @@ from core.fichiers_envoyes import fichier_de_la_personne
 from core import stockage_r2
 from core.conversion_pdf import conversion_disponible, convertir_en_pdf
 from core.recalcul_excel import verifier_formules
-from core import conformite_documents, controle_visuel, langages_documents, langages_pptx, versions_documents
+from core import conformite_documents, controle_visuel, langages_documents, langages_pptx, styles_imposes_pptx, versions_documents
 
 BUCKET = "generations"
 
@@ -487,9 +487,9 @@ def generer_pptx(
             # Chaque autre version prend, sauf demande, un autre langage visuel que la première.
             noms = langages_pptx.NOMS
             depart = noms.index(langages_pptx.nom_valide(langage) or langages_pptx.choisir_automatiquement(titre))
-            for rang, style in enumerate(styles, start=1):
+            # Les styles imposés (core/styles_imposes_pptx.py) remplacent la rotation.
+            for autre in styles_imposes_pptx.versions(styles, noms[depart], noms, depart):
                 try:
-                    autre = {"langage": noms[(depart + rang) % len(noms)], **style}
                     versions.append(_version_pptx(titre, diapositives, sous_titre, titre_sommaire, reglages, autre, avec_controle))
                 except Exception as e:
                     logging.error(f"ERREUR version supplémentaire PowerPoint : {e}")
