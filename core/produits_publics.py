@@ -21,6 +21,7 @@ from urllib.parse import urlparse
 from api.auth import supabase
 from core import config_produits_publics as cfg
 from core import stockage_r2
+from core.brouillons_produits import relier_au_site
 from core.erreurs import erreur_api
 from core.etoiles_catalogue_public import etoiles_utilisateur
 
@@ -455,7 +456,7 @@ def publier(donnees: dict, auteur_id: str) -> dict:
         logging.error(f"ERREUR SUPABASE (publication produit) : {e}")
         raise erreur_api(500, "IMPOSSIBLE_DE_PUBLIER_PRODUIT")
     invalider_filtres()
-    return presenter(res.data[0], {}, auteur_id)
+    return presenter(relier_au_site(supabase, auteur_id, res.data[0]), {}, auteur_id)
 
 
 def compter_clic(produit_id: str, type_clic: str) -> dict:
