@@ -32,6 +32,7 @@ from core import generation_word_riche as _word
 from core.normalisation_document import normaliser_markdown
 from core import stockage_r2
 from core.formules_pptx import image_de_formule, lignes_de_formule
+from core.formules_vectorielles import svg_de_formule
 from core.graphiques_pdf import bloc_graphique_pdf
 from core.textes_documents import texte_document
 
@@ -108,13 +109,17 @@ def _balise_formule(latex: str, taille_pt: int, theme: dict, rendu: dict, affich
     images = []
     for morceau in morceaux:
         resultat = image_de_formule(morceau, taille_pt, theme["couleur_texte"])
+        type_mime = "image/png"
+        if resultat is None:
+            resultat = svg_de_formule(morceau, taille_pt, theme["couleur_texte"])
+            type_mime = "image/svg+xml"
         if resultat is None:
             _avertir(rendu, f"Une formule n'a pas pu être dessinée, elle reste en texte : {latex[:60]}")
             return html.escape(brut)
-        png, _largeur, hauteur = resultat
+        dessin, _largeur, hauteur = resultat
         images.append(
             f'<img class="formule" alt="{html.escape(morceau, quote=True)}" '
-            f'src="{_donnees(png, "image/png")}" style="height:{hauteur * 72:.1f}pt">'
+            f'src="{_donnees(dessin, type_mime)}" style="height:{hauteur * 72:.1f}pt">'
         )
     return "<br>".join(images)
 

@@ -110,6 +110,7 @@ from core.description_multimedia import (
     decrire_image_bibliotheque as _decrire_image_bibliotheque,
     transcrire_audio_bibliotheque as _transcrire_audio_bibliotheque,
 )
+from core.adresses_protegees import noter_personne, pour_lecture_interne
 from core.fonctions_desactivees import retirer_du_serveur_mcp
 from core.codes_partage import (
     propager_fichier_range_dossier as _propager_fichier_range_dossier,
@@ -178,12 +179,11 @@ def _user_id_authentifie(ctx: Context) -> str | None:
     """
     Point d'entrée UNIQUE pour récupérer l'identité de l'appelant dans ce
     fichier. Rebranché (voir Partie 2, core/mcp_auth_public.py) sur la
-    vraie vérification de jeton OAuth Supabase -- l'identité vient
-    exclusivement du jeton déjà validé par la librairie mcp avant
-    l'exécution de l'outil, plus jamais d'un query param "user_id" fourni
+    vraie vérification de jeton OAuth Supabase : l'identité vient du jeton
+    déjà validé par la librairie mcp, jamais d'un paramètre "user_id" fourni
     en clair par l'appelant.
     """
-    return _user_id_verifie(ctx)
+    return noter_personne(_user_id_verifie(ctx))
 
 
 # --- Bibliothèque personnelle -----------------------------------------
@@ -453,7 +453,7 @@ def ajouter_document_bibliotheque(
 
     if url_fichier:
         try:
-            reponse = requests.get(url_fichier, timeout=30)
+            reponse = requests.get(pour_lecture_interne(url_fichier), timeout=30)
             reponse.raise_for_status()
             contenu = reponse.content
         except Exception as e:
@@ -833,6 +833,7 @@ def supprimer_dossier_bibliotheque(dossier_id: str, ctx: Context) -> str:
 # public.py).
 
 
+
 # --- Entrées du catalogue public (fichier/lien/note) -------------------
 # 09/09/2026, demande Bourama : mêmes outils que core/outils_catalogue_
 # public_publication.py (chat), exposés ici pour un client MCP externe.
@@ -859,6 +860,7 @@ def supprimer_dossier_bibliotheque(dossier_id: str, ctx: Context) -> str:
 # deux mécanismes distincts sur la même table, celui-ci est le seul
 # visible dans "Mon espace" côté utilisateur -- découverte faite en
 # auditant le dépôt (16/08), signalée à Bourama.
+
 
 
 # --- Mes comportements (agent_id fixe "clovis") ------------------------
@@ -888,6 +890,7 @@ def supprimer_dossier_bibliotheque(dossier_id: str, ctx: Context) -> str:
 # djiguigne) n'a pas de sens ici -- seuls les fils de discussion avec
 # l'unique agent Clovis sont exposés (voir SidebarChatLite.tsx côté
 # frontend, qui consomme exactement ce même regroupement).
+
 
 
 # --- Base de connaissances de l'agent (lecture seule) -------------------

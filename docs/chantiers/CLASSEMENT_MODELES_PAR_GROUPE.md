@@ -33,6 +33,8 @@ Table `abonnements`: `cle`, `ordre`, `groupe_max`, `actif`. `groupe_max` is the 
 | Max | 1, 2, 3, 4, 5 |
 | Ultra | 1, 2, 3, 4, 5 |
 
+On top of group 5, the Free plan uses the models unlocked for everyone (table `deblocages_modeles`). As of 26 December 2026 these include DeepSeek V4.1 Flash, GLM 5.3 and Qwen 3.8 27B (group 4).
+
 This is what the Plans page says: Elite from Max, Powerful from Pro. A person with no plan, a visitor or an unknown plan gets the lowest (Free). A person's tier is therefore the key of a plan (`deblocages_paliers.palier`, see [plan unlock](DEBLOCAGE_PALIERS.md)).
 
 ## Without touching the code

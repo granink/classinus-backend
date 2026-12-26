@@ -11,6 +11,9 @@ Le rendu vient d'un PDF : celui que WeasyPrint vient de produire pour un PDF, ou
 (LibreOffice, voir core/pagination_word.py) pour Word, PowerPoint et Excel. On mesure ce PDF avec pypdfium2, sans
 appeler de modèle : c'est rapide, gratuit et le résultat ne change pas d'un essai à l'autre.
 
+Pour PowerPoint, les grands vides sous le contenu sont en plus notés dans les journaux du serveur (mode silencieux,
+le temps de juger s'il y a de fausses alertes) : le modèle n'en sait rien.
+
 Un contrôle ne fait jamais échouer une génération : au moindre problème (conversion impossible, PDF illisible),
 on renvoie une liste vide et le document est livré comme avant.
 
@@ -22,6 +25,8 @@ Réglages (variables d'environnement, lues à chaque appel) :
 import logging
 import os
 import re
+
+from PIL import Image, ImageChops
 
 from core import pdf_rendu
 
@@ -40,6 +45,14 @@ PARAMETRES = {
     "mots_derniere_page_max": 20,
     "pages_max_defaut": 400,
     "avertissements_max": 6,
+    # Grand vide sous le contenu d'une diapositive (mode silencieux : journalisé, jamais envoyé au modèle).
+    # Zone lue, en fractions de la page : sous le titre, au dessus du pied, sans les décors des côtés.
+    "vide_zone": (0.08, 0.22, 0.92, 0.88),
+    "vide_echelle": 0.3,
+    "vide_ecart_couleur": 24,
+    "vide_bas_min": 0.40,
+    # Le bas doit aussi être bien plus vide que le haut : un contenu centré (citation, section) est voulu.
+    "vide_desequilibre_min": 0.25,
 }
 
 # Une cellule trop étroite pour son contenu affiche des dièses à la place du nombre ou de la date.
@@ -55,6 +68,43 @@ def pages_max() -> int:
     except ValueError:
         return PARAMETRES["pages_max_defaut"]
     return valeur if valeur > 0 else PARAMETRES["pages_max_defaut"]
+
+
+def _vides_haut_bas(image):
+    """Parts vides (haut, bas) de la zone de contenu d'une diapositive, ou None si la zone est entièrement vide."""
+    largeur, hauteur = image.size
+    x0, y0, x1, y1 = PARAMETRES["vide_zone"]
+    zone = image.crop((int(largeur * x0), int(hauteur * y0), int(largeur * x1), int(hauteur * y1)))
+    # La couleur la plus fréquente est le fond : un fond teinté ne compte donc pas comme du contenu.
+    fond = max(zone.getcolors(zone.width * zone.height))[1]
+    ecart = ImageChops.difference(zone, Image.new("RGB", zone.size, fond)).convert("L")
+    cadre = ecart.point(lambda v: 255 if v > PARAMETRES["vide_ecart_couleur"] else 0).getbbox()
+    if cadre is None:
+        return None
+    return cadre[1] / zone.height, 1 - cadre[3] / zone.height
+
+
+def _journaliser_grands_vides(document) -> None:
+    """Mode silencieux : note les diapositives très vides en bas, sans rien changer au résultat.
+
+    La couverture (première page) n'est jamais contrôlée. Aucun texte du document n'est journalisé.
+    """
+    try:
+        trouvees = []
+        for indice in range(1, len(document)):
+            vides = _vides_haut_bas(pdf_rendu.image_de_page(document, indice, PARAMETRES["vide_echelle"]))
+            if vides is None:
+                continue
+            haut, bas = vides
+            if bas >= PARAMETRES["vide_bas_min"] and bas - haut >= PARAMETRES["vide_desequilibre_min"]:
+                trouvees.append(f"{indice + 1} ({round(bas * 100)} %)")
+        if trouvees:
+            logging.warning(
+                "Contrôle visuel silencieux, grand vide en bas : diapositive(s) %s sur %s",
+                ", ".join(trouvees), len(document),
+            )
+    except Exception as e:
+        logging.warning("Contrôle des grands vides impossible : %s", e)
 
 
 def _mots_hors_numeros(mots: list) -> int:
@@ -129,7 +179,10 @@ def analyser_pdf(pdf: bytes, genre: str) -> dict:
         return resultat
     try:
         with pdf_rendu.ouvrir(pdf) as document:
-            return _mesurer(document, genre, resultat)
+            resultat = _mesurer(document, genre, resultat)
+            if genre == "powerpoint" and len(document) <= pages_max():
+                _journaliser_grands_vides(document)
+            return resultat
     except Exception as e:
         logging.warning("Contrôle visuel impossible : %s", e)
         return {"pages": resultat["pages"], "avertissements": []}

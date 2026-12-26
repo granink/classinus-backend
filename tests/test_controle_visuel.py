@@ -185,6 +185,25 @@ class TestAvecUnVraiWord(unittest.TestCase):
         self.assertIsNone(cv.analyser_fichier(b"x", "csv"))
 
 
+class TestGrandsVidesSilencieux(unittest.TestCase):
+    """Le grand vide en bas d'une diapositive est journalisé, jamais renvoyé au modèle."""
+
+    def _analyser(self, hauteurs):
+        pages = [[(100, y, "mot mot mot") for y in ys] for ys in hauteurs]
+        with patch.object(cv.logging, "warning") as journal:
+            resultat = cv.analyser_pdf(faire_pdf(pages, DIAPO), "powerpoint")
+        self.assertEqual(resultat["avertissements"], [])
+        return [a.args[1] for a in journal.call_args_list if "silencieux" in a.args[0]]
+
+    def test_diapo_vide_en_bas_est_notee(self):
+        notes = self._analyser([[270], [140]])
+        self.assertEqual(len(notes), 1)
+        self.assertTrue(notes[0].startswith("2 ("))
+
+    def test_couverture_contenu_centre_et_diapo_remplie_ne_sont_pas_notes(self):
+        self.assertEqual(self._analyser([[140], [290], list(range(140, 460, 40))]), [])
+
+
 if __name__ == "__main__":
     unittest.main()
 

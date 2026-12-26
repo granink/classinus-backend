@@ -211,6 +211,17 @@ class TestReperesModeles(unittest.TestCase):
             par_groupe = liste_attente.noms_modeles_par_groupe()
         self.assertEqual(par_groupe, {"groupe_1": ["Claude Grand"], "reserve_ultra": ["Claude Grand"]})
 
+    def test_un_modele_debloque_pour_tous_a_son_repere(self):
+        config = dict(self.CONFIG, deblocages_modeles={"tous": {
+            info["id"] for par_groupe in self.CONFIG["modeles"].values() for info in par_groupe.values()
+        }})
+        from core import fournisseurs_llm
+
+        with patch.object(fournisseurs_llm, "_config_modeles", return_value=config):
+            par_groupe = liste_attente.noms_modeles_par_groupe()
+        for groupe in config["groupes"]:
+            self.assertEqual(par_groupe.get(f"debloques_groupe_{groupe}", []), par_groupe[f"groupe_{groupe}"])
+
     def test_reperes_remplaces_par_les_noms_du_groupe(self):
         par_groupe = {"groupe_4": ["A", "B"], "groupe_1": ["C"]}
         texte = "Standard ({modeles:groupe_4}) et elite : {modeles:groupe_1}"

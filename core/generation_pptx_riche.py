@@ -38,7 +38,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from pptx import Presentation
 from pptx.dml.color import RGBColor
-from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE, PP_PLACEHOLDER
+from pptx.enum.shapes import MSO_SHAPE, PP_PLACEHOLDER
 from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from lxml import etree
 from pptx.oxml.ns import qn
@@ -46,7 +46,7 @@ from pptx.util import Inches, Pt
 
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange, teinte_tournee
 from core import langages_pptx, theme_pptx
-from core.formules_pptx import image_de_formule, lignes_de_formule, segments_en_ligne
+from core.formules_vectorielles import image_ou_tableau as image_de_formule, lignes_de_formule, segments_en_ligne
 from core.theme_pptx import MODE_ANCIEN, MODE_CLASSINUS, MODE_MODELE
 from core.lecture_contenu_pptx import (
     TRANSITIONS,
@@ -100,6 +100,8 @@ PARAMETRES = {
     "chiffres_par_ligne_max": 4,
     "tailles_chiffre_pt": [54, 44, 36, 28],
     "tailles_libelle_pt": [20, 18, 16, 14],
+    "part_unite_chiffre": 0.45,
+    "taille_unite_min_pt": 18,
     "tailles_citation_pt": [36, 32, 28, 24, 20],
     "taille_auteur_citation_pt": 20,
     "colonnes_max_par_tableau": 8,
@@ -147,7 +149,13 @@ PARAMETRES = {
     "schema_par_ligne_max": 4,
     "schema_ecart_fleche_po": 0.6,
     "schema_ecart_ligne_po": 0.7,
-    "schema_hauteur_max_po": 1.8,
+    "schema_hauteur_max_po": 3.0,
+    "schema_tailles_processus_pt": [28, 26, 24, 22, 20, 18, 16, 14, 12],
+    # Colonnes d'une seule phrase : présentées en cartes centrées
+    "carte_colonne_hauteur_po": 3.4,
+    "carte_colonne_marge_po": 0.4,
+    "carte_colonne_taille_max_pt": 28,
+    "carte_colonne_entete_pt": [28, 24, 22, 18],
     "schema_titre_court_car": 40,
     "schema_cycle_largeur_po": 2.9,
     "schema_cycle_hauteur_po": 1.3,
@@ -897,45 +905,6 @@ class _Dessin(_DessinContenus):
 
     # --- Schémas : étapes en formes reliées par de vraies flèches ---------------
 
-    def _etape(self, diapositive, rang: int, etape: dict, gauche, haut, largeur, hauteur, avertissements: list):
-        """Une étape : rectangle arrondi avec son titre en gras et son texte. Renvoie la forme."""
-        t = self.theme
-        silhouette, remplissage = self.lang["etapes"] if self.struct else ("arrondi", "teinte")
-        forme = self.forme(diapositive, MSO_SHAPE.RECTANGLE if silhouette == "droit" else MSO_SHAPE.ROUNDED_RECTANGLE,
-                           gauche, haut, largeur, hauteur,
-                           t["fond"] if remplissage == "contour" else melange(t["fond"], t["accent"], 0.12))
-        forme.name = f"classinus_schema_etape_{rang}"
-        forme.line.color.rgb = _couleur(t["accent"])
-        forme.line.width = Pt(1.5)
-        marge = PARAMETRES["schema_marge_texte_po"]
-        interieur = largeur - 2 * marge
-        cadre = forme.text_frame
-        cadre.word_wrap = True
-        cadre.auto_size = MSO_AUTO_SIZE.NONE
-        cadre.vertical_anchor = MSO_ANCHOR.MIDDLE
-        for cote in ("margin_left", "margin_right", "margin_top", "margin_bottom"):
-            setattr(cadre, cote, Inches(marge))
-        taille = PARAMETRES["schema_tailles_pt"][-1]
-        for candidate in PARAMETRES["schema_tailles_pt"]:
-            lignes = (_lignes_necessaires(etape["titre"], candidate, interieur, 0.55) if etape["titre"] else 0) + \
-                     (_lignes_necessaires(etape["texte"], candidate, interieur) if etape["texte"] else 0)
-            if lignes * candidate * PARAMETRES["interligne"] / 72 <= hauteur - 2 * marge:
-                taille = candidate
-                break
-        else:
-            avertissements.append(f"Le schéma de « {etape['titre'] or etape['texte'][:30]} » a un texte trop long pour sa "
-                                  "forme : raccourcis-le ou découpe le schéma en deux diapositives.")
-        premier = True
-        for texte, gras, couleur in ((etape["titre"], True, t["principale"]), (etape["texte"], False, t["texte"])):
-            if not texte:
-                continue
-            paragraphe = cadre.paragraphs[0] if premier else cadre.add_paragraph()
-            premier = False
-            paragraphe.alignment = PP_ALIGN.CENTER
-            execution = paragraphe.add_run()
-            execution.text = texte
-            self.style(execution, taille, couleur, gras, t["police_titre"] if gras else None)
-        return forme
 
     @staticmethod
     def _sites(forme) -> list:
@@ -943,71 +912,6 @@ class _Dessin(_DessinContenus):
         x, y, l, h = forme.left, forme.top, forme.width, forme.height
         return [(x + l // 2, y), (x, y + h // 2), (x + l // 2, y + h), (x + l, y + h // 2)]
 
-    def fleche(self, diapositive, depart, arrivee, coude: bool = False):
-        """Vraie flèche (connecteur collé aux deux formes : elle suit si on les déplace).
-        Un coude relie le bas de la dernière étape d'une rangée au haut de la première de la suivante."""
-        if coude:
-            meilleur = (2, 0)
-        else:
-            meilleur = min(
-                ((i, j) for i in range(4) for j in range(4)),
-                key=lambda ij: math.dist(self._sites(depart)[ij[0]], self._sites(arrivee)[ij[1]]),
-            )
-        x1, y1 = self._sites(depart)[meilleur[0]]
-        x2, y2 = self._sites(arrivee)[meilleur[1]]
-        genre = MSO_CONNECTOR.ELBOW if coude else MSO_CONNECTOR.STRAIGHT
-        liaison = diapositive.shapes.add_connector(genre, x1, y1, x2, y2)
-        liaison.begin_connect(depart, meilleur[0])
-        liaison.end_connect(arrivee, meilleur[1])
-        liaison.name = "classinus_schema_fleche"
-        liaison.line.color.rgb = _couleur(self.theme["accent"])
-        liaison.line.width = Pt(PARAMETRES["schema_epaisseur_fleche_pt"])
-        trait = liaison.line._get_or_add_ln()
-        trait.append(trait.makeelement(qn("a:tailEnd"), {"type": "triangle", "w": "med", "len": "med"}))
-        return liaison
-
-    def schema(self, titre: str, genre: str, etapes: list, notes: str, avertissements: list):
-        """Processus (étapes en ligne, sur deux rangées au besoin) ou cycle (étapes en cercle, la dernière
-        renvoie à la première). etapes : [{"titre", "texte"}]. Renvoie la diapositive."""
-        diapositive, haut = self.entete(titre)
-        n = len(etapes)
-        libre = self.hauteur_libre(haut)
-        formes = []
-        if genre == "cycle":
-            largeur, hauteur = PARAMETRES["schema_cycle_largeur_po"], PARAMETRES["schema_cycle_hauteur_po"]
-            while True:
-                rx, ry = (self.zone - largeur) / 2, (libre - hauteur) / 2
-                centres = [(self.largeur / 2 + rx * math.sin(2 * math.pi * k / n),
-                            haut + libre / 2 - ry * math.cos(2 * math.pi * k / n)) for k in range(n)]
-                gene = any(abs(a[0] - b[0]) < largeur + 0.2 and abs(a[1] - b[1]) < hauteur + 0.2
-                           for i, a in enumerate(centres) for b in centres[i + 1:])
-                if not gene or largeur < 1.6 or ry <= 0:
-                    break
-                largeur, hauteur = largeur * 0.92, hauteur * 0.92
-            if gene:
-                avertissements.append("Le cycle a trop d'étapes pour ne pas se chevaucher : réduis-les ou utilise un processus.")
-            for k, (cx, cy) in enumerate(centres):
-                formes.append(self._etape(diapositive, k + 1, etapes[k], cx - largeur / 2, cy - hauteur / 2,
-                                          largeur, hauteur, avertissements))
-            for k in range(n):
-                self.fleche(diapositive, formes[k], formes[(k + 1) % n])
-        else:
-            maxi = PARAMETRES["schema_par_ligne_max"]
-            par_ligne = n if n <= maxi else math.ceil(n / 2)
-            lignes = math.ceil(n / par_ligne)
-            ecart_x, ecart_y = PARAMETRES["schema_ecart_fleche_po"], PARAMETRES["schema_ecart_ligne_po"]
-            largeur = (self.zone - ecart_x * (par_ligne - 1)) / par_ligne
-            hauteur = min(PARAMETRES["schema_hauteur_max_po"], (libre - ecart_y * (lignes - 1)) / lignes)
-            debut = haut + max(0.0, (libre - (lignes * hauteur + ecart_y * (lignes - 1))) / 2)
-            for k in range(n):
-                x = self.marge + (k % par_ligne) * (largeur + ecart_x)
-                y = debut + (k // par_ligne) * (hauteur + ecart_y)
-                formes.append(self._etape(diapositive, k + 1, etapes[k], x, y, largeur, hauteur, avertissements))
-            for k in range(n - 1):
-                self.fleche(diapositive, formes[k], formes[k + 1], coude=(k + 1) % par_ligne == 0)
-        if notes:
-            diapositive.notes_slide.notes_text_frame.text = notes
-        return diapositive
 
     # --- Transitions et animations ----------------------------------------------
 
@@ -1462,7 +1366,7 @@ def construire_presentation(
         prets = _preparer_visuels(visuels, fichiers, rang, dessin.zone, avertissements)
         largeur_max = dessin.zone * (PARAMETRES["part_texte_avec_visuel"] if prets else 1)
         elements = _preparer_formules(flux, style["texte"], largeur_max, rang, avertissements)
-        dessin.contenu(titre_diapo, elements, prets, notes)
+        dessin.contenu(titre_diapo, elements, prets, notes, bool(donnees.get("animation")))
 
     if marque:
         plages.append((*marque, len(presentation.slides)))

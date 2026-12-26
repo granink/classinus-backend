@@ -18,6 +18,7 @@ from contenu_dynamique_matiere import resoudre_system_prompt as _resoudre_system
 from core.confirmations_mcp import supprimer_confirmation as _supprimer_confirmation
 from core.fonctions_desactivees import articles_masques
 import logging
+from core.adresses_protegees import pour_lecture_interne
 import requests
 import uuid
 from core.serveur_mcp_espace import AGENT_ID_ESPACE, _SUPABASE_URL, _supabase, _user_id_authentifie, mcp_espace
@@ -538,7 +539,7 @@ def generer_image(prompt: str, ctx: Context) -> list[Image | str] | str:
             logging.error(f"ERREUR sauvegarde bibliotheque (generer_image mcp_espace) : {e}")
 
     try:
-        reponse = requests.get(url, timeout=30)
+        reponse = requests.get(pour_lecture_interne(url), timeout=30)
         reponse.raise_for_status()
         _sauvegarder(reponse.content)
         return [Image(data=reponse.content, format="png"), url_telechargement]

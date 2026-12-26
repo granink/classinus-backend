@@ -7,16 +7,21 @@ Déplacées de la classe _Dessin de core/generation_pptx_riche.py (règle des 15
 
 from pptx.util import Inches
 from pptx.enum.text import MSO_ANCHOR
+from pptx.enum.text import MSO_AUTO_SIZE
+from pptx.enum.shapes import MSO_CONNECTOR
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import PP_ALIGN
 from pptx.util import Pt
-from pptx.enum.chart import XL_CHART_TYPE
-from pptx.enum.chart import XL_LEGEND_POSITION
+from core import chiffres_pptx
+from core import colonnes_pptx
 from lxml import etree
+from core import graphiques_pptx
 import io
 import math
 from core.couleurs_documents import melange
 from pptx.oxml.ns import qn
+import re
+from core import variete_pptx
 from core.generation_pptx_riche import PARAMETRES, _NOM_PUCES, _couleur, _extra_espace, _hauteur_element, _hauteur_ligne, _lignes_necessaires, _pages_de_tableau, _paginer, _partager_colonnes, _position_image, _reglages_de, _sur, _taille_image
 
 
@@ -99,38 +104,15 @@ class _DessinContenus:
     def graphique(self, diapositive, prepare, donnees: dict, gauche, haut, largeur, hauteur):
         t = self.theme
         type_graphique, jeu = prepare
+        nom = graphiques_pptx.nom_a_afficher(donnees)
+        if nom:
+            self.ligne(diapositive, nom, gauche, haut, largeur, 0.35, 14, t["discret"])
+            haut, hauteur = haut + 0.4, hauteur - 0.4
         forme = diapositive.shapes.add_chart(
             type_graphique, Inches(gauche), Inches(haut), Inches(largeur), Inches(hauteur), jeu)
-        graphique = forme.chart
-        graphique.font.size = Pt(PARAMETRES["taille_graphique_pt"])
-        graphique.font.name = t["police"]
-        graphique.font.color.rgb = _couleur(t["texte"])
-        camembert = type_graphique == XL_CHART_TYPE.PIE
-        graphique.has_legend = len(donnees.get("series")) > 1 or camembert
-        if graphique.has_legend:
-            graphique.legend.position = XL_LEGEND_POSITION.BOTTOM
-            graphique.legend.include_in_layout = False
-        palette = t["series"]
-        if camembert:
-            trace = graphique.plots[0]
-            trace.has_data_labels = True
-            trace.data_labels.number_format = "0%"
-            trace.data_labels.number_format_is_linked = False
-            trace.data_labels.show_percentage = True
-            trace.data_labels.show_value = False
-            for n, point in enumerate(trace.series[0].points):
-                point.format.fill.solid()
-                point.format.fill.fore_color.rgb = _couleur(palette[n % len(palette)])
-            return
-        for n, serie in enumerate(graphique.plots[0].series):
-            couleur = _couleur(palette[n % len(palette)])
-            if type_graphique == XL_CHART_TYPE.LINE_MARKERS:
-                serie.format.line.color.rgb = couleur
-                serie.marker.format.fill.solid()
-                serie.marker.format.fill.fore_color.rgb = couleur
-            else:
-                serie.format.fill.solid()
-                serie.format.fill.fore_color.rgb = couleur
+        graphiques_pptx.habiller(
+            forme.chart, type_graphique, t, PARAMETRES["taille_graphique_pt"], _couleur(t["texte"]),
+            _couleur(melange(t["texte"], t["fond"], 0.88)), [_couleur(c) for c in t["series"]])
 
     def image(self, diapositive, visuel: dict, gauche, haut, largeur, hauteur):
         contenu, px_l, px_h = visuel["fichier"]
@@ -271,7 +253,7 @@ class _DessinContenus:
         else:
             self.image(diapositive, visuel, gauche, haut, largeur, hauteur)
 
-    def contenu(self, titre: str, flux: list, visuels: list, notes: str):
+    def contenu(self, titre: str, flux: list, visuels: list, notes: str, anime: bool = False):
         """Répartit une diapositive demandée sur autant de pages que nécessaire."""
         haut_plan = self.geometrie_titre(f"{titre} (10/10)".strip())[2]
         hauteur = self.hauteur_libre(haut_plan)
@@ -350,7 +332,7 @@ class _DessinContenus:
                 gauche, haut_texte, largeur_case, hauteur_case = case_texte
                 extra = _extra_espace(page, taille, largeur_case, hauteur_case)
                 self.flux(diapositive, page, gauche, haut_texte, largeur_case, taille, extra)
-            elif page:
+            elif page and not variete_pptx.dessiner(self, diapositive, entree, pages_de_texte, haut, anime, _hauteur_element):
                 extra = 0.0 if entree["visuel"] is None and pages_de_texte > 1 else _extra_espace(page, taille, largeur_texte, self.hauteur_libre(haut))
                 self.flux(diapositive, page, self.marge, haut, largeur_texte, taille, extra)
             if entree["visuel"]:
@@ -377,78 +359,130 @@ class _DessinContenus:
         return None
 
     def colonnes(self, titre: str, colonnes: list, notes: str) -> object:
-        """Diapositive à 2 ou 3 colonnes, chacune avec un intertitre facultatif. Renvoie la première diapositive."""
-        n = len(colonnes)
-        ecart = PARAMETRES["ecart_colonnes_po"]
-        largeur_col = (self.zone - ecart * (n - 1)) / n
-        avec_tete = any(c["titre"] for c in colonnes)
-        tete = PARAMETRES["hauteur_entete_colonne_po"] if avec_tete else 0.0
-        hauteur = self.hauteur_libre(self.geometrie_titre(f"{titre} (10/10)".strip())[2]) - tete
-        taille = min(_paginer(c["flux"], largeur_col, hauteur)[0] for c in colonnes)
-        pages = [_paginer(c["flux"], largeur_col, hauteur, taille)[1] for c in colonnes]
-        total = max([len(p) for p in pages] + [1])
-        extra = min((_extra_espace(c["flux"], taille, largeur_col, hauteur) for c in colonnes), default=0.0)
-        premiere = None
-        for rang in range(total):
-            suffixe = f" ({rang + 1}/{total})" if total > 1 else ""
-            diapositive, haut = self.entete(f"{titre}{suffixe}".strip())
-            premiere = premiere or diapositive
-            for i, colonne in enumerate(colonnes):
-                gauche = self.marge + i * (largeur_col + ecart)
-                if colonne["titre"]:
-                    self.ligne(diapositive, colonne["titre"], gauche, haut, largeur_col, tete,
-                               PARAMETRES["taille_entete_colonne_pt"], self.theme["accent"], True, self.theme["police_titre"])
-                if rang < len(pages[i]):
-                    self.flux(diapositive, pages[i][rang], gauche, haut + tete, largeur_col, taille,
-                              extra if total == 1 else 0.0)
-            if notes and rang == 0:
-                diapositive.notes_slide.notes_text_frame.text = notes
-        return premiere
-
-    def _carte(self, diapositive, x, y, largeur, hauteur) -> None:
-        """Fond d'une carte de chiffre clé, dans la forme du langage visuel (plat : bande à gauche)."""
-        t = self.theme
-        teinte = melange(t["fond"], t["accent"], 0.12)
-        genre = self.lang["cartes"] if self.struct else "plat"
-        if genre == "arrondi":
-            carte = self.forme(diapositive, MSO_SHAPE.ROUNDED_RECTANGLE, x, y, largeur, hauteur, teinte)
-            carte.adjustments[0] = 0.12
-        elif genre == "contour":
-            self._contour(diapositive, x, y, largeur, hauteur, t["accent"], 1.75)
-        elif genre == "haut":
-            self.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, largeur, hauteur, teinte)
-            self.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, largeur, 0.09, t["accent"])
-        else:
-            self.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, largeur, hauteur, teinte)
-            self.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, 0.09, hauteur, t["accent"])
+        """Diapositive à 2 ou 3 colonnes (core/colonnes_pptx.py). Renvoie la première diapositive."""
+        return colonnes_pptx.dessiner(self, titre, colonnes, notes, PARAMETRES, _paginer, _hauteur_element,
+                                      _extra_espace, _lignes_necessaires)
 
     def chiffres(self, titre: str, chiffres: list, notes: str):
         """Chiffres clés en grandes cartes. chiffres : [(valeur, libellé)]."""
+        return chiffres_pptx.dessiner(self, titre, chiffres, notes, PARAMETRES, _lignes_necessaires)
+
+    @staticmethod
+    def _taille_etape(etape: dict, interieur: float, hauteur: float, tailles: list) -> int:
+        """La plus grande taille où le texte d'une étape tient sans couper un mot, sinon 0."""
+        utile = hauteur - 2 * PARAMETRES["schema_marge_texte_po"]
+        mot = max((len(m) for m in f"{etape['titre']} {etape['texte']}".split(" ")), default=0)
+        for taille in tailles:
+            lignes = (_lignes_necessaires(etape["titre"], taille, interieur, 0.55) if etape["titre"] else 0) + \
+                     (_lignes_necessaires(etape["texte"], taille, interieur) if etape["texte"] else 0)
+            if lignes * taille * PARAMETRES["interligne"] / 72 <= utile and (
+                    mot * taille * 0.55 / 72 <= interieur or taille == tailles[-1]):
+                return taille
+        return 0
+
+    def _etape(self, diapositive, rang: int, etape: dict, gauche, haut, largeur, hauteur, avertissements: list,
+               tailles: list = None):
+        """Une étape : rectangle arrondi avec son titre en gras et son texte. Renvoie la forme."""
         t = self.theme
+        silhouette, remplissage = self.lang["etapes"] if self.struct else ("arrondi", "teinte")
+        forme = self.forme(diapositive, MSO_SHAPE.RECTANGLE if silhouette == "droit" else MSO_SHAPE.ROUNDED_RECTANGLE,
+                           gauche, haut, largeur, hauteur,
+                           t["fond"] if remplissage == "contour" else melange(t["fond"], t["accent"], 0.12))
+        forme.name = f"classinus_schema_etape_{rang}"
+        forme.line.color.rgb = _couleur(t["accent"])
+        forme.line.width = Pt(1.5)
+        marge = PARAMETRES["schema_marge_texte_po"]
+        interieur = largeur - 2 * marge
+        cadre = forme.text_frame
+        cadre.word_wrap = True
+        cadre.auto_size = MSO_AUTO_SIZE.NONE
+        cadre.vertical_anchor = MSO_ANCHOR.MIDDLE
+        for cote in ("margin_left", "margin_right", "margin_top", "margin_bottom"):
+            setattr(cadre, cote, Inches(marge))
+        tailles = tailles or PARAMETRES["schema_tailles_pt"]
+        taille = self._taille_etape(etape, interieur, hauteur, tailles)
+        if not taille:
+            taille = tailles[-1]
+            avertissements.append(f"Le schéma de « {etape['titre'] or etape['texte'][:30]} » a un texte trop long pour sa "
+                                  "forme : raccourcis-le ou découpe le schéma en deux diapositives.")
+        premier = True
+        for texte, gras, couleur in ((etape["titre"], True, t["principale"]), (etape["texte"], False, t["texte"])):
+            if not texte:
+                continue
+            paragraphe = cadre.paragraphs[0] if premier else cadre.add_paragraph()
+            premier = False
+            paragraphe.alignment = PP_ALIGN.CENTER
+            execution = paragraphe.add_run()
+            execution.text = texte
+            self.style(execution, taille, couleur, gras, t["police_titre"] if gras else None)
+        return forme
+
+    def fleche(self, diapositive, depart, arrivee, coude: bool = False):
+        """Vraie flèche (connecteur collé aux deux formes : elle suit si on les déplace).
+        Un coude relie le bas de la dernière étape d'une rangée au haut de la première de la suivante."""
+        if coude:
+            meilleur = (2, 0)
+        else:
+            meilleur = min(
+                ((i, j) for i in range(4) for j in range(4)),
+                key=lambda ij: math.dist(self._sites(depart)[ij[0]], self._sites(arrivee)[ij[1]]),
+            )
+        x1, y1 = self._sites(depart)[meilleur[0]]
+        x2, y2 = self._sites(arrivee)[meilleur[1]]
+        genre = MSO_CONNECTOR.ELBOW if coude else MSO_CONNECTOR.STRAIGHT
+        liaison = diapositive.shapes.add_connector(genre, x1, y1, x2, y2)
+        liaison.begin_connect(depart, meilleur[0])
+        liaison.end_connect(arrivee, meilleur[1])
+        liaison.name = "classinus_schema_fleche"
+        liaison.line.color.rgb = _couleur(self.theme["accent"])
+        liaison.line.width = Pt(PARAMETRES["schema_epaisseur_fleche_pt"])
+        trait = liaison.line._get_or_add_ln()
+        trait.append(trait.makeelement(qn("a:tailEnd"), {"type": "triangle", "w": "med", "len": "med"}))
+        return liaison
+
+    def schema(self, titre: str, genre: str, etapes: list, notes: str, avertissements: list):
+        """Processus (étapes en ligne, sur deux rangées au besoin) ou cycle (étapes en cercle, la dernière
+        renvoie à la première). etapes : [{"titre", "texte"}]. Renvoie la diapositive."""
         diapositive, haut = self.entete(titre)
-        n = len(chiffres)
-        par_ligne = min(n, PARAMETRES["chiffres_par_ligne_max"]) if n <= PARAMETRES["chiffres_par_ligne_max"] else math.ceil(n / 2)
-        lignes = math.ceil(n / par_ligne)
-        ecart = 0.3
-        largeur = (self.zone - ecart * (par_ligne - 1)) / par_ligne
+        n = len(etapes)
         libre = self.hauteur_libre(haut)
-        hauteur = min(2.8, (libre - ecart * (lignes - 1)) / lignes)
-        debut = haut + max(0.0, (libre - (lignes * hauteur + ecart * (lignes - 1))) / 2)
-        for rang, (valeur, libelle) in enumerate(chiffres):
-            x = self.marge + (rang % par_ligne) * (largeur + ecart)
-            y = debut + (rang // par_ligne) * (hauteur + ecart)
-            self._carte(diapositive, x, y, largeur, hauteur)
-            interieur = largeur - 0.5
-            taille_valeur = next((s for s in PARAMETRES["tailles_chiffre_pt"] if _lignes_necessaires(valeur, s, interieur, 0.6) <= 1),
-                                 PARAMETRES["tailles_chiffre_pt"][-1])
-            haut_valeur = hauteur * 0.55
-            self.ligne(diapositive, valeur, x + 0.3, y + 0.1, interieur, haut_valeur, taille_valeur,
-                       t["principale"], True, t["police_titre"])
-            reste = hauteur - haut_valeur - 0.2
-            taille_libelle = next((s for s in PARAMETRES["tailles_libelle_pt"]
-                                   if _lignes_necessaires(libelle, s, interieur) * s * PARAMETRES["interligne"] / 72 <= reste),
-                                  PARAMETRES["tailles_libelle_pt"][-1])
-            self.ligne(diapositive, libelle, x + 0.3, y + 0.1 + haut_valeur, interieur, reste, taille_libelle)
+        formes = []
+        if genre == "cycle":
+            largeur, hauteur = PARAMETRES["schema_cycle_largeur_po"], PARAMETRES["schema_cycle_hauteur_po"]
+            while True:
+                rx, ry = (self.zone - largeur) / 2, (libre - hauteur) / 2
+                centres = [(self.largeur / 2 + rx * math.sin(2 * math.pi * k / n),
+                            haut + libre / 2 - ry * math.cos(2 * math.pi * k / n)) for k in range(n)]
+                gene = any(abs(a[0] - b[0]) < largeur + 0.2 and abs(a[1] - b[1]) < hauteur + 0.2
+                           for i, a in enumerate(centres) for b in centres[i + 1:])
+                if not gene or largeur < 1.6 or ry <= 0:
+                    break
+                largeur, hauteur = largeur * 0.92, hauteur * 0.92
+            if gene:
+                avertissements.append("Le cycle a trop d'étapes pour ne pas se chevaucher : réduis-les ou utilise un processus.")
+            for k, (cx, cy) in enumerate(centres):
+                formes.append(self._etape(diapositive, k + 1, etapes[k], cx - largeur / 2, cy - hauteur / 2,
+                                          largeur, hauteur, avertissements))
+            for k in range(n):
+                self.fleche(diapositive, formes[k], formes[(k + 1) % n])
+        else:
+            maxi = PARAMETRES["schema_par_ligne_max"]
+            par_ligne = n if n <= maxi else math.ceil(n / 2)
+            lignes = math.ceil(n / par_ligne)
+            ecart_x, ecart_y = PARAMETRES["schema_ecart_fleche_po"], PARAMETRES["schema_ecart_ligne_po"]
+            largeur = (self.zone - ecart_x * (par_ligne - 1)) / par_ligne
+            hauteur = min(PARAMETRES["schema_hauteur_max_po"], (libre - ecart_y * (lignes - 1)) / lignes)
+            debut = haut + max(0.0, (libre - (lignes * hauteur + ecart_y * (lignes - 1))) / 2)
+            etapes = [{**e, "texte": re.sub(r"(\d) (?=\w)", "\\1\u00a0", e["texte"])} for e in etapes]
+            tailles = PARAMETRES["schema_tailles_processus_pt"]
+            interieur = largeur - 2 * PARAMETRES["schema_marge_texte_po"]
+            commune = min(self._taille_etape(e, interieur, hauteur, tailles) or tailles[-1] for e in etapes)
+            for k in range(n):
+                x = self.marge + (k % par_ligne) * (largeur + ecart_x)
+                y = debut + (k // par_ligne) * (hauteur + ecart_y)
+                formes.append(self._etape(diapositive, k + 1, etapes[k], x, y, largeur, hauteur, avertissements, [commune]))
+            for k in range(n - 1):
+                self.fleche(diapositive, formes[k], formes[k + 1], coude=(k + 1) % par_ligne == 0)
         if notes:
             diapositive.notes_slide.notes_text_frame.text = notes
         return diapositive

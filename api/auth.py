@@ -12,6 +12,7 @@ import logging
 from fastapi import Depends, Header, HTTPException, Request
 from supabase import create_client, ClientOptions
 from supabase_auth.errors import AuthApiError, AuthSessionMissingError
+from core.adresses_protegees import noter_personne
 from core.client_http_supabase import nouveau_client_http_supabase
 from core.erreurs import erreur_api
 from core.verification_jeton import utilisateur_depuis_jeton
@@ -48,6 +49,7 @@ def _utilisateur_deja_verifie(request: Request, token: str):
 def _memoriser_utilisateur_requete(request: Request, token: str, utilisateur):
     request.state._token_supabase_verifie = token
     request.state._utilisateur_supabase_verifie = utilisateur
+    noter_personne(getattr(utilisateur, "id", None))
 
 
 def utilisateur_courant(request: Request, authorization: str = Header(default=None)):
@@ -65,6 +67,7 @@ def utilisateur_courant(request: Request, authorization: str = Header(default=No
 
     utilisateur_cache = _utilisateur_deja_verifie(request, token)
     if utilisateur_cache is not None:
+        noter_personne(getattr(utilisateur_cache, "id", None))
         return utilisateur_cache
 
     try:
@@ -115,6 +118,7 @@ def utilisateur_optionnel(request: Request, authorization: str = Header(default=
 
     utilisateur_cache = _utilisateur_deja_verifie(request, token)
     if utilisateur_cache is not None:
+        noter_personne(getattr(utilisateur_cache, "id", None))
         return utilisateur_cache
 
     try:

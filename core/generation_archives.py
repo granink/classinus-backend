@@ -19,6 +19,7 @@ import zipfile
 import requests
 
 from api.auth import supabase
+from core.adresses_protegees import pour_lecture_interne
 from core import stockage_r2
 from core.securite_chemins import chemin_relatif_sur
 
@@ -56,7 +57,7 @@ def generer_bundle(nom_projet: str, elements: list[dict]) -> str:
             chemin = chemin_relatif_sur(element["chemin"])
             if "url" in element:
                 try:
-                    reponse = requests.get(element["url"], timeout=30)
+                    reponse = requests.get(pour_lecture_interne(element["url"]), timeout=30)
                     reponse.raise_for_status()
                 except Exception as e:
                     logging.error(

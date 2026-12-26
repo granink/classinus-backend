@@ -23,6 +23,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.connection import HTTPConnection, HTTPSConnection
 from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
 
+from core.adresses_protegees import pour_lecture_interne
 from core.securite_url import _ip_est_interdite
 
 RequestException = requests.RequestException
@@ -94,6 +95,7 @@ def _session() -> requests.Session:
 
 
 def request(methode: str, url: str, **kwargs):
+    url = pour_lecture_interne(url)
     return _session().request(methode, url, **kwargs)
 
 

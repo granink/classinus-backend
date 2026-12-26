@@ -37,6 +37,7 @@ from core.dossiers_catalogue_public import supprimer_dossier as _supprimer_dossi
 from core.catalogue_public_publication import supprimer_entree_publique as _supprimer_entree_publique
 from core.programme_catalogue_public import supprimer_programme_public as _supprimer_programme_public
 import logging
+from core.adresses_protegees import pour_lecture_interne
 import requests
 from core.serveur_mcp_espace import _user_id_authentifie, mcp_espace
 
@@ -313,7 +314,7 @@ def publier_fichier_catalogue_public(
         return "Erreur : fournis url_fichier (lien réel d'un fichier déjà joint dans la conversation) ou contenu_base64."
     if url_fichier:
         try:
-            reponse = requests.get(url_fichier, timeout=30)
+            reponse = requests.get(pour_lecture_interne(url_fichier), timeout=30)
             reponse.raise_for_status()
             contenu = reponse.content
         except Exception as e:

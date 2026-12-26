@@ -10,6 +10,8 @@ After a file is built, the server measures the real rendering of the pages and a
 
 A second look is done by the model the person chose in Classinus, never by another model picked by the server: the answer of a finished Word, PDF or PowerPoint file asks that model to look at the rendered pages itself (`voir_image` action of `gerer_execution_code`) and to fix any clear defect before saying the file is ready.
 
+For an Excel workbook, the image `voir_image` shows the model is rendered from a copy where every sheet is fitted to one page wide, so it sees all the columns (`core/apercu_classeur.py`). The person's file does not change. Beyond 25 columns the sheet keeps its own pagination.
+
 The rendering comes from a PDF:
 
 - PDF: the one WeasyPrint just produced, no conversion.
@@ -34,6 +36,8 @@ Rules:
 ## Several versions to choose from
 
 The `autres_versions` parameter (a list of styles) asks for extra versions of the same content. Each style picks colors and fonts (Word and PDF: `couleurs`, `police`, `police_titres`; PowerPoint: `couleurs`, `decor`, `police_titre`, `police_corps`). The model chooses the styles itself, no theme is imposed. The server builds each version without the model rewriting the text.
+
+Since 26 December 2026, versions are systematic: for a new Word, PDF or PowerPoint document, the model must propose the styles (with their colors), otherwise the file is not created. For a document written over several calls, only the beginning gets versions, the person chooses, then the rest starts from the chosen link. A presentation built on the person's own template has one version. The links of a set end with `#version-N-lot-X`, which makes the site show the choose button.
 
 Safeguards, because each version costs build time:
 

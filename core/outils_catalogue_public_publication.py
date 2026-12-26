@@ -22,6 +22,7 @@ import logging
 
 import requests
 
+from core.adresses_protegees import pour_lecture_interne
 from core.outils_generation_commun import mcp_generation, Context
 from core.catalogue_public_publication import (
     publier_fichier_public as _publier_fichier_public,
@@ -108,7 +109,7 @@ def gerer_entree_catalogue_public(
             return "Erreur : fournis url_fichier (lien réel d'un fichier déjà joint dans la conversation) ou contenu_base64."
         if url_fichier_val:
             try:
-                reponse = requests.get(url_fichier_val, timeout=30)
+                reponse = requests.get(pour_lecture_interne(url_fichier_val), timeout=30)
                 reponse.raise_for_status()
                 contenu_fichier = reponse.content
             except Exception as e:

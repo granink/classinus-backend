@@ -535,3 +535,29 @@ def test_le_decor_de_couverture_est_visible_dans_l_apercu():
     decor = [f for f in p.slides[0].slide_layout.shapes if not f.is_placeholder]
     assert decor
     assert all(f._element.xpath("./*/p:nvPr")[0].get("userDrawn") == "1" for f in decor)
+
+
+def _textes(diapositive):
+    return " ".join(f.text_frame.text for f in diapositive.shapes if f.has_text_frame)
+
+
+def test_colonnes_d_une_phrase_sans_puce_et_centrees():
+    p, av = _construire([{"titre": "C", "colonnes": [{"titre": "A", "contenu": "- Une phrase"},
+                                                    {"titre": "B", "contenu": "- Une autre"}]}])
+    boites = [f for f in p.slides[1].shapes if f.has_text_frame and "phrase" in f.text_frame.text]
+    assert boites and boites[0].name != "classinus_puces" and boites[0].top > p.slide_height * 0.4
+    assert not av and not _hors_page(p)
+
+
+def test_colonnes_longues_ne_perdent_rien():
+    long = "- " + "mot " * 300 + "fin"
+    p, _ = _construire([{"titre": "C", "colonnes": [{"titre": "A", "contenu": long},
+                                                    {"titre": "B", "contenu": long}]}])
+    assert " ".join(_textes(d) for d in p.slides).count("fin") == 2
+    assert not _hors_page(p)
+
+
+def test_processus_un_nombre_reste_avec_son_mot():
+    etapes = [{"titre": "Tester", "texte": "10 vélos pendant 2 mois"}, {"titre": "Ouvrir", "texte": "Tunis"}]
+    p, av = _construire([{"titre": "S", "schema": {"type": "processus", "etapes": etapes}}])
+    assert "2\u00a0mois" in _textes(p.slides[1]) and not av

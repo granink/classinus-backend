@@ -33,6 +33,8 @@ Table `abonnements` : `cle`, `ordre`, `groupe_max`, `actif`. `groupe_max` est le
 | Max | 1, 2, 3, 4, 5 |
 | Ultra | 1, 2, 3, 4, 5 |
 
+En plus du groupe 5, le compte Free utilise les modèles débloqués pour tout le monde (table `deblocages_modeles`). Au 26 décembre 2026, ce sont notamment DeepSeek V4.1 Flash, GLM 5.3 et Qwen 3.8 27B (groupe 4).
+
 C'est ce que dit la page Abonnements : Élite à partir de Max, Puissant dès Pro. Une personne sans abonnement, un visiteur ou un abonnement inconnu ont le plus bas (Free). Le palier d'une personne est donc la clé d'un abonnement (`deblocages_paliers.palier`, voir [le déblocage de palier](DEBLOCAGE_PALIERS.fr.md)).
 
 ## Sans toucher au code

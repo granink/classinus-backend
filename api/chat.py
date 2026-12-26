@@ -39,6 +39,7 @@ from core.canal_agent_applicatif import (
 from core.plafond_outils_tour import retirer_plafond_tour
 from core import tours_detaches
 from core import recherche_approfondie
+from core.suivi_recherche_approfondie import SuiviRecherche, recherche_demandee
 from core.persistance_tours import PersistanceTour, dernier_tour_persiste, lire_tour_persiste
 from core.limitation_debit import limiteur
 from core.plafonds_reglables import (
@@ -424,6 +425,7 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
     arret = ouvrir_arret(user_id, payload.conversation_id)
     if arret is not None:
         arret.avec_etat = bool(payload.erreurs_typees)
+    suivi_recherche = SuiviRecherche(user_id, payload)
     try:
         if payload.reprise is not None:
             generateur = chat_generateur(
@@ -492,6 +494,7 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
                 erreurs_typees=bool(payload.erreurs_typees),
             )
         for evenement in generateur:
+            suivi_recherche.observer(evenement)
             evenement_affiche = evenement
             if langue_interface == "en" and isinstance(evenement, dict):
                 type_evenement = evenement.get("type")
@@ -538,6 +541,7 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
             texte_erreur = "Something went wrong. Please try again shortly." if langue_interface == "en" else "Une erreur est survenue, réessaie dans un instant."
             yield f"data: {json.dumps({'type': 'reponse', 'texte': texte_erreur})}\n\n"
     finally:
+        suivi_recherche.cloturer()
         fermer_arret(arret)
         if user_id:
             retirer_lecture_editeur_chat(user_id, payload.conversation_id, payload.etat_editeur)
@@ -798,12 +802,6 @@ def envoyer_message(
         contexte.duree_secondes = duree_reelle
         contexte.source_path = source.relative_to(racine).as_posix()
 
-    if payload.recherche_approfondie and payload.reprise is None:
-        # Quota du mois verifie et compte AVANT de lancer le tour : aucun appel au modele si la limite est atteinte.
-        try:
-            recherche_approfondie.consommer(user_id)
-        except recherche_approfondie.ErreurRechercheApprofondie as erreur:
-            raise erreur_api(erreur.statut_http, erreur.code, **erreur.parametres) from None
     if user_id and acces_chat_bloque_pour_mineur(user_id):
         return StreamingResponse(
             _evenement_bloque(
@@ -812,6 +810,13 @@ def envoyer_message(
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
+    if recherche_demandee(payload):
+        # Place reservee AVANT le tour (aucun appel au modele si la limite est atteinte), apres les refus
+        # d'acces. Elle est rendue si la recherche n'aboutit pas, voir core/suivi_recherche_approfondie.py.
+        try:
+            recherche_approfondie.consommer(user_id)
+        except recherche_approfondie.ErreurRechercheApprofondie as erreur:
+            raise erreur_api(erreur.statut_http, erreur.code, **erreur.parametres) from None
     if user_id:
         # Compte connecte (28/10/2026) : le travail tourne dans un thread a lui et ne s'arrete plus
         # quand la connexion se ferme (rechargement, changement de conversation, coupure de reseau).

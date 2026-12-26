@@ -24,18 +24,20 @@ Page, slide, row and sheet numbers start at 1, as on screen.
 
 The model sends a list; they run in order on a copy in memory. If one fails, **nothing is delivered** and the message names the failing operation, so a file is never half edited.
 
-- **Word**: `remplacer_texte` (body, tables, headers and footers; formatting kept, even when Word split the text across several runs), `ajouter_paragraphe`, `ajouter_titre`, `supprimer_paragraphe`, `ajouter_tableau`.
-- **Excel**: `definir_cellule` (a value starting with `=` stays a formula), `ajouter_ligne`, `ajouter_colonne`, `supprimer_ligne`, `ajouter_feuille`, `renommer_feuille`. Existing formulas are kept.
-- **PowerPoint**: `remplacer_texte`, `ajouter_diapositive` (with an optional position, using the file's own layouts), `supprimer_diapositive`, `modifier_notes`.
+- **Word**: `remplacer_texte` (body, tables, headers and footers, formatting kept), `ajouter_paragraphe`, `ajouter_titre`, `supprimer_paragraphe`, `ajouter_tableau`, `mettre_en_forme`, `inserer_image`, `inserer_graphique` (editable in Word), `colorer_tableau`.
+- **Excel**: `definir_cellule` (a value starting with `=` stays a formula), `ajouter_ligne`, `ajouter_colonne`, `supprimer_ligne`, `ajouter_feuille`, `renommer_feuille`, `mettre_en_forme`, `largeur_colonne`, `inserer_image`, `inserer_graphique`. Formulas and references follow deleted rows and renamed sheets.
+- **PowerPoint**: `remplacer_texte`, `ajouter_diapositive`, `supprimer_diapositive`, `modifier_notes`, `mettre_en_forme`, `fond_diapositive`, `inserer_image`, `inserer_graphique`.
 
 ## When to use the tool, when to use the sandbox
 
 The Word, Excel and PowerPoint platform skills (`skills_plateforme/documents-*`) already had a method to modify a file: copy it into the code sandbox and edit it with a library. Both stay, and section 3 of each skill now says which to choose:
 
-- **Simple change** (replace a text, add a row, delete a slide): the tool. No sandbox, no network, faster.
-- **Fine control** (styles, layout, number formats, charts, images): the sandbox method of the skill.
+- **What the tool can do** (text, cells, formatting, colours, images, charts): the tool. No sandbox, no network, faster.
+- **The rest** (theme, layout, conditional formatting, moving elements): the sandbox method of the skill.
 
 The PDF skill (`documents-pdf`) follows the same split: the four PDF tools for merging, splitting, rotating and filling a standard form on attached PDFs, and the sandbox for everything else (watermark, password, OCR, precise layout). The reading skills (`lecture-pdf`, `lecture-fichiers`) point to the new `tableaux` mode.
+
+**Fallback (25 December 2026).** To change an existing document, Classinus does not recreate it, unless the person asks to redo it. When the tool is not enough, it edits the same file in the sandbox. The tool descriptions tell the model so, `gerer_execution_code` is offered together with `modifier_document_conversation` (`DEPENDANCES_OUTILS`), and a failed operation points to the sandbox.
 
 ## Limits
 
@@ -43,13 +45,15 @@ The PDF skill (`documents-pdf`) follows the same split: the four PDF tools for m
 - Old Office formats (.doc, .xls, .ppt) cannot be edited. A password protected PDF cannot be opened.
 - Only standard PDF forms (AcroForm) are filled, not XFA forms or flat documents.
 - Maximum file size: 25 MB, changed with the environment variable `DOCUMENT_TRAVAIL_TAILLE_MAX_MO` (`core/limites_media.py`).
-- Excel: images and charts are kept as far as `openpyxl` supports them; macros (.xlsm) are not supported.
+- Excel: since December 25, 2026 the workbook is no longer rebuilt. Only the modified parts are rewritten, so existing text boxes, buttons, sparklines and charts are kept. Macros (.xlsm) are not supported.
 
 ## Code
 
 | File | Role |
 | --- | --- |
-| `core/modification_fichiers_office.py` | The Word, Excel and PowerPoint operations: bytes in, bytes out. |
+| `core/modification_fichiers_office.py` | Word, Excel and PowerPoint operations: bytes in, bytes out. |
+| `core/xlsx_paquet.py`, `core/xlsx_fidele.py`, `core/xlsx_references.py`, `core/xlsx_objets.py` | Excel edited in place, without rebuilding. |
+| `core/retouche_word.py`, `core/retouche_pptx.py`, `core/retouche_commun.py` | Formatting, images and charts. |
 | `core/travail_pdf.py` | Merge, split, rotate, form fields and tables, with pypdf and pdfplumber. |
 | `core/outils_travail_documents.py` | The five MCP tools: find the attached file, publish the result, save it to the library. |
 | `core/lecture_document_conversation.py` | The new `tableaux` reading mode. |

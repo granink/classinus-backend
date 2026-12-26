@@ -651,6 +651,11 @@ async def gerer_erreur_validation(request, exc: RequestValidationError):
     return JSONResponse(status_code=422, content={"detail": erreur_api(422, "REQUETE_INVALIDE").detail})
 
 
+# Photos du chat : adresses signées (core/adresses_protegees.py). Ajouté en premier pour rester le plus interne :
+# il lit les réponses avant leur compression.
+from core.adresses_protegees import MiddlewareAdressesProtegees
+app.add_middleware(MiddlewareAdressesProtegees)
+
 # Plafond de taille totale d'une requete du chat (core/plafond_taille_requete.py) : protege la
 # memoire du serveur, ne touche pas au contenu. Ajoute AVANT les middlewares ci-dessous pour
 # rester plus interne qu'eux : sa reponse 413 recoit ainsi les en-tetes CORS (sinon le navigateur

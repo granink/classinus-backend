@@ -221,3 +221,9 @@ def test_la_migration_declare_les_cinq_outils():
     texte = open("migrations/2026_11_21_outils_travail_documents.sql", encoding="utf-8").read()
     for nom in NOUVEAUX_OUTILS:
         assert f"'{nom}'" in texte
+
+
+def test_modification_accompagnee_du_bac_a_sable_en_secours():
+    from core.registre_outils import DEPENDANCES_OUTILS
+    assert "gerer_execution_code" in DEPENDANCES_OUTILS["modifier_document_conversation"]
+    assert "gerer_execution_code" in outils.modifier_document_conversation.__doc__

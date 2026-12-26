@@ -12,6 +12,8 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
+from core.adresses_protegees import pour_lecture_interne
+
 from api.auth import supabase
 from core.bibliotheque_fichiers import enregistrer_fichier
 from core.generation_video_higgsfield import statut_generation
@@ -95,7 +97,7 @@ def _sauvegarder(ligne: dict, url: str) -> bool:
     else:
         nom_fichier, mime = f"{nom}.mp4", "video/mp4"
     try:
-        reponse = requests.get(url, timeout=60)
+        reponse = requests.get(pour_lecture_interne(url), timeout=60)
         reponse.raise_for_status()
         enregistrer_fichier(
             contenu=reponse.content,

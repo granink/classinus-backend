@@ -117,10 +117,16 @@ class TestWord(unittest.TestCase):
         self.assertEqual(len(_faux_envoi.appels), 1)
         self.assertTrue(any("maximum" in a for a in resultat["avertissements"]))
 
-    def test_sans_autres_versions_comportement_inchange(self):
+    def test_sans_style_le_generateur_ne_fait_qu_un_fichier(self):
         resultat = self.gd.generer_docx("CV", self._court(), {})
         self.assertEqual(resultat["versions"], [])
-        self.assertEqual(len(_faux_envoi.appels), 1)
+
+    def test_la_suite_d_un_document_ne_refait_pas_de_versions(self):
+        from core.generation_word_riche import construire_document_word
+
+        avant = construire_document_word("CV", self._court())
+        resultat = self.gd.generer_docx("CV", "# Suite", {}, document_existant=avant)
+        self.assertEqual(resultat["versions"], [])
 
     def test_partie_intermediaire_ne_fait_ni_controle_ni_versions(self):
         with patch.object(self.gd.controle_visuel, "analyser_fichier") as analyser:
@@ -218,12 +224,12 @@ class TestPowerPoint(unittest.TestCase):
         resultat = self.gd.generer_pptx("Deck", self.DIAPOS, couleurs={}, autres_versions=[{"decor": "bande"}, STYLE_A])
         self.assertEqual(len(resultat["versions"]), 2)
 
-    def test_partie_intermediaire_sans_apercu_controle_ni_versions(self):
+    def test_le_debut_d_une_longue_presentation_a_ses_versions(self):
+        self.analyse.return_value = None
         resultat = self.gd.generer_pptx(
             "Deck", self.DIAPOS, couleurs={}, partie_intermediaire=True, autres_versions=[STYLE_A]
         )
-        self.analyse.assert_not_called()
-        self.assertEqual(resultat["versions"], [])
+        self.assertEqual(len(resultat["versions"]), 1)
         self.assertFalse(_faux_envoi.appels[0]["avec_apercu"])
 
     def test_le_controle_visuel_d_une_presentation_est_demande_par_l_appelant(self):
@@ -241,8 +247,29 @@ class TestPowerPoint(unittest.TestCase):
         self.assertTrue(any("maximum" in a for a in resultat["avertissements"]))
 
 
+class TestPropositionsObligatoires(unittest.TestCase):
+    def test_refus_tant_que_le_modele_ne_propose_pas_deux_styles_avec_couleurs(self):
+        self.assertIn("Propose", vd.refus_sans_propositions(None, "word"))
+        self.assertIsNotNone(vd.refus_sans_propositions([STYLE_A, {"police": "Arial"}], "word"))
+        self.assertIsNone(vd.refus_sans_propositions([STYLE_A, STYLE_B], "word"))
+        self.assertNotIn("--", vd.refus_sans_propositions([], "pdf"))
+
+    def test_les_liens_d_un_lot_sont_marques_et_un_fichier_seul_ne_l_est_pas(self):
+        seul = {"url": "https://a/1.pdf", "versions": []}
+        vd.marquer_versions(seul)
+        self.assertEqual(seul["url"], "https://a/1.pdf")
+        lot = {"url": "https://a/1.pdf", "versions": [{"url": "https://a/2.pdf"}]}
+        vd.marquer_versions(lot)
+        self.assertRegex(lot["versions"][0]["url"], r"^https://a/2\.pdf#version-2-lot-[0-9a-f]{8}$")
+        self.assertEqual(vd.sans_ancre(lot["url"]), "https://a/1.pdf")
+
+
 class TestOutilsMcp(unittest.TestCase):
     def setUp(self):
+        # Les propositions obligatoires sont testées à part (TestPropositionsObligatoires).
+        refus = patch("core.versions_documents.refus_sans_propositions", return_value=None)
+        refus.start()
+        self.addCleanup(refus.stop)
         from core import outils_generation_documents as o
 
         self.o = o
@@ -277,15 +304,22 @@ class TestOutilsMcp(unittest.TestCase):
             self.word("CV", "# CV", {}, MagicMock())
         self.assertEqual(bibliotheque.call_args.args[2], "CV.docx")
 
-    def test_le_style_n_est_pas_transmis_pour_un_document_en_plusieurs_appels(self):
-        resultat = {"url": "https://api.test/documents/1.docx", "url_apercu": None, "avertissements": []}
-        with patch.object(self.o, "_generer_docx", return_value=resultat) as generer:
-            texte = self.word("CV", "# CV", {}, MagicMock(), suite_a_venir=True, autres_versions=[STYLE_A])
-        self.assertIsNone(generer.call_args.kwargs["autres_versions"])
-        self.assertFalse(generer.call_args.kwargs["controler"])
+    def test_le_debut_en_versions_demande_de_choisir_avant_la_suite(self):
+        resultat = {
+            "url": "https://api.test/documents/1.docx", "url_apercu": None, "avertissements": [],
+            "versions": [{"url": "https://api.test/documents/2.docx", "avertissements": []}],
+        }
+        with patch.object(self.o, "_generer_docx", return_value=resultat) as generer, \
+                patch.object(self.o, "_sauvegarder_generation_bibliotheque") as bibliotheque:
+            texte = self.word("CV", "# CV", {}, MagicMock(), suite_a_venir=True, autres_versions=[STYLE_A, STYLE_B])
+        self.assertEqual(generer.call_args.kwargs["autres_versions"], [STYLE_A, STYLE_B])
+        self.assertTrue(generer.call_args.kwargs["avec_apercu"])
+        bibliotheque.assert_not_called()
+        self.assertRegex(texte, r"documents/2\.docx#version-2-lot-[0-9a-f]{8}")
+        self.assertIn("attends sa réponse", texte)
         self.assertNotIn("--", texte)
 
-    def test_document_en_plusieurs_appels_prevenu_que_les_versions_sont_impossibles(self):
+    def test_des_versions_demandees_sur_la_suite_sont_signalees(self):
         resultat = {"url": "https://api.test/documents/1.docx", "url_apercu": None, "avertissements": []}
         with patch.object(self.o, "_generer_docx", return_value=resultat), \
                 patch.object(self.o, "_charger_document_word_precedent", return_value=b"avant"), \
@@ -294,7 +328,7 @@ class TestOutilsMcp(unittest.TestCase):
                 "CV", "# suite", {}, MagicMock(), suite_du_document="https://api.test/documents/1.docx",
                 autres_versions=[STYLE_A],
             )
-        self.assertIn("plusieurs versions sont impossibles", texte)
+        self.assertIn("au début du document", texte)
 
     def test_powerpoint_partie_intermediaire_indique_comment_continuer(self):
         resultat = {"url": "https://api.test/documents/1.pptx", "url_apercu": None, "avertissements": [], "versions": []}
@@ -312,9 +346,9 @@ class TestOutilsMcp(unittest.TestCase):
             diapos = self.o._blocs_qualite("powerpoint")
         self.assertIn("Contrôle visuel", description)
         self.assertIn("autres_versions", description)
-        self.assertIn("Maximum 6 pages", description)
-        self.assertIn("Maximum 6 pages", pdf)
-        self.assertIn("Maximum 15 diapositives", diapos)
+        self.assertIn("Au delà de 6 pages", description)
+        self.assertIn("Au delà de 6 pages", pdf)
+        self.assertIn("Au delà de 15 diapositives", diapos)
 
 
 if __name__ == "__main__":

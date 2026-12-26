@@ -25,7 +25,7 @@ Use the `gerer_execution_code` tool.
 2. If it is missing: `pip install openpyxl`. If installation fails because there is no network, call the network action, then use `demander_acces_reseau` for `pypi.org` if needed. If pip refuses because the environment is managed, create a virtual environment: `python -m venv /home/user/venv`, then `/home/user/venv/bin/pip install openpyxl`.
 3. If nothing works, explain that and offer `generer_document_excel` for what it can do (several sheets, formulas, formats, charts).
 
-Limits: each command may run for at most 3 minutes; `run_command` accepts up to 10,000 characters; a file or script must not exceed 1 MB. For large datasets, write the data to a file with `write_file` and keep the script that reads it short.
+Limits: each command may run for at most 3 minutes; `run_command` accepts up to 10,000 characters; a file or script must not exceed 10 MB. For large datasets, write the data to a file with `write_file` and keep the script that reads it short.
 
 ## 3. Build the workbook
 
@@ -41,14 +41,20 @@ Limits: each command may run for at most 3 minutes; `run_command` accepts up to 
 
 ## 4. Modify an existing workbook
 
+Never recreate an existing file to modify it, unless the person asks you to redo it. If a tool cannot make the change, do it on the same file in the sandbox.
+
 Choose the simplest method that fits:
 
-- For a simple change (set a cell or a formula, add a row or a column, delete a row, add or rename a sheet), call `modifier_document_conversation` with the real `url_fichier` link. No sandbox is needed and the original stays unchanged. Read the file first with `lire_document_conversation` to know its exact content.
-- For anything that needs fine control (number formats, cell formatting, column widths, charts, conditional formatting), follow the sandbox steps below.
+- To change cells, rows, columns or sheets, format them (colours, bold, number format, borders, width), insert an image or a chart, call `modifier_document_conversation` with the real `url_fichier` link. No sandbox is needed, the original stays unchanged and nothing else in the file changes. Read the file first with `lire_document_conversation` to know its exact content.
+- Only for what this tool cannot do (conditional formatting, merging cells, sorting), follow the sandbox steps below.
 
 1. Copy the attached file into the sandbox with `importer_fichier` (use the real `url_fichier` link shown after the attachment; never invent one).
 2. Open it with `load_workbook(path)` to modify it. If you only need to read calculated values, use `load_workbook(path, data_only=True)` and NEVER save that workbook: doing so would remove its formulas.
 3. Save under a new name. Leave the original unchanged.
+
+## Images in a workbook
+
+Only when images would really help (a product catalogue, record cards, an illustrated inventory; not a budget or a table of figures). Before writing, ask the user in one short sentence of your own whether they want pictures; do not add any without a yes. If yes, search for them with `rechercher_image` and keep only results that fit. If nothing relevant comes out, use a free image site (the Interface design skill gives examples). Check first that the site is reachable (`network` action); only for a site that is not reachable, say in the chat which one you want to use, then call `demander_acces_reseau`. Download each chosen image into the workspace (under 2 MB), open it with `voir_image`, then insert it with `openpyxl.drawing.image.Image` and `ws.add_image`, sized to its cell (enlarge the row and column so it covers no data).
 
 ## 5. Verify before delivery
 

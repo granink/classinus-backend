@@ -113,6 +113,7 @@ def noms_modeles_par_groupe() -> dict[str, list[str]]:
     demande de Bourama). Un modele n'a plus de nom de palier depuis le 16/12/2026 : il n'a que son groupe.
     Reperes en plus (17/12/2026) : {modeles:groupe_<n>_standard} (le groupe sans les modeles qui exigent un
     abonnement precis) et {modeles:reserve_<abonnement>} (ceux qui l'exigent, par exemple reserve_ultra).
+    {modeles:debloques_groupe_<n>} : les modeles du groupe debloques pour tout le monde.
     """
     try:
         from core import fournisseurs_llm
@@ -135,6 +136,17 @@ def noms_modeles_par_groupe() -> dict[str, list[str]]:
                     par_groupe.setdefault(f"reserve_{abonnement_min}", []).append(info["label"])
                 else:
                     par_groupe.setdefault(f"groupe_{groupe}_standard", []).append(info["label"])
+        # Modeles debloques pour tout le monde (table deblocages_modeles) : repere
+        # debloques_groupe_<n>, pour que la colonne Free du tableau les nomme.
+        ouverts_a_tous = fournisseurs_llm._modeles_debloques_a_la_main(config, None)
+        nommes: set[str] = set()
+        for distributeur in config["distributeurs"]:
+            for groupe in config["groupes"]:
+                info = config["modeles"].get(distributeur, {}).get(groupe)
+                if not info or info["id"] in nommes or info["id"] not in ouverts_a_tous:
+                    continue
+                nommes.add(info["id"])
+                par_groupe.setdefault(f"debloques_groupe_{groupe}", []).append(info["label"])
         return par_groupe
     except Exception as e:
         logging.error(f"ERREUR (lecture des modeles par groupe pour les textes des abonnements) : {e}")

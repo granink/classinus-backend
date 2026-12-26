@@ -31,8 +31,11 @@ l'app mais pas encore a CET outil POUR CET AGENT) -> pas de bloc if/else
 a ecrire ici.
 """
 
-import logging
+import logging, os
 
+from connexions.notion import obtenir_token_valide
+from connexions.higgsfield_mcp import obtenir_token_valide as obtenir_token_higgsfield
+from connexions.platform_mcp_oauth import obtenir_token_valide as obtenir_token_platform_mcp
 from core.fonctions_desactivees import est_desactivee, outils_desactives
 
 from core.registre_outils_serveurs import (  # noqa: F401,E402
@@ -915,9 +918,9 @@ FAMILLES_OUTILS = {
 # dont le catalogue est trop grand pour une liste a la main, voir
 # FOURNISSEURS_PARAMETRES_PAR_PREFIXE juste en dessous.
 DEPENDANCES_OUTILS = {
-    # Notion : la description de cet outil impose de lire d'abord la source
-    # de donnees avec notion-fetch pour en obtenir le schema et l'adresse.
+    # Notion : lire d'abord la source avec notion-fetch (schema et adresse).
     "notion-query-multiple-data-sources": ["notion-fetch"],
+    "modifier_document_conversation": ["gerer_execution_code"],  # secours (25/12)
 }
 
 # FOURNISSEURS_PARAMETRES_PAR_PREFIXE : pour les serveurs MCP personnels, un

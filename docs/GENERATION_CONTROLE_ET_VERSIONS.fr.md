@@ -10,6 +10,8 @@ Après la fabrication d'un fichier, le serveur mesure le rendu réel des pages e
 
 Un second regard est fait par le modèle que la personne a choisi dans Classinus, jamais par un autre modèle choisi par le serveur : la réponse d'un fichier Word, PDF ou PowerPoint terminé demande à ce modèle de regarder lui-même les pages rendues (action `voir_image` de `gerer_execution_code`) et de corriger tout défaut net avant de dire que le fichier est prêt.
 
+Pour un classeur Excel, l'image que `voir_image` montre au modèle est rendue depuis une copie dont chaque feuille est ajustée à la largeur d'une page, pour qu'il voie toutes les colonnes (`core/apercu_classeur.py`). Le fichier de la personne ne change pas. Au delà de 25 colonnes, la feuille garde sa pagination.
+
 Le rendu vient d'un PDF :
 
 - PDF : celui que WeasyPrint vient de produire, sans conversion.
@@ -34,6 +36,8 @@ Règles :
 ## Plusieurs versions au choix
 
 Le paramètre `autres_versions` (liste de styles) demande des versions supplémentaires du même contenu. Chaque style choisit des couleurs et des polices (Word et PDF : `couleurs`, `police`, `police_titres` ; PowerPoint : `couleurs`, `decor`, `police_titre`, `police_corps`). Le modèle choisit lui-même les styles, aucun thème n'est imposé. Le serveur fabrique chaque version sans que le modèle réécrive le texte.
+
+Depuis le 26 décembre 2026, les versions sont systématiques : pour un nouveau document Word, PDF ou PowerPoint, le modèle doit proposer les styles (avec leurs couleurs), sinon le fichier n'est pas créé. Pour un document écrit en plusieurs appels, seul le début est décliné, la personne choisit, puis la suite part du lien choisi. Une présentation faite sur le modèle de la personne n'a qu'une version. Les liens d'un lot se terminent par `#version-N-lot-X`, ce qui affiche le bouton de choix sur le site.
 
 Garde-fous, parce que chaque version coûte du temps de fabrication :
 

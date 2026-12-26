@@ -19,38 +19,15 @@ Les numéros de page, de diapositive, de ligne et de feuille sont comptés à pa
 de 1, comme à l'écran.
 """
 
-import logging
 import copy
+import logging
 import io
-import re
+
+from core import retouche_pptx, retouche_word
+from core.retouche_commun import ErreurOperation, entier_requis as _entier_requis, texte_requis as _texte_requis
+from core.xlsx_fidele import Classeur, operation_xlsx
 
 FAMILLES_MODIFIABLES = ("docx", "xlsx", "pptx")
-
-# Excel interdit ces caractères dans un nom de feuille (même liste que
-# core/generation_excel_riche.py:nom_feuille, qui, lui, nettoie au lieu de refuser).
-_INTERDITS_NOM_FEUILLE = ":\\/?*[]"
-
-
-class ErreurOperation(Exception):
-    """Une opération demandée est invalide ou n'a rien trouvé. Le message est destiné au modèle."""
-
-
-def _texte_requis(operation: dict, cle: str) -> str:
-    valeur = operation.get(cle)
-    if not isinstance(valeur, str) or valeur == "":
-        raise ErreurOperation(f"le champ « {cle} » est obligatoire (texte non vide)")
-    return valeur
-
-
-def _entier_requis(operation: dict, cle: str, minimum: int = 1) -> int:
-    valeur = operation.get(cle)
-    try:
-        nombre = int(valeur)
-    except (TypeError, ValueError):
-        raise ErreurOperation(f"le champ « {cle} » doit être un nombre entier") from None
-    if nombre < minimum:
-        raise ErreurOperation(f"le champ « {cle} » doit être au moins {minimum}")
-    return nombre
 
 
 def _remplacer_dans_paragraphe(paragraphe, chercher: str, remplacer: str) -> int:
@@ -189,94 +166,20 @@ def _operation_docx(document, operation: dict) -> str:
             _trouver_paragraphe_docx(document, apres)._p.addnext(tableau._tbl)
         return "tableau ajouté"
 
+    if action == "mettre_en_forme":
+        return retouche_word.mettre_en_forme(document, operation, list(_paragraphes_docx(document)))
+    if action in ("inserer_image", "inserer_graphique"):
+        def placer(element, apres):
+            _placer_apres(element, document, apres)
+
+        return getattr(retouche_word, action)(document, operation, placer)
+    if action == "colorer_tableau":
+        return retouche_word.colorer_tableau(document, operation)
+
     raise ErreurOperation(
         f"action inconnue « {action} ». Actions Word : remplacer_texte, ajouter_paragraphe, "
-        "ajouter_titre, supprimer_paragraphe, ajouter_tableau"
-    )
-
-
-# Excel
-
-def _feuille_xlsx(classeur, operation: dict):
-    nom = operation.get("feuille")
-    if nom in (None, ""):
-        return classeur.active
-    if nom not in classeur.sheetnames:
-        raise ErreurOperation(f"la feuille « {nom} » n'existe pas (feuilles : {', '.join(classeur.sheetnames)})")
-    return classeur[nom]
-
-
-def _verifier_nom_feuille(nom) -> str:
-    if not isinstance(nom, str) or not nom.strip():
-        raise ErreurOperation("le nom de feuille est obligatoire")
-    nom = nom.strip()
-    if len(nom) > 31:
-        raise ErreurOperation("un nom de feuille Excel fait 31 caractères au plus")
-    if any(c in _INTERDITS_NOM_FEUILLE for c in nom) or nom.startswith("'") or nom.endswith("'"):
-        raise ErreurOperation("un nom de feuille Excel ne peut pas contenir : \\ / ? * [ ] ni commencer ou finir par une apostrophe")
-    return nom
-
-
-def _operation_xlsx(classeur, operation: dict) -> str:
-    action = operation.get("action")
-
-    if action == "definir_cellule":
-        feuille = _feuille_xlsx(classeur, operation)
-        cellule = _texte_requis(operation, "cellule").strip().upper()
-        if not re.fullmatch(r"[A-Z]{1,3}[1-9][0-9]*", cellule):
-            raise ErreurOperation(f"« {cellule} » n'est pas une adresse de cellule valide (exemple : B3)")
-        if "valeur" not in operation:
-            raise ErreurOperation("le champ « valeur » est obligatoire (il peut être vide pour effacer)")
-        feuille[cellule] = operation["valeur"]  # une valeur qui commence par = reste une formule
-        return f"cellule {cellule} modifiée"
-
-    if action == "ajouter_ligne":
-        feuille = _feuille_xlsx(classeur, operation)
-        valeurs = operation.get("valeurs")
-        if not isinstance(valeurs, list) or not valeurs:
-            raise ErreurOperation("le champ « valeurs » doit être une liste non vide")
-        feuille.append(valeurs)
-        return f"ligne {feuille.max_row} ajoutée"
-
-    if action == "ajouter_colonne":
-        feuille = _feuille_xlsx(classeur, operation)
-        en_tete = _texte_requis(operation, "en_tete")
-        valeurs = operation.get("valeurs") or []
-        if not isinstance(valeurs, list):
-            raise ErreurOperation("le champ « valeurs » doit être une liste")
-        colonne = feuille.max_column + 1
-        feuille.cell(row=1, column=colonne, value=en_tete)
-        for index, valeur in enumerate(valeurs):
-            feuille.cell(row=index + 2, column=colonne, value=valeur)
-        return f"colonne « {en_tete} » ajoutée"
-
-    if action == "supprimer_ligne":
-        feuille = _feuille_xlsx(classeur, operation)
-        numero = _entier_requis(operation, "numero")
-        if numero > feuille.max_row:
-            raise ErreurOperation(f"la feuille n'a que {feuille.max_row} lignes")
-        feuille.delete_rows(numero)
-        return f"ligne {numero} supprimée"
-
-    if action == "ajouter_feuille":
-        nom = _verifier_nom_feuille(operation.get("nom"))
-        if nom in classeur.sheetnames:
-            raise ErreurOperation(f"la feuille « {nom} » existe déjà")
-        classeur.create_sheet(nom)
-        return f"feuille « {nom} » ajoutée"
-
-    if action == "renommer_feuille":
-        feuille = _feuille_xlsx(classeur, operation)
-        nouveau = _verifier_nom_feuille(operation.get("nouveau_nom"))
-        if nouveau in classeur.sheetnames and nouveau != feuille.title:
-            raise ErreurOperation(f"la feuille « {nouveau} » existe déjà")
-        ancien = feuille.title
-        feuille.title = nouveau
-        return f"feuille « {ancien} » renommée « {nouveau} »"
-
-    raise ErreurOperation(
-        f"action inconnue « {action} ». Actions Excel : definir_cellule, ajouter_ligne, ajouter_colonne, "
-        "supprimer_ligne, ajouter_feuille, renommer_feuille"
+        "ajouter_titre, supprimer_paragraphe, ajouter_tableau, mettre_en_forme, inserer_image, "
+        "inserer_graphique, colorer_tableau"
     )
 
 
@@ -371,9 +274,14 @@ def _operation_pptx(presentation, operation: dict) -> str:
         diapositive.notes_slide.notes_text_frame.text = texte
         return f"notes de la diapositive {numero} modifiées"
 
+    if action == "mettre_en_forme":
+        return retouche_pptx.mettre_en_forme(presentation, operation, _paragraphes_pptx)
+    if action in ("fond_diapositive", "inserer_image", "inserer_graphique"):
+        return getattr(retouche_pptx, action)(presentation, operation)
+
     raise ErreurOperation(
         f"action inconnue « {action} ». Actions PowerPoint : remplacer_texte, ajouter_diapositive, "
-        "supprimer_diapositive, modifier_notes"
+        "supprimer_diapositive, modifier_notes, mettre_en_forme, fond_diapositive, inserer_image, inserer_graphique"
     )
 
 
@@ -397,10 +305,8 @@ def modifier_fichier_office(famille: str, contenu: bytes, operations: list) -> t
         objet = docx.Document(io.BytesIO(contenu))
         appliquer = _operation_docx
     elif famille == "xlsx":
-        import openpyxl
-
-        objet = openpyxl.load_workbook(io.BytesIO(contenu))  # les formules existantes sont gardées
-        appliquer = _operation_xlsx
+        objet = Classeur(contenu)  # modifié en place, rien n'est reconstruit
+        appliquer = operation_xlsx
     else:
         from pptx import Presentation
 
@@ -416,6 +322,8 @@ def modifier_fichier_office(famille: str, contenu: bytes, operations: list) -> t
         except ErreurOperation as e:
             raise ErreurOperation(f"opération {numero} : {e}") from None
 
+    if famille == "xlsx":
+        return objet.enregistrer(), comptes_rendus
     tampon = io.BytesIO()
     objet.save(tampon)
     return tampon.getvalue(), comptes_rendus
