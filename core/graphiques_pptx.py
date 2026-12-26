@@ -7,8 +7,12 @@ from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION, XL_LEGEND_POSITION
 from pptx.oxml.ns import qn
 from pptx.util import Pt
 
+from core.couleurs_documents import contraste
+
 # Au delà, des valeurs écrites partout se chevauchent : on garde alors l'échelle.
 MAX_VALEURS_ECRITES = 12
+# Une part de camembert plus petite que cela ne contient pas son pourcentage : il est écrit à côté.
+PART_MINIMALE_DEDANS = 0.06
 # Deux fins de courbes plus proches que cette part de l'échelle : étiquettes écartées.
 ECART_FINS_PROCHES = 0.08
 
@@ -59,6 +63,31 @@ def _etiqueter_fins(traces, valeurs_par_serie: list, etendue: float) -> None:
         etiquette.font.bold = True
 
 
+def _etiqueter_parts(serie, valeurs: list, couleurs: list, couleur_texte: RGBColor) -> None:
+    """Pourcentage de chaque part, en clair sur une part foncée et en foncé sur une part claire."""
+    total = sum(abs(v) for v in valeurs) or 1
+    blanc = RGBColor(0xFF, 0xFF, 0xFF)
+    for n, point in enumerate(serie.points):
+        fond = str(couleurs[n % len(couleurs)])
+        dedans = abs(valeurs[n]) / total >= PART_MINIMALE_DEDANS
+        etiquette = point.data_label
+        etiquette.has_text_frame = False
+        etiquette.show_value = False
+        etiquette.show_category_name = False
+        etiquette.show_series_name = False
+        etiquette.position = XL_LABEL_POSITION.CENTER if dedans else XL_LABEL_POSITION.OUTSIDE_END
+        if not dedans:
+            etiquette.font.color.rgb = couleur_texte
+        elif contraste(fond, "FFFFFF") >= contraste(fond, str(couleur_texte)):
+            etiquette.font.color.rgb = blanc
+        else:
+            etiquette.font.color.rgb = couleur_texte
+        _fixer_format(etiquette, "0%")
+        # python-pptx n'expose pas le pourcentage sur une étiquette isolée : sans cela la valeur brute s'affiche.
+        for nom, val in (("c:showVal", "0"), ("c:showPercent", "1")):
+            etiquette._dLbl.find(qn(nom)).set("val", val)
+
+
 def habiller(graphique, type_graphique, theme: dict, taille_pt: int, couleur_texte: RGBColor,
              couleur_grille: RGBColor, couleurs_series: list) -> None:
     """Applique couleurs, valeurs, échelle et ordre à un graphique qui vient d'être posé."""
@@ -84,6 +113,7 @@ def habiller(graphique, type_graphique, theme: dict, taille_pt: int, couleur_tex
         for n, point in enumerate(traces.series[0].points):
             point.format.fill.solid()
             point.format.fill.fore_color.rgb = couleurs_series[n % len(couleurs_series)]
+        _etiqueter_parts(traces.series[0], valeurs[0], couleurs_series, couleur_texte)
         return
 
     for n, serie in enumerate(traces.series):
