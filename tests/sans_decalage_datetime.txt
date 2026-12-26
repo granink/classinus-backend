@@ -1,8 +1,11 @@
 # Tests dont les bibliothèques (openpyxl) refusent la classe datetime de remplacement.
 # Avec --decalage, seul time.time est décalé pour eux. Le code qu'ils testent ne lit pas la date du jour.
+test_apercu_classeur.py
 test_generation_excel_avance.py
 test_generation_excel_riche.py
 test_lecture_document_conversation.py
 test_lecture_document_externe.py
 test_recalcul_resultats_excel.py
+test_reecriture_cellules.py
+test_retouche_documents.py
 test_travail_documents.py
