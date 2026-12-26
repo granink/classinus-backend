@@ -24,18 +24,20 @@ Les numéros de page, de diapositive, de ligne et de feuille commencent à 1, co
 
 Le modèle envoie une liste ; elles s'appliquent dans l'ordre sur une copie en mémoire. Si une seule échoue, **rien n'est livré** et le message nomme l'opération en cause : un fichier n'est jamais modifié à moitié.
 
-- **Word** : `remplacer_texte` (corps, tableaux, en-têtes et pieds de page ; mise en forme gardée, même quand Word a coupé le texte en plusieurs morceaux), `ajouter_paragraphe`, `ajouter_titre`, `supprimer_paragraphe`, `ajouter_tableau`.
-- **Excel** : `definir_cellule` (une valeur qui commence par `=` reste une formule), `ajouter_ligne`, `ajouter_colonne`, `supprimer_ligne`, `ajouter_feuille`, `renommer_feuille`. Les formules existantes sont gardées.
-- **PowerPoint** : `remplacer_texte`, `ajouter_diapositive` (avec une position facultative, dans les mises en page du fichier lui-même), `supprimer_diapositive`, `modifier_notes`.
+- **Word** : `remplacer_texte` (corps, tableaux, en-têtes et pieds de page, mise en forme gardée), `ajouter_paragraphe`, `ajouter_titre`, `supprimer_paragraphe`, `ajouter_tableau`, `mettre_en_forme`, `inserer_image`, `inserer_graphique` (modifiable dans Word), `colorer_tableau`.
+- **Excel** : `definir_cellule` (une valeur qui commence par `=` reste une formule), `ajouter_ligne`, `ajouter_colonne`, `supprimer_ligne`, `ajouter_feuille`, `renommer_feuille`, `mettre_en_forme`, `largeur_colonne`, `inserer_image`, `inserer_graphique`. Les formules et références suivent les lignes supprimées et les feuilles renommées.
+- **PowerPoint** : `remplacer_texte`, `ajouter_diapositive`, `supprimer_diapositive`, `modifier_notes`, `mettre_en_forme`, `fond_diapositive`, `inserer_image`, `inserer_graphique`.
 
 ## Quand utiliser l'outil, quand utiliser le bac à sable
 
 Les skills de plateforme Word, Excel et PowerPoint (`skills_plateforme/documents-*`) avaient déjà une méthode pour modifier un fichier : le copier dans le bac à sable de code et le changer avec une bibliothèque. Les deux restent, et la section 3 de chaque skill dit maintenant laquelle choisir :
 
-- **Changement simple** (remplacer un texte, ajouter une ligne, supprimer une diapositive) : l'outil. Pas de bac à sable, pas de réseau, plus rapide.
-- **Contrôle fin** (styles, mise en page, formats de nombre, graphiques, images) : la méthode du bac à sable du skill.
+- **Ce que l'outil sait faire** (texte, cellules, mise en forme, couleurs, images, graphiques) : l'outil. Pas de bac à sable, pas de réseau, plus rapide.
+- **Le reste** (thème, mise en page, mise en forme conditionnelle, déplacement d'éléments) : la méthode du bac à sable du skill.
 
 Le skill PDF (`documents-pdf`) suit le même partage : les quatre outils PDF pour fusionner, couper, tourner et remplir un formulaire standard sur des PDF joints, et le bac à sable pour tout le reste (filigrane, mot de passe, reconnaissance de texte, mise en page précise). Les skills de lecture (`lecture-pdf`, `lecture-fichiers`) renvoient vers le nouveau mode `tableaux`.
+
+**Secours (25 décembre 2026).** Pour modifier un document existant, Classinus ne le recrée pas, sauf si la personne demande de le refaire. Quand l'outil ne suffit pas, il modifie le même fichier dans le bac à sable. Les descriptions des outils le disent au modèle, `gerer_execution_code` est proposé avec `modifier_document_conversation` (`DEPENDANCES_OUTILS`), et un échec d'opération renvoie vers le bac à sable.
 
 ## Limites
 
@@ -43,13 +45,15 @@ Le skill PDF (`documents-pdf`) suit le même partage : les quatre outils PDF pou
 - Les anciens formats Office (.doc, .xls, .ppt) ne se modifient pas. Un PDF protégé par mot de passe ne s'ouvre pas.
 - Seuls les formulaires PDF standard (AcroForm) sont remplis, pas les formulaires XFA ni les documents à plat.
 - Taille maximale d'un fichier : 25 Mo, modifiable par la variable d'environnement `DOCUMENT_TRAVAIL_TAILLE_MAX_MO` (`core/limites_media.py`).
-- Excel : les images et graphiques sont gardés dans la mesure où `openpyxl` les gère ; les macros (.xlsm) ne sont pas prises en charge.
+- Excel : depuis le 25 décembre 2026 le classeur n'est plus reconstruit. Seules les parties modifiées sont réécrites, donc zones de texte, boutons, mini graphiques et graphiques existants sont conservés. Les macros (.xlsm) ne sont pas prises en charge.
 
 ## Code
 
 | Fichier | Rôle |
 | --- | --- |
 | `core/modification_fichiers_office.py` | Les opérations Word, Excel et PowerPoint : des octets en entrée, des octets en sortie. |
+| `core/xlsx_paquet.py`, `core/xlsx_fidele.py`, `core/xlsx_references.py`, `core/xlsx_objets.py` | Excel modifié sur place, sans reconstruction. |
+| `core/retouche_word.py`, `core/retouche_pptx.py`, `core/retouche_commun.py` | Mise en forme, images et graphiques. |
 | `core/travail_pdf.py` | Fusion, découpage, rotation, champs de formulaire et tableaux, avec pypdf et pdfplumber. |
 | `core/outils_travail_documents.py` | Les cinq outils MCP : retrouver le fichier joint, publier le résultat, l'enregistrer dans la bibliothèque. |
 | `core/lecture_document_conversation.py` | Le nouveau mode de lecture `tableaux`. |

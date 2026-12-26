@@ -22,6 +22,7 @@ from mcp.server.mcpserver import MCPServer as FastMCP, Context
 from supabase import create_client, ClientOptions
 from client_http_supabase import nouveau_client_http_supabase
 
+from core.adresses_protegees import pour_lecture_interne
 from core.bibliotheque_fichiers import enregistrer_fichier as _enregistrer_fichier
 
 # Le classement de documents dans le programme et le rattachement de
@@ -74,7 +75,7 @@ def _sauvegarder_generation_bibliotheque(ctx: Context, url: str, nom_fichier: st
         user_id = ctx.request_context.request.query_params.get("user_id")
         if not user_id:
             return
-        reponse = requests.get(url, timeout=30)
+        reponse = requests.get(pour_lecture_interne(url), timeout=30)
         reponse.raise_for_status()
         _enregistrer_fichier(
             contenu=reponse.content,

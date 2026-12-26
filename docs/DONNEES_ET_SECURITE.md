@@ -105,3 +105,9 @@ The repository does not check age at sign-up: this is an owner decision of 9 Aug
 Kept on purpose: `journal_actions` (security). Its `user_id` becomes NULL, and the `compte.suppression_demandee` line keeps the e-mail address. The privacy policy says so.
 
 Copyright complaints (`signalements_bibliotheque`): the complaint is kept, because it documents the decision taken. When the e-mail address of the person who filed it is the one of the deleted account, the SQL function replaces `plaignant_email`, `plaignant_nom` and `plaignant_organisation` (required columns, so replaced rather than emptied). The copyright policy says so.
+
+## Chat photos: expiring links
+
+Addresses are stored unsigned. The server signs them on the way out for their owner (valid 24 to 48 hours) and `/fichiers/r2` refuses an unsigned address. Switch without redeploying: row `protection_photos_chat` of `parametres_outils` (1 on, 0 off). Covers `images-publiques/chat/` only. Code: `core/adresses_protegees.py`.
+
+Other personal files (library, created documents, captures, previews) follow the same principle, controlled by the `protection_fichiers` setting (number of hours, 0 turns it off): an address without a valid signature only opens a file created within that window. A signature is added for any signed-in person, because one stored file can belong to several people, so someone with an account who already holds an address can renew it.

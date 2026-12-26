@@ -41,7 +41,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.dml.color import RGBColor
-from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
+from pptx.enum.chart import XL_CHART_TYPE
 from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE, PP_PLACEHOLDER
 from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from lxml import etree
@@ -49,8 +49,8 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange, teinte_tournee
-from core import langages_pptx, theme_pptx
-from core.formules_pptx import image_de_formule, lignes_de_formule, segments_en_ligne
+from core import chiffres_pptx, colonnes_pptx, graphiques_pptx, langages_pptx, theme_pptx, variete_pptx
+from core.formules_vectorielles import image_ou_tableau as image_de_formule, lignes_de_formule, segments_en_ligne
 from core.theme_pptx import MODE_ANCIEN, MODE_CLASSINUS, MODE_MODELE
 from core.lecture_contenu_pptx import (
     AUCUNE,
@@ -114,6 +114,8 @@ PARAMETRES = {
     "chiffres_par_ligne_max": 4,
     "tailles_chiffre_pt": [54, 44, 36, 28],
     "tailles_libelle_pt": [20, 18, 16, 14],
+    "part_unite_chiffre": 0.45,
+    "taille_unite_min_pt": 18,
     "tailles_citation_pt": [36, 32, 28, 24, 20],
     "taille_auteur_citation_pt": 20,
     "colonnes_max_par_tableau": 8,
@@ -161,7 +163,13 @@ PARAMETRES = {
     "schema_par_ligne_max": 4,
     "schema_ecart_fleche_po": 0.6,
     "schema_ecart_ligne_po": 0.7,
-    "schema_hauteur_max_po": 1.8,
+    "schema_hauteur_max_po": 3.0,
+    "schema_tailles_processus_pt": [28, 26, 24, 22, 20, 18, 16, 14, 12],
+    # Colonnes d'une seule phrase : présentées en cartes centrées
+    "carte_colonne_hauteur_po": 3.4,
+    "carte_colonne_marge_po": 0.4,
+    "carte_colonne_taille_max_pt": 28,
+    "carte_colonne_entete_pt": [28, 24, 22, 18],
     "schema_titre_court_car": 40,
     "schema_cycle_largeur_po": 2.9,
     "schema_cycle_hauteur_po": 1.3,
@@ -953,38 +961,15 @@ class _Dessin:
     def graphique(self, diapositive, prepare, donnees: dict, gauche, haut, largeur, hauteur):
         t = self.theme
         type_graphique, jeu = prepare
+        nom = graphiques_pptx.nom_a_afficher(donnees)
+        if nom:
+            self.ligne(diapositive, nom, gauche, haut, largeur, 0.35, 14, t["discret"])
+            haut, hauteur = haut + 0.4, hauteur - 0.4
         forme = diapositive.shapes.add_chart(
             type_graphique, Inches(gauche), Inches(haut), Inches(largeur), Inches(hauteur), jeu)
-        graphique = forme.chart
-        graphique.font.size = Pt(PARAMETRES["taille_graphique_pt"])
-        graphique.font.name = t["police"]
-        graphique.font.color.rgb = _couleur(t["texte"])
-        camembert = type_graphique == XL_CHART_TYPE.PIE
-        graphique.has_legend = len(donnees.get("series")) > 1 or camembert
-        if graphique.has_legend:
-            graphique.legend.position = XL_LEGEND_POSITION.BOTTOM
-            graphique.legend.include_in_layout = False
-        palette = t["series"]
-        if camembert:
-            trace = graphique.plots[0]
-            trace.has_data_labels = True
-            trace.data_labels.number_format = "0%"
-            trace.data_labels.number_format_is_linked = False
-            trace.data_labels.show_percentage = True
-            trace.data_labels.show_value = False
-            for n, point in enumerate(trace.series[0].points):
-                point.format.fill.solid()
-                point.format.fill.fore_color.rgb = _couleur(palette[n % len(palette)])
-            return
-        for n, serie in enumerate(graphique.plots[0].series):
-            couleur = _couleur(palette[n % len(palette)])
-            if type_graphique == XL_CHART_TYPE.LINE_MARKERS:
-                serie.format.line.color.rgb = couleur
-                serie.marker.format.fill.solid()
-                serie.marker.format.fill.fore_color.rgb = couleur
-            else:
-                serie.format.fill.solid()
-                serie.format.fill.fore_color.rgb = couleur
+        graphiques_pptx.habiller(
+            forme.chart, type_graphique, t, PARAMETRES["taille_graphique_pt"], _couleur(t["texte"]),
+            _couleur(melange(t["texte"], t["fond"], 0.88)), [_couleur(c) for c in t["series"]])
 
     def image(self, diapositive, visuel: dict, gauche, haut, largeur, hauteur):
         contenu, px_l, px_h = visuel["fichier"]
@@ -1125,7 +1110,7 @@ class _Dessin:
         else:
             self.image(diapositive, visuel, gauche, haut, largeur, hauteur)
 
-    def contenu(self, titre: str, flux: list, visuels: list, notes: str):
+    def contenu(self, titre: str, flux: list, visuels: list, notes: str, anime: bool = False):
         """Répartit une diapositive demandée sur autant de pages que nécessaire."""
         haut_plan = self.geometrie_titre(f"{titre} (10/10)".strip())[2]
         hauteur = self.hauteur_libre(haut_plan)
@@ -1204,7 +1189,7 @@ class _Dessin:
                 gauche, haut_texte, largeur_case, hauteur_case = case_texte
                 extra = _extra_espace(page, taille, largeur_case, hauteur_case)
                 self.flux(diapositive, page, gauche, haut_texte, largeur_case, taille, extra)
-            elif page:
+            elif page and not variete_pptx.dessiner(self, diapositive, entree, pages_de_texte, haut, anime, _hauteur_element):
                 extra = 0.0 if entree["visuel"] is None and pages_de_texte > 1 else _extra_espace(page, taille, largeur_texte, self.hauteur_libre(haut))
                 self.flux(diapositive, page, self.marge, haut, largeur_texte, taille, extra)
             if entree["visuel"]:
@@ -1231,81 +1216,13 @@ class _Dessin:
         return None
 
     def colonnes(self, titre: str, colonnes: list, notes: str) -> object:
-        """Diapositive à 2 ou 3 colonnes, chacune avec un intertitre facultatif. Renvoie la première diapositive."""
-        n = len(colonnes)
-        ecart = PARAMETRES["ecart_colonnes_po"]
-        largeur_col = (self.zone - ecart * (n - 1)) / n
-        avec_tete = any(c["titre"] for c in colonnes)
-        tete = PARAMETRES["hauteur_entete_colonne_po"] if avec_tete else 0.0
-        hauteur = self.hauteur_libre(self.geometrie_titre(f"{titre} (10/10)".strip())[2]) - tete
-        taille = min(_paginer(c["flux"], largeur_col, hauteur)[0] for c in colonnes)
-        pages = [_paginer(c["flux"], largeur_col, hauteur, taille)[1] for c in colonnes]
-        total = max([len(p) for p in pages] + [1])
-        extra = min((_extra_espace(c["flux"], taille, largeur_col, hauteur) for c in colonnes), default=0.0)
-        premiere = None
-        for rang in range(total):
-            suffixe = f" ({rang + 1}/{total})" if total > 1 else ""
-            diapositive, haut = self.entete(f"{titre}{suffixe}".strip())
-            premiere = premiere or diapositive
-            for i, colonne in enumerate(colonnes):
-                gauche = self.marge + i * (largeur_col + ecart)
-                if colonne["titre"]:
-                    self.ligne(diapositive, colonne["titre"], gauche, haut, largeur_col, tete,
-                               PARAMETRES["taille_entete_colonne_pt"], self.theme["accent"], True, self.theme["police_titre"])
-                if rang < len(pages[i]):
-                    self.flux(diapositive, pages[i][rang], gauche, haut + tete, largeur_col, taille,
-                              extra if total == 1 else 0.0)
-            if notes and rang == 0:
-                diapositive.notes_slide.notes_text_frame.text = notes
-        return premiere
-
-    def _carte(self, diapositive, x, y, largeur, hauteur) -> None:
-        """Fond d'une carte de chiffre clé, dans la forme du langage visuel (plat : bande à gauche)."""
-        t = self.theme
-        teinte = melange(t["fond"], t["accent"], 0.12)
-        genre = self.lang["cartes"] if self.struct else "plat"
-        if genre == "arrondi":
-            carte = self.forme(diapositive, MSO_SHAPE.ROUNDED_RECTANGLE, x, y, largeur, hauteur, teinte)
-            carte.adjustments[0] = 0.12
-        elif genre == "contour":
-            self._contour(diapositive, x, y, largeur, hauteur, t["accent"], 1.75)
-        elif genre == "haut":
-            self.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, largeur, hauteur, teinte)
-            self.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, largeur, 0.09, t["accent"])
-        else:
-            self.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, largeur, hauteur, teinte)
-            self.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, 0.09, hauteur, t["accent"])
+        """Diapositive à 2 ou 3 colonnes (core/colonnes_pptx.py). Renvoie la première diapositive."""
+        return colonnes_pptx.dessiner(self, titre, colonnes, notes, PARAMETRES, _paginer, _hauteur_element,
+                                      _extra_espace, _lignes_necessaires)
 
     def chiffres(self, titre: str, chiffres: list, notes: str):
         """Chiffres clés en grandes cartes. chiffres : [(valeur, libellé)]."""
-        t = self.theme
-        diapositive, haut = self.entete(titre)
-        n = len(chiffres)
-        par_ligne = min(n, PARAMETRES["chiffres_par_ligne_max"]) if n <= PARAMETRES["chiffres_par_ligne_max"] else math.ceil(n / 2)
-        lignes = math.ceil(n / par_ligne)
-        ecart = 0.3
-        largeur = (self.zone - ecart * (par_ligne - 1)) / par_ligne
-        libre = self.hauteur_libre(haut)
-        hauteur = min(2.8, (libre - ecart * (lignes - 1)) / lignes)
-        debut = haut + max(0.0, (libre - (lignes * hauteur + ecart * (lignes - 1))) / 2)
-        for rang, (valeur, libelle) in enumerate(chiffres):
-            x = self.marge + (rang % par_ligne) * (largeur + ecart)
-            y = debut + (rang // par_ligne) * (hauteur + ecart)
-            self._carte(diapositive, x, y, largeur, hauteur)
-            interieur = largeur - 0.5
-            taille_valeur = next((s for s in PARAMETRES["tailles_chiffre_pt"] if _lignes_necessaires(valeur, s, interieur, 0.6) <= 1),
-                                 PARAMETRES["tailles_chiffre_pt"][-1])
-            haut_valeur = hauteur * 0.55
-            self.ligne(diapositive, valeur, x + 0.3, y + 0.1, interieur, haut_valeur, taille_valeur,
-                       t["principale"], True, t["police_titre"])
-            reste = hauteur - haut_valeur - 0.2
-            taille_libelle = next((s for s in PARAMETRES["tailles_libelle_pt"]
-                                   if _lignes_necessaires(libelle, s, interieur) * s * PARAMETRES["interligne"] / 72 <= reste),
-                                  PARAMETRES["tailles_libelle_pt"][-1])
-            self.ligne(diapositive, libelle, x + 0.3, y + 0.1 + haut_valeur, interieur, reste, taille_libelle)
-        if notes:
-            diapositive.notes_slide.notes_text_frame.text = notes
-        return diapositive
+        return chiffres_pptx.dessiner(self, titre, chiffres, notes, PARAMETRES, _lignes_necessaires)
 
     def citation(self, titre: str, texte: str, auteur: str, notes: str):
         """Une phrase mise en avant, en grand."""
@@ -1338,7 +1255,21 @@ class _Dessin:
 
     # --- Schémas : étapes en formes reliées par de vraies flèches ---------------
 
-    def _etape(self, diapositive, rang: int, etape: dict, gauche, haut, largeur, hauteur, avertissements: list):
+    @staticmethod
+    def _taille_etape(etape: dict, interieur: float, hauteur: float, tailles: list) -> int:
+        """La plus grande taille où le texte d'une étape tient sans couper un mot, sinon 0."""
+        utile = hauteur - 2 * PARAMETRES["schema_marge_texte_po"]
+        mot = max((len(m) for m in f"{etape['titre']} {etape['texte']}".split(" ")), default=0)
+        for taille in tailles:
+            lignes = (_lignes_necessaires(etape["titre"], taille, interieur, 0.55) if etape["titre"] else 0) + \
+                     (_lignes_necessaires(etape["texte"], taille, interieur) if etape["texte"] else 0)
+            if lignes * taille * PARAMETRES["interligne"] / 72 <= utile and (
+                    mot * taille * 0.55 / 72 <= interieur or taille == tailles[-1]):
+                return taille
+        return 0
+
+    def _etape(self, diapositive, rang: int, etape: dict, gauche, haut, largeur, hauteur, avertissements: list,
+               tailles: list = None):
         """Une étape : rectangle arrondi avec son titre en gras et son texte. Renvoie la forme."""
         t = self.theme
         silhouette, remplissage = self.lang["etapes"] if self.struct else ("arrondi", "teinte")
@@ -1356,14 +1287,10 @@ class _Dessin:
         cadre.vertical_anchor = MSO_ANCHOR.MIDDLE
         for cote in ("margin_left", "margin_right", "margin_top", "margin_bottom"):
             setattr(cadre, cote, Inches(marge))
-        taille = PARAMETRES["schema_tailles_pt"][-1]
-        for candidate in PARAMETRES["schema_tailles_pt"]:
-            lignes = (_lignes_necessaires(etape["titre"], candidate, interieur, 0.55) if etape["titre"] else 0) + \
-                     (_lignes_necessaires(etape["texte"], candidate, interieur) if etape["texte"] else 0)
-            if lignes * candidate * PARAMETRES["interligne"] / 72 <= hauteur - 2 * marge:
-                taille = candidate
-                break
-        else:
+        tailles = tailles or PARAMETRES["schema_tailles_pt"]
+        taille = self._taille_etape(etape, interieur, hauteur, tailles)
+        if not taille:
+            taille = tailles[-1]
             avertissements.append(f"Le schéma de « {etape['titre'] or etape['texte'][:30]} » a un texte trop long pour sa "
                                   "forme : raccourcis-le ou découpe le schéma en deux diapositives.")
         premier = True
@@ -1440,10 +1367,14 @@ class _Dessin:
             largeur = (self.zone - ecart_x * (par_ligne - 1)) / par_ligne
             hauteur = min(PARAMETRES["schema_hauteur_max_po"], (libre - ecart_y * (lignes - 1)) / lignes)
             debut = haut + max(0.0, (libre - (lignes * hauteur + ecart_y * (lignes - 1))) / 2)
+            etapes = [{**e, "texte": re.sub(r"(\d) (?=\w)", "\\1\u00a0", e["texte"])} for e in etapes]
+            tailles = PARAMETRES["schema_tailles_processus_pt"]
+            interieur = largeur - 2 * PARAMETRES["schema_marge_texte_po"]
+            commune = min(self._taille_etape(e, interieur, hauteur, tailles) or tailles[-1] for e in etapes)
             for k in range(n):
                 x = self.marge + (k % par_ligne) * (largeur + ecart_x)
                 y = debut + (k // par_ligne) * (hauteur + ecart_y)
-                formes.append(self._etape(diapositive, k + 1, etapes[k], x, y, largeur, hauteur, avertissements))
+                formes.append(self._etape(diapositive, k + 1, etapes[k], x, y, largeur, hauteur, avertissements, [commune]))
             for k in range(n - 1):
                 self.fleche(diapositive, formes[k], formes[k + 1], coude=(k + 1) % par_ligne == 0)
         if notes:
@@ -1903,7 +1834,7 @@ def construire_presentation(
         prets = _preparer_visuels(visuels, fichiers, rang, dessin.zone, avertissements)
         largeur_max = dessin.zone * (PARAMETRES["part_texte_avec_visuel"] if prets else 1)
         elements = _preparer_formules(flux, style["texte"], largeur_max, rang, avertissements)
-        dessin.contenu(titre_diapo, elements, prets, notes)
+        dessin.contenu(titre_diapo, elements, prets, notes, bool(donnees.get("animation")))
 
     if marque:
         plages.append((*marque, len(presentation.slides)))

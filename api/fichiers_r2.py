@@ -17,12 +17,13 @@ le reste du backend (chat compris) pendant un téléchargement.
 
 import mimetypes
 import re
+from datetime import datetime, timedelta, timezone
 
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import StreamingResponse
 
-from core import config_skills, sauvegarde_workspace, stockage_r2
+from core import adresses_protegees, config_skills, sauvegarde_workspace, stockage_r2
 from core.erreurs import erreur_api
 
 router = APIRouter(prefix="/fichiers/r2", tags=["fichiers"])
@@ -103,6 +104,18 @@ def _reponse_plage_invalide(bucket_logique: str, chemin: str) -> Response:
     )
 
 
+def _verifier_acces_personnel(bucket_logique: str, chemin: str, request: Request) -> None:
+    """Protection en service : sans signature valide, seul un fichier récent s'ouvre."""
+    heures = adresses_protegees.heures_libres()
+    if not heures or adresses_protegees.signature_valide(
+        f"{bucket_logique}/{chemin}", request.query_params.get("exp"), request.query_params.get("sig")
+    ):
+        return
+    modifie = _meta(bucket_logique, chemin).get("LastModified")
+    if not modifie or datetime.now(timezone.utc) - modifie > timedelta(hours=heures):
+        raise erreur_api(404, "FICHIER_INTROUVABLE")
+
+
 @router.api_route("/{bucket_logique}/{chemin:path}", methods=["GET", "HEAD"])
 def servir_fichier_r2(bucket_logique: str, chemin: str, request: Request):
     # Les fichiers de skills sont privés : ils ne sortent que par /api/skills,
@@ -110,6 +123,14 @@ def servir_fichier_r2(bucket_logique: str, chemin: str, request: Request):
     # Même règle pour les copies de sécurité des workspaces de code : jamais servies publiquement.
     if bucket_logique in (config_skills.BUCKET, sauvegarde_workspace.BUCKET):
         raise erreur_api(404, "FICHIER_INTROUVABLE")
+    # Photos du chat : adresse signée et non expirée exigée quand la protection est en service.
+    if bucket_logique == "images-publiques" and chemin.startswith("chat/") and adresses_protegees.active():
+        if not adresses_protegees.signature_valide(
+            chemin[len("chat/"):], request.query_params.get("exp"), request.query_params.get("sig")
+        ):
+            raise erreur_api(404, "FICHIER_INTROUVABLE")
+    elif adresses_protegees.est_autre_fichier_personnel(bucket_logique, chemin):
+        _verifier_acces_personnel(bucket_logique, chemin, request)
     if request.method == "HEAD":
         meta = _meta(bucket_logique, chemin)
         return Response(

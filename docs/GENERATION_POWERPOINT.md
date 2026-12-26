@@ -52,6 +52,30 @@ Colors and fonts were already chosen by the model, but the structure of the slid
 - **Cover and background live in the layouts**, so changing the theme in PowerPoint still restyles every slide. Animations and transitions work with every language.
 - **Free mode:** only when the person, after a first delivery, asks for more variety than the languages give, the model builds the file itself in the sandbox. Never as the first step.
 
+## Filling the page (26 December 2026)
+
+Columns are drawn by `core/colonnes_pptx.py`.
+
+- **Single-sentence columns:** one card per column, shaped by the visual language, in the middle of the page, without a bullet. A text too long for a card keeps the ordinary layout.
+- **Other columns:** the block is vertically centred when it fits on one page.
+- **Process:** taller boxes, larger text at the same size in every step; a number stays on the same line as the word that follows it.
+
+## Variety between pages (26 December 2026)
+
+`core/variete_pptx.py` draws a short list in three ways that alternate from one page to the next: the usual list, cards side by side, or bands one under another. The text is not changed, and colours, fonts and card shapes stay those of the visual language.
+
+- **Pages concerned:** 3 to 6 bullets of at most 120 characters, on a single page, with no number, sub-bullet, formula, code, image, table or chart.
+- **Never:** with the `classique` language, with a template supplied by the person, or when an animation is requested.
+
+## Charts (25 December 2026)
+
+Charts stay real PowerPoint charts, styled by `core/graphiques_pptx.py`.
+
+- **Columns and bars:** values are written on them, with no scale and no gridlines. Above 12 values, a pale scale replaces the values.
+- **Lines:** pale scale and the last value of each line. Two close ends are written one above, the other below.
+- **Single series:** its name (often the unit) is written above the chart, with no title inside the chart.
+- **Order and numbers:** horizontal bars follow the given order; thousands are separated and decimals kept (two at most).
+
 ## What is not done
 
 - No other per-shape animation, no exit effect, no automatic timing: a presentation that moves by itself is a different feature.

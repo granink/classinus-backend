@@ -15,7 +15,7 @@ from core.articles_blog import _valider_url_image
 from core.erreurs import erreur_api
 
 TABLE = "pages_site"
-PAGES = ("decouvrir", "documentation", "news", "blog", "apropos")
+PAGES = ("decouvrir", "documentation", "news", "blog", "comparaison", "apropos")
 PAIRES = (("surtitre_fr", "surtitre_en"), ("titre_fr", "titre_en"), ("texte_fr", "texte_en"),
           ("lien_libelle_fr", "lien_libelle_en"), ("image_alt_fr", "image_alt_en"))
 CHAMPS_IMAGE = ("image_url", "image_sombre_url")

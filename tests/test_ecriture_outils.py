@@ -44,7 +44,7 @@ class SuiviEcriture(unittest.TestCase):
         self.assertIn('"n": 2', recu)
 
     def test_terminer_envoie_le_reste_puis_la_fin(self):
-        self.suivi._intervalle = 3600  # tout reste en attente jusqu'a terminer()
+        self.suivi._intervalle = float("inf")  # tout reste en attente jusqu'a terminer()
         etat = _etat('{"a": 1}')
         premiers = self.suivi.fragment(0, etat)
         self.assertTrue(all("ajout" not in e for e in premiers))

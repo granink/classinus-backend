@@ -52,6 +52,30 @@ Les couleurs et les polices étaient déjà choisies par le modèle, mais la str
 - **La couverture et le fond sont dans les mises en page**, donc changer le thème dans PowerPoint restyle toujours chaque diapositive. Les animations et les transitions marchent avec chaque langage.
 - **Mode libre :** seulement quand la personne, après une première livraison, veut plus de variété que les langages n'en donnent, le modèle construit le fichier lui-même dans le bac à sable. Jamais comme premier geste.
 
+## Remplissage de la page (26 décembre 2026)
+
+Les colonnes sont dessinées par `core/colonnes_pptx.py`.
+
+- **Colonnes d'une seule phrase :** une carte par colonne, dans la forme du langage visuel, au milieu de la page, sans puce. Un texte trop long pour une carte garde la présentation ordinaire.
+- **Autres colonnes :** le bloc est centré verticalement quand il tient sur une page.
+- **Processus :** cases plus hautes, texte plus grand et de même taille dans toutes les étapes ; un nombre reste sur la même ligne que le mot qui le suit.
+
+## Variété entre les pages (26 décembre 2026)
+
+`core/variete_pptx.py` dessine une liste courte de trois façons qui alternent d'une page à la suivante : la liste habituelle, des cartes côte à côte, ou des bandes les unes sous les autres. Le texte n'est pas modifié, et les couleurs, les polices et la forme des cartes restent celles du langage visuel.
+
+- **Pages concernées :** 3 à 6 puces de 120 caractères au plus, sur une seule page, sans numéro, sous-puce, formule, code, image, tableau ni graphique.
+- **Jamais :** avec le langage `classique`, avec un modèle fourni par la personne, ou quand une animation est demandée.
+
+## Graphiques (25 décembre 2026)
+
+Les graphiques restent de vrais graphiques PowerPoint, habillés par `core/graphiques_pptx.py`.
+
+- **Colonnes et barres :** les valeurs sont écrites, sans échelle ni quadrillage. Au-delà de 12 valeurs, l'échelle pâle remplace les valeurs.
+- **Courbes :** échelle pâle et dernière valeur de chaque ligne. Deux fins proches sont écrites l'une au-dessus, l'autre au-dessous.
+- **Série unique :** son nom (souvent l'unité) est écrit au-dessus du graphique, sans titre dans le graphique.
+- **Ordre et nombres :** les barres horizontales suivent l'ordre donné ; les milliers sont séparés et les décimales conservées (deux au plus).
+
 ## Ce qui n'est pas fait
 
 - Pas d'autre animation par forme, pas d'effet de sortie, pas de minutage automatique : une présentation qui défile seule est une autre fonction.

@@ -35,6 +35,7 @@
       "libreoffice-writer",
       "libreoffice-calc",
       "libreoffice-impress",
+      "libreoffice-math",
       "djvulibre-bin"
     ]
   }

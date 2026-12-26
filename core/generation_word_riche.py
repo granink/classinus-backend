@@ -39,6 +39,7 @@ from core.graphiques_word import ajouter_bloc_graphique
 from core.normalisation_document import MARQUEUR_NOTE_DEBUT, MARQUEUR_NOTE_FIN, extraire_notes, normaliser_markdown
 from core.notes_bas_de_page_word import NotesBasDePage, taille_note
 from core.page_de_garde_word import ajouter_page_de_garde
+from core.formules_word import finir_formule
 from core.tableaux_word import ajuster_largeurs
 from core.textes_documents import langues_disponibles, texte_document
 from core.word_utilitaires_xml import (
@@ -567,7 +568,7 @@ def _texte_pour_memoire(texte, longueur_max: int) -> str:
 def _memoriser_options(
     document, theme: dict, langue: str, mise_en_page: dict = None, en_tete: str = "", exigences=None
 ) -> None:
-    """Garde couleurs, polices, langue et mise en page dans les propriétés du fichier, pour continuer le document."""
+    """Garde couleurs, polices, langue et mise en page dans les propriétés du fichier, pour continuer le document (sans la limite de 255 caractères)."""
     mise_en_page = mise_en_page or _mise_en_page_courante()
     paires = {
         **theme["choix"], "police": theme["police"], "titres": theme["police_titres"], "langue": langue,
@@ -585,7 +586,7 @@ def _memoriser_options(
     retenues = [e for e in retenues if e]
     if retenues:
         paires["exigences"] = "|".join(retenues)
-    document.core_properties.comments = PARAMETRES["marque_options"] + ";".join(f"{c}={v}" for c, v in paires.items())
+    document.core_properties._element._get_or_add("description").text = PARAMETRES["marque_options"] + ";".join(f"{c}={v}" for c, v in paires.items())
 
 
 def _lire_options(document) -> dict:
@@ -689,18 +690,6 @@ def _ecrire_limites(formule) -> None:
         fonction.append(_element_math("e", suivant))
 
 
-def _grouper_arguments(formule) -> None:
-    """Regroupe dans une boîte les indices et exposants de plusieurs éléments.
-
-    Sans cela, le lecteur de Classinus les empile l'un sous l'autre (x, puis la flèche, puis 0).
-    """
-    for argument in list(formule.iter(qn("m:sub"), qn("m:sup"), qn("m:lim"))):
-        enfants = list(argument)
-        if len(enfants) < 2:
-            continue
-        argument.append(_element_math("box", _element_math("boxPr"), _element_math("e", *enfants)))
-
-
 def _formule_omml(latex):
     """Convertit du LaTeX en équation Word (élément <m:oMath>). Renvoie None si la conversion échoue."""
     latex = (latex or "").strip()
@@ -721,7 +710,7 @@ def _formule_omml(latex):
         _nettoyer_formule(formule)
         _remplacer_accents(formule)
         _ecrire_limites(formule)
-        _grouper_arguments(formule)
+        finir_formule(formule, _element_math)
         return formule
     except Exception as erreur:
         logging.warning(f"WORD FORMULE IGNOREE ({latex[:80]}) : {erreur}")

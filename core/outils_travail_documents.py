@@ -126,29 +126,60 @@ def modifier_document_conversation(ctx: Context, url_fichier: str, operations: l
     "action". Si une seule échoue, rien n'est livré et le message dit laquelle. Numéros de
     ligne, de diapositive et de feuille comptés à partir de 1.
 
+    SECOURS, pour tout ce que les opérations ci-dessous ne font pas (déplacer ou réordonner des
+    diapositives ou des paragraphes, déplacer ou remplacer une image déjà présente, thème, mises en
+    page) : modifie le MÊME fichier avec gerer_execution_code (importer_fichier avec son
+    lien, puis python-pptx, python-docx ou openpyxl, puis voir_image pour contrôler, puis
+    download_files avec path). Ne change que ce qui est demandé. Ne recrée JAMAIS un document
+    existant pour le modifier, sauf si la personne demande de le refaire.
+
     Word : {"action": "remplacer_texte", "chercher": "...", "remplacer": "..."} (partout : corps,
     tableaux, en-têtes, pieds de page, la mise en forme est gardée) ;
     {"action": "ajouter_paragraphe", "texte": "...", "apres": "texte d'un paragraphe existant"}
     ("apres" facultatif, sinon à la fin) ;
     {"action": "ajouter_titre", "texte": "...", "niveau": 1 à 3, "apres": "..."} ;
     {"action": "supprimer_paragraphe", "contenant": "...", "tous": false} ;
-    {"action": "ajouter_tableau", "en_tetes": [...], "lignes": [[...]], "apres": "..."}.
+    {"action": "ajouter_tableau", "en_tetes": [...], "lignes": [[...]], "apres": "..."} ;
+    {"action": "mettre_en_forme", "chercher": "des mots" OU "contenant": "texte d'un paragraphe" OU
+    "niveau": 1 (tous les titres de ce niveau), et au choix "gras", "italique", "souligne" (true/false),
+    "couleur_texte", "couleur_fond" (#1F4E79), "taille", "police", "alignement" (gauche, centre, droite,
+    justifie)} ;
+    {"action": "inserer_image", "url": "lien réel", "apres": "...", "largeur_cm": 10} ;
+    {"action": "inserer_graphique", "type": "colonnes|barres|ligne|camembert", "titre": "...",
+    "en_tetes": ["", "Ventes"], "lignes": [["Jan", 10]], "apres": "..."} ;
+    {"action": "colorer_tableau", "numero": 1, "couleur_entete": "#1F4E79",
+    "couleur_texte_entete": "#FFFFFF", "couleur_lignes": "#F2F2F2"}.
 
     Excel : {"action": "definir_cellule", "feuille": "Notes", "cellule": "B3", "valeur": 15}
     (une valeur qui commence par = est une formule ; "feuille" facultatif = feuille active) ;
     {"action": "ajouter_ligne", "valeurs": [...]} ; {"action": "ajouter_colonne", "en_tete": "...",
     "valeurs": [...]} ; {"action": "supprimer_ligne", "numero": 4} ;
     {"action": "ajouter_feuille", "nom": "..."} ;
-    {"action": "renommer_feuille", "feuille": "...", "nouveau_nom": "..."}.
+    {"action": "renommer_feuille", "feuille": "...", "nouveau_nom": "..."} ;
+    {"action": "mettre_en_forme", "plage": "A1:C1", et au choix "gras", "italique", "souligne",
+    "couleur_texte", "couleur_fond", "taille", "police", "alignement" (gauche, centre, droite),
+    "renvoi_ligne", "bordure" (true/false), "format_nombre" (ex. "#,##0 \"FCFA\"")} ;
+    {"action": "largeur_colonne", "colonne": "A:C", "largeur": 20} ;
+    {"action": "inserer_image", "url": "lien réel", "cellule": "E2", "largeur_cm": 8} ;
+    {"action": "inserer_graphique", "type": "colonnes|barres|ligne|camembert", "plage": "A1:B6"
+    (titres en première ligne, catégories en première colonne), "cellule": "D2", "titre": "..."}.
 
     PowerPoint : {"action": "remplacer_texte", "chercher": "...", "remplacer": "..."} ;
     {"action": "ajouter_diapositive", "titre": "...", "contenu": "...", "position": 2}
     ("position" facultatif, sinon à la fin) ; {"action": "supprimer_diapositive", "numero": 3} ;
-    {"action": "modifier_notes", "numero": 1, "texte": "..."}.
+    {"action": "modifier_notes", "numero": 1, "texte": "..."} ;
+    {"action": "mettre_en_forme", "numero": 2 (absent = toutes), "chercher": "..." (facultatif),
+    "titres_seuls": false, et au choix "gras", "italique", "souligne", "couleur_texte", "taille", "police",
+    "alignement"} ;
+    {"action": "fond_diapositive", "numero": 2 (absent = toutes), "couleur": "#0B1F33"} ;
+    {"action": "inserer_image", "numero": 2, "url": "lien réel", "gauche_cm": 2, "haut_cm": 5,
+    "largeur_cm": 10} (positions facultatives, sinon centrée) ;
+    {"action": "inserer_graphique", "numero": 2, "type": "...", "titre": "...", "en_tetes": [...],
+    "lignes": [[...]]} (mêmes positions que l'image).
 
     Limites à dire à l'utilisateur si elles le concernent : les anciens formats (.doc, .xls,
-    .ppt) ne sont pas modifiables ; ce sont les opérations ci-dessus, pas la mise en page fine
-    (couleurs, polices, images).
+    .ppt) ne sont pas modifiables ; avec cet outil, seules les opérations ci-dessus sont possibles (pas de
+    déplacement des éléments déjà présents ni de changement de thème).
     """
     user_id = _utilisateur(ctx)
     if not user_id:
@@ -161,7 +192,10 @@ def modifier_document_conversation(ctx: Context, url_fichier: str, operations: l
         try:
             octets, comptes_rendus = office.modifier_fichier_office(famille, contenu, operations)
         except office.ErreurOperation as e:
-            return f"Aucune modification livrée, {e}."
+            return (
+                f"Aucune modification livrée, {e}. Ne recrée pas le document : fais cette modification "
+                "sur le même fichier avec gerer_execution_code (importer_fichier, puis download_files avec path)."
+            )
         except Exception as e:
             logging.error(f"ERREUR modification du fichier ({nom}) : {e}")
             return f"Le fichier « {nom} » n'a pas pu être modifié (fichier abîmé ou protégé), rien n'a été livré."

@@ -44,6 +44,30 @@ _ACCENTS = {"bar": "\u0304", "overline": "\u0304", "hat": "\u0302", "vec": "\u20
             "tilde": "\u0303", "dot": "\u0307", "ddot": "\u0308"}
 
 
+_SYMBOLES.update({
+    "gets": "←", "land": "∧", "wedge": "∧", "lor": "∨", "vee": "∨", "lnot": "¬", "neg": "¬", "ell": "ℓ",
+    "nmid": "∤", "setminus": "∖", "subsetneq": "⊊", "supset": "⊃", "supseteq": "⊇", "ni": "∋",
+    "varnothing": "∅", "nexists": "∄", "oplus": "⊕", "otimes": "⊗", "cong": "≅", "simeq": "≃", "ll": "≪",
+    "gg": "≫", "leqslant": "⩽", "geqslant": "⩾", "triangleq": "≜", "coloneqq": "≔", "because": "∵",
+    "therefore": "∴", "bmod": " mod ", "prime": "′", "dagger": "†", "star": "⋆", "ast": "∗", "bullet": "∙",
+    "vdots": "⋮", "ddots": "⋱", "hbar": "ℏ", "aleph": "ℵ", "Re": "ℜ", "Im": "ℑ", "triangle": "△",
+    "square": "□", "Box": "□", "checkmark": "✓", "Longrightarrow": "⟹", "Longleftrightarrow": "⟺",
+    "longmapsto": "⟼", "hookrightarrow": "↪", "twoheadrightarrow": "↠", "uparrow": "↑", "downarrow": "↓",
+    "nearrow": "↗", "searrow": "↘", "lvert": "|", "rvert": "|", "lVert": "‖", "rVert": "‖", "Vert": "‖",
+    "lfloor": "⌊", "rfloor": "⌋", "lceil": "⌈", "rceil": "⌉",
+})
+
+# Commandes LaTeX courantes que matplotlib ne connaît pas : remplacées par une écriture qu'il dessine.
+_ALIAS_DESSIN = {
+    "dfrac": r"\frac", "tfrac": r"\frac", "implies": r"\Rightarrow", "iff": r"\Leftrightarrow",
+    "ge": r"\geq", "le": r"\leq", "gets": r"\leftarrow", "land": r"\wedge", "lor": r"\vee", "lnot": r"\neg",
+    "lvert": r"\vert", "rvert": r"\vert", "lVert": r"\Vert", "rVert": r"\Vert", "coloneqq": ":=",
+    "bmod": r"\ \mathrm{mod}\ ", "boxed": "", "underbrace": "", "overbrace": "", "square": "□", "Box": "□",
+}
+_RE_ALIAS_DESSIN = re.compile(r"\\(" + "|".join(_ALIAS_DESSIN) + r")(?![A-Za-z])")
+_RE_A_ARGUMENT = re.compile(r"\\(xrightarrow|xleftarrow|pmod)(?![A-Za-z])")
+
+
 def _argument(texte: str, position: int):
     """Lit un argument LaTeX : un groupe {...}, une commande ou un seul caractère."""
     while position < len(texte) and texte[position] == " ":
@@ -159,6 +183,21 @@ def lignes_de_formule(latex: str) -> list:
     return [l for l in lignes if l]
 
 
+def _pour_matplotlib(latex: str) -> str:
+    """Réécrit les commandes que matplotlib ne sait pas dessiner (\\ge, \\le, \\xrightarrow, \\pmod...)."""
+    source = " ".join(latex.split())
+    while trouve := _RE_A_ARGUMENT.search(source):
+        argument, fin = _argument(source, trouve.end())
+        nom = trouve.group(1)
+        if nom == "pmod":
+            remplacement = r"\ (\mathrm{mod}\ " + argument + ")"
+        else:
+            fleche = r"\rightarrow" if nom == "xrightarrow" else r"\leftarrow"
+            remplacement = r"\overset{" + argument + "}{" + fleche + "}"
+        source = source[:trouve.start()] + remplacement + source[fin:]
+    return _RE_ALIAS_DESSIN.sub(lambda m: _ALIAS_DESSIN[m.group(1)], source)
+
+
 def image_de_formule(latex: str, taille_pt: int, couleur: str):
     """Dessine la formule. Renvoie (png, largeur_en_pouces, hauteur_en_pouces) ou None."""
     try:
@@ -167,9 +206,7 @@ def image_de_formule(latex: str, taille_pt: int, couleur: str):
         from matplotlib.font_manager import FontProperties
         from matplotlib.mathtext import MathTextParser
 
-        source = re.sub(r"\\(d|t)frac", r"\\frac", " ".join(latex.split()))
-        source = source.replace(r"\implies", r"\Rightarrow").replace(r"\iff", r"\Leftrightarrow")
-        texte = f"${source}$"
+        texte = f"${_pour_matplotlib(latex)}$"
         police = FontProperties(size=taille_pt, math_fontfamily="cm")
         points_par_pouce = 72
         mesure = MathTextParser("path").parse(texte, dpi=points_par_pouce, prop=police)

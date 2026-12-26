@@ -11,6 +11,7 @@ déplacement de code.
 
 import logging
 
+from core.texte_genere import libelles_etrangers
 from core.generation_documents import (
     generer_docx as _generer_docx,
     charger_document_word_precedent as _charger_document_word_precedent,
@@ -155,6 +156,11 @@ _DOC_PDF = (
     "dans le PDF). Une formule qui ne peut pas être dessinée est signalée dans la réponse.\n"
     "Images : ![légende](https://lien-direct-public-vers-l-image) (png, jpg, gif, webp). La légende s'affiche "
     "sous l'image. Une image introuvable est signalée dans la réponse.\n"
+    "Graphiques : pour des données chiffrées à comparer ou à suivre dans le temps, une ligne "
+    ":::graphique colonnes Titre du graphique (ou barres, ligne, camembert), un tableau (1re colonne : les "
+    "catégories, colonnes suivantes : une série chacune, des nombres seulement), puis une ligne :::. Le PDF "
+    "reçoit le graphique dessiné avec une légende numérotée. Camembert : une seule série. N'invente jamais de "
+    "chiffres pour faire un graphique.\n"
     "Mise en page : une ligne \\newpage fait un saut de page. Pour aligner un bloc : une ligne :::centre "
     "(ou :::droite, :::justifie), les paragraphes, puis une ligne :::.\n"
     "Encadrés avec fond coloré : une ligne :::info (ou :::astuce, :::attention, :::danger, :::succes, "
@@ -313,6 +319,8 @@ def _formater_resultat_document(resultat: dict) -> str:
 _DOC_WORD = (
     "Génère un document Word (.docx) à partir d'un titre et d'un contenu markdown. Renvoie l'URL du "
     "fichier et, si possible, un aperçu PDF affiché dans la conversation.\n\n"
+    "Pour MODIFIER un document existant, ne le recrée pas : modifier_document_conversation, sinon "
+    "gerer_execution_code sur le même fichier. La suite d'un long document reste permise ici.\n\n"
     "Contenu : titres #/##/###/####, **gras**, *italique*, <u>souligné</u>, ~~barré~~, `code`, "
     "[liens](https://...), listes à puces (- ) et numérotées (1. ) avec sous-niveaux par indentation, "
     "tableaux (| a | b | avec ligne |---|---|), citations (> ), blocs de code (```), séparateurs (---).\n"
@@ -626,6 +634,8 @@ generer_document_long = mcp_generation.tool()(generer_document_long)
 
 
 _DOC_EXCEL = (
+    "Pour MODIFIER un classeur existant, ne le recrée pas : modifier_document_conversation, sinon "
+    "gerer_execution_code sur le même fichier.\n\n"
     "Génère un classeur Excel (.xlsx). Renvoie l'URL du fichier et, si possible, un aperçu PDF affiché "
     "dans la conversation.\n\n"
     "Données : soit en_tetes (noms des colonnes, ex. [\"Nom\", \"Note\"]) et lignes (une sous-liste par ligne, "
@@ -820,6 +830,10 @@ def generer_document_powerpoint(
     url_modele: str = "", transition: str = "", langage: str = "",
 ) -> str:
     """
+    Pour MODIFIER une présentation existante, ne la recrée pas : modifier_document_conversation, ou
+    gerer_execution_code pour déplacer des diapositives, changer des images ou la mise en page.
+    `url_presentation` sert seulement à ajouter des diapositives à la fin.
+
     Génère une présentation PowerPoint (.pptx) 16:9 avec une page de couverture automatique
     (`titre`, `sous_titre` facultatif) et une diapositive par élément de `diapositives`.
     Chaque élément est un dict avec : "titre" ; "contenu" (markdown : puces, sous-puces, **gras**,
@@ -838,8 +852,14 @@ def generer_document_powerpoint(
     racine dans une phrase est dessinée. Un élément avec seulement un "titre" devient une page de
     section. Mises en page en plus du texte : "colonnes" (2 ou 3 éléments, texte ou {"titre":
     ..., "contenu": ...}), "chiffres" ([{"valeur": "87 %", "libelle": "..."}], 8 au plus par
-    page) et "citation" (texte ou {"texte": ..., "auteur": ...}). Varie les mises en page au lieu
-    de tout écrire en puces ; un long texte se met tout seul en deux colonnes plutôt que sur
+    page) et "citation" (texte ou {"texte": ..., "auteur": ...}).
+
+    AVANT d'écrire chaque diapositive, choisis sa forme selon l'idée : des valeurs comparées ou qui
+    évoluent : "graphique" ; un ou quelques chiffres importants : "chiffres" ; des étapes dans l'ordre
+    ou une boucle : "schema" ; plusieurs éléments comparés sur plusieurs critères : "tableau" ; deux ou
+    trois options face à face : "colonnes" ; une phrase forte : "citation". Les puces ne servent que si
+    aucune de ces formes ne convient. N'invente jamais un chiffre pour obtenir un graphique.
+    Un long texte se met tout seul en deux colonnes plutôt que sur
     plusieurs pages. Pour expliquer une suite d'étapes ou une boucle, utilise "schema" : {"type":
     "processus" (étapes en ligne reliées par des flèches) ou "cycle" (étapes en cercle, la dernière
     renvoie à la première), "etapes": [texte court ou {"titre": ..., "texte": ...}]} ; 2 à 8
@@ -894,6 +914,13 @@ def generer_document_powerpoint(
         refus = _versions_documents.refus_sans_propositions(autres_versions, "powerpoint")
         if refus:
             return refus
+    etrangers = libelles_etrangers(titre, sous_titre, diapositives)
+    if etrangers:
+        return (
+            "Erreur : présentation non créée. Des libellés de graphique sont écrits dans une autre écriture que "
+            f"le reste ({', '.join(etrangers[:5])}). Réécris les noms de séries et les catégories dans la langue "
+            "de la présentation, puis rappelle l'outil."
+        )
     try:
         modele = None
         if (url_modele or "").strip() and not url_presentation:

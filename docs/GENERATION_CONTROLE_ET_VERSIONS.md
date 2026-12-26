@@ -10,6 +10,8 @@ After a file is built, the server measures the real rendering of the pages and a
 
 A second look is done by the model the person chose in Classinus, never by another model picked by the server: the answer of a finished Word, PDF or PowerPoint file asks that model to look at the rendered pages itself (`voir_image` action of `gerer_execution_code`) and to fix any clear defect before saying the file is ready.
 
+For an Excel workbook, the image `voir_image` shows the model is rendered from a copy where every sheet is fitted to one page wide, so it sees all the columns (`core/apercu_classeur.py`). The person's file does not change. Beyond 25 columns the sheet keeps its own pagination.
+
 The rendering comes from a PDF:
 
 - PDF: the one WeasyPrint just produced, no conversion.

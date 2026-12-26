@@ -989,6 +989,7 @@ def _travailler_dans_workspace(user_id: str, conversation_id: str, reservation: 
     sandbox = None
     garder = bool(sandbox_id)
     workspace_supprime = False
+    nouvelle_boite = False
     resultat = "EXECUTION_CODE_ERROR: le workspace n'a pas pu terminer l'action."
     try:
         classe = _classe_sandbox()
@@ -1059,7 +1060,10 @@ def _travailler_dans_workspace(user_id: str, conversation_id: str, reservation: 
         )
         code_http = getattr(e, "status_code", None)
         if workspace_supprime:
-            resultat = _MESSAGE_WORKSPACE_SUPPRIME
+            from core import sauvegarde_workspace
+            resultat = sauvegarde_workspace.message_workspace_supprime(
+                user_id, conversation_id, _MESSAGE_WORKSPACE_SUPPRIME
+            )
         elif code_http in (429, 503) or "concurrent sandbox limit" in str(e).lower():
             resultat = (
                 "EXECUTION_CODE_PROVIDER_LIMIT: le fournisseur de boîtes refuse temporairement la création ou la reprise "
@@ -1143,41 +1147,10 @@ def _republier_sites_publies(sandbox, configuration: dict, user_id: str, convers
 
 
 def _voir_image(sandbox, configuration: dict, path: str, question: str, page: int = 1, url_fichier: str = "", user_id: str = "") -> str:
-    """Action voir_image (14/12/2026) : lit l'image du workspace, la réduit et renvoie l'enveloppe d'analyse
-    (core/voir_image_workspace.py). Les erreurs sont des phrases pour le modèle, jamais une exception."""
+    """Action voir_image : voir core/voir_image_workspace.py."""
     from core import voir_image_workspace as _vi
 
-    if str(url_fichier or "").strip():
-        # Document généré (Word, Excel, PowerPoint, PDF) : rendu de la page demandée, sans passer par le workspace.
-        try:
-            nom, octets_document = _vi.retrouver_document(url_fichier, user_id)
-            if len(octets_document) > _vi.octets_max():
-                return "Ce document est trop lourd pour être affiché."
-            return _vi.voir_image(octets_document, nom, question, page)
-        except _vi.ErreurImage as erreur:
-            return str(erreur)
-    relatif = _chemin_relatif_sur(path)
-    distant = _chemin_distant(path)
-    timeout_fichier = max(1, int(configuration.get("file_operation_reserve_seconds", 10)))
-    try:
-        taille = _taille_fichier(sandbox, distant, timeout_fichier)
-    except FileNotFoundError:
-        return f"Fichier introuvable : {relatif}"
-    except OSError:
-        return "Impossible de vérifier la taille de l'image."
-    if taille <= 0:
-        return f"Le fichier {relatif} est vide : l'image n'a pas été écrite en entier."
-    limite = _vi.octets_max()
-    if taille > limite:
-        return f"Le fichier fait {taille} octets, au-delà de la limite de {limite} octets : réduis-le d'abord (image avec Pillow, PDF en gardant moins de pages)."
-    # Une photo de plusieurs Mo est lue par morceaux : plus de temps qu'un fichier texte.
-    octets = _lire_octets_fichier(sandbox, distant, taille, max(timeout_fichier, 30), limite)
-    if octets is None:
-        return "Impossible de lire cette image dans le workspace."
-    try:
-        return _vi.voir_image(octets, relatif, question, page)
-    except _vi.ErreurImage as erreur:
-        return str(erreur)
+    return _vi.voir_image_du_workspace(sandbox, configuration, path, question, page, url_fichier, user_id)
 
 
 def _pousser_ou_publier(sandbox, configuration: dict, action: str, user_id: str, path: str, jeton_github,

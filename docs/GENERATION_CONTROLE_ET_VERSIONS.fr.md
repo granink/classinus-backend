@@ -10,6 +10,8 @@ Après la fabrication d'un fichier, le serveur mesure le rendu réel des pages e
 
 Un second regard est fait par le modèle que la personne a choisi dans Classinus, jamais par un autre modèle choisi par le serveur : la réponse d'un fichier Word, PDF ou PowerPoint terminé demande à ce modèle de regarder lui-même les pages rendues (action `voir_image` de `gerer_execution_code`) et de corriger tout défaut net avant de dire que le fichier est prêt.
 
+Pour un classeur Excel, l'image que `voir_image` montre au modèle est rendue depuis une copie dont chaque feuille est ajustée à la largeur d'une page, pour qu'il voie toutes les colonnes (`core/apercu_classeur.py`). Le fichier de la personne ne change pas. Au delà de 25 colonnes, la feuille garde sa pagination.
+
 Le rendu vient d'un PDF :
 
 - PDF : celui que WeasyPrint vient de produire, sans conversion.

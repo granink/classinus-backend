@@ -13,6 +13,7 @@ import logging
 import base64
 import requests
 
+from core.adresses_protegees import pour_lecture_interne
 from core.bibliotheque_fichiers import (
     enregistrer_fichier as _enregistrer_fichier,
     enregistrer_lien as _enregistrer_lien,
@@ -151,7 +152,7 @@ def _retrouver_fichier_perso(fichier_id: str, lien: str, user_id: str) -> dict |
             return ligne
 
     try:
-        reponse = requests.get(lien_val, timeout=30)
+        reponse = requests.get(pour_lecture_interne(lien_val), timeout=30)
         reponse.raise_for_status()
         empreinte = _calculer_hash(reponse.content)
     except Exception as e:
@@ -704,7 +705,7 @@ def gerer_document_bibliotheque(
             return "Erreur : fournis url_fichier (lien réel d'un fichier déjà joint dans la conversation) ou contenu_base64."
         if url_fichier_val:
             try:
-                reponse = requests.get(url_fichier_val, timeout=30)
+                reponse = requests.get(pour_lecture_interne(url_fichier_val), timeout=30)
                 reponse.raise_for_status()
                 contenu_fichier = reponse.content
             except Exception as e:
