@@ -455,6 +455,8 @@ def generer_pptx(
     from core.generation_pptx_riche import construire_presentation, lire_presentation
 
     base = lire_presentation(url_presentation) if url_presentation else None
+    if autres_versions and not base:
+        langage = styles_imposes_pptx.premier(langage)
     contenu, avertissements = construire_presentation(
         titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, base,
         police_corps=police_corps, modele=None if base else modele, transition=transition, langage=langage,

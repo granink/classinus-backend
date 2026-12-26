@@ -37,6 +37,11 @@ def liste(objet):
     return getattr(type(objet), "forme_liste", variete_pptx.dessiner)
 
 
+def premier(langage: str) -> str:
+    """La première version garde l'un des 8 langages : un style imposé demandé ici est ignoré."""
+    return "" if str(langage or "").strip().lower() in NOMS_IMPOSES else langage
+
+
 def versions(styles: list, langage_premier: str, noms: tuple, depart: int) -> list:
     """Les styles des autres versions : couleurs et polices du modèle, mise en page imposée par le serveur."""
     imposes = [n for n in disponibles() if n != langage_premier]
