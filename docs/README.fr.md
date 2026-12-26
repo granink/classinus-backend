@@ -33,6 +33,7 @@ Point d'entrée central de toute la documentation du backend Classinus. L'anglai
 - [Génération de documents Word](./GENERATION_WORD.fr.md)
 - [Modifier un passage depuis l'aperçu Word](./EDITION_APERCU_WORD.fr.md)
 - [Modifier un document créé par Classinus](./BROUILLONS_DOCUMENTS.fr.md)
+- [Styles des versions PowerPoint](./STYLES_POWERPOINT.fr.md)
 - [Génération Excel et LaTeX](./GENERATION_EXCEL_LATEX.fr.md)
 - [Génération de classeurs Excel](./GENERATION_EXCEL.fr.md)
 - [Schémas, transitions et animations PowerPoint](./GENERATION_POWERPOINT.fr.md)
