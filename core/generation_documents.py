@@ -231,7 +231,7 @@ def _version_word(titre: str, contenu_markdown: str, options: dict, style: dict,
         pages = analyse["pages"]
         avertissements += analyse["avertissements"]
     resultat = _uploader_avec_apercu(contenu, "docx", MIME_DOCX, f"{titre}.docx", avec_apercu=False)
-    return {"url": resultat["url"], "pages": pages, "avertissements": avertissements}
+    return {"url": resultat["url"], "pages": pages, "avertissements": avertissements, "reglages": style}
 
 
 def generer_docx(
@@ -517,4 +517,4 @@ def _version_pptx(
         if analyse:
             avertissements += analyse["avertissements"]
     resultat = _uploader_avec_apercu(contenu, "pptx", MIME_PPTX, f"{titre}.pptx", avec_apercu=False)
-    return {"url": resultat["url"], "avertissements": avertissements}
+    return {"url": resultat["url"], "avertissements": avertissements, "reglages": style}
