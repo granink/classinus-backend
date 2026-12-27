@@ -301,7 +301,7 @@ class Style:
         taille = _tient(texte, (54, 48, 40, 36, 32, 28, 24, 20, 18), largeur, libre, 0.5)
         hauteur = min(libre, _haut_de(texte, taille, largeur, 0.5) + 0.2)
         y = haut + max(0.0, (libre - hauteur) / 2)
-        self.bloc(diapositive.shapes, f"« {texte} »", 0.9, y, largeur, hauteur, taille, t["texte"])
+        self.bloc(diapositive.shapes, f"«\u00a0{texte}\u00a0»", 0.9, y, largeur, hauteur, taille, t["texte"])
         if auteur:
             self.bloc(diapositive.shapes, auteur, 0.9, y + hauteur + 0.25, largeur, 0.6, 24, self._accent_lisible(), True)
         if notes:

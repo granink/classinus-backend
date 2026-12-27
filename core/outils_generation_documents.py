@@ -996,6 +996,8 @@ def generer_document_powerpoint(
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, mime_pptx)
         url_propre = resultat["url"]
         _versions_documents.marquer_versions(resultat, fini=True)
+        if url_presentation:
+            _couleurs_presentation.marquer(resultat)
         texte = _formater_resultat_document(resultat) + _phrase_versions(
             resultat.get("versions"), resultat.get("avertissements")
         ) + _regarder_le_rendu(url_propre, "powerpoint")
