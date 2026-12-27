@@ -1082,6 +1082,8 @@ def generer_document_powerpoint(
         url_propre = resultat["url"]
         _creer_cartes(resultat, "powerpoint", description_version, autres_versions)
         _versions_documents.marquer_versions(resultat, fini=True)
+        if url_presentation:
+            _couleurs_presentation.marquer(resultat)
         texte = _formater_resultat_document(resultat) + _phrase_versions(
             resultat.get("versions"), resultat.get("avertissements")
         ) + _regarder_le_rendu(url_propre, "powerpoint")

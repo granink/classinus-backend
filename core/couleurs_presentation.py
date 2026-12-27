@@ -10,6 +10,7 @@ contenu et le même style, puis réutilisé.
 
 Une présentation faite sur le modèle de la personne n'a pas de fiche : elle n'est jamais recolorée.
 """
+import hashlib
 import json
 import logging
 import threading
@@ -112,6 +113,29 @@ def lire_fiche(url: str):
         logging.info(f"Pas de fiche des couleurs pour ce lien : {e}")
         return None
     return fiche if isinstance(fiche, dict) and fiche.get("parties") else None
+
+
+def marquer(resultat: dict) -> None:
+    """Termine le lien par #couleurs-lot-X si la présentation a des palettes : le lecteur propose alors les couleurs.
+
+    Pour un fichier qui n'est pas une version au choix (suite complète ou copie modifiée)."""
+    fiche = lire_fiche(resultat["url"])
+    if fiche and fiche.get("palettes"):
+        url = resultat["url"].split("#")[0]
+        lot = hashlib.sha1(url.encode("utf-8")).hexdigest()[:8]
+        resultat["url"] = f"{url}#couleurs-lot-{lot}"
+
+
+def reporter(url_avant: str, resultat: dict) -> None:
+    """Après une modification, le nouveau fichier garde les palettes du précédent."""
+    avant = lire_fiche(url_avant)
+    if not avant or not avant.get("palettes"):
+        return
+    try:
+        ajouter_palettes(resultat["url"], avant["palettes"])
+    except CouleursErreur:
+        return
+    marquer(resultat)
 
 
 def nouvelle_fiche(titre: str, sous_titre: str, titre_sommaire: str, diapositives: list, reglages: dict,

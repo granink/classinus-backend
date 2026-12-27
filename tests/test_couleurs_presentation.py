@@ -96,3 +96,18 @@ def test_les_styles_imposes_se_recolorent_sans_changer_de_style(stockage, style)
     copie = couleurs.fabriquer(url, 1)["url"]
     reglages = theme_pptx.lire_reglages(Presentation(io.BytesIO(stockage.objets[copie[len(BASE):]])))
     assert reglages["langage"] == style and reglages["couleurs"]["principale"] == "2A9D8F"
+
+
+def test_la_modification_garde_les_palettes(stockage):
+    url = _generer()["url"]
+    modifiee = generation_documents.generer_pptx("Les océans", [{"titre": "Vagues", "puces": ["d"]}], couleurs=PALETTES[0])
+    couleurs.reporter(url, modifiee)
+    assert "#couleurs-lot-" in modifiee["url"]
+    assert len(couleurs.etat(modifiee["url"])["palettes"]) == 3
+
+
+def test_sans_palettes_le_lien_reste_intact(stockage):
+    url = generation_documents.generer_pptx("Les océans", [{"titre": "A", "puces": ["a"]}])["url"]
+    resultat = {"url": url}
+    couleurs.marquer(resultat)
+    assert resultat["url"] == url

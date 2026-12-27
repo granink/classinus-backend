@@ -27,6 +27,7 @@ from core import modification_fichiers_office as office
 from core import travail_pdf as pdf
 from core.extraction_documents import type_document
 from core.lecture_media_conversation import formater_taille, retrouver_fichier
+from core import couleurs_presentation
 from core import brouillons_documents as brouillons
 from core.limites_media import taille_max_document_travail_octets
 from core.outils_generation_commun import mcp_generation, Context, _sauvegarder_generation_bibliotheque
@@ -132,6 +133,8 @@ def _modifier_depuis_brouillon(ctx: Context, user_id: str, url_fichier: str, ope
         resultat = brouillons.fabriquer(genre, source)
     except ValueError as e:
         return f"Aucune modification livrée, {e}."
+    if genre == "powerpoint":
+        couleurs_presentation.reporter(url_fichier, resultat)
     extension = _EXTENSIONS_BROUILLON[genre]
     type_mime = MIMES_OFFICE.get(extension, MIME_PDF)
     nom = f"{_racine(source['titre'])}.{extension}"
