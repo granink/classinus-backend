@@ -27,7 +27,7 @@ import uuid
 import markdown as md_lib
 from weasyprint import HTML, URLFetcher
 
-from core import controle_visuel, langages_documents, styles_pdf, versions_documents
+from core import controle_visuel, langages_documents, styles_composes_word, styles_pdf, versions_documents
 from core import generation_word_riche as _word
 from core.normalisation_document import normaliser_markdown
 from core import stockage_r2
@@ -401,10 +401,13 @@ def construire_html(titre: str, contenu_markdown: str, options: dict, rendu: dic
         options.get("couleurs"), options.get("police", ""), options.get("police_titres", ""), titre,
         options.get("langage", ""),
     )
-    texte_prepare = _preparer_markdown(normaliser_markdown(contenu_markdown, "pdf"), theme, rendu)
+    propre = styles_composes_word.preparer_markdown(normaliser_markdown(contenu_markdown, "pdf"), theme)
+    texte_prepare = _preparer_markdown(propre, theme, rendu)
     corps = md_lib.markdown(texte_prepare, extensions=["tables", "fenced_code", "md_in_html"])
     corps, entrees = _ajouter_ancres(corps, PARAMETRES["niveau_sommaire_max"])
     langue = rendu["langue"]
+    haut = [t for n, _i, t in entrees if n == 1]
+    theme = {**theme, "numeroter": bool(haut) and langages_documents.titres_a_numeroter(haut)}
     debut = ""
     if options.get("page_de_garde"):
         champs = (titre, options.get("sous_titre", ""), options.get("auteur", ""), options.get("date", ""))
@@ -412,6 +415,7 @@ def construire_html(titre: str, contenu_markdown: str, options: dict, rendu: dic
             debut += styles_pdf.garde(theme["langage"], *champs, entrees, lambda cle: _libelle(cle, langue))
         else:
             debut += _html_garde(*champs)
+            debut += styles_composes_word.page_de_signatures_html(theme, champs[2], langue)
     else:
         debut += f'<h1 class="titre-doc">{html.escape(titre)}</h1>'
     if options.get("sommaire"):

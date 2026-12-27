@@ -82,6 +82,8 @@ def _habiller_langage(document, theme: dict) -> None:
     if modele_rapport_word.choisi(theme):
         modele_rapport_word.habiller(document, theme)
         return
+    if nom in langages_documents.COMPOSES:
+        return  # dessinés dans core/styles_composes_word.py
     r = langages_documents.reglages_theme(theme)
     styles = document.styles
     accent, principale = theme["couleur_accent"], theme["couleurs_titres"][0]

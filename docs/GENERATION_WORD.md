@@ -112,7 +112,12 @@ Word and PDF share the catalogue of `core/langages_documents.py` (same names as 
 | `epure` | no ornament on headings, centered cover, very light tables |
 | `vivant` | bar before headings, centered title, framed cover, filled table headers, tinted quotes |
 | `solennel` | centered headings, framed cover, grid tables |
+| `grille` | Swiss style: large title aligned left, big part numbers in a wide left margin, horizontal rules |
+| `revue` | magazine layout: serif, centered italic headings, drop cap and two columns for long prose, large quotes (no drop cap in PDF) |
+| `dossier` | technical file: plain cover, notice and signatures page, numbered parts, full grid tables |
 | `rapport` | Word: designed template (`modeles_documents/rapport.docx`), solid colour cover, tables with a filled header. Only used when the model picks it, never drawn from the title |
+
+`grille`, `revue` and `dossier` (27 December 2026) are composed in `core/styles_composes_word.py`. Part numbers are automatic Word numbering, left out when a heading already carries its own number. A Word with no `langage` is drawn from `AUTOMATIQUES_WORD`: every language except `moderne`, `entreprise` and `magazine`, whose covers look almost the same without a colour block, and `rapport`. Those stay available on request.
 
 - **Word:** `_habiller_langage` and `_habiller_titre_de_garde` in `core/generation_word_riche.py` write real styles (headings, title, quote) and direct formatting on the cover, so everything stays editable in Word.
 - **PDF:** `core/langages_documents.py` (`css`) adds CSS rules after the original ones. The classic language adds nothing.

@@ -59,7 +59,8 @@ def charger(url: str, user_id: str) -> dict | None:
 def _langage_retenu(genre: str, titre: str, demande) -> str:
     """Le langage visuel réellement appliqué, pour qu'un changement de titre ne change pas l'apparence."""
     module = langages_pptx if genre == "powerpoint" else langages_documents
-    return module.nom_valide(demande) or module.choisir_automatiquement(titre)
+    choisir = langages_documents.choisir_pour_word if genre == "word" else module.choisir_automatiquement
+    return module.nom_valide(demande) or choisir(titre)
 
 
 def garder(user_id: str, resultat: dict, genre: str, source: dict) -> None:
