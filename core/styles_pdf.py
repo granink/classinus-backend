@@ -11,6 +11,13 @@ STYLES = {
     "magazine": {"genre": "garde_dossier"},
     "moderne": {"genre": "garde_etude"},
 }
+# Textes de repli de la couverture ; la table textes_documents passe avant.
+LIBELLES = {
+    "fr": {"garde_rapport": "Rapport", "garde_dossier": "Dossier", "garde_etude": "Étude",
+           "garde_prepare_par": "Préparé par", "garde_presente_par": "Présenté par"},
+    "en": {"garde_rapport": "Report", "garde_dossier": "File", "garde_etude": "Study",
+           "garde_prepare_par": "Prepared by", "garde_presente_par": "Presented by"},
+}
 PARTIES_MAX = 6
 TITRE_LONG = 45
 

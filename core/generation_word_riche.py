@@ -117,20 +117,10 @@ PARAMETRES = {
     "libelles": {
         "fr": {
             "sommaire": "Sommaire",
-            "garde_rapport": "Rapport",
-            "garde_dossier": "Dossier",
-            "garde_etude": "Étude",
-            "garde_prepare_par": "Préparé par",
-            "garde_presente_par": "Présenté par",
             "image_indisponible": "[Image non disponible : {alt}]",
         },
         "en": {
             "sommaire": "Table of contents",
-            "garde_rapport": "Report",
-            "garde_dossier": "File",
-            "garde_etude": "Study",
-            "garde_prepare_par": "Prepared by",
-            "garde_presente_par": "Presented by",
             "image_indisponible": "[Image unavailable: {alt}]",
         },
     },
