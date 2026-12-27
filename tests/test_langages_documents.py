@@ -79,3 +79,23 @@ class TestLangagesDocuments(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_noir_et_blanc_par_defaut_et_couleur_a_la_demande():
+    from core.generation_word_riche import _resoudre_theme
+
+    sans = _resoudre_theme({}, "", "", "Bilan", "moderne")
+    assert sans["couleurs_titres"][0] == "111111" and sans["couleur_accent"] == "444444"
+    assert not sans["aplat"]
+    avec = _resoudre_theme({"principale": "1F4E8C"}, "", "", "Bilan", "moderne")
+    assert avec["couleur_accent"] == "1F4E8C" and not avec["aplat"]
+    assert _resoudre_theme({"principale": "1F4E8C", "aplat": True}, "", "", "Bilan", "moderne")["aplat"]
+
+
+def test_grands_blocs_seulement_sur_demande():
+    from core import langages_documents as langages
+
+    for nom in langages.LANGAGES:
+        sans = langages.reglages_theme({"langage": nom, "aplat": False})
+        assert sans["garde"] != "bande" and sans["titre_doc"] != "bande" and sans["titres"] != "bandeau"
+        assert langages.reglages_theme({"langage": nom, "aplat": True}) == langages.reglages(nom)

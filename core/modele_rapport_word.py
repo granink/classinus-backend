@@ -119,4 +119,4 @@ def ajouter_couverture(document, titre, sous_titre, auteur, date, theme: dict) -
 
 def garde_de(theme):
     """La fonction de page de garde de ce modèle, ou None pour les autres langages."""
-    return ajouter_couverture if choisi(theme) else None
+    return ajouter_couverture if choisi(theme) and theme.get("aplat") else None

@@ -33,7 +33,7 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Mm, Pt, RGBColor
 
 from core import langages_documents, modele_rapport_word
-from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange
+from core.couleurs_documents import couleur_valide, couleurs_choisies, lisible, melange
 from core.filigrane_word import ajouter_filigrane, texte_valide as filigrane_valide
 from core.graphiques_word import ajouter_bloc_graphique
 from core.normalisation_document import MARQUEUR_NOTE_DEBUT, MARQUEUR_NOTE_FIN, extraire_notes, normaliser_markdown
@@ -513,12 +513,12 @@ def _police_valide(nom, defaut: str) -> str:
 def _resoudre_theme(couleurs, police="", police_titres="", titre="", langage="") -> dict:
     """Apparence du document à partir des couleurs choisies par l'IA, lisibles sur la page blanche."""
     couleurs = couleurs if isinstance(couleurs, dict) else {}
-    principale = couleur_valide(couleurs.get("principale")) or couleur_de_secours(titre)
-    accent = couleur_valide(couleurs.get("accent")) or principale
+    principale, accent, aplat = couleurs_choisies(couleurs)
+    langage = langages_documents.nom_valide(langage) or langages_documents.CLASSIQUE
     texte = lisible(couleur_valide(couleurs.get("texte")) or PARAMETRES["texte_defaut"], "FFFFFF")
     ecrite = lisible(principale, "FFFFFF")
     secondaire = lisible(melange(ecrite, texte, 0.4), "FFFFFF")
-    police = _police_valide(police, PARAMETRES["police"])
+    police = _police_valide(police, langages_documents.reglages(langage)["police"])
     return {
         "police": police,
         "police_titres": _police_valide(police_titres, police),
@@ -533,8 +533,8 @@ def _resoudre_theme(couleurs, police="", police_titres="", titre="", langage="")
         "couleur_lien": ecrite,
         "taille_titre_document_pt": PARAMETRES["taille_titre_document_pt"],
         "tailles_titres_pt": PARAMETRES["tailles_titres_pt"],
-        "choix": {"texte": texte, "principale": principale, "accent": accent},
-        "langage": langages_documents.nom_valide(langage) or langages_documents.CLASSIQUE,
+        "choix": {"texte": texte, "principale": principale, "accent": accent, "aplat": "1" if aplat else ""},
+        "aplat": aplat, "langage": langage,
     }
 
 
@@ -594,7 +594,7 @@ def _lire_options(document) -> dict:
     options = dict.fromkeys(
         (
             "texte", "principale", "accent", "police", "titres", "langue", "orientation", "marge", "taille",
-            "interligne", "entete", "exigences", "langage",
+            "interligne", "entete", "exigences", "langage", "aplat",
         ), ""
     )
     if texte.startswith(PARAMETRES["marque_options"]):
