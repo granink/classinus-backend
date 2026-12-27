@@ -41,6 +41,7 @@ from core.calcul_symbolique import calculer_symbolique as _calculer_symbolique, 
 
 from core import document_long as _document_long
 from core import cartes_styles as _cartes_styles
+from core import couleurs_presentation as _couleurs_presentation
 from core import versions_documents as _versions_documents
 from core.cartes_versions import creer_cartes as _creer_cartes
 from core.theme_pptx import ErreurModele as _ErreurModele
@@ -873,7 +874,8 @@ def generer_document_powerpoint(
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
     police_corps: str = "", partie_intermediaire: bool = False, autres_versions: list | None = None,
     description_version: dict | None = None,
-    url_modele: str = "", transition: str = "", langage: str = "", couverture_dessin: dict | None = None,
+    url_modele: str = "", transition: str = "", langage: str = "", autres_couleurs: list | None = None,
+    couverture_dessin: dict | None = None,
 ) -> str:
     """
     Pour MODIFIER une présentation existante, ne la recrée pas : modifier_document_conversation (voir_brouillon
@@ -965,6 +967,12 @@ def generer_document_powerpoint(
     `police_titre` : "Calibri", "Georgia", "Trebuchet MS", "Times New Roman", "Arial", "Segoe UI",
     "Cambria", "Verdana", "Garamond", "Century Gothic", "Palatino Linotype" ou "Tahoma".
     `police_corps` : "Calibri", "Arial", "Segoe UI", "Verdana", "Tahoma", "Georgia" ou "Cambria".
+    `autres_couleurs` : obligatoire pour une nouvelle présentation, 3 palettes adaptées au sujet, différentes
+    des versions, chacune {"fond", "texte", "principale", "accent", "couverture"} en hexadécimal. Aucun fichier
+    n'est fabriqué : la personne les voit en pastilles dans le lecteur et le fichier est créé à son clic. Sur une
+    suite, laisse une liste vide. Si elle demande encore d'autres couleurs pour une présentation déjà faite,
+    appelle avec `url_presentation`, `diapositives` vide, `couleurs` {} et les nouvelles palettes ici.
+
     `couverture_dessin` : pour une nouvelle présentation (sans `url_modele`), dessine TOI-MÊME la couverture,
     propre au sujet. {"svg": SVG plein cadre, viewBox="0 0 1600 900", avec son fond, SANS aucun texte ;
     "motif": petit SVG (viewBox carré, fond transparent) repris du même trait sur les autres pages ;
@@ -998,6 +1006,25 @@ def generer_document_powerpoint(
     conversation. Si une ligne "Attention" suit l'URL, une partie demandée n'a pas pu être
     ajoutée telle quelle : corrige-la ou signale-le.
     """
+    url_presentation = _versions_documents.sans_ancre(url_presentation)
+    if not url_presentation and not (url_modele or "").strip():
+        refus = (_cartes_styles.refus_sans_langage("powerpoint", langage)
+                 or _versions_documents.refus_sans_propositions(autres_versions, "powerpoint")
+                 or _couleurs_presentation.refus_sans_palettes(autres_couleurs))
+        if refus:
+            return refus
+    if url_presentation and not diapositives and autres_couleurs:
+        try:
+            ajoutees = _couleurs_presentation.ajouter_palettes(
+                _versions_documents.sans_ancre(url_presentation), autres_couleurs)
+        except _couleurs_presentation.CouleursErreur:
+            return "Erreur : cette présentation ne permet pas de changer de couleurs."
+        if not ajoutees:
+            return "Erreur : ces palettes existent déjà ou sont incomplètes, propose-en d'autres."
+        return (
+            f"{ajoutees} palette(s) ajoutée(s), sans nouveau fichier. Dis à la personne de les toucher dans le "
+            "lecteur de la présentation."
+        )
     etrangers = libelles_etrangers(titre, sous_titre, diapositives)
     if etrangers:
         return (
@@ -1022,7 +1049,7 @@ def generer_document_powerpoint(
         resultat = _generer_pptx(
             titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, url_presentation,
             police_corps=police_corps, partie_intermediaire=partie_intermediaire, controler=True, modele=modele,
-            autres_versions=autres_versions,
+            autres_versions=autres_versions, autres_couleurs=autres_couleurs,
             transition=transition, langage=langage, couverture_dessin=couverture_dessin,
         )
         if not (url_modele or "").strip():
@@ -1038,11 +1065,12 @@ def generer_document_powerpoint(
         mime_pptx = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
         if partie_intermediaire and resultat.get("versions"):
             _creer_cartes(resultat, "powerpoint", description_version, autres_versions)
-            _versions_documents.marquer_versions(resultat)
+            _versions_documents.marquer_versions(resultat, a_continuer=True)
             return (
                 _formater_resultat_document(resultat)
                 + _phrase_versions(resultat["versions"], resultat.get("avertissements")) + _CHOIX_DU_DEBUT
-                + "\nEnsuite, rappelle generer_document_powerpoint avec url_presentation = le lien choisi."
+                + "\nElle choisit une version, puis sa couleur, puis touche « Continuer » : attends ce message. "
+                "Ensuite, rappelle generer_document_powerpoint avec url_presentation = le lien donné dans ce message."
             )
         if partie_intermediaire:
             return _formater_resultat_document(resultat) + (
