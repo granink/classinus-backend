@@ -12,6 +12,7 @@ import json
 import logging
 
 from core import recherche_approfondie as ra
+from core import travaux_repris
 
 
 def recherche_demandee(payload) -> bool:
@@ -61,6 +62,24 @@ class SuiviRecherche:
             self.reussie = self.reussie or _a_abouti(evenement)
 
     def cloturer(self) -> None:
+        if self.reservee:
+            # Le tour est fini : la réservation n'est plus à rendre au prochain démarrage.
+            notees = travaux_repris.lister("recherche", self.user_id)
+            if notees:
+                travaux_repris.oublier(notees[0]["id"])
         if self.reservee and not self.reussie and not self.en_cours:
             ra.rembourser(self.user_id)
         self.reservee = False
+
+
+def rendre_recherches_coupees() -> None:
+    """Au démarrage : rend les recherches réservées dont le tour a été coupé par le redémarrage."""
+    for ligne in travaux_repris.lister("recherche"):
+        travaux_repris.oublier(ligne["id"])
+        try:
+            ra.supabase.rpc(
+                "rembourser_recherche_approfondie",
+                {"p_user": ligne["user_id"], "p_mois": ligne["parametres"]["mois"]},
+            ).execute()
+        except Exception as e:
+            logging.error("Recherche approfondie coupée non rendue (%s) : %s", ligne["user_id"], e)

@@ -47,6 +47,8 @@ _TABLES_SIMPLES = (
     ("higgsfield_oauth_connections", "user_id"),
     ("higgsfield_usage", "user_id"),
     ("higgsfield_generations", "user_id"),
+    # Travaux gardés pour un redémarrage (27/12/2026) : ON DELETE CASCADE existe aussi.
+    ("travaux_a_reprendre", "user_id"),
     # Liste d'attente des modèles Bientôt (16/11/2026) : ON DELETE CASCADE existe aussi, cette étape double la sécurité.
     ("liste_attente_modeles", "user_id"),
     # Brouillons des documents créés (26/12/2026) : ON DELETE CASCADE existe aussi, cette étape double la sécurité.

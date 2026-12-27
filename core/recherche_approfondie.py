@@ -17,6 +17,7 @@ import logging
 from datetime import datetime, timezone
 
 from api.auth import supabase
+from core import travaux_repris
 
 OUTIL_RECHERCHE_APPROFONDIE = "tavily_research"
 TABLE = "usages_recherche_approfondie"
@@ -118,6 +119,7 @@ def consommer(user_id) -> None:
         raise ErreurRechercheApprofondie("RECHERCHE_APPROFONDIE_INDISPONIBLE", 503) from None
     if not isinstance(total, int) or total < 0:
         raise ErreurRechercheApprofondie("RECHERCHE_APPROFONDIE_LIMITE_ATTEINTE", 429, maximum=limite)
+    travaux_repris.noter("recherche", user_id, {"mois": _mois_courant()})
 
 
 def rembourser(user_id) -> None:
