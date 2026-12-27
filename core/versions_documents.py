@@ -20,6 +20,8 @@ Réglages (variables d'environnement, lues à chaque appel) :
 import hashlib
 import os
 
+from core import couleurs_presentation
+
 PARAMETRES = {
     "versions_max_defaut": 3,
     "pages_max_defaut": 8,
@@ -132,20 +134,38 @@ def schema_versions_exigees(schema):
             "Obligatoire pour un nouveau document : le langage visuel de la première version, choisi d'après le "
             "contenu et le public du document. Vide seulement pour la suite d'un document."
         )}
+    if "autres_couleurs" in proprietes:
+        ajoutes["autres_couleurs"] = _champ_palettes()
     requis = [nom for nom in schema.get("required") or [] if nom not in ajoutes]
     return {**schema, "properties": {**proprietes, **ajoutes}, "required": [*requis, *ajoutes]}
 
 
-def marquer_versions(resultat: dict) -> None:
+def _champ_palettes() -> dict:
+    couleurs = {nom: {"type": "string"} for nom in couleurs_presentation.CLES_COULEURS}
+    nombre = couleurs_presentation.PARAMETRES["palettes_demandees"]
+    return {
+        "type": "array",
+        "items": {"type": "object", "properties": couleurs, "required": list(couleurs)},
+        "description": (
+            f"Obligatoire pour une nouvelle présentation : {nombre} palettes adaptées au sujet, en hexadécimal. "
+            "Liste vide pour la suite ou sur le modèle de la personne."
+        ),
+    }
+
+
+def marquer_versions(resultat: dict, a_continuer: bool = False) -> None:
     """Ajoute à chaque lien d'un lot de versions une ancre #version-N-lot-X : le site affiche alors le bouton de choix.
+
+    `a_continuer` : ancre terminée par -suite, pour une présentation dont la suite attend le choix.
 
     L'ancre n'est jamais envoyée au serveur de fichiers, le lien reste le même fichier."""
     versions = resultat.get("versions") or []
     if not versions:
         return
     lot = hashlib.sha1(str(resultat["url"]).encode("utf-8")).hexdigest()[:8]
+    fin = "-suite" if a_continuer else ""
     for numero, element in enumerate([resultat, *versions], 1):
-        element["url"] = f"{sans_ancre(element['url'])}#version-{numero}-lot-{lot}"
+        element["url"] = f"{sans_ancre(element['url'])}#version-{numero}-lot-{lot}{fin}"
 
 
 def sans_ancre(url: str) -> str:

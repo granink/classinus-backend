@@ -270,6 +270,9 @@ class TestOutilsMcp(unittest.TestCase):
         refus = patch("core.versions_documents.refus_sans_propositions", return_value=None)
         refus.start()
         self.addCleanup(refus.stop)
+        palettes = patch("core.couleurs_presentation.refus_sans_palettes", return_value=None)
+        palettes.start()
+        self.addCleanup(palettes.stop)
         from core import outils_generation_documents as o
 
         self.o = o
@@ -338,6 +341,16 @@ class TestOutilsMcp(unittest.TestCase):
         self.assertTrue(generer.call_args.kwargs["partie_intermediaire"])
         bibliotheque.assert_not_called()
         self.assertIn("url_presentation", texte)
+
+    def test_debut_en_versions_powerpoint_attend_continuer(self):
+        resultat = {
+            "url": "https://api.test/documents/1.pptx", "url_apercu": None, "avertissements": [],
+            "versions": [{"url": "https://api.test/documents/2.pptx", "avertissements": []}],
+        }
+        with patch.object(self.o, "_generer_pptx", return_value=resultat):
+            texte = self.ppt("Deck", [{"titre": "A"}], {}, MagicMock(), partie_intermediaire=True)
+        self.assertRegex(texte, r"documents/2\.pptx#version-2-lot-[0-9a-f]{8}-suite")
+        self.assertIn("Continuer", texte)
 
     def test_les_descriptions_expliquent_controle_et_versions_avec_les_valeurs_du_moment(self):
         with patch.dict(os.environ, {"DOCUMENTS_VERSIONS_PAGES_MAX": "6"}):

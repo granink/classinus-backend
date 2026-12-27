@@ -70,22 +70,27 @@ mcp_generation = FastMCP(name="generation")
 # juste affichées comme un lien dans le chat. Best-effort : une erreur
 # ici ne doit jamais faire échouer l'outil de génération lui-même (le
 # lien reste utilisable même si la sauvegarde échoue), juste logguée.
+def ranger_dans_bibliotheque(user_id: str, url: str, nom_fichier: str, type_mime: str) -> None:
+    """Range un fichier généré dans la bibliothèque de la personne. Lève en cas d'échec."""
+    reponse = requests.get(pour_lecture_interne(url), timeout=30)
+    reponse.raise_for_status()
+    _enregistrer_fichier(
+        contenu=reponse.content,
+        nom_fichier=nom_fichier,
+        type_mime=type_mime,
+        niveau="utilisateur",
+        uploade_par=user_id,
+        user_id=user_id,
+        description=nom_fichier,
+        origine="ia_generee",
+    )
+
+
 def _sauvegarder_generation_bibliotheque(ctx: Context, url: str, nom_fichier: str, type_mime: str) -> None:
     try:
         user_id = ctx.request_context.request.query_params.get("user_id")
         if not user_id:
             return
-        reponse = requests.get(pour_lecture_interne(url), timeout=30)
-        reponse.raise_for_status()
-        _enregistrer_fichier(
-            contenu=reponse.content,
-            nom_fichier=nom_fichier,
-            type_mime=type_mime,
-            niveau="utilisateur",
-            uploade_par=user_id,
-            user_id=user_id,
-            description=nom_fichier,
-            origine="ia_generee",
-        )
+        ranger_dans_bibliotheque(user_id, url, nom_fichier, type_mime)
     except Exception as e:
         logging.error(f"ERREUR sauvegarde bibliotheque (generation IA, {nom_fichier}) : {e}")

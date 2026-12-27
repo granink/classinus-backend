@@ -70,3 +70,16 @@ La compétence `documents-modeles` (`skills_plateforme/documents-modeles/`) donn
 ## Tests
 
 `test_controle_visuel.py` (mesures sur des PDF fabriqués, et sur un vrai Word si LibreOffice est installé ; les mesures d'Excel sont dans `test_generation_excel_avance.py`, qui utilise aussi un vrai rendu quand c'est possible) et `test_versions_documents.py` (maximums, refus, documents en plusieurs appels, noms dans la bibliothèque, outils MCP).
+
+## Voir une présentation en plusieurs couleurs
+
+Ajouté le 27 décembre 2026. Une fois la version choisie, le lecteur propose des pastilles de couleurs.
+
+- Pour chaque nouvelle présentation, le modèle donne 3 palettes adaptées au sujet (`autres_couleurs`). Aucun fichier n'est fabriqué à ce moment.
+- Le contenu des diapositives est gardé à côté du fichier (`documents/<identifiant>.contenu.json`) et supprimé avec lui.
+- `GET /api/documents/couleurs?url=` donne les palettes, `POST /api/documents/couleurs` (`url`, `rang`) fabrique le fichier au toucher, puis le réutilise.
+- D'autres palettes s'ajoutent en rappelant l'outil avec `url_presentation`, `diapositives` vide et `autres_couleurs`.
+- Longue présentation : le lien finit par `-suite` et la suite attend le bouton « Continuer ».
+- Pas de couleurs pour une présentation faite sur le modèle de la personne, ni pour les présentations créées avant cet ajout.
+
+Code : `core/couleurs_presentation.py`, `api/couleurs_presentation.py`. Test : `test_couleurs_presentation.py`.

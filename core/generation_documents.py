@@ -31,7 +31,7 @@ from core.fichiers_envoyes import fichier_de_la_personne
 from core import stockage_r2
 from core.conversion_pdf import conversion_disponible, convertir_en_pdf
 from core.recalcul_excel import verifier_formules
-from core import conformite_documents, controle_visuel, langages_documents, langages_pptx, styles_imposes_pptx, versions_documents
+from core import conformite_documents, controle_visuel, couleurs_presentation, langages_documents, langages_pptx, styles_imposes_pptx, versions_documents
 
 BUCKET = "generations"
 
@@ -155,6 +155,15 @@ def charger_document_word_precedent(url: str, user_id: str | None = None) -> byt
         raise ValueError("Le document précédent est introuvable : recommence le document depuis le début.")
 
 
+def chemin_de_presentation(url: str):
+    """documents/<identifiant>.pptx si le lien est celui d'une de NOS présentations, sinon None."""
+    prefixe = stockage_r2.from_(BUCKET).get_public_url("documents/")
+    url = (url or "").strip()
+    reste = url[len(prefixe):] if url.startswith(prefixe) else ""
+    chemin = "documents/" + reste.split("?")[0].split("#")[0]
+    return chemin if re.fullmatch(r"documents/[0-9a-fA-F-]{36}\.pptx", chemin) else None
+
+
 def charger_presentation_precedente(url: str, user_id: str | None = None) -> bytes:
     """
     Relit une présentation PowerPoint générée plus tôt par Classinus (documents/<identifiant>.pptx dans notre
@@ -165,11 +174,8 @@ def charger_presentation_precedente(url: str, user_id: str | None = None) -> byt
     envoye = fichier_de_la_personne(url, user_id, (".pptx", ".pptm", ".ppsx"))
     if envoye:
         return envoye[1]
-    prefixe = stockage_r2.from_(BUCKET).get_public_url("documents/")
-    url = (url or "").strip()
-    reste = url[len(prefixe):] if url.startswith(prefixe) else ""
-    chemin = "documents/" + reste.split("?")[0].split("#")[0]
-    if not re.fullmatch(r"documents/[0-9a-fA-F-]{36}\.pptx", chemin):
+    chemin = chemin_de_presentation(url)
+    if not chemin:
         raise ValueError("Ce lien n'est pas celui d'une présentation PowerPoint créée par Classinus.")
     try:
         return stockage_r2.from_(BUCKET).download(chemin)
@@ -437,6 +443,7 @@ def generer_pptx(
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
     police_corps: str = "", partie_intermediaire: bool = False, autres_versions: list = None,
     controler: bool = False, modele: bytes = None, transition: str = "", langage: str = "",
+    autres_couleurs: list = None,
 ) -> dict:
     """
     Génère une présentation PowerPoint 16:9, ou ajoute des diapositives à la présentation
@@ -457,6 +464,9 @@ def generer_pptx(
     base = lire_presentation(url_presentation) if url_presentation else None
     if autres_versions and not base:
         langage = styles_imposes_pptx.premier(langage)
+    # Le langage tiré automatiquement est fixé ici : la fiche des couleurs doit garder le même.
+    if not base and not modele and str(langage or "").strip().lower() not in styles_imposes_pptx.NOMS_IMPOSES:
+        langage = langages_pptx.nom_valide(langage) or langages_pptx.choisir_automatiquement(titre)
     contenu, avertissements = construire_presentation(
         titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, base,
         police_corps=police_corps, modele=None if base else modele, transition=transition, langage=langage,
@@ -498,6 +508,21 @@ def generer_pptx(
                     avertissements.append("Une des autres versions n'a pas pu être fabriquée.")
     resultat["avertissements"] = avertissements
     resultat["versions"] = versions
+    # Fiche du contenu, pour proposer d'autres couleurs au clic. Jamais sur le modèle de la personne.
+    palettes = couleurs_presentation.palettes_valides(autres_couleurs)
+    if url_presentation:
+        precedente = couleurs_presentation.lire_fiche(url_presentation)
+        if precedente:
+            couleurs_presentation.ecrire_fiche(
+                resultat["url"], couleurs_presentation.ajouter_partie(precedente, diapositives, palettes))
+    elif not modele:
+        couleurs_presentation.ecrire_fiche(resultat["url"], couleurs_presentation.nouvelle_fiche(
+            titre, sous_titre, titre_sommaire, diapositives,
+            {"couleurs": couleurs, "decor": decor, "police_titre": police_titre, "police_corps": police_corps,
+             "transition": transition, "langage": langage}, palettes))
+        for version in versions:
+            couleurs_presentation.ecrire_fiche(version["url"], couleurs_presentation.nouvelle_fiche(
+                titre, sous_titre, titre_sommaire, diapositives, version["reglages"], palettes))
     return resultat
 
 
@@ -505,7 +530,7 @@ def _version_pptx(
     titre: str, diapositives: list, sous_titre: str, titre_sommaire: str, reglages: dict, style: dict, controler: bool,
 ) -> dict:
     """Une autre version de la même présentation : mêmes diapositives, style différent. Sans aperçu PDF d'envoi.
-    Renvoie {"url", "avertissements"}."""
+    Renvoie {"url", "avertissements", "reglages"}."""
     from core.generation_pptx_riche import construire_presentation
 
     choix = {**reglages, **style}
@@ -519,4 +544,6 @@ def _version_pptx(
         if analyse:
             avertissements += analyse["avertissements"]
     resultat = _uploader_avec_apercu(contenu, "pptx", MIME_PPTX, f"{titre}.pptx", avec_apercu=False)
-    return {"url": resultat["url"], "avertissements": avertissements, "reglages": style}
+    utilises = {cle: choix.get(cle) for cle in (
+        "couleurs", "decor", "police_titre", "police_corps", "transition", "langage")}
+    return {"url": resultat["url"], "avertissements": avertissements, "reglages": utilises}
