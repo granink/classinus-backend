@@ -278,7 +278,7 @@ def generer_document(
         nom_principal = _ranger_versions(ctx, resultat, titre_final, "pdf", "application/pdf")
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, "application/pdf")
         url_propre = resultat["url"]
-        _versions_documents.marquer_versions(resultat)
+        _versions_documents.marquer_versions(resultat, fini=True)
         texte = (
             f"Document généré : {resultat['url']}" + avertissements
             + _phrase_pages(resultat.get("pages"), pages_demandees, "generer_document")
@@ -498,7 +498,7 @@ def generer_document_word(
         nom_principal = _ranger_versions(ctx, resultat, titre, "docx", mime_docx)
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, mime_docx)
         url_propre = resultat["url"]
-        _versions_documents.marquer_versions(resultat)
+        _versions_documents.marquer_versions(resultat, fini=True)
         texte = _formater_resultat_document(resultat)
         if resultat.get("url_pdf"):
             _sauvegarder_generation_bibliotheque(
@@ -986,7 +986,7 @@ def generer_document_powerpoint(
         nom_principal = _ranger_versions(ctx, resultat, titre, "pptx", mime_pptx)
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, mime_pptx)
         url_propre = resultat["url"]
-        _versions_documents.marquer_versions(resultat)
+        _versions_documents.marquer_versions(resultat, fini=True)
         texte = _formater_resultat_document(resultat) + _phrase_versions(
             resultat.get("versions"), resultat.get("avertissements")
         ) + _regarder_le_rendu(url_propre, "powerpoint")

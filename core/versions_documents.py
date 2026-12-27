@@ -136,8 +136,10 @@ def schema_versions_exigees(schema):
     return {**schema, "properties": {**proprietes, **ajoutes}, "required": [*requis, *ajoutes]}
 
 
-def marquer_versions(resultat: dict) -> None:
+def marquer_versions(resultat: dict, fini: bool = False) -> None:
     """Ajoute à chaque lien d'un lot de versions une ancre #version-N-lot-X : le site affiche alors le bouton de choix.
+
+    `fini` : ancre terminée par -fini, le document est complet, le site n'affiche aucun bouton de choix.
 
     L'ancre n'est jamais envoyée au serveur de fichiers, le lien reste le même fichier."""
     versions = resultat.get("versions") or []
@@ -145,7 +147,7 @@ def marquer_versions(resultat: dict) -> None:
         return
     lot = hashlib.sha1(str(resultat["url"]).encode("utf-8")).hexdigest()[:8]
     for numero, element in enumerate([resultat, *versions], 1):
-        element["url"] = f"{sans_ancre(element['url'])}#version-{numero}-lot-{lot}"
+        element["url"] = f"{sans_ancre(element['url'])}#version-{numero}-lot-{lot}{'-fini' if fini else ''}"
 
 
 def sans_ancre(url: str) -> str:
