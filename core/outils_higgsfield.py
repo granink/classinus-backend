@@ -23,7 +23,7 @@ from core.higgsfield_requetes import (
     construire_requete_image,
     construire_requete_video,
 )
-from core.higgsfield_limites import reserver_generation
+from core.higgsfield_limites import rendue_si_echec, reserver_generation
 from core.outils_generation_commun import (
     mcp_generation,
     Context,
@@ -152,7 +152,8 @@ if higgsfield_api_disponible():
                 images_reference, videos_reference, sons_reference,
             )
             reserver_generation(_supabase_memoire, _id_utilisateur(ctx), "video")
-            resultat = lancer_generation(adresse, corps)
+            with rendue_si_echec(_supabase_memoire, _id_utilisateur(ctx), "video"):
+                resultat = lancer_generation(adresse, corps)
             return (
                 f"Génération Higgsfield lancée (id: {resultat['request_id']}). "
                 f"Utilise ensuite consulter_video_higgsfield avec cet identifiant et le même titre ({titre})."
@@ -206,7 +207,8 @@ if higgsfield_api_disponible():
         try:
             adresse, corps = construire_requete_image(modele, prompt, format_image, qualite, images_reference, style_id)
             reserver_generation(_supabase_memoire, _id_utilisateur(ctx), "image")
-            resultat = lancer_generation(adresse, corps)
+            with rendue_si_echec(_supabase_memoire, _id_utilisateur(ctx), "image"):
+                resultat = lancer_generation(adresse, corps)
             return (
                 f"Génération d'image Higgsfield lancée (id: {resultat['request_id']}). "
                 f"Utilise ensuite consulter_image_higgsfield avec cet identifiant et le même titre ({titre})."
@@ -289,7 +291,8 @@ if higgsfield_api_disponible():
         try:
             adresse, corps = construire_requete_genjutsu(modele, video_url, images_reference, prompt, resolution, preset_id)
             reserver_generation(_supabase_memoire, _id_utilisateur(ctx), "video")
-            resultat = lancer_generation(adresse, corps)
+            with rendue_si_echec(_supabase_memoire, _id_utilisateur(ctx), "video"):
+                resultat = lancer_generation(adresse, corps)
             return (
                 f"Génération Genjutsu lancée (id: {resultat['request_id']}). "
                 f"Utilise ensuite consulter_video_higgsfield avec cet identifiant et le même titre ({titre})."
@@ -417,7 +420,8 @@ def generer_mcp_higgsfield(
         if choix["voie"] != "mcp":
             return f"Indisponible : {choix['raison']}"
         reserver_generation(_supabase_memoire, _id_utilisateur(ctx), "mcp")
-        texte = appeler_outil_partage(outil, arguments)
+        with rendue_si_echec(_supabase_memoire, _id_utilisateur(ctx), "mcp"):
+            texte = appeler_outil_partage(outil, arguments)
         return texte
     except Exception as e:
         return _message_erreur(e, "lancer cette fonction MCP Higgsfield")

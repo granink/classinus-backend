@@ -9,6 +9,7 @@ Le décompte est fait en base (table higgsfield_usage), par jour UTC.
 """
 import logging
 import os
+from contextlib import contextmanager
 
 from core.higgsfield_requetes import ErreurHiggsfield
 
@@ -50,3 +51,16 @@ def reserver_generation(client_base, user_id, genre: str) -> None:
         raise ErreurHiggsfield(
             f"Tu as atteint la limite quotidienne de {limite} {nom}. Le quota est compté en UTC ; tu pourras recommencer après son renouvellement."
         )
+
+
+@contextmanager
+def rendue_si_echec(client_base, user_id, genre: str):
+    """Entoure le lancement qui suit une réservation : s'il échoue, l'essai du jour est rendu."""
+    try:
+        yield
+    except Exception:
+        try:
+            client_base.rpc("higgsfield_rendre_usage", {"p_user": user_id, "p_genre": genre}).execute()
+        except Exception as e:
+            logging.error("ERREUR SUPABASE (essai Higgsfield non rendu pour %s) : %s", user_id, e)
+        raise

@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from api.auth import utilisateur_courant
 from core.erreurs import erreur_api
-from core.higgsfield_limites import reserver_generation
+from core.higgsfield_limites import rendue_si_echec, reserver_generation
 from core.higgsfield_messages_en import message_en
 from core.higgsfield_requetes import ErreurHiggsfield, construire_requete_genjutsu, construire_requete_image, construire_requete_video
 from core.generation_video_higgsfield import annuler_generation, estimer_cout, higgsfield_api_disponible, lancer_generation
@@ -90,7 +90,8 @@ def lancer_video(request: Request, demande: DemandeVideo, utilisateur=Depends(ut
             demande.image_url, demande.image_fin_url, demande.images_reference, demande.videos_reference, demande.sons_reference,
         )
         reserver_generation(_supabase_memoire, utilisateur.id, "video")
-        resultat = lancer_generation(adresse, corps)
+        with rendue_si_echec(_supabase_memoire, utilisateur.id, "video"):
+            resultat = lancer_generation(adresse, corps)
         higgsfield_suivi.enregistrer(utilisateur.id, resultat["request_id"], demande.titre, "video")
         return {"request_id": resultat["request_id"], "titre": demande.titre}
     except ErreurHiggsfield as e:
@@ -107,7 +108,8 @@ def lancer_image(request: Request, demande: DemandeImage, utilisateur=Depends(ut
     try:
         adresse, corps = construire_requete_image(demande.modele, demande.prompt, demande.format_image, demande.qualite, demande.images_reference, demande.style_id)
         reserver_generation(_supabase_memoire, utilisateur.id, "image")
-        resultat = lancer_generation(adresse, corps)
+        with rendue_si_echec(_supabase_memoire, utilisateur.id, "image"):
+            resultat = lancer_generation(adresse, corps)
         higgsfield_suivi.enregistrer(utilisateur.id, resultat["request_id"], demande.titre, "image")
         return {"request_id": resultat["request_id"], "titre": demande.titre}
     except ErreurHiggsfield as e:
@@ -124,7 +126,8 @@ def lancer_genjutsu(request: Request, demande: DemandeGenjutsu, utilisateur=Depe
     try:
         adresse, corps = construire_requete_genjutsu(demande.modele, demande.video_url, demande.images_reference, demande.prompt, demande.resolution, demande.preset_id)
         reserver_generation(_supabase_memoire, utilisateur.id, "video")
-        resultat = lancer_generation(adresse, corps)
+        with rendue_si_echec(_supabase_memoire, utilisateur.id, "video"):
+            resultat = lancer_generation(adresse, corps)
         higgsfield_suivi.enregistrer(utilisateur.id, resultat["request_id"], demande.titre, "video")
         return {"request_id": resultat["request_id"], "titre": demande.titre}
     except ErreurHiggsfield as e:
@@ -173,7 +176,8 @@ def lancer_marketing_studio(request: Request, demande: DemandeMarketingStudio, u
                 from core.higgsfield_limites import limite_du_jour
                 raise marketing_studio.ErreurMarketingStudio("MARKETING_LIMITE_JOUR", limite=limite_du_jour("mcp")) from e
             raise marketing_studio.ErreurMarketingStudio("MARKETING_LIMITE_INDISPONIBLE") from e
-        job_id = marketing_studio.creer(arguments)
+        with rendue_si_echec(_supabase_memoire, utilisateur.id, "mcp"):
+            job_id = marketing_studio.creer(arguments)
         request_id = marketing_studio.PREFIXE_SUIVI + job_id
         higgsfield_suivi.enregistrer(utilisateur.id, request_id, demande.titre, "video")
         return {"request_id": request_id, "titre": demande.titre}

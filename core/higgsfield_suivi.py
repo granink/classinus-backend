@@ -25,6 +25,8 @@ TABLE = "higgsfield_generations"
 # Au-delà, une génération toujours en cours est déclarée en échec (Higgsfield ne répond plus).
 DELAI_MAX = timedelta(hours=2)
 LOT_MAX = 50
+# Une sauvegarde commencée et jamais finie depuis ce délai vient d'un serveur coupé : on la reprend.
+DELAI_SAUVEGARDE_ABANDONNEE = timedelta(minutes=5)
 _EXTENSIONS_IMAGE = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp"}
 
 
@@ -79,11 +81,31 @@ def _revendiquer(request_id: str, colonne: str) -> bool:
     return bool(res.data)
 
 
-def _rendre(request_id: str, colonne: str) -> None:
+def _reserver_sauvegarde(request_id: str) -> bool:
+    """Un seul traitement sauvegarde à la fois. « sauvegardee » n'est posé qu'une fois le fichier
+    réellement dans la bibliothèque."""
+    seuil = (datetime.now(timezone.utc) - DELAI_SAUVEGARDE_ABANDONNEE).strftime("%Y-%m-%dT%H:%M:%SZ")
+    res = (
+        supabase.table(TABLE)
+        .update({"sauvegarde_demarree_a": _maintenant()})
+        .eq("request_id", request_id)
+        .eq("sauvegardee", False)
+        .or_(f"sauvegarde_demarree_a.is.null,sauvegarde_demarree_a.lt.{seuil}")
+        .execute()
+    )
+    return bool(res.data)
+
+
+def _deja_sauvegardee(request_id: str) -> bool:
+    res = supabase.table(TABLE).select("sauvegardee").eq("request_id", request_id).limit(1).execute()
+    return bool(res.data and res.data[0].get("sauvegardee"))
+
+
+def _liberer_sauvegarde(request_id: str) -> None:
     try:
-        supabase.table(TABLE).update({colonne: False}).eq("request_id", request_id).execute()
+        supabase.table(TABLE).update({"sauvegarde_demarree_a": None}).eq("request_id", request_id).execute()
     except Exception as e:
-        logging.error(f"ERREUR SUPABASE (reprise {colonne} Higgsfield {request_id}) : {e}")
+        logging.error(f"ERREUR SUPABASE (reprise sauvegarde Higgsfield {request_id}) : {e}")
 
 
 def _sauvegarder(ligne: dict, url: str) -> bool:
@@ -169,10 +191,13 @@ def _traiter_une(ligne: dict) -> None:
         url = resultat.get("url")
         if not url:
             return
-        if _revendiquer(request_id, "sauvegardee"):
+        if _reserver_sauvegarde(request_id):
             if not _sauvegarder(ligne, url):
-                _rendre(request_id, "sauvegardee")  # réessayé au prochain tour
+                _liberer_sauvegarde(request_id)  # réessayé au prochain tour
                 return
+            supabase.table(TABLE).update({"sauvegardee": True}).eq("request_id", request_id).execute()
+        elif not _deja_sauvegardee(request_id):
+            return  # sauvegarde en cours ailleurs : rien n'est annoncé avant qu'elle aboutisse
         _terminer(ligne, "terminee", url, None)
         _notifier(ligne, "terminee")
         return

@@ -880,6 +880,12 @@ def exporter_mes_donnees(request: Request, utilisateur=Depends(utilisateur_coura
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (export higgsfield_generations pour {user_id}) : {e}")
         export["suivi_generations_higgsfield"] = {"erreur": "recuperation impossible, reessayer plus tard"}
+    try:
+        res = supabase.table("travaux_a_reprendre").select("genre,cree_a").eq("user_id", user_id).execute()
+        export["travaux_en_cours"] = res.data or []
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (export travaux_a_reprendre pour {user_id}) : {e}")
+        export["travaux_en_cours"] = {"erreur": "recuperation impossible, reessayer plus tard"}
     # Vidéos du montage : noms, tailles, durées et nombre de fichiers produits
     # (pas le contenu des vidéos), voir core/video_workspaces.py.
     try:
