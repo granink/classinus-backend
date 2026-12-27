@@ -146,6 +146,8 @@ class _Rapport:
                 super().sommaire(titre + suffixe, page)
 
     def chiffres(self, titre: str, chiffres: list, notes: str):
+        if len(chiffres) == 1 and not chiffres[0][0].strip().endswith("%"):
+            return chiffres_pptx.seul(self, titre, chiffres[0], notes, self.theme["principale"], False)
         diapositive, haut = self.entete(titre)
         colonnes = 1 if len(chiffres) <= 4 else 2
         rangees = -(-len(chiffres) // colonnes)

@@ -31,3 +31,20 @@ def test_une_seule_taille_et_libelle_sous_la_valeur():
     budget = cartes["Budget"][0]
     assert budget.text == "9 500 TND"
     assert Pt(18) <= budget.runs[1].font.size < budget.runs[0].font.size
+
+
+def test_un_seul_chiffre_en_grand_au_milieu():
+    import io
+
+    from pptx import Presentation
+
+    from core.generation_pptx_riche import construire_presentation
+
+    for langage in ("rapport", "affiche"):
+        octets, _ = construire_presentation(
+            "Bilan", [{"titre": "Cap", "chiffres": [{"valeur": "304 000 TND", "libelle": "Total estimé"}]}],
+            langage=langage)
+        page = list(Presentation(io.BytesIO(octets)).slides)[-1]
+        boite = next(f for f in page.shapes if f.has_text_frame and "Total estimé" in f.text_frame.text)
+        assert 2.5 < (boite.top + boite.height / 2) / 914400 < 5.5, langage
+        assert boite.text_frame.paragraphs[0].runs[0].font.size.pt >= 90, langage
