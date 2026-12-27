@@ -81,5 +81,6 @@ Ajouté le 27 décembre 2026. Une fois la version choisie, le lecteur propose de
 - D'autres palettes s'ajoutent en rappelant l'outil avec `url_presentation`, `diapositives` vide et `autres_couleurs`.
 - Longue présentation : le lien finit par `-suite` et la suite attend le bouton « Continuer ».
 - Pas de couleurs pour une présentation faite sur le modèle de la personne, ni pour les présentations créées avant cet ajout.
+- Une longue présentation complétée ou une présentation modifiée après coup garde ses palettes : son lien se termine par `#couleurs-lot-X` et le lecteur propose les couleurs.
 
 Code : `core/couleurs_presentation.py`, `api/couleurs_presentation.py`. Test : `test_couleurs_presentation.py`.
