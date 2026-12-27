@@ -64,6 +64,8 @@ Les colonnes sont dessinées par `core/colonnes_pptx.py`.
 
 `core/variete_pptx.py` dessine une liste courte de trois façons qui alternent d'une page à la suivante : la liste habituelle, des cartes côte à côte, ou des bandes les unes sous les autres. Le texte n'est pas modifié, et les couleurs, les polices et la forme des cartes restent celles du langage visuel.
 
+Une phrase seule sur une page s'affiche sans puce, agrandie, au milieu de la page.
+
 - **Pages concernées :** 3 à 6 puces de 120 caractères au plus, sur une seule page, sans numéro, sous-puce, formule, code, image, tableau ni graphique.
 - **Jamais :** avec le langage `classique`, avec un modèle fourni par la personne, ou quand une animation est demandée.
 
