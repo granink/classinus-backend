@@ -874,7 +874,7 @@ def generer_document_powerpoint(
     trois options face à face : "colonnes" ; une phrase forte : "citation". Les puces ne servent que si
     aucune de ces formes ne convient. N'invente jamais un chiffre pour obtenir un graphique.
     Un titre énonce l'idée de la page, sans jamais tirer d'un chiffre une conclusion qu'il ne prouve pas. Dans
-    "chiffres", mets en premier celui que le titre commente.
+    "chiffres", mets en premier celui que le titre commente (certains styles mettent un pourcentage en avant).
     Un long texte se met tout seul en deux colonnes plutôt que sur
     plusieurs pages. Pour expliquer une suite d'étapes ou une boucle, utilise "schema" : {"type":
     "processus" (étapes en ligne reliées par des flèches) ou "cycle" (étapes en cercle, la dernière

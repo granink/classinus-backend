@@ -125,8 +125,15 @@ def schema_versions_exigees(schema):
             "présentation faite sur le modèle de la personne."
         ),
     }
-    requis = [nom for nom in schema.get("required") or [] if nom != "autres_versions"]
-    return {**schema, "properties": {**proprietes, "autres_versions": champ}, "required": [*requis, "autres_versions"]}
+    ajoutes = {"autres_versions": champ}
+    # PowerPoint : le modèle choisit le style de la première version d'après le contenu (27/12/2026).
+    if genre == "powerpoint" and "langage" in proprietes:
+        ajoutes["langage"] = {**proprietes["langage"], "description": (
+            "Obligatoire pour un nouveau document : le langage visuel de la première version, choisi d'après le "
+            "contenu et le public du document. Vide seulement pour la suite d'un document."
+        )}
+    requis = [nom for nom in schema.get("required") or [] if nom not in ajoutes]
+    return {**schema, "properties": {**proprietes, **ajoutes}, "required": [*requis, *ajoutes]}
 
 
 def marquer_versions(resultat: dict) -> None:

@@ -149,9 +149,56 @@ class _Rapport:
         if len(chiffres) == 1 and not chiffres[0][0].strip().endswith("%"):
             return chiffres_pptx.seul(self, titre, chiffres[0], notes, self.theme["principale"], False)
         diapositive, haut = self.entete(titre)
-        colonnes = 1 if len(chiffres) <= 4 else 2
+        rang = next((i for i, (v, _) in enumerate(chiffres) if chiffres_pptx.proportion(v) is not None), None)
+        if rang is None:
+            self._chiffres_en_lignes(diapositive, chiffres, haut, self.marge, self.zone)
+        else:
+            autres = [*chiffres[:rang], *chiffres[rang + 1:]]
+            large = self.zone * 0.4 if autres else self.zone
+            self._anneau_chiffre(diapositive, chiffres[rang], haut, self.marge, large)
+            if autres:
+                self._chiffres_en_lignes(diapositive, autres, haut, self.marge + large + 0.5, self.zone - large - 0.5)
+        return self._notes(diapositive, notes)
+
+    def _anneau_chiffre(self, diapositive, chiffre: tuple, haut: float, gauche: float, largeur: float):
+        """Un pourcentage : anneau, la valeur au centre et le libellé dessous."""
+        valeur, libelle = chiffre
+        part = chiffres_pptx.proportion(valeur)
+        libre = self.hauteur_libre(haut)
+        h_libelle = min(libre * 0.3, max(0.5, self._hauteur(libelle, 20, largeur) + 0.2)) if libelle else 0.0
+        cote = min(largeur, libre - h_libelle)
+        x = gauche + (largeur - cote) / 2
+        donnees = CategoryChartData()
+        donnees.categories = ["Part", "Reste"]
+        donnees.add_series(libelle or valeur, [part, 100 - part])
+        forme = diapositive.shapes.add_chart(XL_CHART_TYPE.DOUGHNUT, Inches(x), Inches(haut), Inches(cote),
+                                             Inches(cote), donnees)
+        forme.name = "classinus_anneau"
+        graphique = forme.chart
+        graphique.has_title = graphique.has_legend = False
+        trace = graphique.plots[0]
+        trou = trace._element.find(qn("c:holeSize"))
+        if trou is None:
+            trou = trace._element.makeelement(qn("c:holeSize"), {})
+            trace._element.append(trou)
+        trou.set("val", "72")
+        couleurs = (self.theme["accent"], melange(self.theme["fond"], self.theme["texte"], 0.18))
+        for point, couleur in zip((trace.series[0].points[0], trace.series[0].points[1]), couleurs):
+            point.format.fill.solid()
+            point.format.fill.fore_color.rgb = _rvb(couleur)
+        taille = taille_au_centre(valeur, cote)
+        self.ligne(diapositive, valeur.replace(" ", "\u00a0"), x + cote * 0.15, haut + cote / 2 - 0.5, cote * 0.7,
+                   1.0, taille, self.theme["principale"], False, self.theme["police_titre"], PP_ALIGN.CENTER)
+        diapositive.shapes[len(diapositive.shapes) - 1].text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+        if libelle:
+            corps = next((t for t in (20, 18, 16, 14) if self._hauteur(libelle, t, largeur) <= h_libelle - 0.1), 12)
+            self.ligne(diapositive, libelle, gauche, haut + cote + 0.05, largeur, h_libelle - 0.05, corps,
+                       self.theme["discret"], False, None, PP_ALIGN.CENTER)
+
+    def _chiffres_en_lignes(self, diapositive, chiffres: list, haut: float, gauche: float, zone: float):
+        colonnes = 1 if len(chiffres) <= 4 or zone < self.zone else 2
         rangees = -(-len(chiffres) // colonnes)
-        largeur = (self.zone - 0.5 * (colonnes - 1)) / colonnes
+        largeur = (zone - 0.5 * (colonnes - 1)) / colonnes
         pas = min(1.6, self.hauteur_libre(haut) / rangees)
         valeur_l = largeur * 0.45
         maxi = min(48, int((pas - 0.3) * 72 / self.parametres["interligne"]))
@@ -160,7 +207,7 @@ class _Rapport:
         corps = next((t for t in (24, 22, 20, 18, 16, 14) if all(
             self._hauteur(l, t, largeur - valeur_l - 0.2) <= pas - 0.2 for _, l in chiffres)), 12)
         for rang, (valeur, libelle) in enumerate(chiffres):
-            x = self.marge + (rang // rangees) * (largeur + 0.5)
+            x = gauche + (rang // rangees) * (largeur + 0.5)
             y = haut + (rang % rangees) * pas
             self._filet(diapositive, x, y, largeur)
             _, cadre = self.zone_texte(diapositive, x, y + 0.1, valeur_l, pas - 0.15)
@@ -175,7 +222,6 @@ class _Rapport:
                 self.ligne(diapositive, libelle, x + valeur_l + 0.2, y + 0.1, largeur - valeur_l - 0.2, pas - 0.15,
                            corps, self.theme["discret"])
                 diapositive.shapes[len(diapositive.shapes) - 1].text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
-        return self._notes(diapositive, notes)
 
     def citation(self, titre: str, texte: str, auteur: str, notes: str):
         diapositive, haut = self.entete(titre)
@@ -304,6 +350,17 @@ class _Rapport:
         self.ligne(diapositive, f"{part:.0f}\u00a0%", gauche + largeur / 2 - 1.0, centre - 0.4, 2.0, 0.8,
                    36, t["principale"], False, t["police_titre"], PP_ALIGN.CENTER)
         return None
+
+
+# Part du côté du graphique que la valeur peut occuper : l'aperçu dessine un trou d'environ la moitié de l'anneau,
+# plus petit que celui demandé à PowerPoint.
+LARGEUR_AU_CENTRE = 0.36
+
+
+def taille_au_centre(valeur: str, cote: float) -> int:
+    """La plus grande taille (pt) où la valeur reste dans le trou d'un anneau de `cote` pouces."""
+    largeur_em = sum(0.95 if c == "%" else 0.3 if c.isspace() or c in ".,'" else 0.62 for c in valeur)
+    return max(12, min(48, int(cote * LARGEUR_AU_CENTRE * 72 / largeur_em)))
 
 
 def sans_ombre(forme):
