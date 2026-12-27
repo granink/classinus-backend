@@ -153,17 +153,18 @@ def _champ_palettes() -> dict:
     }
 
 
-def marquer_versions(resultat: dict, a_continuer: bool = False) -> None:
+def marquer_versions(resultat: dict, a_continuer: bool = False, fini: bool = False) -> None:
     """Ajoute à chaque lien d'un lot de versions une ancre #version-N-lot-X : le site affiche alors le bouton de choix.
 
     `a_continuer` : ancre terminée par -suite, pour une présentation dont la suite attend le choix.
+    `fini` : ancre terminée par -fini, le document est complet, le site n'affiche aucun bouton de choix.
 
     L'ancre n'est jamais envoyée au serveur de fichiers, le lien reste le même fichier."""
     versions = resultat.get("versions") or []
     if not versions:
         return
     lot = hashlib.sha1(str(resultat["url"]).encode("utf-8")).hexdigest()[:8]
-    fin = "-suite" if a_continuer else ""
+    fin = "-suite" if a_continuer else "-fini" if fini else ""
     for numero, element in enumerate([resultat, *versions], 1):
         element["url"] = f"{sans_ancre(element['url'])}#version-{numero}-lot-{lot}{fin}"
 

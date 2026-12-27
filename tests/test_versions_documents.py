@@ -262,6 +262,8 @@ class TestPropositionsObligatoires(unittest.TestCase):
         vd.marquer_versions(lot)
         self.assertRegex(lot["versions"][0]["url"], r"^https://a/2\.pdf#version-2-lot-[0-9a-f]{8}$")
         self.assertEqual(vd.sans_ancre(lot["url"]), "https://a/1.pdf")
+        vd.marquer_versions(lot, fini=True)
+        self.assertRegex(lot["url"], r"#version-1-lot-[0-9a-f]{8}-fini$")
 
 
 class TestOutilsMcp(unittest.TestCase):
@@ -296,6 +298,7 @@ class TestOutilsMcp(unittest.TestCase):
         self.assertEqual(noms, ["CV (v1).docx", "CV (v2).docx", "CV (v3).docx"])
         self.assertIn("Version 2 : https://api.test/documents/2.docx", texte)
         self.assertIn("Version 3 : https://api.test/documents/3.docx", texte)
+        self.assertRegex(texte, r"documents/2\.docx#version-2-lot-[0-9a-f]{8}-fini")
         self.assertIn("Attention (version 3) : Image perdue", texte)
         self.assertIn("laquelle elle préfère", texte)
         self.assertNotIn("--", texte)
