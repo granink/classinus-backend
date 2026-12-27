@@ -21,6 +21,7 @@ import hashlib
 import os
 
 from core import cartes_styles
+from core import couleurs_presentation
 
 PARAMETRES = {
     "versions_max_defaut": 3,
@@ -144,13 +145,29 @@ def schema_versions_exigees(schema):
             f"le public, parmi {', '.join(cartes_styles.legers(format_))}. Les autres versions prennent les styles "
             f"{' et '.join(cartes_styles.GRANDS[format_])}. Vide seulement pour la suite d'un document."
         )}
+    if "autres_couleurs" in proprietes:
+        ajoutes["autres_couleurs"] = _champ_palettes()
     requis = [nom for nom in schema.get("required") or [] if nom not in ajoutes]
     return {**schema, "properties": {**proprietes, **ajoutes}, "required": [*requis, *ajoutes]}
 
 
-def marquer_versions(resultat: dict, fini: bool = False) -> None:
+def _champ_palettes() -> dict:
+    couleurs = {nom: {"type": "string"} for nom in couleurs_presentation.CLES_COULEURS}
+    nombre = couleurs_presentation.PARAMETRES["palettes_demandees"]
+    return {
+        "type": "array",
+        "items": {"type": "object", "properties": couleurs, "required": list(couleurs)},
+        "description": (
+            f"Obligatoire pour une nouvelle présentation : {nombre} palettes adaptées au sujet, en hexadécimal. "
+            "Liste vide pour la suite ou sur le modèle de la personne."
+        ),
+    }
+
+
+def marquer_versions(resultat: dict, a_continuer: bool = False, fini: bool = False) -> None:
     """Ajoute à chaque lien d'un lot de versions une ancre #version-N-lot-X : le site affiche alors le bouton de choix.
 
+    `a_continuer` : ancre terminée par -suite, pour une présentation dont la suite attend le choix.
     `fini` : ancre terminée par -fini, le document est complet, le site n'affiche aucun bouton de choix.
 
     L'ancre n'est jamais envoyée au serveur de fichiers, le lien reste le même fichier."""
@@ -158,8 +175,9 @@ def marquer_versions(resultat: dict, fini: bool = False) -> None:
     if not versions:
         return
     lot = hashlib.sha1(str(resultat["url"]).encode("utf-8")).hexdigest()[:8]
+    fin = "-suite" if a_continuer else "-fini" if fini else ""
     for numero, element in enumerate([resultat, *versions], 1):
-        element["url"] = f"{sans_ancre(element['url'])}#version-{numero}-lot-{lot}{'-fini' if fini else ''}"
+        element["url"] = f"{sans_ancre(element['url'])}#version-{numero}-lot-{lot}{fin}"
 
 
 def sans_ancre(url: str) -> str:

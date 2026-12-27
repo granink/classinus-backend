@@ -30,6 +30,7 @@ import logging
 import uuid
 
 from core import stockage_r2
+from core.couleurs_presentation import chemin_fiche
 
 BUCKET = "bibliotheque"
 
@@ -103,6 +104,9 @@ def supprimer_stockage_si_dernier_usage(supabase, chemin_stockage: str) -> None:
             return  # par prudence, on ne supprime rien si on n'a pas pu vérifier partout
 
     try:
-        stockage_r2.from_(BUCKET).remove([chemin_stockage])
+        chemins = [chemin_stockage]
+        if chemin_stockage.startswith("documents/") and chemin_stockage.endswith(".pptx"):
+            chemins.append(chemin_fiche(chemin_stockage))  # contenu gardé pour les couleurs
+        stockage_r2.from_(BUCKET).remove(chemins)
     except Exception as e:
         logging.error(f"ERREUR suppression R2 (chemin {chemin_stockage}) : {e}")
