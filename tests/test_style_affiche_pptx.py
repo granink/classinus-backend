@@ -65,3 +65,11 @@ def test_la_chaine_fabrique_affiche_en_deuxieme(monkeypatch):
                                                  langage="affiche", autres_versions=autres)
     faits = [v["reglages"]["langage"] for v in resultat["versions"]]
     assert faits[0] == "affiche" and len(faits) == 2
+
+
+def test_le_pourcentage_domine_meme_s_il_n_est_pas_premier():
+    chiffres = [{"valeur": "1 200", "libelle": "b"}, {"valeur": "38 %", "libelle": "a"}]
+    octets, _ = construire_presentation("Bilan", [{"titre": "C", "chiffres": chiffres}], langage="affiche")
+    tailles = {f.text: f.text_frame.paragraphs[0].runs[0].font.size.pt
+               for f in Presentation(io.BytesIO(octets)).slides[1].shapes if f.has_text_frame and f.text}
+    assert tailles["38\u00a0%"] > 2 * tailles["1\u00a0200"]

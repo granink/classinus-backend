@@ -199,9 +199,11 @@ class Style:
     # --- Un chiffre dominant -----------------------------------------------
 
     def chiffres(self, titre: str, chiffres: list, notes: str):
-        """Le premier chiffre domine, les autres se tiennent en retrait à droite."""
+        """Un chiffre domine (le premier pourcentage, sinon le premier), les autres se tiennent à droite."""
         diapositive, haut = self.entete(titre)
         libre = self.hauteur_libre(haut)
+        rang = next((i for i, (v, _) in enumerate(chiffres) if v.strip().endswith("%")), 0)
+        chiffres = [chiffres[rang], *chiffres[:rang], *chiffres[rang + 1:]]
         # Espaces insécables : un nombre ne se coupe jamais de son unité.
         chiffres = [(v.replace(" ", "\u00a0"), lib) for v, lib in chiffres]
         (valeur, libelle), autres = chiffres[0], chiffres[1:]

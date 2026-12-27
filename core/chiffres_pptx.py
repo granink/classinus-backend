@@ -19,6 +19,16 @@ _VALEUR_AVEC_UNITE = re.compile(
 )
 
 
+_PROPORTION = re.compile(r"^~?\s*(\d{1,3}(?:[.,]\d+)?)\s*%$")
+
+
+def proportion(valeur: str):
+    """La part d'un tout (0 à 100) écrite par la valeur, sinon None : "+38 %" est une variation, pas une part."""
+    trouve = _PROPORTION.match(valeur.strip())
+    part = float(trouve[1].replace(",", ".")) if trouve else None
+    return part if part is not None and part <= 100 else None
+
+
 def couper_unite(valeur: str) -> tuple:
     """("9 500", " TND") ; une valeur sans unité reconnue reste entière : ("24h/24", "")."""
     trouve = _VALEUR_AVEC_UNITE.match(valeur)

@@ -7,4 +7,6 @@ still chooses colours and fonts.
 An imposed style is a module `core/style_<name>_pptx.py` with a `Style` class. While the module is missing, its
 version uses another of the 8 languages.
 
-`affiche`: very large cover title, numbered lists, dominant first figure, timeline with numbered dots.
+`affiche`: very large cover title, numbered lists, one dominant figure (the first percentage, else the first one), timeline with numbered dots.
+
+`rapport`: serif type, thin rules, large numbers; a percentage among the figures becomes a doughnut chart.
