@@ -12,6 +12,7 @@ déplacement de code.
 import logging
 
 from core import brouillons_documents as _brouillons
+from core.dessin_libre_pptx import rappel_illustration
 from core.texte_genere import libelles_etrangers
 from core.generation_documents import (
     generer_docx as _generer_docx,
@@ -947,7 +948,7 @@ def generer_document_powerpoint(
     if not url_presentation and not (url_modele or "").strip():
         refus = _versions_documents.refus_sans_propositions(autres_versions, "powerpoint")
         if refus:
-            return refus
+            return refus + rappel_illustration(diapositives)
     try:
         modele = None
         if (url_modele or "").strip() and not url_presentation:

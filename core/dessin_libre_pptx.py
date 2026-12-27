@@ -153,3 +153,15 @@ def dessiner(dessin, titre: str, brut, rang: int, avertissements: list):
         if texte:
             _ecrire(dessin, forme.text_frame, texte, taille, _sur(couleur) if _RE_COULEUR.match(couleur) else theme["texte"])
     return diapositive
+
+
+def rappel_illustration(diapositives) -> str:
+    """Phrase ajoutée à une demande de reprise quand aucune diapositive n'a de dessin ni d'image."""
+    visuels = ("dessin", "image", "images")
+    if any(isinstance(d, dict) and any(d.get(cle) for cle in visuels) for d in (diapositives or [])):
+        return ""
+    return (
+        ' Aucune diapositive n\'est illustrée : si le sujet se voit (nature, sciences, géographie, corps humain, '
+        'cours pour enfants), ajoute aussi une diapositive avec "dessin" (une scène en formes), dans le fichier '
+        'et non en animation dans le chat.'
+    )

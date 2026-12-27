@@ -49,3 +49,11 @@ class DessinLibreTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_rappel_illustration_seulement_sans_visuel():
+    from core.dessin_libre_pptx import rappel_illustration
+
+    assert "dessin" in rappel_illustration([{"titre": "Le cycle", "schema": {"type": "cycle"}}])
+    assert rappel_illustration([{"dessin": {"elements": [{"forme": "soleil"}]}}]) == ""
+    assert rappel_illustration([{"image": {"url": "https://exemple.org/a.png"}}]) == ""
