@@ -64,6 +64,8 @@ Columns are drawn by `core/colonnes_pptx.py`.
 
 `core/variete_pptx.py` draws a short list in three ways that alternate from one page to the next: the usual list, cards side by side, or bands one under another. The text is not changed, and colours, fonts and card shapes stay those of the visual language.
 
+A single sentence on a page is shown without a bullet, larger, in the middle of the page.
+
 - **Pages concerned:** 3 to 6 bullets of at most 120 characters, on a single page, with no number, sub-bullet, formula, code, image, table or chart.
 - **Never:** with the `classique` language, with a template supplied by the person, or when an animation is requested.
 
