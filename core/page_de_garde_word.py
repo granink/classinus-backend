@@ -76,7 +76,7 @@ def ajouter_page_de_garde(document, titre, sous_titre, auteur, date, theme: dict
     if not (titre or sous_titre or auteur or date):
         return False
     theme = theme or {}
-    genre = langages_documents.reglages(theme.get("langage"))["garde"]
+    genre = langages_documents.reglages_theme(theme)["garde"]
     accent = theme.get("couleur_accent") or "333333"
     principale = (theme.get("couleurs_titres") or [accent])[0]
     traits, fond, espace, retrait = _boite(genre, accent, principale)

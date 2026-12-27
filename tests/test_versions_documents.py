@@ -250,7 +250,10 @@ class TestPowerPoint(unittest.TestCase):
 class TestPropositionsObligatoires(unittest.TestCase):
     def test_refus_tant_que_le_modele_ne_propose_pas_deux_styles_avec_couleurs(self):
         self.assertIn("Propose", vd.refus_sans_propositions(None, "word"))
-        self.assertIsNotNone(vd.refus_sans_propositions([STYLE_A, {"police": "Arial"}], "word"))
+        # Word et PDF sont en noir et blanc par défaut : une police ou une structure suffit à faire un style.
+        self.assertIsNone(vd.refus_sans_propositions([STYLE_A, {"police": "Arial"}], "word"))
+        self.assertIsNotNone(vd.refus_sans_propositions([STYLE_A, {"police": "Arial"}], "powerpoint"))
+        self.assertIsNotNone(vd.refus_sans_propositions([STYLE_A, {}], "word"))
         self.assertIsNone(vd.refus_sans_propositions([STYLE_A, STYLE_B], "word"))
         self.assertNotIn("--", vd.refus_sans_propositions([], "pdf"))
 

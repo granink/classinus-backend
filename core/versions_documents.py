@@ -92,12 +92,12 @@ def refus_sans_propositions(autres_versions, genre: str):
 
     C'est au modèle de proposer les apparences : chacune doit avoir ses couleurs."""
     attendus = max(versions_max() - 1, 0)
-    complets = [style for style in styles_valides(autres_versions, genre) if style.get("couleurs")]
+    complets = [style for style in styles_valides(autres_versions, genre) if style.get("couleurs") or (genre != "powerpoint" and (style.get("police") or style.get("langage")))]
     if len(complets) >= attendus:
         return None
     return (
         f"Erreur : document non créé. Propose dans autres_versions {attendus} style(s) différents du premier, "
-        "chacun avec ses couleurs (et une autre police), puis rappelle l'outil avec le même contenu."
+        "chacun avec ses couleurs ou sa police, puis rappelle l'outil avec le même contenu."
     )
 
 

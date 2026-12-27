@@ -25,48 +25,57 @@ choisir_automatiquement = langages_pptx.choisir_automatiquement
 # en_tete : trait, aucun
 LANGAGES = {
     "classique": {
+        "police": "Calibri", "espace": 1.0,
         "resume": "trait sous les titres, page de garde à filet épais, tableaux à traits fins (l'apparence d'origine)",
         "titres": "souligne", "titre_doc": "souligne", "garde": "classique", "tableau": "fin",
         "citation": "barre", "en_tete": "trait",
     },
     "editorial": {
+        "police": "Cambria", "espace": 1.3,
         "resume": "filet au dessus des titres, titre centré, page de garde centrée entre deux filets, tableaux très légers, pas de trait d'en-tête",
         "titres": "filet", "titre_doc": "centre", "garde": "filets", "tableau": "leger",
         "citation": "fond", "en_tete": "aucun",
     },
     "moderne": {
+        "police": "Arial", "espace": 1.0,
         "resume": "titres sur un bandeau de couleur, titre du document en bandeau, page de garde à bandeau, tableaux à en-tête plein",
         "titres": "bandeau", "titre_doc": "bande", "garde": "bande", "tableau": "plein",
         "citation": "fond", "en_tete": "trait",
     },
     "entreprise": {
+        "police": "Calibri", "espace": 1.0,
         "resume": "barre verticale devant les titres, page de garde alignée à gauche, tableaux à en-tête plein",
         "titres": "barre", "titre_doc": "barre", "garde": "gauche", "tableau": "plein",
         "citation": "barre", "en_tete": "trait",
     },
     "magazine": {
+        "police": "Georgia", "espace": 1.1,
         "resume": "titres soulignés, titre du document en bandeau, page de garde à gauche, tableaux en grille, citations sur fond",
         "titres": "souligne", "titre_doc": "bande", "garde": "gauche", "tableau": "grille",
         "citation": "fond", "en_tete": "aucun",
     },
     "epure": {
+        "police": "Garamond", "espace": 1.3,
         "resume": "aucun ornement sur les titres, page de garde centrée, tableaux très légers",
         "titres": "simple", "titre_doc": "simple", "garde": "centre", "tableau": "leger",
         "citation": "barre", "en_tete": "aucun",
     },
     "vivant": {
+        "police": "Trebuchet MS", "espace": 1.0,
         "resume": "barre devant les titres, titre centré, page de garde encadrée, tableaux à en-tête plein, citations sur fond",
         "titres": "barre", "titre_doc": "centre", "garde": "cadre", "tableau": "plein",
         "citation": "fond", "en_tete": "trait",
     },
     "solennel": {
+        "police": "Times New Roman", "espace": 1.2,
         "resume": "titres centrés, page de garde encadrée, tableaux en grille",
         "titres": "centre", "titre_doc": "centre", "garde": "cadre", "tableau": "grille",
         "citation": "barre", "en_tete": "trait",
     },
     # Word : dessiné dans modeles_documents/rapport.docx (core/modele_rapport_word.py). Il n'est jamais tiré au hasard.
     "rapport": {
-        "resume": "à choisir pour un rapport, un bilan ou une étude : modèle dessiné avec couverture en aplat de couleur, titres hiérarchisés, tableaux à en-tête plein",
+        "police": "Calibri", "espace": 1.0,
+        "resume": "à choisir pour un rapport, un bilan ou une étude : modèle dessiné (couverture en aplat seulement si couleurs.aplat), titres hiérarchisés, tableaux à en-tête plein",
         "titres": "souligne", "titre_doc": "souligne", "garde": "bande", "tableau": "plein",
         "citation": "fond", "en_tete": "trait",
     },
@@ -81,6 +90,17 @@ def nom_valide(valeur) -> str:
 
 def reglages(nom) -> dict:
     return LANGAGES.get(nom) or LANGAGES[CLASSIQUE]
+
+
+def reglages_theme(theme) -> dict:
+    """Réglages du langage pour ce thème : sans `aplat` demandé, aucun grand bloc de couleur."""
+    theme = theme or {}
+    r = dict(reglages(theme.get("langage")))
+    if not theme.get("aplat"):
+        r["titres"] = "souligne" if r["titres"] == "bandeau" else r["titres"]
+        r["titre_doc"] = "souligne" if r["titre_doc"] == "bande" else r["titre_doc"]
+        r["garde"] = "gauche" if r["garde"] == "bande" else r["garde"]
+    return r
 
 
 def texte_sur(fond: str) -> str:
@@ -101,7 +121,7 @@ def css(theme: dict) -> str:
     nom = theme.get("langage") or CLASSIQUE
     if nom == CLASSIQUE:
         return ""
-    r = reglages(nom)
+    r = reglages_theme(theme)
     principale, accent = f"#{theme['couleurs_titres'][0]}", f"#{theme['couleur_accent']}"
     sur_principale, sur_accent = f"#{texte_sur(theme['couleurs_titres'][0])}", f"#{texte_sur(theme['couleur_accent'])}"
     teinte = f"#{theme['couleur_bande_tableau']}"

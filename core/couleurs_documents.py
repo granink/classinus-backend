@@ -10,6 +10,9 @@ import hashlib
 import re
 
 CONTRASTE_MIN = 4.5
+# Word et PDF : noir et blanc quand aucune couleur n'est choisie (27/12/2026).
+TITRE_PAR_DEFAUT = "111111"
+ACCENT_PAR_DEFAUT = "444444"
 SECOURS_SATURATION = 0.62
 SECOURS_LUMINOSITE = 0.34
 _RE_COULEUR = re.compile(r"^#?([0-9A-Fa-f]{6})$")
@@ -63,3 +66,11 @@ def couleur_de_secours(titre: str) -> str:
     """Teinte tirée du titre, pour ne pas sortir toujours le même document."""
     teinte = int(hashlib.sha256(str(titre).encode()).hexdigest()[:4], 16) / 65535
     return _hexa(v * 255 for v in colorsys.hls_to_rgb(teinte, SECOURS_LUMINOSITE, SECOURS_SATURATION))
+
+
+def couleurs_choisies(couleurs: dict) -> tuple:
+    """(principale, accent, aplat) d'un Word ou d'un PDF. `aplat` : grands blocs de couleur, sur demande seulement."""
+    choisie = couleur_valide(couleurs.get("principale"))
+    accent = couleur_valide(couleurs.get("accent")) or choisie or ACCENT_PAR_DEFAUT
+    aplat = str(couleurs.get("aplat") or "").strip().lower() in ("1", "true", "oui", "yes")
+    return choisie or TITRE_PAR_DEFAUT, accent, aplat
