@@ -20,7 +20,9 @@ from core.execution_code_textes import (
     _message_refus,
     _message_reseau,
     _nom_fichier_sur,
+    MESSAGE_WORKSPACE_SUPPRIME as _MESSAGE_WORKSPACE_SUPPRIME,
 )
+from core import verrou_workspace
 
 mcp_execution_code = FastMCP("classinus-execution-code")
 _ROOT = "/home/user"
@@ -990,9 +992,8 @@ def _reserver_workspace(user_id: str, conversation_id: str, action: str):
     """Réserve le quota et la place pour une action. Renvoie (réservation, None), ou (None, message pour le
     modèle) quand la réservation est refusée ou impossible."""
     try:
-        reservation = _rpc_objet(
-            "execution_code_reserver",
-            {"p_user_id": user_id, "p_conversation_id": conversation_id, "p_action": action},
+        reservation = verrou_workspace.reserver(
+            _rpc_objet, {"p_user_id": user_id, "p_conversation_id": conversation_id, "p_action": action}
         )
     except Exception as e:
         logging.error("ERREUR réservation exécution code: %s", type(e).__name__)
@@ -1005,17 +1006,6 @@ def _reserver_workspace(user_id: str, conversation_id: str, action: str):
 def _configuration_de(reservation: dict) -> dict:
     configuration = reservation.get("configuration") or {}
     return configuration if isinstance(configuration, dict) else {}
-
-
-# Rendu au modèle quand la boîte gardée en pause n'existe plus chez le fournisseur. La durée de
-# conservation dépend de la configuration du serveur : aucun nombre de jours n'est écrit ici.
-_MESSAGE_WORKSPACE_SUPPRIME = (
-    "EXECUTION_CODE_WORKSPACE_SUPPRIME: le workspace de cette conversation a été fermé et supprimé après une "
-    "longue période sans utilisation. Ses fichiers ne sont plus disponibles et l'action demandée n'a pas été "
-    "exécutée. Explique-le à l'utilisateur avec tes propres mots, dans sa langue, sans détail technique, puis "
-    "propose la suite utile d'après la conversation (par exemple recréer les fichiers). Un nouveau workspace "
-    "vide s'ouvrira à la prochaine action."
-)
 
 
 def _travailler_dans_workspace(user_id: str, conversation_id: str, reservation: dict, nom_action: str, travail) -> str:
@@ -1031,6 +1021,7 @@ def _travailler_dans_workspace(user_id: str, conversation_id: str, reservation: 
     workspace_supprime = False
     nouvelle_boite = False
     resultat = "EXECUTION_CODE_ERROR: le workspace n'a pas pu terminer l'action."
+    bail = verrou_workspace.maintenir(_client_supabase, user_id, conversation_id, event_id, configuration)
     try:
         classe = _classe_sandbox()
         options_reseau = _options_reseau(configuration, _domaines_conversation_ou_vide(user_id, conversation_id))
@@ -1118,6 +1109,7 @@ def _travailler_dans_workspace(user_id: str, conversation_id: str, reservation: 
         if sandbox is None and not sandbox_id:
             garder = False
     finally:
+        bail.set()
         elapsed = max(0, int(time.monotonic() - debut + 0.999))
         try:
             _rpc_objet("execution_code_finaliser", {

@@ -75,3 +75,14 @@ def _message_refus(reservation: dict) -> str:
     if raison == "invalid_action":
         return "Cette action n'est pas autorisée dans l'espace d'exécution de code."
     return "Le service d'exécution de code ne peut pas vérifier sa configuration ou ses quotas. Aucune exécution n'a été lancée. Réessaie dans un instant."
+
+
+# Rendu au modèle quand la boîte gardée en pause n'existe plus chez le fournisseur. La durée de
+# conservation dépend de la configuration du serveur : aucun nombre de jours n'est écrit ici.
+MESSAGE_WORKSPACE_SUPPRIME = (
+    "EXECUTION_CODE_WORKSPACE_SUPPRIME: le workspace de cette conversation a été fermé et supprimé après une "
+    "longue période sans utilisation. Ses fichiers ne sont plus disponibles et l'action demandée n'a pas été "
+    "exécutée. Explique-le à l'utilisateur avec tes propres mots, dans sa langue, sans détail technique, puis "
+    "propose la suite utile d'après la conversation (par exemple recréer les fichiers). Un nouveau workspace "
+    "vide s'ouvrira à la prochaine action."
+)
