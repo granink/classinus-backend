@@ -235,6 +235,8 @@ class Style:
     # --- Frise à pastilles ---------------------------------------------------
 
     def schema(self, titre: str, genre: str, etapes: list, notes: str, avertissements: list):
+        if genre == "cycle":  # une vraie boucle de flèches courbes : dessin commun
+            return super().schema(titre, genre, etapes, notes, avertissements)
         t = self.theme
         diapositive, haut = self.entete(titre)
         n = len(etapes)
@@ -279,11 +281,6 @@ class Style:
                 y += h_titre + 0.15
             if texte:
                 self.bloc(groupe.shapes, texte, x, y, largeur, _haut_de(texte, taille, largeur) + 0.1, taille, t["texte"])
-        if genre == "cycle":
-            # Retour de la dernière étape à la première, sous la frise.
-            fin = self.hauteur - self.bas_reserve + 0.05
-            self.bloc(diapositive.shapes, "↺ 1", self.marge + 0.2, fin - 0.35, 1.2, 0.4, 20,
-                      self._accent_lisible(), True)
         if notes:
             diapositive.notes_slide.notes_text_frame.text = notes
         return diapositive

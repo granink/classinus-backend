@@ -882,6 +882,17 @@ def generer_document_powerpoint(
     étapes par diapositive (3 à 8 pour un cycle), au-delà le schéma continue sur la suivante. Les
     formes et les flèches se modifient ensuite dans PowerPoint.
 
+    ILLUSTRE les sujets qui se voient (nature, sciences, géographie, corps humain, cours pour enfants) :
+    au moins une diapositive dessinée avec "dessin" {"elements": [...]}, posée en formes modifiables. Coordonnées
+    en pourcentage de la zone sous le titre (x vers la droite, y vers le bas, de 0 à 100). Une forme :
+    {"forme": rectangle|arrondi|ellipse|triangle|nuage|soleil|goutte|vague|eclair|etoile|coeur|lune|cylindre|
+    cube|anneau|hexagone, "x", "y", "largeur", "hauteur", "couleur": "RRGGBB", "texte" facultatif}. Une étiquette :
+    {"forme": "texte", "x", "y", "largeur", "hauteur", "texte"}. Une flèche : {"forme": "fleche", "de": [x, y],
+    "vers": [x, y], "courbure": -50 à 50 (positif : bombée à gauche du sens de la flèche)}. Les formes se
+    superposent dans l'ordre (le fond d'abord) ; les étiquettes ne doivent toucher ni flèche ni autre texte.
+    Pour un cycle naturel, dessine la scène (soleil, nuage, mer, montagne en triangle) et ses flèches courbes.
+    Ajoute aussi une vraie image (generer_image puis "image") quand un dessin en formes ne suffit pas.
+
     Mouvement, avec mesure : `transition` ("fondu", "poussee" ou "balayage") donne à toutes les
     diapositives le même effet d'entrée ; une diapositive peut avoir sa propre clé "transition"
     (ou "aucune"). Une diapositive de puces peut avoir "animation": "puces" (les puces apparaissent

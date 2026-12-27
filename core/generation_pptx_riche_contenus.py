@@ -14,6 +14,7 @@ from pptx.enum.text import PP_ALIGN
 from pptx.util import Pt
 from core import chiffres_pptx
 from core import colonnes_pptx
+from core import dessin_libre_pptx
 from lxml import etree
 from core import graphiques_pptx
 import io
@@ -463,8 +464,15 @@ class _DessinContenus:
             for k, (cx, cy) in enumerate(centres):
                 formes.append(self._etape(diapositive, k + 1, etapes[k], cx - largeur / 2, cy - hauteur / 2,
                                           largeur, hauteur, avertissements))
+            boites = [(cx - largeur / 2, cy - hauteur / 2, largeur, hauteur) for cx, cy in centres]
             for k in range(n):
-                self.fleche(diapositive, formes[k], formes[(k + 1) % n])
+                points = dessin_libre_pptx.arc_entre(
+                    (self.largeur / 2, haut + libre / 2), (rx, ry), n, k, boites[k], boites[(k + 1) % n])
+                if points:
+                    dessin_libre_pptx.tracer(self, diapositive, points, self.theme["accent"],
+                                             PARAMETRES["schema_epaisseur_fleche_pt"]).name = "classinus_schema_fleche"
+                else:
+                    self.fleche(diapositive, formes[k], formes[(k + 1) % n])
         else:
             maxi = PARAMETRES["schema_par_ligne_max"]
             par_ligne = n if n <= maxi else math.ceil(n / 2)

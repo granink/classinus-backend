@@ -11,9 +11,17 @@ Une diapositive peut porter `"schema": {"type": "processus" ou "cycle", "etapes"
 - **Processus** : étapes sur une ligne, reliées par des flèches. Au-delà de 4 étapes, elles passent sur deux rangées, et la flèche de la fin de la première rangée vers le début de la seconde fait un coude sous la première rangée.
 - **Cycle** : étapes placées sur un cercle, la dernière renvoie à la première. De 3 à 8 étapes. En dehors, un processus est dessiné et le modèle en est informé.
 - 8 étapes au plus par diapositive. Un schéma plus long continue sur la suivante, dont le titre porte la mention (2/3), comme pour tout contenu : rien n'est perdu.
-- Les étapes sont de vrais rectangles arrondis et les flèches de vrais connecteurs collés aux étapes. Dans PowerPoint, déplacer une étape déplace ses flèches, et le texte reste modifiable.
+- Les étapes sont de vraies formes et leur texte reste modifiable. Dans un processus, les flèches sont des connecteurs collés aux étapes. Dans un cycle, ce sont des arcs qui suivent le cercle (modifiables, mais elles ne suivent pas une étape déplacée).
 - La taille du texte diminue jusqu'à ce qu'il tienne dans son étape. S'il ne tient toujours pas, le modèle reçoit un avertissement pour raccourcir le texte.
 - Un schéma inutilisable (pas un dictionnaire, moins de deux étapes, type inconnu) est signalé au modèle et n'est pas dessiné.
+
+## Illustrations dessinées : `dessin` (27 décembre 2026)
+
+Une diapositive peut porter `"dessin": {"elements": [...]}` : une scène faite de formes PowerPoint modifiables (soleil, nuage, goutte, montagne, etc.), d'étiquettes et de flèches courbes, placées en pourcentage de la zone sous le titre. Le code est dans `core/dessin_libre_pptx.py`. Une forme inconnue est signalée au modèle.
+
+## Contenu reçu en liste
+
+Si `contenu` ou `puces` arrive en liste d'objets `{"titre", "texte"}`, même écrite comme une chaîne, elle devient des puces au titre en gras. La structure brute n'est jamais affichée.
 
 ## Transitions : `transition`
 

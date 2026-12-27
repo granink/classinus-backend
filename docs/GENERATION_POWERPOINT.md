@@ -11,9 +11,17 @@ A slide can carry `"schema": {"type": "processus" or "cycle", "etapes": [...]}`.
 - **Process**: steps in a row, joined by arrows. More than 4 steps go on two rows, the arrow from the end of the first row to the start of the second one bends under the first row.
 - **Cycle**: steps placed on a circle, the last one points back to the first. From 3 to 8 steps. Outside that range a process is drawn and the model is told.
 - Up to 8 steps per slide. A longer diagram continues on the next slide, whose title carries the mention (2/3), as for any content: nothing is lost.
-- The steps are real rounded rectangles and the arrows are real connectors glued to the steps. In PowerPoint, moving a step moves its arrows, and the text stays editable.
+- Steps are real shapes and their text stays editable. In a process, the arrows are connectors glued to the steps. In a cycle, they are arcs that follow the circle (editable, but they do not follow a moved step).
 - The font size shrinks until the text fits its step. If it still does not fit, the model is warned (a warning sentence) to shorten the text.
 - An unusable diagram (not a dictionary, fewer than two steps, unknown type) is reported to the model and not drawn.
+
+## Drawn illustrations: `dessin` (27 December 2026)
+
+A slide can carry `"dessin": {"elements": [...]}`: a scene made of editable PowerPoint shapes (sun, cloud, drop, mountain and so on), labels and curved arrows, placed as percentages of the area under the title. The code is in `core/dessin_libre_pptx.py`. An unknown shape is reported to the model.
+
+## Content received as a list
+
+If `contenu` or `puces` arrives as a list of `{"titre", "texte"}` objects, even written as a string, it becomes bullets with a bold title. The raw structure is never shown.
 
 ## Transitions: `transition`
 

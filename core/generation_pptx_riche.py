@@ -36,6 +36,7 @@ import math
 import re
 from concurrent.futures import ThreadPoolExecutor
 
+from core import dessin_libre_pptx
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE, PP_PLACEHOLDER
@@ -63,6 +64,7 @@ from core.lecture_contenu_pptx import (
     _normaliser_diapositives,
     _paragraphe,
     _texte_propre,
+    _en_markdown,
 )
 
 PARAMETRES = {
@@ -286,12 +288,12 @@ def _taille_image(reglages: dict, position: str) -> float:
 def _lire_contenu(diapositive: dict) -> tuple:
     """Renvoie (flux de texte dans l'ordre de lecture, visuels)."""
     flux, visuels = [], []
-    sources = [_texte_propre(diapositive.get("contenu"))]
+    sources = [_en_markdown(diapositive.get("contenu"))]
     puces = diapositive.get("puces")
     if isinstance(puces, (list, tuple)):
         sources.append("\n".join(
-            p if _RE_PUCE.match(p) or _RE_BLOC.fullmatch(p) else f"- {p}"
-            for p in (_texte_propre(x) for x in puces) if p
+            p if "\n" in p or _RE_PUCE.match(p) or _RE_BLOC.fullmatch(p) else f"- {p}"
+            for p in (_en_markdown(x) for x in puces) if p
         ))
     for source in sources:
         source = source.replace("\r\n", "\n")
@@ -1070,7 +1072,7 @@ class _Dessin(_DessinContenus):
 
 def _a_du_contenu(donnees: dict, flux: list, visuels: list) -> bool:
     return bool(flux or visuels or donnees.get("colonnes") or donnees.get("chiffres") or donnees.get("citation")
-                or donnees.get("schema"))
+                or donnees.get("schema") or donnees.get("dessin"))
 
 
 def _decouper_en_groupes(liste: list, maximum: int) -> list:
@@ -1147,6 +1149,9 @@ def _blocs_speciaux(dessin, donnees: dict, titre: str, notes: str, style: dict, 
         for numero, groupe in enumerate(groupes, start=1):
             suffixe = f" ({numero}/{len(groupes)})" if len(groupes) > 1 else ""
             poser(dessin.schema(f"{titre}{suffixe}".strip(), genre, groupe, "", avertissements))
+
+    if donnees.get("dessin"):
+        poser(dessin_libre_pptx.dessiner(dessin, titre, donnees["dessin"], rang, avertissements))
 
     colonnes = donnees.get("colonnes")
     if colonnes:
@@ -1355,7 +1360,7 @@ def construire_presentation(
             if notes:
                 diapositive.notes_slide.notes_text_frame.text = notes
             continue
-        if any(donnees.get(cle) for cle in ("colonnes", "chiffres", "citation", "schema")):
+        if any(donnees.get(cle) for cle in ("colonnes", "chiffres", "citation", "schema", "dessin")):
             placees, en_plus = _blocs_speciaux(dessin, donnees, titre_diapo, notes, style, rang, avertissements)
             flux = flux + [e for reste in donnees.get("_colonnes_en_puces", []) for e in reste]
             visuels = visuels + en_plus
