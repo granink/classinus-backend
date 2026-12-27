@@ -262,6 +262,8 @@ class TestPropositionsObligatoires(unittest.TestCase):
         vd.marquer_versions(lot)
         self.assertRegex(lot["versions"][0]["url"], r"^https://a/2\.pdf#version-2-lot-[0-9a-f]{8}$")
         self.assertEqual(vd.sans_ancre(lot["url"]), "https://a/1.pdf")
+        vd.marquer_versions(lot, fini=True)
+        self.assertRegex(lot["url"], r"#version-1-lot-[0-9a-f]{8}-fini$")
 
 
 class TestOutilsMcp(unittest.TestCase):
