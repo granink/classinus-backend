@@ -27,7 +27,7 @@ import uuid
 import markdown as md_lib
 from weasyprint import HTML, URLFetcher
 
-from core import controle_visuel, langages_documents, versions_documents
+from core import controle_visuel, langages_documents, styles_pdf, versions_documents
 from core import generation_word_riche as _word
 from core.normalisation_document import normaliser_markdown
 from core import stockage_r2
@@ -333,7 +333,8 @@ table.formule-numerotee td.f-numero {{ text-align: right; }}
 .sommaire li.niv2 {{ margin-left: 1.2em; }} .sommaire li.niv3 {{ margin-left: 2.4em; }}
 .sommaire a {{ color: {texte}; text-decoration: none; }}
 .sommaire a::after {{ content: leader('.') target-counter(attr(href), page); color: {gris}; }}
-""" + langages_documents.css(theme)
+""" + (styles_pdf.css(theme["langage"], theme) if theme["langage"] in styles_pdf.STYLES
+           else langages_documents.css(theme))
 
 
 def _ajouter_ancres(corps: str, niveau_max: int):
@@ -403,7 +404,11 @@ def construire_html(titre: str, contenu_markdown: str, options: dict, rendu: dic
     langue = rendu["langue"]
     debut = ""
     if options.get("page_de_garde"):
-        debut += _html_garde(titre, options.get("sous_titre", ""), options.get("auteur", ""), options.get("date", ""))
+        champs = (titre, options.get("sous_titre", ""), options.get("auteur", ""), options.get("date", ""))
+        if theme["langage"] in styles_pdf.STYLES:
+            debut += styles_pdf.garde(theme["langage"], *champs, entrees, lambda cle: _libelle(cle, langue))
+        else:
+            debut += _html_garde(*champs)
     else:
         debut += f'<h1 class="titre-doc">{html.escape(titre)}</h1>'
     if options.get("sommaire"):
