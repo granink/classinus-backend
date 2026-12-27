@@ -112,7 +112,12 @@ Word et PDF partagent le catalogue de `core/langages_documents.py` (mêmes noms 
 | `epure` | aucun ornement sur les titres, page de garde centrée, tableaux très légers |
 | `vivant` | barre devant les titres, titre centré, page de garde encadrée, tableaux à en-tête plein, citations sur fond |
 | `solennel` | titres centrés, page de garde encadrée, tableaux en grille |
+| `grille` | style suisse : grand titre aligné à gauche, grands numéros de partie dans une large marge, filets horizontaux |
+| `revue` | mise en page de magazine : empattements, titres centrés en italique, lettrine et deux colonnes pour les longs passages, citations en grand (pas de lettrine en PDF) |
+| `dossier` | dossier technique : garde sobre, page d'avis et de signatures, parties numérotées, tableaux quadrillés |
 | `rapport` | Word : modèle dessiné (`modeles_documents/rapport.docx`), couverture en aplat de couleur, tableaux à en-tête plein. Choisi seulement sur demande du modèle, jamais tiré du titre |
+
+`grille`, `revue` et `dossier` (27 décembre 2026) sont composés dans `core/styles_composes_word.py`. Les numéros de partie sont la numérotation automatique de Word, absente si un titre porte déjà son numéro. Un Word sans `langage` est tiré de `AUTOMATIQUES_WORD` : tous les langages sauf `moderne`, `entreprise` et `magazine`, dont les pages de garde se ressemblent sans aplat de couleur, et `rapport`. Ils restent disponibles sur demande.
 
 - **Word :** `_habiller_langage` et `_habiller_titre_de_garde` dans `core/generation_word_riche.py` écrivent de vrais styles (titres, titre, citation) et une mise en forme directe sur la page de garde : tout reste modifiable dans Word.
 - **PDF :** `core/langages_documents.py` (`css`) ajoute des règles CSS après celles d'origine. Le langage classique n'ajoute rien.

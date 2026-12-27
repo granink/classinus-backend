@@ -40,3 +40,14 @@ def ajuster_largeurs(tableau, largeur_cm: float, taille_pt: float) -> None:
         colonne.width = Cm(largeur)
         for cellule in colonne.cells:
             cellule.width = Cm(largeur)
+
+
+def aligner_entetes_de_chiffres(alignements: list, lignes: list, motif) -> list:
+    """Une colonne faite de chiffres s'aligne à droite, en-tête compris (27/12/2026). Un alignement écrit dans
+    le markdown est gardé."""
+    resultat = list(alignements)
+    for colonne, alignement in enumerate(resultat):
+        valeurs = [l[colonne] for l in lignes[1:] if colonne < len(l) and l[colonne].strip()]
+        if alignement is None and valeurs and all(motif.match(v) for v in valeurs):
+            resultat[colonne] = "droite"
+    return resultat

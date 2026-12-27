@@ -11,11 +11,19 @@ Le langage "classique" est l'apparence d'avant ce module. Un document commencé 
 long) reste classique pour que sa suite soit identique à son début.
 """
 
+import re
+import zlib
+
 from core import langages_pptx
 
 CLASSIQUE = langages_pptx.CLASSIQUE
-NOMS = langages_pptx.NOMS
+COMPOSES = ("grille", "revue", "dossier")
+NOMS = langages_pptx.NOMS + COMPOSES
+# Un Word sans langage demandé prend une apparence de cette liste (27/12/2026). Sans aplat de couleur, les
+# pages de garde de moderne, entreprise et magazine sont presque identiques : ils restent disponibles sur demande.
+AUTOMATIQUES_WORD = tuple(n for n in NOMS if n not in ("moderne", "entreprise", "magazine"))
 choisir_automatiquement = langages_pptx.choisir_automatiquement
+_RE_DEJA_NUMEROTE = re.compile(r"^\s*(\d+|[IVXL]+[.)]|chapitre\b|partie\b|chapter\b|part\b)", re.IGNORECASE)
 
 # titres : souligne, barre, bandeau, filet, centre, simple (aucun ornement)
 # titre_doc : souligne, barre, bande, centre, simple
@@ -72,6 +80,28 @@ LANGAGES = {
         "titres": "centre", "titre_doc": "centre", "garde": "cadre", "tableau": "grille",
         "citation": "barre", "en_tete": "trait",
     },
+    # Les trois styles composés (27/12/2026), dessinés dans core/styles_composes_word.py pour Word.
+    "grille": {
+        "police": "Arial", "espace": 1.0,
+        "resume": "style suisse : page de garde au grand titre aligné à gauche, grands numéros de partie dans une "
+                  "large marge, tableaux à traits horizontaux. Pour un bilan, un projet, des résultats",
+        "titres": "grille", "titre_doc": "simple", "garde": "grille", "tableau": "fin",
+        "citation": "barre", "en_tete": "aucun",
+    },
+    "revue": {
+        "police": "Georgia", "espace": 1.0,
+        "resume": "mise en page de magazine : titres centrés en italique, lettrine, longs passages sur deux "
+                  "colonnes, citations en grand. Pour un récit, un article long, une lettre d'information",
+        "titres": "revue", "titre_doc": "centre", "garde": "revue", "tableau": "fin",
+        "citation": "centree", "en_tete": "aucun",
+    },
+    "dossier": {
+        "police": "Calibri", "espace": 1.0,
+        "resume": "dossier technique : garde sobre, page d'avis et de signatures, parties numérotées, tableaux "
+                  "quadrillés. Pour un rapport de suivi, un document administratif ou technique",
+        "titres": "dossier", "titre_doc": "simple", "garde": "dossier", "tableau": "cadre",
+        "citation": "barre", "en_tete": "trait",
+    },
     # Word : dessiné dans modeles_documents/rapport.docx (core/modele_rapport_word.py). Il n'est jamais tiré au hasard.
     "rapport": {
         "police": "Calibri", "espace": 1.0,
@@ -109,11 +139,22 @@ def texte_sur(fond: str) -> str:
     return "111111" if 0.299 * r + 0.587 * v + 0.114 * b > 150 else "FFFFFF"
 
 
-def autre_langage(titre: str, langage, rang: int) -> str:
+def choisir_pour_word(titre: str) -> str:
+    """Quand l'IA ne choisit aucun langage pour un Word : un de ceux d'AUTOMATIQUES_WORD, tiré du titre."""
+    cle = langages_pptx.sans_accent(titre).lower().encode("utf-8")
+    return AUTOMATIQUES_WORD[zlib.crc32(cle) % len(AUTOMATIQUES_WORD)]
+
+
+def titres_a_numeroter(titres: list) -> bool:
+    """False si un des titres porte déjà son numéro, pour ne pas numéroter deux fois."""
+    return not any(_RE_DEJA_NUMEROTE.match(str(t)) for t in titres)
+
+
+def autre_langage(titre: str, langage, rang: int, noms: tuple = NOMS) -> str:
     """Le langage de la version numéro `rang` (1, 2...) d'un document : le suivant de celui de la première."""
     premier = nom_valide(langage) or choisir_automatiquement(titre)
-    depart = NOMS.index(premier) if premier in NOMS else -1
-    return NOMS[(depart + rang) % len(NOMS)]
+    depart = noms.index(premier) if premier in noms else -1
+    return noms[(depart + rang) % len(noms)]
 
 
 def css(theme: dict) -> str:
@@ -135,7 +176,15 @@ def css(theme: dict) -> str:
         "filet": f"h1 {{ border-top: 3pt solid {accent}; padding-top: 0.35em; }}",
         "centre": "h1, h2 { text-align: center; }",
         "simple": "",
+        "grille": f"h1:not(.garde-titre):not(.titre-doc) {{ border-top: 3pt solid {accent}; border-bottom: none; padding-top: 0.4em; }}",
+        "revue": "h1:not(.garde-titre):not(.titre-doc) { border-bottom: none; text-align: center; font-style: italic; font-weight: normal;"
+                 " font-size: 22pt; } h2 { font-style: italic; font-weight: normal; }",
+        "dossier": f"h1:not(.garde-titre):not(.titre-doc) {{ text-transform: uppercase; font-size: 14pt; border-bottom: 3pt solid {accent};"
+                   f" padding-bottom: 0.2em; }}",
     }[r["titres"]]
+    if r["titres"] in ("grille", "dossier") and theme.get("numeroter"):
+        titres += (" body { counter-reset: partie; } h1:not(.garde-titre):not(.titre-doc) { counter-increment: partie; }"
+                   ' h1:not(.garde-titre):not(.titre-doc)::before { content: counter(partie, decimal-leading-zero) "  "; font-size: 1.6em; }')
     regles.append(titres)
     if r["titres"] in ("souligne", "barre", "filet", "centre", "simple", "bandeau"):
         base = "h1 { border-bottom: none; }" if r["titres"] not in ("souligne",) else (
@@ -161,9 +210,22 @@ def css(theme: dict) -> str:
                  f" border-left: none; padding: 3cm 1cm 1.2cm; margin: 0 0 1cm; }}",
         "cadre": f".garde {{ padding-top: 5cm; text-align: center; }} .garde-titre {{ border: 3pt solid {accent};"
                  f" padding: 1.5cm 1cm; }} .garde-sous-titre, .garde-meta {{ margin-left: 0; }}",
+        "grille": f".garde {{ padding-top: 1cm; }} .garde-titre {{ border-left: none; padding: 0.5cm 0 0;"
+                  f" border-top: 7pt solid {accent}; font-size: 46pt; }} .garde-sous-titre {{ margin: 0 0 9cm; }}"
+                  f" .garde-meta {{ margin-left: 0; }}",
+        "revue": f".garde {{ padding-top: 2cm; text-align: center; }} .garde-titre {{ border-left: none; padding: 0.4cm 0;"
+                 f" border-top: 5pt solid {accent}; border-bottom: 1pt solid {accent}; font-size: 48pt; font-weight: normal; }}"
+                 f" .garde-sous-titre {{ font-style: italic; font-size: 22pt; margin: 1cm 0 6cm; }}"
+                 f" .garde-meta {{ margin-left: 0; }}",
+        "dossier": f".garde {{ padding-top: 6cm; }} .garde-titre {{ border-left: none; padding: 0; }}"
+                   f" .garde-sous-titre {{ border-top: 5pt solid {accent}; padding-top: 0.4cm; margin: 0 0 7cm; }}"
+                   f" .garde-meta {{ margin-left: 0; }}",
     }[r["garde"]])
+    if theme.get("aplat") and r["garde"] in COMPOSES:
+        regles.append(f".garde-titre {{ background: {principale}; color: {sur_principale}; padding-left: 0.4cm; }}")
     regles.append({
         "fin": "",
+        "cadre": f"th, td {{ border: 1px solid {accent}; }} th {{ background: {accent}; color: {sur_accent}; }}",
         "plein": f"th {{ background: {accent}; color: {sur_accent}; border-color: {accent}; }}"
                  f" tr:nth-child(even) td {{ background: {teinte}; }}",
         "grille": f"th, td {{ border: 1px solid {trait}; }} th {{ background: {teinte}; }}",
@@ -171,6 +233,8 @@ def css(theme: dict) -> str:
     }[r["tableau"]])
     regles.append({
         "barre": "",
+        "centree": f"blockquote {{ text-align: center; font-style: italic; font-size: 15pt; border-left: none;"
+                   f" border-top: 1.5pt solid {accent}; border-bottom: 1.5pt solid {accent}; padding: 0.6em 0; }}",
         "fond": f"blockquote {{ background: {teinte}; border-left: 5pt solid {accent}; padding: 0.6em 1em; }}",
     }[r["citation"]])
     if r["en_tete"] == "aucun":

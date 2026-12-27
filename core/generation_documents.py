@@ -301,7 +301,8 @@ def generer_docx(
         else:
             for rang, style in enumerate(styles, start=1):
                 try:
-                    autre = {"langage": langages_documents.autre_langage(titre, (options or {}).get("langage"), rang), **style}
+                    autre = {"langage": langages_documents.autre_langage(
+                        titre, (options or {}).get("langage"), rang, langages_documents.AUTOMATIQUES_WORD), **style}
                     versions.append(_version_word(titre, contenu_markdown, options, autre, avec_controle))
                 except Exception as e:
                     logging.error(f"ERREUR version supplémentaire Word : {e}")
