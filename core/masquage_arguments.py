@@ -41,11 +41,17 @@ def _nom_sensible(nom):
     return any(mot in nom for mot in _mots_sensibles())
 
 
+_MARGE_NOM_CHAMP = 80
+
+
 def _motif_champ():
     mots = "|".join(re.escape(m) for m in _mots_sensibles())
     # "nom_sensible": "valeur  -> la valeur est remplacee, fermee ou non (texte encore en cours d'ecriture).
+    # La longueur du nom autour du mot sensible est bornee : sans borne, chaque guillemet du texte
+    # faisait relire toute la suite, et le temps croissait avec le carre de la longueur.
+    nom = r'(?:[^"\\]|\\.){0,' + str(_MARGE_NOM_CHAMP) + r'}'
     return re.compile(
-        r'("(?:[^"\\]|\\.)*(?:' + mots + r')(?:[^"\\]|\\.)*"\s*:\s*)"((?:[^"\\]|\\.)*)\\?("?)',
+        r'("' + nom + r'(?:' + mots + r')' + nom + r'"\s*:\s*)"((?:[^"\\]|\\.)*)\\?("?)',
         re.IGNORECASE,
     )
 

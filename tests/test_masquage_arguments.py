@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, "core")
 
-from masquage_arguments import MASQUE, MasqueFlux, masquer_arguments
+from masquage_arguments import MASQUE, _masquer_texte, MasqueFlux, masquer_arguments
 
 
 class MasquerArguments(unittest.TestCase):
@@ -75,3 +75,19 @@ class MasqueEnFlux(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_masquage_reste_rapide_sur_un_long_fichier():
+    # 27/12/2026 : le masquage, refait a chaque envoi pendant l'ecriture, freinait tout le flux.
+    import time
+
+    bloc = 'T = Table(data, colWidths=["a", "b"])\n"Une phrase entre guillemets."\n'
+    arguments = '{"content": ' + json.dumps(bloc * 800)
+    debut = time.perf_counter()
+    _masquer_texte(arguments)
+    assert time.perf_counter() - debut < 0.5
+
+
+def test_masque_un_champ_dont_le_nom_entoure_le_mot_sensible():
+    texte = '{"github_personal_access_token_de_production": "valeur-tres-secrete"}'
+    assert "valeur-tres-secrete" not in _masquer_texte(texte)
