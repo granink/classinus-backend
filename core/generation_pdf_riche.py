@@ -84,6 +84,9 @@ CHERCHEUR_FERME = URLFetcher(allowed_protocols={"data"})
 def _libelle(cle: str, langue: str) -> str:
     libelles = _word.PARAMETRES["libelles"]
     repli = libelles.get(langue, libelles[_word.PARAMETRES["langue_defaut"]]).get(cle, "")
+    if not repli:
+        couverture = styles_pdf.LIBELLES
+        repli = couverture.get(langue, couverture[_word.PARAMETRES["langue_defaut"]]).get(cle, "")
     return texte_document(cle, langue, repli)
 
 
