@@ -146,6 +146,8 @@ class _Rapport:
                 super().sommaire(titre + suffixe, page)
 
     def chiffres(self, titre: str, chiffres: list, notes: str):
+        if len(chiffres) == 1 and not chiffres[0][0].strip().endswith("%"):
+            return chiffres_pptx.seul(self, titre, chiffres[0], notes, self.theme["principale"], False)
         diapositive, haut = self.entete(titre)
         rang = next((i for i, (v, _) in enumerate(chiffres) if chiffres_pptx.proportion(v) is not None), None)
         if rang is None:

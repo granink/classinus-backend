@@ -12,6 +12,7 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 
+from core import chiffres_pptx
 from core import variete_pptx
 from core.generation_pptx_riche import (
     PARAMETRES,
@@ -200,6 +201,8 @@ class Style:
 
     def chiffres(self, titre: str, chiffres: list, notes: str):
         """Un chiffre domine (le premier pourcentage, sinon le premier), les autres se tiennent à droite."""
+        if len(chiffres) == 1:
+            return chiffres_pptx.seul(self, titre, chiffres[0], notes, self._accent_lisible(), True)
         diapositive, haut = self.entete(titre)
         libre = self.hauteur_libre(haut)
         rang = next((i for i, (v, _) in enumerate(chiffres) if v.strip().endswith("%")), 0)
