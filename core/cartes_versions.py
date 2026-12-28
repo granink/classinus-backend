@@ -13,7 +13,7 @@ from core.apercu_fichier_partage import image_fichier, premiere_page
 
 SUFFIXE_CARTE = "_carte.json"
 SUFFIXE_IMAGE = "_carte.png"
-EXTENSIONS = ("pdf", "docx", "pptx", "xlsx")
+EXTENSIONS = ("pdf", "docx", "pptx", "xlsx", "md")
 LANGUES = ("description_fr", "description_en")
 
 
