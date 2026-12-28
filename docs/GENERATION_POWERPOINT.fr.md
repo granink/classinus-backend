@@ -94,3 +94,7 @@ Les graphiques restent de vrais graphiques PowerPoint, habillés par `core/graph
 ## Tests
 
 `tests/test_generation_pptx_riche.py` vérifie les formes et les flèches collées, les deux rangées, le cycle fermé sans chevauchement, la continuation, les avertissements, l'ordre des éléments XML exigé par PowerPoint pour les transitions et les animations, et qu'une suite garde la transition.
+
+## Dessins SVG
+
+Une diapositive peut porter la clé `svg` : un document SVG complet écrit par le modèle choisi. `core/dessin_svg_pptx.py` retire les scripts et les ressources extérieures, rend une copie PNG avec Chromium (sans réseau) et place l'image vectorielle avec ce secours. PowerPoint récent affiche le SVG et peut le convertir en formes ; les autres lecteurs affichent le PNG. Un texte qui sort du dessin ou qui en chevauche un autre est signalé au modèle pour qu'il le redessine. La clé `dessin` (formes modifiables) reste disponible.

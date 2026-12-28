@@ -37,6 +37,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 
 from core import dessin_libre_pptx
+from core import dessin_svg_pptx
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE, PP_PLACEHOLDER
@@ -325,6 +326,10 @@ def _lire_contenu(diapositive: dict) -> tuple:
             reglages, ignores = _reglages_image(donnees)
             visuels.append({"genre": "image", "url": url, "legende": _texte_propre(donnees.get("legende")),
                             "reglages": reglages, "ignores": ignores})
+    source = diapositive.get(dessin_svg_pptx.CLE)
+    if isinstance(source, str) and source.strip():
+        visuels.append({"genre": "image", "url": dessin_svg_pptx.cle(source), "source_svg": source,
+                        "legende": "", "reglages": {"cadrage": "entiere"}, "ignores": []})
     return flux, visuels
 
 
@@ -1333,9 +1338,15 @@ def construire_presentation(
     lues = [(d, *_lire_contenu(d)) for d in demandes]
 
     # Images téléchargées ensemble, pour ne pas les attendre une par une.
-    urls = sorted({v["url"] for _, _, visuels in lues for v in visuels if v["genre"] == "image"})
+    images = [v for _, _, visuels in lues for v in visuels if v["genre"] == "image"]
+    urls = sorted({v["url"] for v in images if "source_svg" not in v})
     with ThreadPoolExecutor(max_workers=6) as executeur:
+        # Les dessins SVG sont rendus pendant le téléchargement des images.
+        dessins = executeur.submit(dessin_svg_pptx.rendre,
+                                   {v["url"]: v["source_svg"] for v in images if "source_svg" in v})
         fichiers = dict(zip(urls, executeur.map(_telecharger_image, urls)))
+        rendus = dessins.result()
+    dessin_svg_pptx.ranger(rendus, [visuels for _, _, visuels in lues], fichiers, avertissements)
 
     premiere_nouvelle = len(presentation.slides)
     if not base:
@@ -1377,6 +1388,7 @@ def construire_presentation(
         plages.append((*marque, len(presentation.slides)))
     _appliquer_effets(presentation, premiere_nouvelle, transition_generale or "", plages, avertissements)
     dessin.numeroter()
+    dessin_svg_pptx.joindre(presentation, rendus)
     sortie = io.BytesIO()
     presentation.save(sortie)
     for phrase in avertissements:

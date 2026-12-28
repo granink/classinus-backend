@@ -94,3 +94,7 @@ Charts stay real PowerPoint charts, styled by `core/graphiques_pptx.py`.
 ## Tests
 
 `tests/test_generation_pptx_riche.py` also checks that every visual language builds without warning or overflow, that the structures differ, that a continuation keeps its language and that animations work with each one. It checks the shapes and glued arrows, the two rows, the closed cycle without overlap, the continuation, the warnings, the order of the XML elements that PowerPoint requires for transitions and animations, and that a continuation keeps the transition.
+
+## SVG drawings
+
+A slide can carry an `svg` key: a complete SVG document written by the chosen model. `core/dessin_svg_pptx.py` removes scripts and external resources, renders a PNG copy with Chromium (no network) and places the vector image with that fallback. Recent PowerPoint shows the SVG and can convert it to shapes; other readers show the PNG. Text that overflows or overlaps inside the drawing is reported to the model so it can redraw it. The `dessin` key (editable shapes) is still available.
