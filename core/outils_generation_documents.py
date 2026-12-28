@@ -12,6 +12,7 @@ déplacement de code.
 import logging
 
 from core import brouillons_documents as _brouillons
+from core.dessin_libre_pptx import rappel_illustration
 from core.texte_genere import libelles_etrangers
 from core.generation_documents import (
     generer_docx as _generer_docx,
@@ -38,6 +39,7 @@ from core.generation_donnees import exporter_donnees as _exporter_donnees
 from core.calcul_symbolique import calculer_symbolique as _calculer_symbolique, ErreurCalculSymbolique
 
 from core import document_long as _document_long
+from core import cartes_styles as _cartes_styles
 from core import versions_documents as _versions_documents
 from core.theme_pptx import ErreurModele as _ErreurModele
 from core import modele_du_tour as _modele_du_tour
@@ -75,8 +77,8 @@ _BLOC_CONTROLE = (
 _BLOC_LANGAGE_DOCUMENT = (
     "\n\nLangage visuel : `langage` change la STRUCTURE de la page (titres, page de garde, tableaux, citations, "
     "en-tête courant), pas seulement les couleurs. Choisis-le TOI-MÊME selon le sujet et le public, et varie-le d'un "
-    "document à l'autre : {langages}. Sans choix, le serveur en tire un du titre ; la suite d'un document garde celui "
-    "du début et chaque version de `autres_versions` prend un autre langage sauf si elle en nomme un. "
+    "document à l'autre : {langages}. Précise le toujours pour un nouveau document ; la suite garde celui du début. "
+    "Les autres versions prennent les grands styles du format, imposés par le serveur. "
     "Si, après une première livraison, la personne veut encore plus de variété ou un style très particulier que ces "
     "langages ne donnent pas, tu peux alors construire le fichier toi-même dans le bac à sable, jamais d'emblée."
 )
@@ -89,8 +91,8 @@ def _bloc_langage_document() -> str:
 
 _BLOC_VERSIONS = (
     "\n\nPlusieurs versions, toujours : le serveur fabrique le même contenu en plusieurs apparences et renvoie un "
-    "lien par version. Donne dans autres_versions {autres} styles vraiment différents du premier (autres couleurs "
-    "et autre police), par exemple [{\"couleurs\": {\"principale\": \"...\", \"accent\": \"...\", "
+    "lien par version. Donne dans autres_versions {autres} styles vraiment différents du premier (autre police ; "
+    "en Word et PDF la couleur reste facultative, noir et blanc par défaut), par exemple [{\"couleurs\": {\"principale\": \"...\", \"accent\": \"...\", "
     "\"texte\": \"...\"}, {reglages}}]. Sans eux, le document n'est pas créé. Au delà de {plafond} {unite}, ne fais "
     "pas tout d'un coup : écris d'abord le début seulement ({partie}), présente ses versions, attends le choix de "
     "la personne, puis écris la suite à partir du lien choisi."
@@ -151,6 +153,11 @@ def _ranger_versions(ctx, resultat: dict, titre: str, extension: str, type_mime:
 _DOC_PDF = (
     "Génère un document PDF à partir d'un titre et d'un contenu markdown. Renvoie le lien public du PDF.\n\n"
     "Pour MODIFIER un PDF que tu as créé, ne le réécris pas : modifier_document_conversation, avec voir_brouillon.\n\n"
+    "Ce générateur fait TOUJOURS le document. gerer_execution_code ne vient qu'en renfort, pour un dessin ou une "
+    "page précise que ce générateur ne sait pas faire (schéma électrique, plan, figure sur mesure) : ne fabrique "
+    "jamais tout le document par code. Dessine en PNG haute résolution, sors-le avec download_files et path, puis "
+    "insère son lien ici avec ![légende](lien) (ou brouillon_inserer après coup) : le dessin reste dans le "
+    "brouillon et dans le style choisi.\n\n"
     "Contenu : titres #/##/###/####, **gras**, *italique*, <u>souligné</u>, ~~barré~~, `code`, "
     "[liens](https://...), listes à puces et numérotées, tableaux (| a | b | avec ligne |---|---|), "
     "citations (> ), blocs de code (```), séparateurs (---).\n"
@@ -177,9 +184,10 @@ _DOC_PDF = (
     "liste de tâches (- [ ]) est converti : rien ne reste en code brut.\n"
     "pages_demandees : si l'utilisateur veut un nombre de pages précis, passe-le au dernier appel : le "
     "serveur compte les pages réelles et te dit s'il en manque.\n\n"
-    "couleurs : à choisir TOI-MÊME pour chaque document, en accord avec son sujet et son public (et avec "
-    "les couleurs demandées s'il y en a) : {\"principale\", \"accent\", \"texte\"} en hexadécimal, par "
-    "exemple {\"principale\": \"0B5C7A\", ...}. Varie d'un document à l'autre, pas de palette par habitude. "
+    "couleurs : NOIR ET BLANC par défaut (ne passe rien, ou {}). N'ajoute UNE couleur discrète que si le sujet "
+    "s'y prête vraiment (plaquette, proposition commerciale) ou si la personne ou sa charte la demande : "
+    "{\"principale\", \"accent\"} en hexadécimal. Une lettre, un CV, un contrat, un mémoire ou un examen restent en "
+    "noir. Aucun grand bloc de couleur, sauf si la personne le demande : ajoute alors \"aplat\": true. "
     "Pour une suite de document, passe {}.\n"
     "Options : police et police_titres ({polices}), page_de_garde (true) avec sous_titre, auteur et date, "
     "sommaire (true : liste cliquable des titres avec numéros de page), langue (fr ou en : langue des "
@@ -223,7 +231,10 @@ def generer_document(
     try:
         source_precedente = None
         suite = _versions_documents.sans_ancre(suite_du_document)
-        refus = None if suite else _versions_documents.refus_sans_propositions(autres_versions, "pdf")
+        refus = None if suite else (
+            _cartes_styles.refus_sans_langage("pdf", langage)
+            or _versions_documents.refus_sans_propositions(autres_versions, "pdf")
+        )
         if refus:
             return refus
         if suite:
@@ -277,7 +288,7 @@ def generer_document(
         nom_principal = _ranger_versions(ctx, resultat, titre_final, "pdf", "application/pdf")
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, "application/pdf")
         url_propre = resultat["url"]
-        _versions_documents.marquer_versions(resultat)
+        _versions_documents.marquer_versions(resultat, fini=True)
         texte = (
             f"Document généré : {resultat['url']}" + avertissements
             + _phrase_pages(resultat.get("pages"), pages_demandees, "generer_document")
@@ -366,9 +377,10 @@ _DOC_WORD = (
     "liste de tâches (- [ ]) est converti : rien ne reste en code brut.\n"
     "pages_demandees : si l'utilisateur veut un nombre de pages précis, passe-le au dernier appel : le "
     "serveur compte les pages réelles et te dit s'il en manque.\n\n"
-    "couleurs : à choisir TOI-MÊME pour chaque document, en accord avec son sujet et son public (et avec "
-    "les couleurs demandées s'il y en a) : {\"principale\", \"accent\", \"texte\"} en hexadécimal, par "
-    "exemple {\"principale\": \"0B5C7A\", ...}. Varie d'un document à l'autre, pas de palette par habitude. "
+    "couleurs : NOIR ET BLANC par défaut (ne passe rien, ou {}). N'ajoute UNE couleur discrète que si le sujet "
+    "s'y prête vraiment (plaquette, proposition commerciale) ou si la personne ou sa charte la demande : "
+    "{\"principale\", \"accent\"} en hexadécimal. Une lettre, un CV, un contrat, un mémoire ou un examen restent en "
+    "noir. Aucun grand bloc de couleur, sauf si la personne le demande : ajoute alors \"aplat\": true. "
     "Pour une suite de document, passe {}.\n"
     "Options : police et police_titres ({polices}), page_de_garde (true) avec sous_titre, auteur et date, "
     "sommaire (true : liste cliquable des titres avec numéros de page), langue (fr ou en : langue des "
@@ -436,7 +448,10 @@ def generer_document_word(
     try:
         document_existant = None
         suite = _versions_documents.sans_ancre(suite_du_document)
-        refus = None if suite else _versions_documents.refus_sans_propositions(autres_versions, "word")
+        refus = None if suite else (
+            _cartes_styles.refus_sans_langage("word", langage)
+            or _versions_documents.refus_sans_propositions(autres_versions, "word")
+        )
         if refus:
             return refus
         if suite:
@@ -497,7 +512,7 @@ def generer_document_word(
         nom_principal = _ranger_versions(ctx, resultat, titre, "docx", mime_docx)
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, mime_docx)
         url_propre = resultat["url"]
-        _versions_documents.marquer_versions(resultat)
+        _versions_documents.marquer_versions(resultat, fini=True)
         texte = _formater_resultat_document(resultat)
         if resultat.get("url_pdf"):
             _sauvegarder_generation_bibliotheque(
@@ -535,7 +550,8 @@ _DOC_LONG = (
     "ajoutés par les options.\n"
     "brief : les consignes générales pour tout le document (public, niveau, ton, vocabulaire, contraintes).\n"
     "pages_totales : seulement si le nombre de pages demandé diffère de la somme du plan.\n"
-    "Options de mise en forme (Word et PDF) : couleurs ({\"principale\", \"accent\", \"texte\"} en hexadécimal, à choisir "
+    "Options de mise en forme (Word et PDF) : couleurs ({\"principale\", \"accent\", \"texte\"} en hexadécimal ; Word et PDF "
+    "en noir et blanc par défaut, une couleur discrète seulement si le sujet ou la personne le demande ; à choisir "
     "selon le sujet), police et police_titres ({polices}), page_de_garde avec sous_titre, auteur et date, sommaire "
     "(true par défaut), langue (fr ou en), orientation, marges_cm, taille_police_pt, interligne. En PowerPoint : "
     "couleurs ({\"fond\", \"texte\", \"principale\", \"accent\", \"couverture\"}), decor (bande, cercles, filet, angle, "
@@ -583,6 +599,10 @@ def generer_document_long(
             if (reprise_id or "").strip():
                 etat = _document_long.charger_etat(reprise_id, user_id)
             else:
+                if format in ("word", "pdf", "powerpoint"):
+                    refus = _cartes_styles.refus_sans_langage(format, langage)
+                    if refus:
+                        return refus
                 options = {
                     "couleurs": couleurs or {}, "police": police, "police_titres": police_titres,
                     "page_de_garde": page_de_garde, "sous_titre": sous_titre, "auteur": auteur, "date": date,
@@ -873,12 +893,39 @@ def generer_document_powerpoint(
     ou une boucle : "schema" ; plusieurs éléments comparés sur plusieurs critères : "tableau" ; deux ou
     trois options face à face : "colonnes" ; une phrase forte : "citation". Les puces ne servent que si
     aucune de ces formes ne convient. N'invente jamais un chiffre pour obtenir un graphique.
+    Un titre énonce l'idée de la page, sans jamais tirer d'un chiffre une conclusion qu'il ne prouve pas. Dans
+    "chiffres", mets en premier celui que le titre commente (certains styles mettent un pourcentage en avant).
     Un long texte se met tout seul en deux colonnes plutôt que sur
     plusieurs pages. Pour expliquer une suite d'étapes ou une boucle, utilise "schema" : {"type":
     "processus" (étapes en ligne reliées par des flèches) ou "cycle" (étapes en cercle, la dernière
     renvoie à la première), "etapes": [texte court ou {"titre": ..., "texte": ...}]} ; 2 à 8
     étapes par diapositive (3 à 8 pour un cycle), au-delà le schéma continue sur la suivante. Les
     formes et les flèches se modifient ensuite dans PowerPoint.
+
+    ILLUSTRE les sujets qui se voient (nature, sciences, géographie, corps humain, cours pour enfants) avec
+    "svg" : tu dessines toi-même, librement, un document SVG complet (xmlns et viewBox obligatoires, 1200 x 540
+    convient à une diapositive entière sous le titre), comme dans la conversation. Il est placé en image
+    vectorielle. Aucun script ni ressource extérieure. Écris les textes du dessin en Arial ou Calibri, assez
+    grands (20 unités au moins), avec de la marge : ils ne doivent ni se chevaucher, ni sortir, ni toucher une
+    flèche. Ne répète pas le titre de la diapositive dans le dessin. Seulement si la personne veut déplacer
+    chaque élément un par un : "dessin" {"elements": [...]}, posé en formes simples modifiables. Coordonnées
+    en pourcentage de la zone sous le titre (x vers la droite, y vers le bas, de 0 à 100). Une forme :
+    {"forme": rectangle|arrondi|ellipse|triangle|nuage|soleil|goutte|vague|eclair|etoile|coeur|lune|cylindre|
+    cube|anneau|hexagone, "x", "y", "largeur", "hauteur", "couleur": "RRGGBB", "texte" facultatif}. Une étiquette :
+    {"forme": "texte", "x", "y", "largeur", "hauteur", "texte"}. Une flèche : {"forme": "fleche", "de": [x, y],
+    "vers": [x, y], "courbure": -50 à 50 (positif : bombée à gauche du sens de la flèche)}. Les formes se
+    superposent dans l'ordre (le fond d'abord) ; les étiquettes ne doivent toucher ni flèche ni autre texte.
+    Pour un cycle naturel, dessine la scène (soleil, nuage, mer, montagne en triangle) et ses flèches courbes.
+
+    IMAGES ET DESSINS SONT INDÉPENDANTS : une présentation peut avoir les deux, seulement des images ou
+    seulement des dessins. Aucun ne remplace ni n'exclut l'autre, et si la personne ne veut que l'un, ne mets
+    que lui. Quand il y a les deux, donne à chacun sa propre diapositive.
+
+    IMAGES : quand elles sont pertinentes, ajoute-les toi-même sans le demander (aucune
+    si la personne n'en veut pas). Pour un sujet qui se voit (nature, sciences, géographie, histoire, corps
+    humain, cours pour enfants), appelle rechercher_image AVANT cet outil, puis place des photos ou
+    illustrations avec "image" sur plusieurs diapositives, dont la première. Elles doivent être libres de droits : page d'origine sur Wikimedia Commons, Pixabay, Pexels,
+    Unsplash, NASA ou Library of Congress, ou licence libre indiquée ; cite l'auteur quand la licence l'exige.
 
     Mouvement, avec mesure : `transition` ("fondu", "poussee" ou "balayage") donne à toutes les
     diapositives le même effet d'entrée ; une diapositive peut avoir sa propre clé "transition"
@@ -890,8 +937,8 @@ def generer_document_powerpoint(
 
     `langage` : le langage visuel, qui change la STRUCTURE des diapositives (couverture, en-tête de chaque
     page, cartes, puces, schémas, décor, fond), pas seulement les couleurs. À choisir TOI-MÊME selon le sujet et
-    le public, et à varier d'une présentation à l'autre : {LANGAGES_PPTX}. Sans choix, le serveur en tire un du
-    titre. Une suite (`url_presentation`) garde le langage du début.
+    le public, et à varier d'une présentation à l'autre : {LANGAGES_PPTX}. Précise le toujours pour
+    une nouvelle présentation. Une suite (`url_presentation`) garde le langage du début.
     Si la personne, après une première livraison, en veut encore plus de variété ou un style très particulier
     que ces langages ne donnent pas (positions libres, formes sur mesure), tu peux alors construire le fichier
     toi-même dans le bac à sable (voir le skill PowerPoint), jamais d'emblée.
@@ -932,9 +979,12 @@ def generer_document_powerpoint(
         )
     url_presentation = _versions_documents.sans_ancre(url_presentation)
     if not url_presentation and not (url_modele or "").strip():
-        refus = _versions_documents.refus_sans_propositions(autres_versions, "powerpoint")
+        refus = (
+            _cartes_styles.refus_sans_langage("powerpoint", langage)
+            or _versions_documents.refus_sans_propositions(autres_versions, "powerpoint")
+        )
         if refus:
-            return refus
+            return refus + rappel_illustration(diapositives)
     try:
         modele = None
         if (url_modele or "").strip() and not url_presentation:
@@ -972,7 +1022,7 @@ def generer_document_powerpoint(
         nom_principal = _ranger_versions(ctx, resultat, titre, "pptx", mime_pptx)
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, mime_pptx)
         url_propre = resultat["url"]
-        _versions_documents.marquer_versions(resultat)
+        _versions_documents.marquer_versions(resultat, fini=True)
         texte = _formater_resultat_document(resultat) + _phrase_versions(
             resultat.get("versions"), resultat.get("avertissements")
         ) + _regarder_le_rendu(url_propre, "powerpoint")

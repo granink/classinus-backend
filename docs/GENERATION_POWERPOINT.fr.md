@@ -11,9 +11,17 @@ Une diapositive peut porter `"schema": {"type": "processus" ou "cycle", "etapes"
 - **Processus** : étapes sur une ligne, reliées par des flèches. Au-delà de 4 étapes, elles passent sur deux rangées, et la flèche de la fin de la première rangée vers le début de la seconde fait un coude sous la première rangée.
 - **Cycle** : étapes placées sur un cercle, la dernière renvoie à la première. De 3 à 8 étapes. En dehors, un processus est dessiné et le modèle en est informé.
 - 8 étapes au plus par diapositive. Un schéma plus long continue sur la suivante, dont le titre porte la mention (2/3), comme pour tout contenu : rien n'est perdu.
-- Les étapes sont de vrais rectangles arrondis et les flèches de vrais connecteurs collés aux étapes. Dans PowerPoint, déplacer une étape déplace ses flèches, et le texte reste modifiable.
+- Les étapes sont de vraies formes et leur texte reste modifiable. Dans un processus, les flèches sont des connecteurs collés aux étapes. Dans un cycle, ce sont des arcs qui suivent le cercle (modifiables, mais elles ne suivent pas une étape déplacée).
 - La taille du texte diminue jusqu'à ce qu'il tienne dans son étape. S'il ne tient toujours pas, le modèle reçoit un avertissement pour raccourcir le texte.
 - Un schéma inutilisable (pas un dictionnaire, moins de deux étapes, type inconnu) est signalé au modèle et n'est pas dessiné.
+
+## Illustrations dessinées : `dessin` (27 décembre 2026)
+
+Une diapositive peut porter `"dessin": {"elements": [...]}` : une scène faite de formes PowerPoint modifiables (soleil, nuage, goutte, montagne, etc.), d'étiquettes et de flèches courbes, placées en pourcentage de la zone sous le titre. Le code est dans `core/dessin_libre_pptx.py`. Une forme inconnue est signalée au modèle.
+
+## Contenu reçu en liste
+
+Si `contenu` ou `puces` arrive en liste d'objets `{"titre", "texte"}`, même écrite comme une chaîne, elle devient des puces au titre en gras. La structure brute n'est jamais affichée.
 
 ## Transitions : `transition`
 
@@ -46,8 +54,8 @@ Les couleurs et les polices étaient déjà choisies par le modèle, mais la str
 | `solennel` | cadre fin autour de chaque page, titres centrés, couverture encadrée, puces en losange |
 
 - **Ce qu'un langage règle :** la place du titre de la couverture et son décor, l'en-tête de chaque diapositive de contenu (trait, bandeau, barre verticale, onglet, centré), un décor derrière le texte (bande latérale, bande en pied, cadre, coin), un fond de page teinté, la forme des cartes de chiffres clés, celle des étapes d'un schéma et les symboles des puces.
-- **Choix :** le modèle passe `langage`. Sans lui, le serveur en tire un du titre (`choisir_automatiquement`), donc deux présentations se ressemblent rarement. Un nom inconnu compte comme aucun choix.
-- **Suite et versions :** une suite (`url_presentation`) garde le langage du début. Une présentation faite avant cette fonction reste `classique`. Chaque version de `autres_versions` prend le langage suivant sauf si elle en nomme un.
+- **Choix :** le modèle précise toujours `langage` pour une nouvelle présentation, sinon l'outil refuse. Rien n'est tiré du titre. Un nom inconnu compte comme aucun choix.
+- **Suite et versions :** une suite (`url_presentation`) garde le langage du début. Une présentation faite avant cette fonction reste `classique`. La carte 1 est un des 8 langages, les cartes 2 et 3 sont `affiche` et `rapport`.
 - **Modèle et anciennes présentations :** avec un modèle de la personne, ou une présentation faite avant le thème, le langage est ignoré (`classique`) : le modèle l'emporte.
 - **La couverture et le fond sont dans les mises en page**, donc changer le thème dans PowerPoint restyle toujours chaque diapositive. Les animations et les transitions marchent avec chaque langage.
 - **Mode libre :** seulement quand la personne, après une première livraison, veut plus de variété que les langages n'en donnent, le modèle construit le fichier lui-même dans le bac à sable. Jamais comme premier geste.
@@ -63,6 +71,8 @@ Les colonnes sont dessinées par `core/colonnes_pptx.py`.
 ## Variété entre les pages (26 décembre 2026)
 
 `core/variete_pptx.py` dessine une liste courte de trois façons qui alternent d'une page à la suivante : la liste habituelle, des cartes côte à côte, ou des bandes les unes sous les autres. Le texte n'est pas modifié, et les couleurs, les polices et la forme des cartes restent celles du langage visuel.
+
+Une phrase seule sur une page s'affiche sans puce, agrandie, au milieu de la page.
 
 - **Pages concernées :** 3 à 6 puces de 120 caractères au plus, sur une seule page, sans numéro, sous-puce, formule, code, image, tableau ni graphique.
 - **Jamais :** avec le langage `classique`, avec un modèle fourni par la personne, ou quand une animation est demandée.
@@ -84,3 +94,7 @@ Les graphiques restent de vrais graphiques PowerPoint, habillés par `core/graph
 ## Tests
 
 `tests/test_generation_pptx_riche.py` vérifie les formes et les flèches collées, les deux rangées, le cycle fermé sans chevauchement, la continuation, les avertissements, l'ordre des éléments XML exigé par PowerPoint pour les transitions et les animations, et qu'une suite garde la transition.
+
+## Dessins SVG
+
+Une diapositive peut porter la clé `svg` : un document SVG complet écrit par le modèle choisi. `core/dessin_svg_pptx.py` retire les scripts et les ressources extérieures, rend une copie PNG avec Chromium (sans réseau) et place l'image vectorielle avec ce secours. PowerPoint récent affiche le SVG et peut le convertir en formes ; les autres lecteurs affichent le PNG. Un texte qui sort du dessin ou qui en chevauche un autre est signalé au modèle pour qu'il le redessine. La clé `dessin` (formes modifiables) reste disponible.

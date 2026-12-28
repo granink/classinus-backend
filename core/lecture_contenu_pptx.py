@@ -5,6 +5,7 @@
 Sorti de core/generation_pptx_riche.py pour que ce fichier ne grossisse plus (règle E5). Ces fonctions ne
 dépendent d'aucun réglage du fichier d'origine, qui les réimporte sous les mêmes noms.
 """
+import ast
 import re
 import unicodedata
 from pptx.chart.data import CategoryChartData
@@ -65,6 +66,46 @@ _TYPES_GRAPHIQUE = {
 
 def _texte_propre(valeur) -> str:
     return "" if valeur is None else str(valeur).strip()
+
+
+def _liste_ecrite(texte: str):
+    """Une liste d'objets reçue sous forme de texte ("[{...}]") redevient une liste, sinon None."""
+    brut = texte.strip()
+    if not (brut.startswith("[") and brut.endswith("]") and "{" in brut):
+        return None
+    try:
+        valeur = ast.literal_eval(brut)  # lit aussi le JSON sans true, false ni null
+    except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError):
+        return None  # ce n'est pas une liste : le texte reste tel quel
+    return valeur if isinstance(valeur, list) and all(isinstance(v, dict) for v in valeur) else None
+
+
+def _en_markdown(valeur, retrait: str = "") -> str:
+    """Contenu reçu en liste ou en objet ({"titre", "texte"}) : puces lisibles, jamais la structure brute."""
+    if isinstance(valeur, str):
+        liste = _liste_ecrite(valeur)
+        return valeur.strip() if liste is None else _en_markdown(liste, retrait)
+    if isinstance(valeur, (list, tuple)):
+        lignes = []
+        for element in valeur:
+            texte = _en_markdown(element, retrait)
+            if texte:
+                lignes.append(texte if isinstance(element, (dict, list, tuple)) or _RE_PUCE.match(texte)
+                              else f"{retrait}- {texte}")
+        return "\n".join(lignes)
+    if isinstance(valeur, dict):
+        titre = _texte_propre(valeur.get("titre"))
+        suite = next((valeur[c] for c in ("texte", "contenu", "description", "puces") if valeur.get(c)), "")
+        if isinstance(suite, (list, tuple, dict)):
+            sous = _en_markdown(suite, retrait + "  ")
+            return f"{retrait}- **{titre}**\n{sous}" if titre else sous
+        texte = _texte_propre(suite)
+        if titre and texte:
+            return f"{retrait}- **{titre}** : {texte}"
+        if titre or texte:
+            return f"{retrait}- {titre or texte}"
+        return "\n".join(f"{retrait}- {v}" for v in (_texte_propre(x) for x in valeur.values()) if v)
+    return _texte_propre(valeur)
 
 
 def _morceau(texte: str, **style) -> dict:

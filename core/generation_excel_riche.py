@@ -800,6 +800,11 @@ def _colonne_de_nombres(feuille: dict, rang: int, lignes: int) -> bool:
     return nombres >= 2
 
 
+def _est_pourcentage(feuille: dict, rang: int) -> bool:
+    nom = feuille["formats"][rang]
+    return "%" in PARAMETRES["formats"].get(nom, nom or "")
+
+
 def _ajouter_graphique(ws, feuille: dict, graphique: dict, numero: int, apparence: dict, avert: _Avertissements, bas: int) -> None:
     lignes = len(feuille["lignes"])
     if not lignes:
@@ -824,6 +829,16 @@ def _ajouter_graphique(ws, feuille: dict, graphique: dict, numero: int, apparenc
     if not series:
         avert.ajouter(f"Feuille « {feuille['nom']} » : graphique ignoré, aucune colonne de nombres à tracer.")
         return
+    # Des pourcentages sur la même échelle que des montants sont invisibles : on ne mélange pas les deux.
+    autres = [rang for rang in series if not _est_pourcentage(feuille, rang)]
+    if autres and len(autres) < len(series):
+        if graphique["valeurs"]:
+            ecartees = ", ".join(str(en_tetes[rang])[:30] for rang in series if rang not in autres)
+            avert.ajouter(
+                f"Graphique de « {feuille['nom']} » : {ecartees} non tracé, un pourcentage serait invisible à côté "
+                "des autres valeurs. Fais un second graphique avec les seuls pourcentages."
+            )
+        series = autres
     dernier = lignes + 1
     if lignes > PARAMETRES["graphique_points_max"]:
         dernier = PARAMETRES["graphique_points_max"] + 1

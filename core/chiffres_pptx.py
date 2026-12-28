@@ -8,14 +8,26 @@ import math
 import re
 
 from pptx.enum.shapes import MSO_SHAPE
+from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 
 from core.couleurs_documents import melange
+from core.style_rapport_pptx import sans_ombre
 
 # Un nombre, puis une unité courte et sans chiffre : collée seulement si c'est un symbole (12%, 40€).
 _VALEUR_AVEC_UNITE = re.compile(
     r"^(?P<nombre>[+\-−~]?\d(?:[\d\s.,]*\d)?)(?P<unite>\s*[%‰€$£]|\s+[^\d\s][^\d]{0,11})$"
 )
+
+
+_PROPORTION = re.compile(r"^~?\s*(\d{1,3}(?:[.,]\d+)?)\s*%$")
+
+
+def proportion(valeur: str):
+    """La part d'un tout (0 à 100) écrite par la valeur, sinon None : "+38 %" est une variation, pas une part."""
+    trouve = _PROPORTION.match(valeur.strip())
+    part = float(trouve[1].replace(",", ".")) if trouve else None
+    return part if part is not None and part <= 100 else None
 
 
 def couper_unite(valeur: str) -> tuple:
@@ -49,6 +61,8 @@ def carte(dessin, diapositive, x, y, largeur, hauteur) -> None:
     if genre == "arrondi":
         carte = dessin.forme(diapositive, MSO_SHAPE.ROUNDED_RECTANGLE, x, y, largeur, hauteur, teinte)
         carte.adjustments[0] = 0.12
+    elif genre == "filet":
+        sans_ombre(dessin.forme(diapositive, MSO_SHAPE.RECTANGLE, x, y, largeur, 0.012, melange(t["fond"], t["texte"], 0.25)))
     elif genre == "contour":
         dessin._contour(diapositive, x, y, largeur, hauteur, t["accent"], 1.75)
     elif genre == "haut":
@@ -108,6 +122,36 @@ def dessiner(dessin, titre: str, chiffres: list, notes: str, parametres: dict, l
             execution = cadre.add_paragraph().add_run()
             execution.text = libelle
             dessin.style(execution, taille_libelle)
+    if notes:
+        diapositive.notes_slide.notes_text_frame.text = notes
+    return diapositive
+
+
+def seul(dessin, titre: str, chiffre: tuple, notes: str, couleur: str, gras: bool):
+    """Un seul chiffre sur la page : très grand, au milieu, son libellé juste dessous."""
+    valeur, libelle = chiffre
+    diapositive, haut = dessin.entete(titre)
+    libre = dessin.hauteur_libre(haut)
+    nombre, unite = couper_unite(valeur.strip())
+    # Espaces insécables : un nombre ne se coupe jamais à ses milliers.
+    nombre, unite = nombre.replace(" ", "\u00a0"), unite.replace(" ", "\u00a0")
+    largeur_em = 0.62 * len(nombre) + 0.35 * len(unite)
+    taille = max(32, min(140, int(dessin.zone * 0.85 * 72 / max(largeur_em, 1.0))))
+    _, cadre = dessin.zone_texte(diapositive, dessin.marge, haut, dessin.zone, libre)
+    cadre.vertical_anchor = MSO_ANCHOR.MIDDLE
+    paragraphe = cadre.paragraphs[0]
+    paragraphe.alignment = PP_ALIGN.CENTER
+    for texte, corps in ((nombre, taille), (unite, max(20, round(taille * 0.4)))):
+        if texte:
+            execution = paragraphe.add_run()
+            execution.text = texte
+            dessin.style(execution, corps, couleur, gras, dessin.theme["police_titre"])
+    if libelle:
+        ligne = cadre.add_paragraph()
+        ligne.alignment = PP_ALIGN.CENTER
+        execution = ligne.add_run()
+        execution.text = libelle
+        dessin.style(execution, 28 if len(libelle) <= 90 else 22, dessin.theme["texte"])
     if notes:
         diapositive.notes_slide.notes_text_frame.text = notes
     return diapositive

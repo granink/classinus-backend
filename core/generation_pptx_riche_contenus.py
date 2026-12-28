@@ -12,8 +12,10 @@ from pptx.enum.shapes import MSO_CONNECTOR
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import PP_ALIGN
 from pptx.util import Pt
+from core import coude_pptx
 from core import chiffres_pptx
 from core import colonnes_pptx
+from core import dessin_libre_pptx
 from lxml import etree
 from core import graphiques_pptx
 import io
@@ -21,7 +23,7 @@ import math
 from core.couleurs_documents import melange
 from pptx.oxml.ns import qn
 import re
-from core import variete_pptx
+from core import styles_imposes_pptx
 from core.generation_pptx_riche import PARAMETRES, _NOM_PUCES, _couleur, _extra_espace, _hauteur_element, _hauteur_ligne, _lignes_necessaires, _pages_de_tableau, _paginer, _partager_colonnes, _position_image, _reglages_de, _sur, _taille_image
 
 
@@ -332,7 +334,7 @@ class _DessinContenus:
                 gauche, haut_texte, largeur_case, hauteur_case = case_texte
                 extra = _extra_espace(page, taille, largeur_case, hauteur_case)
                 self.flux(diapositive, page, gauche, haut_texte, largeur_case, taille, extra)
-            elif page and not variete_pptx.dessiner(self, diapositive, entree, pages_de_texte, haut, anime, _hauteur_element):
+            elif page and not styles_imposes_pptx.liste(self)(self, diapositive, entree, pages_de_texte, haut, anime, _hauteur_element):
                 extra = 0.0 if entree["visuel"] is None and pages_de_texte > 1 else _extra_espace(page, taille, largeur_texte, self.hauteur_libre(haut))
                 self.flux(diapositive, page, self.marge, haut, largeur_texte, taille, extra)
             if entree["visuel"]:
@@ -418,19 +420,18 @@ class _DessinContenus:
         return forme
 
     def fleche(self, diapositive, depart, arrivee, coude: bool = False):
-        """Vraie flèche (connecteur collé aux deux formes : elle suit si on les déplace).
+        """Flèche entre deux étapes. Sur une rangée : connecteur collé aux formes, il les suit si on les déplace.
         Un coude relie le bas de la dernière étape d'une rangée au haut de la première de la suivante."""
         if coude:
-            meilleur = (2, 0)
-        else:
-            meilleur = min(
-                ((i, j) for i in range(4) for j in range(4)),
-                key=lambda ij: math.dist(self._sites(depart)[ij[0]], self._sites(arrivee)[ij[1]]),
-            )
+            return coude_pptx.tracer(diapositive, depart, arrivee, _couleur(self.theme["accent"]),
+                                     Pt(PARAMETRES["schema_epaisseur_fleche_pt"]))
+        meilleur = min(
+            ((i, j) for i in range(4) for j in range(4)),
+            key=lambda ij: math.dist(self._sites(depart)[ij[0]], self._sites(arrivee)[ij[1]]),
+        )
         x1, y1 = self._sites(depart)[meilleur[0]]
         x2, y2 = self._sites(arrivee)[meilleur[1]]
-        genre = MSO_CONNECTOR.ELBOW if coude else MSO_CONNECTOR.STRAIGHT
-        liaison = diapositive.shapes.add_connector(genre, x1, y1, x2, y2)
+        liaison = diapositive.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, x1, y1, x2, y2)
         liaison.begin_connect(depart, meilleur[0])
         liaison.end_connect(arrivee, meilleur[1])
         liaison.name = "classinus_schema_fleche"
@@ -463,8 +464,15 @@ class _DessinContenus:
             for k, (cx, cy) in enumerate(centres):
                 formes.append(self._etape(diapositive, k + 1, etapes[k], cx - largeur / 2, cy - hauteur / 2,
                                           largeur, hauteur, avertissements))
+            boites = [(cx - largeur / 2, cy - hauteur / 2, largeur, hauteur) for cx, cy in centres]
             for k in range(n):
-                self.fleche(diapositive, formes[k], formes[(k + 1) % n])
+                points = dessin_libre_pptx.arc_entre(
+                    (self.largeur / 2, haut + libre / 2), (rx, ry), n, k, boites[k], boites[(k + 1) % n])
+                if points:
+                    dessin_libre_pptx.tracer(self, diapositive, points, self.theme["accent"],
+                                             PARAMETRES["schema_epaisseur_fleche_pt"]).name = "classinus_schema_fleche"
+                else:
+                    self.fleche(diapositive, formes[k], formes[(k + 1) % n])
         else:
             maxi = PARAMETRES["schema_par_ligne_max"]
             par_ligne = n if n <= maxi else math.ceil(n / 2)

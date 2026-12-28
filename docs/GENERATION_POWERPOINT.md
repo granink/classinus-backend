@@ -11,9 +11,17 @@ A slide can carry `"schema": {"type": "processus" or "cycle", "etapes": [...]}`.
 - **Process**: steps in a row, joined by arrows. More than 4 steps go on two rows, the arrow from the end of the first row to the start of the second one bends under the first row.
 - **Cycle**: steps placed on a circle, the last one points back to the first. From 3 to 8 steps. Outside that range a process is drawn and the model is told.
 - Up to 8 steps per slide. A longer diagram continues on the next slide, whose title carries the mention (2/3), as for any content: nothing is lost.
-- The steps are real rounded rectangles and the arrows are real connectors glued to the steps. In PowerPoint, moving a step moves its arrows, and the text stays editable.
+- Steps are real shapes and their text stays editable. In a process, the arrows are connectors glued to the steps. In a cycle, they are arcs that follow the circle (editable, but they do not follow a moved step).
 - The font size shrinks until the text fits its step. If it still does not fit, the model is warned (a warning sentence) to shorten the text.
 - An unusable diagram (not a dictionary, fewer than two steps, unknown type) is reported to the model and not drawn.
+
+## Drawn illustrations: `dessin` (27 December 2026)
+
+A slide can carry `"dessin": {"elements": [...]}`: a scene made of editable PowerPoint shapes (sun, cloud, drop, mountain and so on), labels and curved arrows, placed as percentages of the area under the title. The code is in `core/dessin_libre_pptx.py`. An unknown shape is reported to the model.
+
+## Content received as a list
+
+If `contenu` or `puces` arrives as a list of `{"titre", "texte"}` objects, even written as a string, it becomes bullets with a bold title. The raw structure is never shown.
 
 ## Transitions: `transition`
 
@@ -46,8 +54,8 @@ Colors and fonts were already chosen by the model, but the structure of the slid
 | `solennel` | a thin frame around every page, centered titles, framed cover, diamond bullets |
 
 - **What a language sets:** where the cover title sits and its decor, the header of every content slide (rule, band, vertical bar, tab, centered), a decor behind the text (side strip, foot strip, frame, corner), a tinted page background, the shape of key figure cards, the shape of diagram steps and the bullet symbols.
-- **Choice:** the model passes `langage`. Without it the server picks one from the title (`choisir_automatiquement`), so two decks rarely look alike. An unknown name counts as no choice.
-- **Continuation and versions:** a continuation (`url_presentation`) keeps the language of the beginning. A deck made before this feature stays `classique`. Each version of `autres_versions` takes the next language unless it names one.
+- **Choice:** the model always passes `langage` for a new deck, otherwise the tool refuses. Nothing is drawn from the title. An unknown name counts as no choice.
+- **Continuation and versions:** a continuation (`url_presentation`) keeps the language of the beginning. A deck made before this feature stays `classique`. Card 1 is one of the 8 languages, cards 2 and 3 are `affiche` and `rapport`.
 - **Template and old decks:** with a user template or a deck made before the theme existed, the language is ignored (`classique`): the template wins.
 - **Cover and background live in the layouts**, so changing the theme in PowerPoint still restyles every slide. Animations and transitions work with every language.
 - **Free mode:** only when the person, after a first delivery, asks for more variety than the languages give, the model builds the file itself in the sandbox. Never as the first step.
@@ -63,6 +71,8 @@ Columns are drawn by `core/colonnes_pptx.py`.
 ## Variety between pages (26 December 2026)
 
 `core/variete_pptx.py` draws a short list in three ways that alternate from one page to the next: the usual list, cards side by side, or bands one under another. The text is not changed, and colours, fonts and card shapes stay those of the visual language.
+
+A single sentence on a page is shown without a bullet, larger, in the middle of the page.
 
 - **Pages concerned:** 3 to 6 bullets of at most 120 characters, on a single page, with no number, sub-bullet, formula, code, image, table or chart.
 - **Never:** with the `classique` language, with a template supplied by the person, or when an animation is requested.
@@ -84,3 +94,7 @@ Charts stay real PowerPoint charts, styled by `core/graphiques_pptx.py`.
 ## Tests
 
 `tests/test_generation_pptx_riche.py` also checks that every visual language builds without warning or overflow, that the structures differ, that a continuation keeps its language and that animations work with each one. It checks the shapes and glued arrows, the two rows, the closed cycle without overlap, the continuation, the warnings, the order of the XML elements that PowerPoint requires for transitions and animations, and that a continuation keeps the transition.
+
+## SVG drawings
+
+A slide can carry an `svg` key: a complete SVG document written by the chosen model. `core/dessin_svg_pptx.py` removes scripts and external resources, renders a PNG copy with Chromium (no network) and places the vector image with that fallback. Recent PowerPoint shows the SVG and can convert it to shapes; other readers show the PNG. Text that overflows or overlaps inside the drawing is reported to the model so it can redraw it. The `dessin` key (editable shapes) is still available.

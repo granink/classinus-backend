@@ -36,6 +36,8 @@ import math
 import re
 from concurrent.futures import ThreadPoolExecutor
 
+from core import dessin_libre_pptx
+from core import dessin_svg_pptx
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE, PP_PLACEHOLDER
@@ -45,7 +47,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange, teinte_tournee
-from core import langages_pptx, theme_pptx
+from core import chiffres_pptx, langages_pptx, style_rapport_pptx, styles_imposes_pptx, theme_pptx
 from core.formules_vectorielles import image_ou_tableau as image_de_formule, lignes_de_formule, segments_en_ligne
 from core.theme_pptx import MODE_ANCIEN, MODE_CLASSINUS, MODE_MODELE
 from core.lecture_contenu_pptx import (
@@ -63,6 +65,7 @@ from core.lecture_contenu_pptx import (
     _normaliser_diapositives,
     _paragraphe,
     _texte_propre,
+    _en_markdown,
 )
 
 PARAMETRES = {
@@ -286,12 +289,12 @@ def _taille_image(reglages: dict, position: str) -> float:
 def _lire_contenu(diapositive: dict) -> tuple:
     """Renvoie (flux de texte dans l'ordre de lecture, visuels)."""
     flux, visuels = [], []
-    sources = [_texte_propre(diapositive.get("contenu"))]
+    sources = [_en_markdown(diapositive.get("contenu"))]
     puces = diapositive.get("puces")
     if isinstance(puces, (list, tuple)):
         sources.append("\n".join(
-            p if _RE_PUCE.match(p) or _RE_BLOC.fullmatch(p) else f"- {p}"
-            for p in (_texte_propre(x) for x in puces) if p
+            p if "\n" in p or _RE_PUCE.match(p) or _RE_BLOC.fullmatch(p) else f"- {p}"
+            for p in (_en_markdown(x) for x in puces) if p
         ))
     for source in sources:
         source = source.replace("\r\n", "\n")
@@ -323,6 +326,10 @@ def _lire_contenu(diapositive: dict) -> tuple:
             reglages, ignores = _reglages_image(donnees)
             visuels.append({"genre": "image", "url": url, "legende": _texte_propre(donnees.get("legende")),
                             "reglages": reglages, "ignores": ignores})
+    source = diapositive.get(dessin_svg_pptx.CLE)
+    if isinstance(source, str) and source.strip():
+        visuels.append({"genre": "image", "url": dessin_svg_pptx.cle(source), "source_svg": source,
+                        "legende": "", "reglages": {"cadrage": "entiere"}, "ignores": []})
     return flux, visuels
 
 
@@ -897,7 +904,7 @@ class _Dessin(_DessinContenus):
         self.style(execution, taille, t["texte"], False, t["police_titre"])
         execution.font.italic = True
         if auteur:
-            self.ligne(diapositive, "— " + auteur, self.marge + 0.5, y + hauteur_texte + 0.3, largeur, 0.5,
+            self.ligne(diapositive, auteur, self.marge + 0.5, y + hauteur_texte + 0.3, largeur, 0.5,
                        PARAMETRES["taille_auteur_citation_pt"], t["accent"], True)
         if notes:
             diapositive.notes_slide.notes_text_frame.text = notes
@@ -1070,7 +1077,7 @@ class _Dessin(_DessinContenus):
 
 def _a_du_contenu(donnees: dict, flux: list, visuels: list) -> bool:
     return bool(flux or visuels or donnees.get("colonnes") or donnees.get("chiffres") or donnees.get("citation")
-                or donnees.get("schema"))
+                or donnees.get("schema") or donnees.get("dessin"))
 
 
 def _decouper_en_groupes(liste: list, maximum: int) -> list:
@@ -1147,6 +1154,9 @@ def _blocs_speciaux(dessin, donnees: dict, titre: str, notes: str, style: dict, 
         for numero, groupe in enumerate(groupes, start=1):
             suffixe = f" ({numero}/{len(groupes)})" if len(groupes) > 1 else ""
             poser(dessin.schema(f"{titre}{suffixe}".strip(), genre, groupe, "", avertissements))
+
+    if donnees.get("dessin"):
+        poser(dessin_libre_pptx.dessiner(dessin, titre, donnees["dessin"], rang, avertissements))
 
     colonnes = donnees.get("colonnes")
     if colonnes:
@@ -1301,9 +1311,9 @@ def construire_presentation(
         if mode != MODE_CLASSINUS:
             langage = langages_pptx.CLASSIQUE
         elif not base:
-            langage = langages_pptx.nom_valide(langage) or langages_pptx.choisir_automatiquement(_texte_propre(titre))
-        style = _palette(couleurs, _texte_propre(titre), _texte_propre(decor).lower(), _texte_propre(police_titre),
-                         _texte_propre(police_corps), langage)
+            langage = langages_pptx.nom_valide(langage) or langages_pptx.CLASSIQUE
+        style = style_rapport_pptx.police(_palette(couleurs, _texte_propre(titre), _texte_propre(decor).lower(),
+                                          _texte_propre(police_titre), _texte_propre(police_corps), langage))
     transition_generale = _lire_transition(transition, "la présentation", avertissements)
     reglages = {
         "couleurs": {"fond": style["fond"], "texte": style["texte"], "principale": style["series"][0],
@@ -1313,10 +1323,10 @@ def construire_presentation(
     }
     if mode == MODE_CLASSINUS and not base:
         gabarit_nouveau = theme_pptx.gabarit_ancien(presentation, geo)
-        theme_pptx.installer_theme(presentation, style, geo, _Dessin(presentation, style, gabarit_nouveau))
+        theme_pptx.installer_theme(presentation, style, geo, styles_imposes_pptx.dessin(_Dessin, presentation, style, gabarit_nouveau))
     gabarit = theme_pptx.gabarit_de(presentation, mode, geo)
     theme_pptx.memoriser_mode(presentation, mode, reglages)
-    dessin = _Dessin(presentation, style, gabarit)
+    dessin = style_rapport_pptx.appliquer(styles_imposes_pptx.dessin(_Dessin, presentation, style, gabarit), PARAMETRES, _lignes_necessaires)
 
     demandes = _normaliser_diapositives(diapositives)
     if len(demandes) > PARAMETRES["diapositives_max"]:
@@ -1328,9 +1338,15 @@ def construire_presentation(
     lues = [(d, *_lire_contenu(d)) for d in demandes]
 
     # Images téléchargées ensemble, pour ne pas les attendre une par une.
-    urls = sorted({v["url"] for _, _, visuels in lues for v in visuels if v["genre"] == "image"})
+    images = [v for _, _, visuels in lues for v in visuels if v["genre"] == "image"]
+    urls = sorted({v["url"] for v in images if "source_svg" not in v})
     with ThreadPoolExecutor(max_workers=6) as executeur:
+        # Les dessins SVG sont rendus pendant le téléchargement des images.
+        dessins = executeur.submit(dessin_svg_pptx.rendre,
+                                   {v["url"]: v["source_svg"] for v in images if "source_svg" in v})
         fichiers = dict(zip(urls, executeur.map(_telecharger_image, urls)))
+        rendus = dessins.result()
+    dessin_svg_pptx.ranger(rendus, [visuels for _, _, visuels in lues], fichiers, avertissements)
 
     premiere_nouvelle = len(presentation.slides)
     if not base:
@@ -1355,7 +1371,7 @@ def construire_presentation(
             if notes:
                 diapositive.notes_slide.notes_text_frame.text = notes
             continue
-        if any(donnees.get(cle) for cle in ("colonnes", "chiffres", "citation", "schema")):
+        if any(donnees.get(cle) for cle in ("colonnes", "chiffres", "citation", "schema", "dessin")):
             placees, en_plus = _blocs_speciaux(dessin, donnees, titre_diapo, notes, style, rang, avertissements)
             flux = flux + [e for reste in donnees.get("_colonnes_en_puces", []) for e in reste]
             visuels = visuels + en_plus
@@ -1372,6 +1388,7 @@ def construire_presentation(
         plages.append((*marque, len(presentation.slides)))
     _appliquer_effets(presentation, premiere_nouvelle, transition_generale or "", plages, avertissements)
     dessin.numeroter()
+    dessin_svg_pptx.joindre(presentation, rendus)
     sortie = io.BytesIO()
     presentation.save(sortie)
     for phrase in avertissements:

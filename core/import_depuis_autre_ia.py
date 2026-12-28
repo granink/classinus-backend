@@ -12,8 +12,8 @@ L'utilisateur est informé de deux façons : un état interrogeable (étape en c
 et une notification à la fin. La conversation est rangée dans son historique.
 
 Limites assumées :
-- l'état est en mémoire du processus (comme core/zip_chat.py), perdu si le serveur redémarre ;
-  l'historique et la notification, eux, sont en base ;
+- l'état affiché est en mémoire du processus ; si le serveur redémarre, l'import est relancé au
+  démarrage à partir de l'archive gardée le temps du travail (core/travaux_repris.py) ;
 - une confirmation demandée par un outil ne peut pas être donnée en tâche de fond : l'import
   s'arrête proprement et le dit, rien n'est approuvé à la place de l'utilisateur.
 """
@@ -26,15 +26,17 @@ import uuid
 
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", "core"))
 
-from core import config_import_ia
+from core import config_import_ia, stockage_r2, travaux_repris
 from core.arret_tour import fermer_arret, ouvrir_arret
 from core.notifications import creer_notification
 from core.plafond_outils_tour import retirer_plafond_tour
+from core.zip_chat import demarrer_extraction_zip_chat
 
 # Nombre maximum de reprises quand le plafond d'outils d'un tour est atteint (gros exports).
 REPRISES_MAX = 6
 # Les états terminés sont gardés ce temps, pour que la page puisse encore les lire.
 DUREE_GARDE_SECONDES = 6 * 3600
+BUCKET = "bibliotheque"
 
 _ETATS: dict[str, dict] = {}
 _VERROU = threading.Lock()
@@ -73,15 +75,17 @@ def lire_etat(import_id: str, user_id: str) -> dict | None:
         }
 
 
-def demarrer(user_id: str, origine: str, job_zip: str, langue: str | None, chat_generateur=None) -> dict:
+def demarrer(user_id: str, origine: str, job_zip: str, langue: str | None, chat_generateur=None,
+             archive: tuple[bytes, str] | None = None, reprise_de: dict | None = None) -> dict:
     """Crée l'import et lance le travail en arrière-plan. Renvoie tout de suite l'identifiant.
 
     `chat_generateur` n'est passé que par les tests ; en vrai, c'est core/main.py:chat.
     """
     if chat_generateur is None:
         from main import chat as chat_generateur  # même import que api/chat.py
-    import_id = str(uuid.uuid4())
+    import_id = reprise_de["id"] if reprise_de else str(uuid.uuid4())
     conversation_id = str(uuid.uuid4())
+    reprises = reprise_de["reprises"] + 1 if reprise_de else 0
     with _VERROU:
         _nettoyer(time.time())
         _ETATS[import_id] = {
@@ -90,7 +94,7 @@ def demarrer(user_id: str, origine: str, job_zip: str, langue: str | None, chat_
         }
     threading.Thread(
         target=_executer,
-        args=(import_id, user_id, origine, job_zip, langue, conversation_id, chat_generateur),
+        args=(import_id, user_id, origine, job_zip, langue, conversation_id, chat_generateur, archive, reprises),
         daemon=True,
     ).start()
     return {"import_id": import_id, "conversation_id": conversation_id}
@@ -109,7 +113,52 @@ def _terminer(import_id: str, user_id: str, origine: str, langue: str | None, st
     creer_notification(user_id, "action_ia_terminee", titre, corps, lien=config_import_ia.PAGES_RESULTAT[origine])
 
 
-def _executer(import_id, user_id, origine, job_zip, langue, conversation_id, chat_generateur) -> None:
+def _chemin_archive(import_id: str) -> str:
+    return f"_travaux/{import_id}.zip"
+
+
+def _garder(import_id, user_id, origine, langue, archive, reprises) -> None:
+    """Garde l'archive et la demande pour relancer l'import après un redémarrage."""
+    contenu, nom_zip = archive
+    try:
+        if not reprises:
+            stockage_r2.from_(BUCKET).upload(_chemin_archive(import_id), contenu, {"content-type": "application/zip"})
+    except Exception as e:
+        logging.error("Archive d'import non gardée (utilisateur %s) : %s", user_id, e)
+        return
+    travaux_repris.noter("import_ia", user_id, {"origine": origine, "langue": langue, "nom_zip": nom_zip}, import_id, reprises)
+
+
+def oublier_archive(import_id: str) -> None:
+    travaux_repris.oublier(import_id)
+    try:
+        stockage_r2.from_(BUCKET).remove([_chemin_archive(import_id)])
+    except Exception as e:
+        logging.error("Archive d'import non supprimée (%s) : %s", import_id, e)
+
+
+def reprendre_imports_coupes(chat_generateur=None) -> None:
+    """Au démarrage : relance les imports coupés par le redémarrage."""
+    for ligne in travaux_repris.lister("import_ia"):
+        parametres, user_id = ligne["parametres"], ligne["user_id"]
+        try:
+            if ligne["reprises"] >= travaux_repris.REPRISES_MAX:
+                raise RuntimeError("trop de reprises")
+            contenu = stockage_r2.from_(BUCKET).download(_chemin_archive(ligne["id"]))
+        except Exception as e:
+            logging.error("Import coupé non relancé (utilisateur %s) : %s", user_id, e)
+            oublier_archive(ligne["id"])
+            titre, corps = config_import_ia.textes_notification("echec", parametres.get("langue"))
+            creer_notification(user_id, "action_ia_terminee", titre, corps, lien=config_import_ia.PAGES_RESULTAT[parametres["origine"]])
+            continue
+        job_zip = demarrer_extraction_zip_chat(contenu, parametres["nom_zip"])
+        demarrer(user_id, parametres["origine"], job_zip, parametres.get("langue"), chat_generateur,
+                 archive=(contenu, parametres["nom_zip"]), reprise_de=ligne)
+
+
+def _executer(import_id, user_id, origine, job_zip, langue, conversation_id, chat_generateur, archive=None, reprises=0) -> None:
+    if archive:
+        _garder(import_id, user_id, origine, langue, archive, reprises)
     arret = ouvrir_arret(user_id)
     try:
         consigne = config_import_ia.consigne_llm(langue)
@@ -149,3 +198,5 @@ def _executer(import_id, user_id, origine, job_zip, langue, conversation_id, cha
     finally:
         fermer_arret(arret)
         retirer_plafond_tour(user_id)
+        if archive:
+            oublier_archive(import_id)

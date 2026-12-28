@@ -41,3 +41,20 @@ class VarieteTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_phrase_seule_sans_puce_et_au_milieu():
+    import io
+
+    from pptx import Presentation
+
+    from core.generation_pptx_riche import construire_presentation
+
+    for langage in ("magazine", "affiche", "rapport"):
+        octets, _ = construire_presentation(
+            "Bilan", [{"titre": "Croissance", "contenu": "- Le chiffre d'affaires passe de 60 à 92 kTND."}],
+            langage=langage)
+        page = list(Presentation(io.BytesIO(octets)).slides)[-1]
+        boite = next(f for f in page.shapes if f.has_text_frame and "chiffre d'affaires" in f.text_frame.text)
+        assert "buChar" not in boite._element.xml, langage
+        assert 2.5 < (boite.top + boite.height / 2) / 914400 < 5.5, langage

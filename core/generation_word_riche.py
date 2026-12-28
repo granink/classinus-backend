@@ -31,15 +31,14 @@ from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import qn
 from docx.shared import Cm, Mm, Pt, RGBColor
 
-from core import langages_documents, modele_rapport_word
-from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange
+from core import langages_documents, modele_rapport_word, styles_composes_word
+from core.couleurs_documents import couleur_valide, couleurs_choisies, lisible, melange
 from core.filigrane_word import ajouter_filigrane, texte_valide as filigrane_valide
 from core.graphiques_word import ajouter_bloc_graphique
 from core.normalisation_document import MARQUEUR_NOTE_DEBUT, MARQUEUR_NOTE_FIN, extraire_notes, normaliser_markdown
 from core.notes_bas_de_page_word import NotesBasDePage, taille_note
-from core.page_de_garde_word import ajouter_page_de_garde
 from core.formules_word import finir_formule
-from core.tableaux_word import ajuster_largeurs
+from core.tableaux_word import aligner_entetes_de_chiffres, ajuster_largeurs
 from core.textes_documents import langues_disponibles, texte_document
 from core.word_utilitaires_xml import (
     _ajouter_numeros_de_page,
@@ -260,7 +259,7 @@ def _habiller_tableau(tableau, theme: dict) -> None:
         ("top", fort, theme["couleur_accent"]), ("left", 0, None), ("bottom", fort, theme["couleur_accent"]),
         ("right", 0, None), ("insideH", fin, theme["couleur_trait_tableau"]), ("insideV", 0, None),
     )
-    if genre == "grille":
+    if genre in ("grille", "cadre"):
         trait = theme["couleur_trait_tableau"]
         cotes = tuple((c, fin, trait) for c in ("top", "left", "bottom", "right", "insideH", "insideV"))
     elif genre == "leger":
@@ -322,6 +321,7 @@ def _ajouter_tableau(document, lignes: list) -> None:
     lignes_donnees = [_decouper_ligne_tableau(l) for i, l in enumerate(lignes) if not (avec_separateur and i == 1)]
     nombre_colonnes = max(len(l) for l in lignes_donnees)
     alignements = _alignements(lignes[1], nombre_colonnes) if avec_separateur else [None] * nombre_colonnes
+    alignements = aligner_entetes_de_chiffres(alignements, lignes_donnees, _RE_NOMBRE)
     tableau = document.add_table(rows=len(lignes_donnees), cols=nombre_colonnes)
     tableau.style = "Table Grid"
     for numero_ligne, cellules in enumerate(lignes_donnees):
@@ -340,7 +340,7 @@ def _ajouter_tableau(document, lignes: list) -> None:
                 paragraphe.alignment = WD_ALIGN_PARAGRAPH.RIGHT
             elif alignement == "centre":
                 paragraphe.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            plein = langages_documents.reglages(_theme_courant().get("langage"))["tableau"] == "plein"
+            plein = langages_documents.reglages(_theme_courant().get("langage"))["tableau"] in ("plein", "cadre")
             if entete and plein:
                 _griser_cellule(cellule, _theme_courant()["couleur_accent"])
                 for morceau in paragraphe.runs:
@@ -373,12 +373,12 @@ def _police_valide(nom, defaut: str) -> str:
 def _resoudre_theme(couleurs, police="", police_titres="", titre="", langage="") -> dict:
     """Apparence du document à partir des couleurs choisies par l'IA, lisibles sur la page blanche."""
     couleurs = couleurs if isinstance(couleurs, dict) else {}
-    principale = couleur_valide(couleurs.get("principale")) or couleur_de_secours(titre)
-    accent = couleur_valide(couleurs.get("accent")) or principale
+    principale, accent, aplat = couleurs_choisies(couleurs)
+    langage = langages_documents.nom_valide(langage) or langages_documents.CLASSIQUE
     texte = lisible(couleur_valide(couleurs.get("texte")) or PARAMETRES["texte_defaut"], "FFFFFF")
     ecrite = lisible(principale, "FFFFFF")
     secondaire = lisible(melange(ecrite, texte, 0.4), "FFFFFF")
-    police = _police_valide(police, PARAMETRES["police"])
+    police = _police_valide(police, langages_documents.reglages(langage)["police"])
     return {
         "police": police,
         "police_titres": _police_valide(police_titres, police),
@@ -393,8 +393,8 @@ def _resoudre_theme(couleurs, police="", police_titres="", titre="", langage="")
         "couleur_lien": ecrite,
         "taille_titre_document_pt": PARAMETRES["taille_titre_document_pt"],
         "tailles_titres_pt": PARAMETRES["tailles_titres_pt"],
-        "choix": {"texte": texte, "principale": principale, "accent": accent},
-        "langage": langages_documents.nom_valide(langage) or langages_documents.CLASSIQUE,
+        "choix": {"texte": texte, "principale": principale, "accent": accent, "aplat": "1" if aplat else ""},
+        "aplat": aplat, "langage": langage,
     }
 
 
@@ -454,7 +454,7 @@ def _lire_options(document) -> dict:
     options = dict.fromkeys(
         (
             "texte", "principale", "accent", "police", "titres", "langue", "orientation", "marge", "taille",
-            "interligne", "entete", "exigences", "langage",
+            "interligne", "entete", "exigences", "langage", "aplat",
         ), ""
     )
     if texte.startswith(PARAMETRES["marque_options"]):
@@ -1142,6 +1142,7 @@ def _preparer_document(theme: dict = None, mise_en_page: dict = None):
     _appliquer_theme(document, {**theme, "taille_police_pt": mise_en_page["taille_police_pt"]})
     _habiller_styles(document, theme)
     _habiller_langage(document, theme)
+    styles_composes_word.habiller(document, theme, mise_en_page)
     document.styles["Normal"].paragraph_format.line_spacing = mise_en_page["interligne"]
     _definir_puces(document)
     rendu = _RENDU.get()
@@ -1197,15 +1198,14 @@ def construire_document_word(
         mise_en_page = _mise_en_page_valide(*(options[c] for c in ("orientation", "marge", "taille", "interligne")))
     else:
         langue = _langue_valide(langue)
-        # Un nouveau document a toujours un langage visuel : celui demandé, sinon un tiré du titre.
         theme_resolu = _resoudre_theme(
             couleurs, police, police_titres, titre,
-            langages_documents.nom_valide(langage) or langages_documents.choisir_automatiquement(titre),
+            langages_documents.nom_valide(langage) or langages_documents.CLASSIQUE,
         )
         mise_en_page = _mise_en_page_valide(orientation, marges_cm, taille_police_pt, interligne)
     rendu = {
         "theme": theme_resolu, "langue": langue, "images": 0, "debut": time.monotonic(), "avertissements": [],
-        "mise_en_page": mise_en_page, "colonnes": 1,
+        "mise_en_page": styles_composes_word.adapter_mise_en_page(theme_resolu, mise_en_page), "colonnes": 1,
     }
     _RENDU.set(rendu)
     if document_existant is None:
@@ -1216,11 +1216,8 @@ def construire_document_word(
         _memoriser_options(document, theme_resolu, langue, mise_en_page, en_tete, exigences)
         garde_ecrite = False
         if page_de_garde:
-            couverture = modele_rapport_word.garde_de(theme_resolu)
-            if couverture:
-                garde_ecrite = couverture(document, titre, sous_titre, auteur, date, theme_resolu)
-            else:
-                garde_ecrite = ajouter_page_de_garde(document, titre, sous_titre, auteur, date, theme_resolu, mise_en_page)
+            garde_ecrite = styles_composes_word.ecrire_page_de_garde(
+                document, titre, sous_titre, auteur, date, theme_resolu, mise_en_page, contenu_markdown, langue)
         elif titre:
             document.add_heading(str(titre), level=0)
         _ajouter_en_tete(document, en_tete, theme_resolu, garde_ecrite)
@@ -1244,7 +1241,7 @@ def construire_document_word(
         notes = NotesBasDePage(document, taille_notes)
     rendu["notes"] = notes
     rendu["textes_notes"] = textes_notes
-    lignes = texte_normalise.split("\n")
+    lignes = styles_composes_word.preparer_markdown(texte_normalise, theme_resolu).split("\n")
     numeros_en_cours: dict = {}
     encadre_courant = None
     pile_blocs: list = []
@@ -1405,6 +1402,7 @@ def construire_document_word(
     while pile_blocs:
         if pile_blocs.pop()[0] == "colonnes":
             _fermer_colonnes(document)
+    styles_composes_word.finaliser(document, theme_resolu)
     _finaliser_sommaire(document, theme_resolu)
     if notes is not None:
         notes.finaliser()

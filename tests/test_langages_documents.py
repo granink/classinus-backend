@@ -60,15 +60,10 @@ class TestLangagesDocuments(unittest.TestCase):
         options = word._lire_options(docx_lib.Document(io.BytesIO(document)))
         self.assertEqual(options["langage"], "classique")
 
-    def test_sans_choix_le_langage_est_tire_du_titre(self):
-        octets = word.construire_document_word("Budget 2026", MD, COULEURS)
-        options = word._lire_options(docx_lib.Document(io.BytesIO(octets)))
-        self.assertEqual(options["langage"], lang.choisir_automatiquement("Budget 2026"))
-
-    def test_autre_langage_differe_de_la_premiere_version(self):
-        premier = lang.nom_valide("moderne")
-        self.assertNotEqual(lang.autre_langage("T", premier, 1), premier)
-        self.assertEqual(len({lang.autre_langage("T", premier, r) for r in range(1, 8)}), 7)
+    def test_sans_choix_le_langage_est_classique_quel_que_soit_le_titre(self):
+        for titre in ("Budget 2026", "Rapport annuel"):
+            octets = word.construire_document_word(titre, MD, COULEURS)
+            self.assertEqual(word._lire_options(docx_lib.Document(io.BytesIO(octets)))["langage"], "classique")
 
     def test_en_tete_aucun_retire_le_trait_du_word(self):
         avec = _word("classique", en_tete="Rapport").sections[0].header.paragraphs[0]._p.xml
@@ -79,3 +74,23 @@ class TestLangagesDocuments(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_noir_et_blanc_par_defaut_et_couleur_a_la_demande():
+    from core.generation_word_riche import _resoudre_theme
+
+    sans = _resoudre_theme({}, "", "", "Bilan", "moderne")
+    assert sans["couleurs_titres"][0] == "111111" and sans["couleur_accent"] == "444444"
+    assert not sans["aplat"]
+    avec = _resoudre_theme({"principale": "1F4E8C"}, "", "", "Bilan", "moderne")
+    assert avec["couleur_accent"] == "1F4E8C" and not avec["aplat"]
+    assert _resoudre_theme({"principale": "1F4E8C", "aplat": True}, "", "", "Bilan", "moderne")["aplat"]
+
+
+def test_grands_blocs_seulement_sur_demande():
+    from core import langages_documents as langages
+
+    for nom in langages.LANGAGES:
+        sans = langages.reglages_theme({"langage": nom, "aplat": False})
+        assert sans["garde"] != "bande" and sans["titre_doc"] != "bande" and sans["titres"] != "bandeau"
+        assert langages.reglages_theme({"langage": nom, "aplat": True}) == langages.reglages(nom)

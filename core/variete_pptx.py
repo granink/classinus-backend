@@ -5,10 +5,12 @@
 Une liste courte de puces peut se dessiner de trois façons : en liste (l'apparence habituelle), en cartes côte à
 côte, ou en bandes les unes sous les autres. La façon change d'une page à la suivante. Les couleurs, les polices et
 la forme des cartes restent celles du langage visuel. Le texte n'est jamais modifié.
+
+Une phrase seule sur une page s'affiche sans puce, agrandie, au milieu de la page.
 """
 import math
 
-from pptx.enum.text import MSO_ANCHOR
+from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches
 
 from core import chiffres_pptx
@@ -23,6 +25,9 @@ PARAMETRES = {
     "marge_texte_po": 0.25,
     "carte_hauteur_po": 2.4,
     "bande_hauteur_po": 1.05,
+    "phrase_caracteres_max": 240,
+    "phrase_tailles_pt": (40, 36, 32, 28, 24),
+    "phrase_largeur": 0.85,
 }
 
 
@@ -31,6 +36,35 @@ def _convient(page: list) -> bool:
     return PARAMETRES["elements_min"] <= len(page) <= PARAMETRES["elements_max"] and all(
         e["genre"] == "paragraphe" and e["puce"] == "puce" and not e["retrait"] and not e["code"]
         and sum(len(m["t"]) for m in e["morceaux"]) <= PARAMETRES["caracteres_max"] for e in page)
+
+
+def _phrase_seule(page: list) -> bool:
+    """Un seul paragraphe court, sans numéro, retrait ni code."""
+    if len(page) != 1:
+        return False
+    e = page[0]
+    return (e["genre"] == "paragraphe" and e["puce"] in ("puce", None) and not e["retrait"] and not e["code"]
+            and sum(len(m["t"]) for m in e["morceaux"]) <= PARAMETRES["phrase_caracteres_max"])
+
+
+def _poser_phrase(dessin, diapositive, element: dict, haut: float, hauteur_element) -> bool:
+    """Sans puce, grande, centrée dans la largeur et dans la hauteur libres."""
+    sans_puce = {**element, "puce": None}
+    largeur = dessin.zone * PARAMETRES["phrase_largeur"]
+    libre = dessin.hauteur_libre(haut)
+    taille = next((t for t in PARAMETRES["phrase_tailles_pt"]
+                   if hauteur_element(sans_puce, t, largeur) <= libre), None)
+    if taille is None:
+        return False
+    hauteur = hauteur_element(sans_puce, taille, largeur)
+    y = haut + (libre - hauteur) / 2
+    dessin.flux(diapositive, [sans_puce], dessin.marge + (dessin.zone - largeur) / 2, y, largeur, taille)
+    boite = diapositive.shapes[len(diapositive.shapes) - 1]
+    boite.top, boite.height = Inches(y), Inches(hauteur)
+    boite.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+    for paragraphe in boite.text_frame.paragraphs:
+        paragraphe.alignment = PP_ALIGN.CENTER
+    return True
 
 
 def _cases(forme: str, nombre: int, gauche: float, haut: float, largeur: float, libre: float) -> list:
@@ -60,7 +94,11 @@ def dessiner(dessin, diapositive, entree: dict, pages_de_texte: int, haut: float
     garde alors la liste habituelle."""
     page = entree["page"]
     # Le langage "classique" et les modèles fournis restent identiques ; une animation vise les puces d'une liste.
-    if not dessin.struct or anime or entree["visuel"] or pages_de_texte > 1 or not _convient(page):
+    if not dessin.struct or entree["visuel"] or pages_de_texte > 1:
+        return False
+    if _phrase_seule(page or []):
+        return _poser_phrase(dessin, diapositive, page[0], haut, hauteur_element)
+    if anime or not _convient(page):
         return False
     forme = PARAMETRES["formes"][len(dessin.p.slides) % len(PARAMETRES["formes"])]
     if forme == "liste":

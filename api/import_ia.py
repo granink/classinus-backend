@@ -70,4 +70,6 @@ async def deposer_zip(request: Request, origine: str = "chat", fichier: UploadFi
     if deja:
         raise erreur_api(409, "IMPORT_IA_DEJA_EN_COURS")
     job_zip = demarrer_extraction_zip_chat(contenu, fichier.filename or "archive.zip")
-    return import_depuis_autre_ia.demarrer(utilisateur.id, origine, job_zip, langue)
+    return import_depuis_autre_ia.demarrer(
+        utilisateur.id, origine, job_zip, langue, archive=(contenu, fichier.filename or "archive.zip")
+    )

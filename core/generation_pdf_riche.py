@@ -27,7 +27,7 @@ import uuid
 import markdown as md_lib
 from weasyprint import HTML, URLFetcher
 
-from core import controle_visuel, langages_documents, versions_documents
+from core import cartes_styles, controle_visuel, langages_documents, styles_composes_word, styles_pdf, versions_documents
 from core import generation_word_riche as _word
 from core.normalisation_document import normaliser_markdown
 from core import stockage_r2
@@ -84,6 +84,9 @@ CHERCHEUR_FERME = URLFetcher(allowed_protocols={"data"})
 def _libelle(cle: str, langue: str) -> str:
     libelles = _word.PARAMETRES["libelles"]
     repli = libelles.get(langue, libelles[_word.PARAMETRES["langue_defaut"]]).get(cle, "")
+    if not repli:
+        couverture = styles_pdf.LIBELLES
+        repli = couverture.get(langue, couverture[_word.PARAMETRES["langue_defaut"]]).get(cle, "")
     return texte_document(cle, langue, repli)
 
 
@@ -333,7 +336,8 @@ table.formule-numerotee td.f-numero {{ text-align: right; }}
 .sommaire li.niv2 {{ margin-left: 1.2em; }} .sommaire li.niv3 {{ margin-left: 2.4em; }}
 .sommaire a {{ color: {texte}; text-decoration: none; }}
 .sommaire a::after {{ content: leader('.') target-counter(attr(href), page); color: {gris}; }}
-""" + langages_documents.css(theme)
+""" + (styles_pdf.css(theme["langage"], theme) if theme["langage"] in styles_pdf.STYLES
+           else langages_documents.css(theme))
 
 
 def _ajouter_ancres(corps: str, niveau_max: int):
@@ -397,13 +401,21 @@ def construire_html(titre: str, contenu_markdown: str, options: dict, rendu: dic
         options.get("couleurs"), options.get("police", ""), options.get("police_titres", ""), titre,
         options.get("langage", ""),
     )
-    texte_prepare = _preparer_markdown(normaliser_markdown(contenu_markdown, "pdf"), theme, rendu)
+    propre = styles_composes_word.preparer_markdown(normaliser_markdown(contenu_markdown, "pdf"), theme)
+    texte_prepare = _preparer_markdown(propre, theme, rendu)
     corps = md_lib.markdown(texte_prepare, extensions=["tables", "fenced_code", "md_in_html"])
     corps, entrees = _ajouter_ancres(corps, PARAMETRES["niveau_sommaire_max"])
     langue = rendu["langue"]
+    haut = [t for n, _i, t in entrees if n == 1]
+    theme = {**theme, "numeroter": bool(haut) and langages_documents.titres_a_numeroter(haut)}
     debut = ""
     if options.get("page_de_garde"):
-        debut += _html_garde(titre, options.get("sous_titre", ""), options.get("auteur", ""), options.get("date", ""))
+        champs = (titre, options.get("sous_titre", ""), options.get("auteur", ""), options.get("date", ""))
+        if theme["langage"] in styles_pdf.STYLES:
+            debut += styles_pdf.garde(theme["langage"], *champs, entrees, lambda cle: _libelle(cle, langue))
+        else:
+            debut += _html_garde(*champs)
+            debut += styles_composes_word.page_de_signatures_html(theme, champs[2], langue)
     else:
         debut += f'<h1 class="titre-doc">{html.escape(titre)}</h1>'
     if options.get("sommaire"):
@@ -490,8 +502,7 @@ def generer_pdf_riche(
         markdown = source_precedente["markdown"] + "\n\n" + contenu_markdown
     else:
         markdown = contenu_markdown
-        # Un nouveau document a toujours un langage : celui demandé, sinon un langage tiré du titre.
-        options["langage"] = langages_documents.nom_valide(options.get("langage")) or langages_documents.choisir_automatiquement(titre)
+        options["langage"] = cartes_styles.premiere("pdf", options.get("langage"))
     if len(markdown) > PARAMETRES["source_max_caracteres"]:
         raise ValueError("Le document est trop long pour être regroupé en un seul PDF.")
     resultat = _rendre_et_stocker(titre, markdown, options, controler)
@@ -502,9 +513,8 @@ def generer_pdf_riche(
         if motif:
             resultat["avertissements"].append(motif)
         else:
-            for rang, style in enumerate(styles, start=1):
+            for autre in cartes_styles.suivantes("pdf", options.get("langage"), styles):
                 try:
-                    autre = {"langage": langages_documents.autre_langage(titre, options.get("langage"), rang), **style}
                     version = _rendre_et_stocker(titre, markdown, {**options, **autre}, controler)
                     resultat["versions"].append({**version, "reglages": autre})
                 except Exception as erreur:

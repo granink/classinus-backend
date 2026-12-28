@@ -16,6 +16,7 @@ from fastapi import FastAPI, Depends, HTTPException, Query
 from fastapi.exceptions import RequestValidationError
 from starlette.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from core.travaux_repris import reprendre_au_demarrage
 from core.origines_cors import EN_TETES_AUTORISES, METHODES_AUTORISEES, motif_origines_vercel
 from fastapi.middleware.gzip import GZipMiddleware
 from slowapi.errors import RateLimitExceeded
@@ -505,6 +506,8 @@ async def _lifespan(app: FastAPI):
     # Rendu vidéo des animations : retire les fichiers temporaires laissés par
     # un précédent démarrage (voir core/rendu_animation_travaux.py).
     nettoyer_anciens_fichiers()
+    # Ce que le redémarrage précédent a coupé : recherches à rendre, vidéos et imports à relancer.
+    await to_thread.run_sync(reprendre_au_demarrage)
 
     # Requis par FastMCP (stateless_http=True) : le session_manager du
     # serveur MCP de génération (voir core/serveur_mcp_generation.py) a

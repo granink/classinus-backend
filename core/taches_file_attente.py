@@ -12,6 +12,9 @@ from core.plafonds_reglables import AGE_TACHE_PERIMEE
 _INTERVALLE_RECUPERATION_S = 60.0
 _AGE_TACHE_PERIMEE = AGE_TACHE_PERIMEE
 _derniere_recuperation: dict[str, float] = {}
+# Un seul processus serveur : tout ce qui a été pris avant son démarrage est abandonné,
+# inutile d'attendre l'âge de péremption (core/garde_processus_unique.py).
+_DEMARRAGE_PROCESSUS = datetime.now(timezone.utc)
 
 
 def recycler_taches_perimees(client, table: str, colonne_statut: str, colonne_horodatage: str) -> int:
@@ -21,7 +24,7 @@ def recycler_taches_perimees(client, table: str, colonne_statut: str, colonne_ho
     if maintenant_mono - _derniere_recuperation.get(cle, 0.0) < _INTERVALLE_RECUPERATION_S:
         return 0
     _derniere_recuperation[cle] = maintenant_mono
-    seuil = (datetime.now(timezone.utc) - _AGE_TACHE_PERIMEE).isoformat()
+    seuil = max(datetime.now(timezone.utc) - _AGE_TACHE_PERIMEE, _DEMARRAGE_PROCESSUS).isoformat()
     remis = 0
     for horodatage_null in (False, True):
         try:

@@ -53,7 +53,6 @@ class ModeleRapport(unittest.TestCase):
 
     def test_nom_reconnu_et_autres_versions(self):
         self.assertEqual(langages_documents.nom_valide("Rapport"), "rapport")
-        self.assertIn(langages_documents.autre_langage("Bilan", "rapport", 1), langages_documents.NOMS)
         self.assertNotIn("rapport", langages_documents.NOMS)
 
 

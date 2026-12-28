@@ -82,7 +82,9 @@ def _habiller_langage(document, theme: dict) -> None:
     if modele_rapport_word.choisi(theme):
         modele_rapport_word.habiller(document, theme)
         return
-    r = langages_documents.reglages(nom)
+    if nom in langages_documents.COMPOSES:
+        return  # dessinés dans core/styles_composes_word.py
+    r = langages_documents.reglages_theme(theme)
     styles = document.styles
     accent, principale = theme["couleur_accent"], theme["couleurs_titres"][0]
     trait, bande = theme["couleur_trait_tableau"], theme["couleur_bande_tableau"]
@@ -90,6 +92,10 @@ def _habiller_langage(document, theme: dict) -> None:
     for numero in (1, 2):
         style = styles[f"Heading {numero}"]
         proprietes = style.element.get_or_add_pPr()
+        for cote in ("space_before", "space_after"):
+            valeur = getattr(style.paragraph_format, cote)
+            if valeur is not None:
+                setattr(style.paragraph_format, cote, Pt(round(valeur.pt * r["espace"])))
         genre = r["titres"]
         if genre == "souligne":
             continue

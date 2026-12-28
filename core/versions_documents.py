@@ -20,6 +20,8 @@ Réglages (variables d'environnement, lues à chaque appel) :
 import hashlib
 import os
 
+from core import cartes_styles
+
 PARAMETRES = {
     "versions_max_defaut": 3,
     "pages_max_defaut": 8,
@@ -90,12 +92,12 @@ def refus_sans_propositions(autres_versions, genre: str):
 
     C'est au modèle de proposer les apparences : chacune doit avoir ses couleurs."""
     attendus = max(versions_max() - 1, 0)
-    complets = [style for style in styles_valides(autres_versions, genre) if style.get("couleurs")]
+    complets = [style for style in styles_valides(autres_versions, genre) if style.get("couleurs") or (genre != "powerpoint" and (style.get("police") or style.get("langage")))]
     if len(complets) >= attendus:
         return None
     return (
         f"Erreur : document non créé. Propose dans autres_versions {attendus} style(s) différents du premier, "
-        "chacun avec ses couleurs (et une autre police), puis rappelle l'outil avec le même contenu."
+        "chacun avec ses couleurs ou sa police, puis rappelle l'outil avec le même contenu."
     )
 
 
@@ -125,12 +127,23 @@ def schema_versions_exigees(schema):
             "présentation faite sur le modèle de la personne."
         ),
     }
-    requis = [nom for nom in schema.get("required") or [] if nom != "autres_versions"]
-    return {**schema, "properties": {**proprietes, "autres_versions": champ}, "required": [*requis, "autres_versions"]}
+    ajoutes = {"autres_versions": champ}
+    # Le modèle choisit le style de la première version d'après le contenu (27/12/2026).
+    if "langage" in proprietes:
+        format_ = genre if genre == "powerpoint" else ("word" if "filigrane" in proprietes else "pdf")
+        ajoutes["langage"] = {**proprietes["langage"], "description": (
+            "Obligatoire pour un nouveau document : le style de la première version, choisi d'après le contenu et "
+            f"le public, parmi {', '.join(cartes_styles.legers(format_))}. Les autres versions prennent les styles "
+            f"{' et '.join(cartes_styles.GRANDS[format_])}. Vide seulement pour la suite d'un document."
+        )}
+    requis = [nom for nom in schema.get("required") or [] if nom not in ajoutes]
+    return {**schema, "properties": {**proprietes, **ajoutes}, "required": [*requis, *ajoutes]}
 
 
-def marquer_versions(resultat: dict) -> None:
+def marquer_versions(resultat: dict, fini: bool = False) -> None:
     """Ajoute à chaque lien d'un lot de versions une ancre #version-N-lot-X : le site affiche alors le bouton de choix.
+
+    `fini` : ancre terminée par -fini, le document est complet, le site n'affiche aucun bouton de choix.
 
     L'ancre n'est jamais envoyée au serveur de fichiers, le lien reste le même fichier."""
     versions = resultat.get("versions") or []
@@ -138,7 +151,7 @@ def marquer_versions(resultat: dict) -> None:
         return
     lot = hashlib.sha1(str(resultat["url"]).encode("utf-8")).hexdigest()[:8]
     for numero, element in enumerate([resultat, *versions], 1):
-        element["url"] = f"{sans_ancre(element['url'])}#version-{numero}-lot-{lot}"
+        element["url"] = f"{sans_ancre(element['url'])}#version-{numero}-lot-{lot}{'-fini' if fini else ''}"
 
 
 def sans_ancre(url: str) -> str:

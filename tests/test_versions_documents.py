@@ -229,7 +229,7 @@ class TestPowerPoint(unittest.TestCase):
         resultat = self.gd.generer_pptx(
             "Deck", self.DIAPOS, couleurs={}, partie_intermediaire=True, autres_versions=[STYLE_A]
         )
-        self.assertEqual(len(resultat["versions"]), 1)
+        self.assertEqual(len(resultat["versions"]), 2)  # trois cartes toujours, même si le modèle ne donne qu'un style
         self.assertFalse(_faux_envoi.appels[0]["avec_apercu"])
 
     def test_le_controle_visuel_d_une_presentation_est_demande_par_l_appelant(self):
@@ -250,7 +250,10 @@ class TestPowerPoint(unittest.TestCase):
 class TestPropositionsObligatoires(unittest.TestCase):
     def test_refus_tant_que_le_modele_ne_propose_pas_deux_styles_avec_couleurs(self):
         self.assertIn("Propose", vd.refus_sans_propositions(None, "word"))
-        self.assertIsNotNone(vd.refus_sans_propositions([STYLE_A, {"police": "Arial"}], "word"))
+        # Word et PDF sont en noir et blanc par défaut : une police ou une structure suffit à faire un style.
+        self.assertIsNone(vd.refus_sans_propositions([STYLE_A, {"police": "Arial"}], "word"))
+        self.assertIsNotNone(vd.refus_sans_propositions([STYLE_A, {"police": "Arial"}], "powerpoint"))
+        self.assertIsNotNone(vd.refus_sans_propositions([STYLE_A, {}], "word"))
         self.assertIsNone(vd.refus_sans_propositions([STYLE_A, STYLE_B], "word"))
         self.assertNotIn("--", vd.refus_sans_propositions([], "pdf"))
 
@@ -262,6 +265,8 @@ class TestPropositionsObligatoires(unittest.TestCase):
         vd.marquer_versions(lot)
         self.assertRegex(lot["versions"][0]["url"], r"^https://a/2\.pdf#version-2-lot-[0-9a-f]{8}$")
         self.assertEqual(vd.sans_ancre(lot["url"]), "https://a/1.pdf")
+        vd.marquer_versions(lot, fini=True)
+        self.assertRegex(lot["url"], r"#version-1-lot-[0-9a-f]{8}-fini$")
 
 
 class TestOutilsMcp(unittest.TestCase):
@@ -270,6 +275,9 @@ class TestOutilsMcp(unittest.TestCase):
         refus = patch("core.versions_documents.refus_sans_propositions", return_value=None)
         refus.start()
         self.addCleanup(refus.stop)
+        sans_langage = patch("core.cartes_styles.refus_sans_langage", return_value=None)
+        sans_langage.start()
+        self.addCleanup(sans_langage.stop)
         from core import outils_generation_documents as o
 
         self.o = o

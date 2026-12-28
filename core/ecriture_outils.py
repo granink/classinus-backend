@@ -73,13 +73,17 @@ class SuiviEcritureOutils:
         suivi["lu"] = len(etat["arguments"])
         suivi["masque"].brut += nouveau
         maintenant = time.monotonic()
-        if nouveau and maintenant - suivi["dernier"] >= self._intervalle:
+        if nouveau and maintenant - suivi["dernier"] >= max(self._intervalle, suivi.get("pause", 0.0)):
             evenements.extend(self._vider(suivi))
         return evenements
 
     def _vider(self, suivi):
         suivi["dernier"] = time.monotonic()
         sortie = suivi["masque"].vider()
+        # Le masquage relit tout le texte : la pause suit son cout pour qu'il ne prenne jamais plus
+        # d'un dixieme du temps et ne freine pas la lecture du flux du modele.
+        if self._intervalle:
+            suivi["pause"] = 10 * (time.monotonic() - suivi["dernier"])
         if sortie is None:
             return []
         return [{"type": "outil_ecriture", "id_appel": suivi["id"], **sortie}]

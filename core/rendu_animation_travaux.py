@@ -29,8 +29,10 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
+from core import travaux_repris
 from core.erreurs import MESSAGES_FR
 from core.rendu_animation_constantes import (
     ATTENTE_MAX,
@@ -108,6 +110,7 @@ def _purger_termines() -> None:
         if t.termine_a is not None and t.termine_a < limite:
             _travaux.pop(travail_id, None)
             _supprimer_fichiers(travail_id)
+            travaux_repris.oublier(travail_id)
 
 
 def _actif(t: Travail) -> bool:
@@ -137,6 +140,9 @@ def creer_travail(utilisateur_id: str, format_video: str, document_html: str) ->
         dossier = _dossier(travail.id)
         dossier.mkdir(parents=True, exist_ok=True)
         (dossier / "document.html").write_text(document_html, encoding="utf-8")
+        travaux_repris.noter(
+            "rendu_video", utilisateur_id, {"format": format_video, "document_html": document_html}, travail.id
+        )
         _executeur.submit(_executer, travail)
     except Exception:
         with _verrou:
@@ -165,6 +171,7 @@ def annuler_travail(travail_id: str, utilisateur_id: str) -> None:
         with _verrou:
             _travaux.pop(travail_id, None)
         _supprimer_fichiers(travail_id)
+        travaux_repris.oublier(travail_id)
 
 
 def serialiser(t: Travail) -> dict:
@@ -194,6 +201,8 @@ def _terminer(t: Travail, statut: str, code_erreur: str | None = None) -> None:
     t.statut = statut
     t.code_erreur = code_erreur
     t.termine_a = time.time()
+    if statut != "pret":
+        travaux_repris.oublier(t.id)
 
 
 def _surveiller(proc: subprocess.Popen, t: Travail, etat: dict) -> None:
@@ -289,3 +298,22 @@ def _executer(t: Travail) -> None:
         )
         _terminer(t, "echec", code_connu or "RENDU_VIDEO_ECHEC")
         _supprimer_fichiers(t.id)
+
+
+def reprendre_rendus_coupes() -> None:
+    """Au démarrage : relance, sous le même identifiant, les rendus coupés ou pas encore récupérés."""
+    for ligne in travaux_repris.lister("rendu_video"):
+        age = time.time() - datetime.fromisoformat(ligne["cree_a"].replace("Z", "+00:00")).timestamp()
+        parametres = ligne["parametres"]
+        travail_id = ligne["id"].replace("-", "")
+        if age > CONSERVATION_S or ligne["reprises"] >= travaux_repris.REPRISES_MAX:
+            travaux_repris.oublier(ligne["id"])
+            continue
+        travaux_repris.noter("rendu_video", ligne["user_id"], parametres, ligne["id"], ligne["reprises"] + 1)
+        travail = Travail(id=travail_id, utilisateur_id=ligne["user_id"], format=parametres["format"])
+        with _verrou:
+            _travaux[travail_id] = travail
+        dossier = _dossier(travail_id)
+        dossier.mkdir(parents=True, exist_ok=True)
+        (dossier / "document.html").write_text(parametres["document_html"], encoding="utf-8")
+        _executeur.submit(_executer, travail)
