@@ -170,6 +170,7 @@ from core.vectorisation_documents_agent import traiter_documents_a_vectoriser_un
 from core.serveur_mcp_github import mcp_github
 from core.serveur_mcp_public import mcp_public
 from core.serveur_mcp_espace import mcp_espace
+import core.outils_voir_rendu_espace  # noqa: F401, déclare clovis_voir_rendu_document sur mcp_espace
 from core.exposition_externe import installer_exposition_externe  # 02/12/2026, interrupteur d'exposition externe des outils
 from core.mcp_auth_public import user_id_depuis_contexte as _user_id_verifie_externe
 from core.erreurs import erreur_api

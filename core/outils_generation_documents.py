@@ -22,6 +22,7 @@ from core.generation_documents import (
     generer_pptx as _generer_pptx,
 )
 from core.generation_code import generer_zip_depuis_fichiers
+from core import origine_appel as _origine_appel
 from core import langages_documents as _langages_documents
 from core import langages_pptx as _langages_pptx
 from core.generation_pdf_riche import (
@@ -315,9 +316,13 @@ def _regarder_le_rendu(url: str, genre: str) -> str:
     """Phrase ajoutée à la réponse d'un document terminé : c'est le modèle choisi par la personne qui regarde le
     rendu (action voir_image), aucun autre modèle n'est choisi à sa place."""
     unite = "diapositive" if genre == "powerpoint" else "page"
+    appel = (
+        f"clovis_voir_rendu_document avec url_fichier=\"{url}\"" if _origine_appel.appel_externe.get()
+        else f"gerer_execution_code avec action=\"voir_image\", url_fichier=\"{url}\""
+    )
     return (
-        f"\nRegarde maintenant le rendu toi-même, avant de dire que c'est prêt : appelle gerer_execution_code avec "
-        f"action=\"voir_image\", url_fichier=\"{url}\" et page=1, puis quelques autres pages ou diapositives "
+        f"\nRegarde maintenant le rendu toi-même, avant de dire que c'est prêt : appelle {appel} "
+        f"et page=1, puis quelques autres pages ou diapositives "
         f"(la dernière comprise). Cherche le texte coupé ou illisible, les éléments qui se chevauchent, une image "
         f"coupée, une formule restée en code, un grand vide ; corrige et régénère s'il y a un défaut net "
         f"(chaque {unite} est vue à part)."

@@ -20,6 +20,10 @@ Les montages sont configurés dans `api/main.py`. Les chemins actuels comprennen
 
 Les chemins, transports et paramètres de sécurité doivent être vérifiés dans `api/main.py` et les modules `core/serveur_mcp_*.py`.
 
+## Documents depuis un client externe
+
+Un client connecté à `/mcp/espace` peut créer un Word ou un PowerPoint et le modifier, avec les mêmes outils que Classinus. Ces outils sont ouverts un par un par la table `outils_exposition_externe` (`core/exposition_externe.py`). L’outil `clovis_voir_rendu_document` (`core/outils_voir_rendu_espace.py`), toujours présent, lui montre en image une page ou une diapositive du fichier pour qu’il contrôle le résultat. Il ne passe ni par un espace d’exécution de code ni par un autre modèle.
+
 ## MCP publics et authentification
 
 Les serveurs publics `/mcp/public` et `/mcp/espace` s’appuient sur le mécanisme OAuth de Supabase décrit dans `core/mcp_auth_public.py`. Le jeton présenté par le client externe est vérifié avant d’associer les appels à un compte.
