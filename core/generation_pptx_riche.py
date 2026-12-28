@@ -50,7 +50,7 @@ from pptx.util import Inches, Pt
 
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange, teinte_tournee
 from core import coude_pptx, deux_images_pptx
-from core import chiffres_pptx, colonnes_pptx, graphiques_pptx, langages_pptx, style_rapport_pptx, styles_imposes_pptx, theme_pptx, variete_pptx
+from core import chiffres_pptx, colonnes_pptx, couverture_dessinee, graphiques_pptx, langages_pptx, style_rapport_pptx, styles_imposes_pptx, theme_pptx, variete_pptx
 from core.formules_vectorielles import image_ou_tableau as image_de_formule, lignes_de_formule, segments_en_ligne
 from core.theme_pptx import MODE_ANCIEN, MODE_CLASSINUS, MODE_MODELE
 from core.lecture_contenu_pptx import (
@@ -1720,7 +1720,7 @@ def _appliquer_effets(presentation, premiere: int, generale: str, plages: list, 
 def construire_presentation(
     titre: str, diapositives, sous_titre: str = "", couleurs: dict = None,
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", base: bytes = None,
-    police_corps: str = "", modele: bytes = None, transition: str = "", langage: str = "",
+    police_corps: str = "", modele: bytes = None, transition: str = "", langage: str = "", couverture_dessin: dict = None,
 ):
     """
     Construit le .pptx, ou ajoute des diapositives à la suite de `base` (un .pptx existant).
@@ -1773,7 +1773,7 @@ def construire_presentation(
         theme_pptx.installer_theme(presentation, style, geo, styles_imposes_pptx.dessin(_Dessin, presentation, style, gabarit_nouveau))
     gabarit = theme_pptx.gabarit_de(presentation, mode, geo)
     theme_pptx.memoriser_mode(presentation, mode, reglages)
-    dessin = style_rapport_pptx.appliquer(styles_imposes_pptx.dessin(_Dessin, presentation, style, gabarit), PARAMETRES, _lignes_necessaires)
+    dessin = couverture_dessinee.appliquer(style_rapport_pptx.appliquer(styles_imposes_pptx.dessin(_Dessin, presentation, style, gabarit), PARAMETRES, _lignes_necessaires), couverture_dessin, _lignes_necessaires, avertissements)
 
     demandes = _normaliser_diapositives(diapositives)
     if len(demandes) > PARAMETRES["diapositives_max"]:

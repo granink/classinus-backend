@@ -193,7 +193,7 @@ def _construire(fiche: dict, couleurs: dict) -> bytes:
             fiche["titre"], diapositives, fiche.get("sous_titre", ""), couleurs, r.get("decor") or "",
             r.get("police_titre") or "", fiche.get("titre_sommaire", ""), contenu,
             police_corps=r.get("police_corps") or "", transition=r.get("transition") or "",
-            langage=r.get("langage") or "",
+            langage=r.get("langage") or "", couverture_dessin=r.get("couverture_dessin"),
         )
     return contenu
 

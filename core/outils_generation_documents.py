@@ -869,6 +869,7 @@ def generer_document_powerpoint(
     police_corps: str = "", partie_intermediaire: bool = False, autres_versions: list | None = None,
     description_version: dict | None = None,
     url_modele: str = "", transition: str = "", langage: str = "", autres_couleurs: list | None = None,
+    couverture_dessin: dict | None = None,
 ) -> str:
     """
     Pour MODIFIER une présentation existante, ne la recrée pas : modifier_document_conversation (voir_brouillon
@@ -941,6 +942,19 @@ def generer_document_powerpoint(
     suite, laisse une liste vide. Si elle demande encore d'autres couleurs pour une présentation déjà faite,
     appelle avec `url_presentation`, `diapositives` vide, `couleurs` {} et les nouvelles palettes ici.
 
+    `couverture_dessin` : pour une nouvelle présentation (sans `url_modele`), dessine TOI-MÊME la couverture,
+    propre au sujet. {"svg": SVG plein cadre, viewBox="0 0 1600 900", avec son fond, SANS aucun texte ;
+    "motif": petit SVG (viewBox carré, fond transparent) repris du même trait sur les autres pages ;
+    "titre" et "sous_titre": {"x", "y", "largeur", "hauteur" en pourcentage de la page, "taille" en points,
+    "couleur", "italique", "alignement": "gauche"|"centre"|"droite"} ; "mot" facultatif : le même genre de dict
+    avec "texte", un seul mot très grand qui fait l'image}. Ce sont de vrais textes modifiables : laisse leur place
+    libre dans le dessin. Dans les deux SVG, écris les couleurs par leur rôle, jamais en hexadécimal : {fond},
+    {texte}, {principale}, {accent}, {couverture}, {texte_couverture} (ces mêmes noms valent pour "couleur").
+    Fais un vrai dessin composé avec la page (un grand sujet, des aplats, un trait affirmé, peu de couleurs), pas
+    des formes posées au hasard, et change de composition d'une présentation à l'autre. La couverture, les pages
+    et le motif doivent se ressembler : mêmes couleurs, `police_titre` choisie pour le même esprit, et un `fond`
+    des pages accordé au fond de la couverture.
+
     `titre_sommaire` : pour ajouter un sommaire, donne son titre dans la langue de la
     présentation.
 
@@ -997,7 +1011,7 @@ def generer_document_powerpoint(
             titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, url_presentation,
             police_corps=police_corps, partie_intermediaire=partie_intermediaire, controler=True, modele=modele,
             autres_versions=autres_versions, autres_couleurs=autres_couleurs,
-            transition=transition, langage=langage,
+            transition=transition, langage=langage, couverture_dessin=couverture_dessin,
         )
         if not (url_modele or "").strip():
             _brouillons.garder_presentation(
@@ -1005,6 +1019,7 @@ def generer_document_powerpoint(
                 {
                     "couleurs": couleurs, "decor": decor, "police_titre": police_titre, "police_corps": police_corps,
                     "titre_sommaire": titre_sommaire, "transition": transition, "langage": langage,
+                    "couverture_dessin": couverture_dessin,
                 },
                 url_precedente=url_presentation,
             )
