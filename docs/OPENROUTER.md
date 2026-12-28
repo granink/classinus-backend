@@ -28,6 +28,10 @@ Turn it back off: `UPDATE public.fournisseurs_llm SET openrouter_actif = false W
 
 The server rereads this configuration about once a minute: no redeploy.
 
+## Several keys
+
+The keys on the server rotate (`core/rotation_cles_openrouter.py`): first the one named in Supabase, then `OPENROUTER_API_KEY`, `OPENROUTER_API_KEY_1`, `_2`, and so on. When OpenRouter refuses a key (free limit, credit used up, key cap, invalid key), the call goes again with the next one. OpenRouter counts the free limit per account: keys from one account share it.
+
 ## Free model
 
 `openrouter/free` stays a separate case: Classinus picks the free chat model itself (see `core/modeles_gratuits_openrouter.py`).
