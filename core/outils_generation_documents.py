@@ -906,11 +906,14 @@ def generer_document_powerpoint(
     superposent dans l'ordre (le fond d'abord) ; les étiquettes ne doivent toucher ni flèche ni autre texte.
     Pour un cycle naturel, dessine la scène (soleil, nuage, mer, montagne en triangle) et ses flèches courbes.
 
-    IMAGES, en plus des dessins : quand elles sont pertinentes, ajoute-les toi-même sans le demander (aucune
+    IMAGES ET DESSINS SONT INDÉPENDANTS : une présentation peut avoir les deux, seulement des images ou
+    seulement des dessins. Aucun ne remplace ni n'exclut l'autre, et si la personne ne veut que l'un, ne mets
+    que lui. Quand il y a les deux, donne à chacun sa propre diapositive.
+
+    IMAGES : quand elles sont pertinentes, ajoute-les toi-même sans le demander (aucune
     si la personne n'en veut pas). Pour un sujet qui se voit (nature, sciences, géographie, histoire, corps
     humain, cours pour enfants), appelle rechercher_image AVANT cet outil, puis place des photos ou
-    illustrations avec "image" sur plusieurs diapositives, dont la première. Un dessin ne remplace pas ces
-    images. Elles doivent être libres de droits : page d'origine sur Wikimedia Commons, Pixabay, Pexels,
+    illustrations avec "image" sur plusieurs diapositives, dont la première. Elles doivent être libres de droits : page d'origine sur Wikimedia Commons, Pixabay, Pexels,
     Unsplash, NASA ou Library of Congress, ou licence libre indiquée ; cite l'auteur quand la licence l'exige.
 
     Mouvement, avec mesure : `transition` ("fondu", "poussee" ou "balayage") donne à toutes les
