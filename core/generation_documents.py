@@ -365,6 +365,7 @@ def generer_xlsx(
     listes_deroulantes: list = None,
     tableau: bool = False,
     controler: bool = False,
+    autres_versions: list = None,
 ) -> dict:
     """
     Génère un classeur Excel : une ou plusieurs feuilles, couleurs et police choisies par l'IA, formats de colonnes,
@@ -417,6 +418,24 @@ def generer_xlsx(
     resultat["titre"] = plan["titre"]
     resultat["avertissements"] = avertissements
     resultat["valeurs"] = controle["valeurs"]
+    # Autres styles du même classeur (mêmes données), seulement pour un classeur neuf fait en une fois.
+    styles = [] if classeur_precedent or garder_source else versions_documents.styles_valides(autres_versions, "excel")
+    resultat["versions"] = []
+    nombre = sum(len(f.get("lignes") or []) for f in feuilles or []) + len(lignes or [])
+    if styles and nombre > versions_documents.lignes_max():
+        avertissements.append("Les autres versions n'ont pas été faites : le classeur est trop long. Donne seulement ce fichier.")
+    elif styles:
+        for style in styles:
+            try:
+                autre = construire_classeur(preparer_classeur(
+                    titre, en_tetes, lignes, feuilles, {**(options or {}), **style}, None, [], formats, graphiques,
+                    mise_en_forme_conditionnelle, listes_deroulantes, tableau,
+                ), [])
+                envoi = _uploader_avec_apercu(autre, "xlsx", MIME_XLSX, f"{plan['titre']}.xlsx", avec_apercu=False)
+                resultat["versions"].append({"url": envoi["url"], "reglages": style})
+            except Exception as e:
+                logging.error(f"ERREUR version supplémentaire Excel : {e}")
+                avertissements.append("Une des autres versions n'a pas pu être fabriquée.")
     return resultat
 
 

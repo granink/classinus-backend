@@ -29,6 +29,7 @@ from api.agents import router as agents_router
 from api.profiles import router as profiles_router
 from api.uploads import router as uploads_router
 from api.lecteurs import router as lecteurs_router
+from api.cartes_versions import router as cartes_versions_router
 from api.documents_apercu import router as documents_apercu_router
 from api.historique import router as historique_router
 from api.creations import router as creations_router  # 22/10/2026, Mes créations
@@ -1047,6 +1048,7 @@ app.include_router(profiles_router)
 app.include_router(uploads_router)
 app.include_router(lecteurs_router)
 app.include_router(documents_apercu_router)
+app.include_router(cartes_versions_router)
 app.include_router(historique_router)
 app.include_router(creations_router)
 app.include_router(chat_router)

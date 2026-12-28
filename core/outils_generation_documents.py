@@ -41,6 +41,7 @@ from core.calcul_symbolique import calculer_symbolique as _calculer_symbolique, 
 from core import document_long as _document_long
 from core import cartes_styles as _cartes_styles
 from core import versions_documents as _versions_documents
+from core.cartes_versions import creer_cartes as _creer_cartes
 from core.theme_pptx import ErreurModele as _ErreurModele
 from core import modele_du_tour as _modele_du_tour
 from core.zip_edition import modifier_zip as _modifier_zip
@@ -226,6 +227,7 @@ def generer_document(
     interligne: float = 0,
     pages_demandees: int = 0,
     autres_versions: list | None = None,
+    description_version: dict | None = None,
     langage: str = "",
 ) -> str:
     try:
@@ -271,6 +273,7 @@ def generer_document(
         avertissements = "".join(f"\nAttention : {a}" for a in resultat.get("avertissements") or [])
         if suite_a_venir and not suite:
             if resultat.get("versions"):
+                _creer_cartes(resultat, "pdf", description_version, autres_versions)
                 _versions_documents.marquer_versions(resultat)
                 return (
                     f"Début, version 1 : {resultat['url']}" + avertissements
@@ -288,6 +291,7 @@ def generer_document(
         nom_principal = _ranger_versions(ctx, resultat, titre_final, "pdf", "application/pdf")
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, "application/pdf")
         url_propre = resultat["url"]
+        _creer_cartes(resultat, "pdf", description_version, autres_versions)
         _versions_documents.marquer_versions(resultat, fini=True)
         texte = (
             f"Document généré : {resultat['url']}" + avertissements
@@ -440,6 +444,7 @@ def generer_document_word(
     pages_demandees: int = 0,
     filigrane: str = "",
     autres_versions: list | None = None,
+    description_version: dict | None = None,
     en_tete: str = "",
     formats: list | None = None,
     exigences: list | None = None,
@@ -491,6 +496,7 @@ def generer_document_word(
             url_precedente=suite, formats=formats,
         )
         if suite_a_venir and resultat.get("versions"):
+            _creer_cartes(resultat, "word", description_version, autres_versions)
             _versions_documents.marquer_versions(resultat)
             texte = (
                 f"Début, version 1 : {resultat['url']}"
@@ -512,6 +518,7 @@ def generer_document_word(
         nom_principal = _ranger_versions(ctx, resultat, titre, "docx", mime_docx)
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, mime_docx)
         url_propre = resultat["url"]
+        _creer_cartes(resultat, "word", description_version, autres_versions)
         _versions_documents.marquer_versions(resultat, fini=True)
         texte = _formater_resultat_document(resultat)
         if resultat.get("url_pdf"):
@@ -669,6 +676,8 @@ generer_document_long = mcp_generation.tool()(generer_document_long)
 _DOC_EXCEL = (
     "Pour MODIFIER un classeur existant, ne le recrée pas : modifier_document_conversation, sinon "
     "gerer_execution_code sur le même fichier.\n\n"
+    "Pour un nouveau classeur fait en une fois, donne dans autres_versions 2 styles différents du premier "
+    "(couleurs, police, description_fr, description_en) et description_version pour le premier.\n\n"
     "Génère un classeur Excel (.xlsx). Renvoie l'URL du fichier et, si possible, un aperçu PDF affiché "
     "dans la conversation.\n\n"
     "Données : soit en_tetes (noms des colonnes, ex. [\"Nom\", \"Note\"]) et lignes (une sous-liste par ligne, "
@@ -775,6 +784,8 @@ def generer_document_excel(
     mise_en_forme_conditionnelle: list = None,
     listes_deroulantes: list = None,
     tableau: bool = False,
+    autres_versions: list | None = None,
+    description_version: dict | None = None,
 ) -> str:
     try:
         classeur_precedent = None
@@ -790,16 +801,10 @@ def generer_document_excel(
                 formats=formats, graphiques=graphiques, classeur_precedent=classeur_precedent,
                 garder_source=suite_a_venir, mise_en_forme_conditionnelle=mise_en_forme_conditionnelle,
                 listes_deroulantes=listes_deroulantes, tableau=tableau, controler=not suite_a_venir,
+                autres_versions=autres_versions,
             )
         except ValueError as e:
             return f"Erreur : {e}"
-        if suite_a_venir and resultat.get("versions"):
-            texte = (
-                f"Début, version 1 : {resultat['url']}"
-                + "".join(f"\nAttention : {a}" for a in resultat.get("avertissements") or [])
-                + _phrase_versions(resultat["versions"], resultat.get("avertissements")) + _CHOIX_DU_DEBUT
-            )
-            return texte + "\nEnsuite, rappelle generer_document_word avec suite_du_document = le lien choisi."
         if suite_a_venir:
             texte = (
                 f"Partie enregistrée : {resultat['url']}\n"
@@ -810,11 +815,13 @@ def generer_document_excel(
             for avertissement in resultat.get("avertissements") or []:
                 texte += f"\nAttention : {avertissement}"
             return texte
-        _sauvegarder_generation_bibliotheque(
-            ctx, resultat["url"], f"{resultat['titre']}.xlsx",
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        )
-        texte = _formater_resultat_document(resultat)
+        type_mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        nom_principal = _ranger_versions(ctx, resultat, resultat["titre"], "xlsx", type_mime)
+        _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, type_mime)
+        _creer_cartes(resultat, "excel", description_version, autres_versions)
+        _versions_documents.marquer_versions(resultat, fini=True)
+        texte = _formater_resultat_document(resultat) + _phrase_versions(
+            resultat.get("versions"), resultat.get("avertissements"))
         if resultat.get("valeurs"):
             texte += "\nValeurs calculées : " + " ; ".join(resultat["valeurs"])
         return texte
@@ -860,6 +867,7 @@ def generer_document_powerpoint(
     titre: str, diapositives: list, couleurs: dict, ctx: Context, sous_titre: str = "",
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
     police_corps: str = "", partie_intermediaire: bool = False, autres_versions: list | None = None,
+    description_version: dict | None = None,
     url_modele: str = "", transition: str = "", langage: str = "",
 ) -> str:
     """
@@ -1010,6 +1018,7 @@ def generer_document_powerpoint(
             )
         mime_pptx = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
         if partie_intermediaire and resultat.get("versions"):
+            _creer_cartes(resultat, "powerpoint", description_version, autres_versions)
             _versions_documents.marquer_versions(resultat)
             return (
                 _formater_resultat_document(resultat)
@@ -1024,6 +1033,7 @@ def generer_document_powerpoint(
         nom_principal = _ranger_versions(ctx, resultat, titre, "pptx", mime_pptx)
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, mime_pptx)
         url_propre = resultat["url"]
+        _creer_cartes(resultat, "powerpoint", description_version, autres_versions)
         _versions_documents.marquer_versions(resultat, fini=True)
         texte = _formater_resultat_document(resultat) + _phrase_versions(
             resultat.get("versions"), resultat.get("avertissements")
