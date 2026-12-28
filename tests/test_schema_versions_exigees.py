@@ -29,13 +29,14 @@ class SchemaVersionsExigees(unittest.TestCase):
             self.assertIn("autres_versions", schema["required"], nom)
             champ = schema["properties"]["autres_versions"]
             self.assertEqual(champ["type"], "array", nom)
-            self.assertEqual(champ["items"]["required"], ["couleurs"], nom)
+            self.assertEqual(champ["items"]["required"], ["couleurs", "description_fr", "description_en"], nom)
+            self.assertIn("description_version", schema["required"], nom)
 
     def test_les_reglages_suivent_le_genre(self):
         schemas = _schemas()
         for nom, genre in zip(OUTILS, ("pdf", "word", "powerpoint")):
             proposes = set(schemas[nom]["properties"]["autres_versions"]["items"]["properties"])
-            self.assertEqual(proposes, set(vd.PARAMETRES["cles_style"][genre]), nom)
+            self.assertEqual(proposes, set(vd.PARAMETRES["cles_style"][genre]) | {"description_fr", "description_en"}, nom)
 
     def test_groq_garde_le_champ_facultatif(self):
         for nom, schema in _schemas(obligatoire=False).items():
