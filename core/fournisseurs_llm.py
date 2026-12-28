@@ -1088,7 +1088,7 @@ def modeles_disponibles_pour_agent(distributeur_debloque, palier_debloque, email
                 "specialites": list(info.get("specialites") or []),
                 "rangs_specialites": dict(info.get("rangs_specialites") or {}),
                 "efforts": efforts,
-                "libelles_efforts": libelles_efforts(efforts),
+                "libelles_efforts": libelles_efforts(efforts), "libelles_note": dict(config["textes"].get("note_" + info["id"]) or {}),
                 # Titre de la ligne d'efforts du panneau (texte effort_titre), par langue.
                 "libelle_effort_titre": dict(_config_modeles()["textes"].get("effort_titre") or {}),
                 "effort_defaut": effort_defaut(efforts),
