@@ -12,13 +12,17 @@ from unittest import mock
 import core.outils_generation_media as media
 from core.execution_outils import _extraire_images, _extraire_videos, _images_depuis_json_generique, _videos_depuis_json_generique
 
-IMAGES = [{"titre": "Tour Eiffel", "url": "https://exemple.org/a.jpg", "miniature": "https://exemple.org/a_m.jpg", "credit": "X"}]
+IMAGES = [{"titre": "Tour Eiffel", "url": "https://exemple.org/a.jpg", "miniature": "https://exemple.org/a_m.jpg", "credit": "X",
+           "source_url": "https://exemple.org/page", "source_name": "exemple.org", "source_domain": "exemple.org"}]
 VIDEOS = [{"titre": "Histoire de la tour", "url": "https://www.youtube.com/watch?v=abcdefghijk", "miniature": "https://i.ytimg.com/a.jpg", "chaine": "C", "duree": "5:00", "id_video": "abcdefghijk"}]
 
 # Recherche d'image : le resultat est lisible par le modele mais aucune galerie automatique.
 with mock.patch.object(media, "_rechercher_images", return_value=IMAGES):
     brut = media.rechercher_image("tour eiffel")
-assert json.loads(brut)["images_trouvees"] == IMAGES
+# Le modele recoit ce qu'il lui faut pour afficher, sans les champs inutiles (28/12/2026).
+assert json.loads(brut)["images_trouvees"] == [{"titre": "Tour Eiffel", "url": "https://exemple.org/a.jpg", "credit": "X",
+                                                "source_url": "https://exemple.org/page"}]
+assert IMAGES[0]["miniature"]  # la recherche elle-meme n'est pas modifiee
 assert _images_depuis_json_generique(brut) == [] and _extraire_images({}, brut) == []
 assert _videos_depuis_json_generique(brut) == []
 

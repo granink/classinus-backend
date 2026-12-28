@@ -320,6 +320,11 @@ if sam_disponible():
 # Recherche d'images existantes sur plusieurs sources web.
 # La clé images_trouvees reste volontairement distincte de "images" :
 # l'IA choisit les images qui s'affichent, au lieu d'afficher tous les résultats.
+# Champs retirés de ce que le modèle reçoit (28/12/2026, coût d'entrée) : il n'affiche une image
+# qu'avec url, titre et source_url. Mesuré sur 25 jours : environ un tiers de chaque résultat.
+_CHAMPS_IMAGE_INUTILES_AU_MODELE = ("miniature", "source_name", "source_domain")
+
+
 @mcp_generation.tool()
 def rechercher_image(requete: str, nombre: int = 40, page: int = 1) -> str:
     """
@@ -328,8 +333,8 @@ def rechercher_image(requete: str, nombre: int = 40, page: int = 1) -> str:
     une valeur de 1 à 100 et page commence à 1. Pour découvrir davantage de
     résultats, rappelle cet outil avec page=2, puis page=3, etc.
 
-    Chaque résultat fournit titre, url, miniature, credit et, si disponible,
-    source_url/source_name/source_domain. source_url est la page web d'origine
+    Chaque résultat fournit titre, url, credit et, si disponible,
+    source_url. source_url est la page web d'origine
     de l'image, pas le moteur de recherche ni le service qui a interrogé l'API.
 
     RIEN ne s'affiche automatiquement. Lis les titres et les informations de
@@ -357,7 +362,10 @@ def rechercher_image(requete: str, nombre: int = 40, page: int = 1) -> str:
             return "Aucune image trouvée pour cette recherche."
         return json.dumps(
             {
-                "images_trouvees": images,
+                "images_trouvees": [
+                    {cle: valeur for cle, valeur in image.items() if cle not in _CHAMPS_IMAGE_INUTILES_AU_MODELE}
+                    for image in images
+                ],
                 "page": page,
                 "nombre": nombre,
                 "page_suivante_suggeree": page + 1,
