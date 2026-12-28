@@ -102,3 +102,13 @@ A slide can carry an `svg` key: a complete SVG document written by the chosen mo
 ## Two images on one slide
 
 With two images (or an image and a drawing), `core/deux_images_pptx.py` places them side by side on the same slide, without overlap. The positions `haut` (top) and `bas` (bottom) with no text stack them. A short text stays above; a long text keeps its own pages, before the images page. The model is still free to give each one its own slide. Three images or more keep being spread over several pages.
+
+## Drawn cover and motif (28 December 2026)
+
+The chosen model can draw the cover with the `couverture_dessin` argument: a full-bleed SVG, a small `motif` SVG, and the position of the `titre`, the `sous_titre` and an optional giant `mot`. Those three texts stay editable PowerPoint text. `core/couverture_dessinee.py` places everything.
+
+- **Colors by role:** the SVGs write `{principale}`, `{accent}`, `{fond}`, `{texte}`, `{couverture}` and `{texte_couverture}`, so the other versions recolor the drawing.
+- **Consistency across slides:** the motif comes back at the top right of content slides (the title width shrinks accordingly) and large on section slides.
+- **Continuing a presentation:** the motif already placed is reused.
+- **Limits:** not on the person's own `.pptx` template. Fonts stay those of the list. Drawing quality depends on the model. An unreadable drawing is reported to the model and the usual cover is kept.
+- The PNG fallback is rendered by `core/dessin_svg_pptx.py` (Chromium, no network).

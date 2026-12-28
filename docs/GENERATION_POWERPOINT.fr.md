@@ -102,3 +102,13 @@ Une diapositive peut porter la clé `svg` : un document SVG complet écrit par l
 ## Deux images sur une diapositive
 
 Avec deux images (ou une image et un dessin), `core/deux_images_pptx.py` les pose côte à côte sur la même diapositive, sans chevauchement. Les positions `haut` et `bas` sans texte les empilent. Un texte court reste au dessus ; un texte long garde ses pages, avant celle des images. Le modèle reste libre de donner sa propre diapositive à chacune. Trois images ou plus gardent la répartition sur plusieurs pages.
+
+## Couverture dessinée et motif (28 décembre 2026)
+
+Le modèle choisi peut dessiner la couverture avec l'argument `couverture_dessin` : un SVG plein cadre, un petit SVG `motif`, et la place du `titre`, du `sous_titre` et d'un `mot` géant facultatif. Ces trois textes restent des textes PowerPoint modifiables. `core/couverture_dessinee.py` pose le tout.
+
+- **Couleurs par rôle :** les SVG écrivent `{principale}`, `{accent}`, `{fond}`, `{texte}`, `{couverture}` et `{texte_couverture}`. Les autres versions recolorent donc le dessin.
+- **Accord entre les pages :** le motif revient en haut à droite des pages de contenu (la largeur du titre est réduite d'autant) et en grand sur les pages de section.
+- **Suite d'une présentation :** le motif déjà posé est repris.
+- **Limites :** pas sur le modèle `.pptx` de la personne. Les polices restent celles de la liste. La qualité du dessin dépend du modèle. Un dessin illisible est signalé au modèle et la couverture habituelle est gardée.
+- Le rendu PNG de secours utilise `core/dessin_svg_pptx.py` (Chromium, sans réseau).

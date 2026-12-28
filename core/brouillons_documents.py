@@ -25,7 +25,7 @@ _STYLE_TEXTE = (
     "couleurs", "police", "police_titres", "langage", "orientation", "marges_cm", "taille_police_pt",
     "interligne", "sommaire", "page_de_garde", "sous_titre", "auteur", "date", "en_tete", "filigrane", "langue",
 )
-_STYLE_PPTX = ("couleurs", "decor", "police_titre", "police_corps", "langage", "transition", "titre_sommaire")
+_STYLE_PPTX = ("couleurs", "decor", "police_titre", "police_corps", "langage", "transition", "titre_sommaire", "couverture_dessin")
 
 
 class ErreurBrouillon(ValueError):
@@ -345,5 +345,6 @@ def fabriquer(genre: str, source: dict) -> dict:
         source["titre"], source["diapositives"], source.get("sous_titre") or "", options.get("couleurs"),
         options.get("decor") or "", options.get("police_titre") or "", options.get("titre_sommaire") or "",
         police_corps=options.get("police_corps") or "", controler=True,
+        couverture_dessin=options.get("couverture_dessin"),
         transition=options.get("transition") or "", langage=options.get("langage") or "",
     )

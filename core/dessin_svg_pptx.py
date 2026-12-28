@@ -177,11 +177,31 @@ def joindre(presentation, rendus: dict) -> None:
             if svg is None:
                 continue
             if svg not in poses:
-                nom = paquet.next_partname("/ppt/media/dessin%d.svg")
-                poses[svg] = Part(nom, "image/svg+xml", paquet, svg)
-            liste = blip.find(qn("a:extLst"))
-            if liste is None:
-                liste = etree.SubElement(blip, qn("a:extLst"))
-            extension = etree.SubElement(liste, qn("a:ext"), uri=_EXTENSION)
-            svg_blip = etree.SubElement(extension, f"{{{_NS_BLIP}}}svgBlip", nsmap={"asvg": _NS_BLIP})
-            svg_blip.set(qn("r:embed"), diapositive.part.relate_to(poses[svg], _RELATION))
+                poses[svg] = _partie_svg(paquet, svg)
+            _lier(diapositive, blip, poses[svg])
+
+
+def _partie_svg(paquet, svg: bytes) -> Part:
+    return Part(paquet.next_partname("/ppt/media/dessin%d.svg"), "image/svg+xml", paquet, svg)
+
+
+def _lier(diapositive, blip, partie: Part) -> None:
+    liste = blip.find(qn("a:extLst"))
+    if liste is None:
+        liste = etree.SubElement(blip, qn("a:extLst"))
+    extension = etree.SubElement(liste, qn("a:ext"), uri=_EXTENSION)
+    svg_blip = etree.SubElement(extension, f"{{{_NS_BLIP}}}svgBlip", nsmap={"asvg": _NS_BLIP})
+    svg_blip.set(qn("r:embed"), diapositive.part.relate_to(partie, _RELATION))
+
+
+def attacher(presentation, diapositive, image, svg: bytes) -> None:
+    """Attache le SVG d'origine à l'image PNG posée sur la diapositive (PowerPoint récent affiche le SVG)."""
+    _lier(diapositive, image._element.find(".//" + qn("a:blip")), _partie_svg(presentation.part.package, svg))
+
+
+def svg_attache(diapositive, image) -> bytes | None:
+    """Le SVG attaché à une image déjà posée, pour le reprendre sur la suite d'une présentation."""
+    blip = image._element.find(".//" + qn("a:blip"))
+    for element in blip.iter(f"{{{_NS_BLIP}}}svgBlip"):
+        return diapositive.part.related_part(element.get(qn("r:embed"))).blob
+    return None
