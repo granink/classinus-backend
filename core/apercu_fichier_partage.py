@@ -9,6 +9,7 @@ import io
 import logging
 import os
 import threading
+import time
 
 LIBELLES = {
     "pdf": "PDF", "doc": "Word", "docx": "Word", "xls": "Excel", "xlsx": "Excel", "csv": "CSV",
@@ -52,12 +53,25 @@ def _contenu_du_fichier(url: str) -> bytes | None:
         return None
 
 
+def _pdf_du_markdown(contenu: bytes) -> bytes:
+    """Mise en page d'un fichier Markdown, pour dessiner sa première page avec le moteur des PDF."""
+    from core.generation_pdf_riche import CHERCHEUR_FERME, HTML, construire_html
+
+    rendu = {"formules": 0, "images": 0, "graphiques": 0, "debut": time.monotonic(), "avertissements": [], "langue": "fr"}
+    texte = contenu.decode("utf-8", "replace").lstrip()
+    titre = ""
+    if texte.startswith("# "):
+        titre, _, texte = texte[2:].partition("\n")
+    page = construire_html(titre.strip(), texte, {"langue": "fr"}, rendu)
+    return HTML(string=page, url_fetcher=CHERCHEUR_FERME).write_pdf()
+
+
 def premiere_page(fichier: dict):
     """Image de la première page du fichier (PDF, Word, Excel, PowerPoint, image), ou None si ce n'est pas possible.
     Jamais d'exception : sans première page, l'aperçu garde seulement le badge et le nom."""
     from PIL import Image
     extension = str(fichier.get("extension") or "").lower()
-    if extension not in EXTENSIONS_IMAGE + EXTENSIONS_OFFICE + ("pdf",):
+    if extension not in EXTENSIONS_IMAGE + EXTENSIONS_OFFICE + ("pdf", "md"):
         return None
     contenu = _contenu_du_fichier(fichier.get("url"))
     if not contenu:
@@ -65,7 +79,9 @@ def premiere_page(fichier: dict):
     try:
         if extension in EXTENSIONS_IMAGE:
             return Image.open(io.BytesIO(contenu)).convert("RGB")
-        if extension in EXTENSIONS_OFFICE:
+        if extension == "md":
+            contenu = _pdf_du_markdown(contenu)
+        elif extension in EXTENSIONS_OFFICE:
             from core.conversion_office import convertir_vers_pdf
             contenu = convertir_vers_pdf(contenu, "." + extension)
         from core import pdf_rendu
