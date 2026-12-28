@@ -16,7 +16,6 @@ Réglages (variables d'environnement, lues à chaque appel) :
     DOCUMENTS_VERSIONS_MAX             nombre total de versions, la première comprise (3)
     DOCUMENTS_VERSIONS_PAGES_MAX       pages au plus pour un Word ou un PDF (8)
     DOCUMENTS_VERSIONS_DIAPOS_MAX      diapositives au plus pour une présentation (15)
-    DOCUMENTS_VERSIONS_LIGNES_MAX      lignes au plus pour un classeur Excel (500)
 """
 import hashlib
 import os
@@ -27,13 +26,11 @@ PARAMETRES = {
     "versions_max_defaut": 3,
     "pages_max_defaut": 8,
     "diapositives_max_defaut": 15,
-    "lignes_max_defaut": 500,
     # Réglages de style que le modèle peut changer d'une version à l'autre, par genre de document.
     "cles_style": {
         "word": ("couleurs", "police", "police_titres", "langage"),
         "pdf": ("couleurs", "police", "police_titres", "langage"),
         "powerpoint": ("couleurs", "decor", "police_titre", "police_corps", "langage"),
-        "excel": ("couleurs", "police"),
     },
 }
 
@@ -61,11 +58,6 @@ def _couleurs_valides(valeur) -> dict:
     if not isinstance(valeur, dict):
         return {}
     return {str(k): str(v) for k, v in valeur.items() if isinstance(v, (str, int)) and str(v).strip()}
-
-
-def lignes_max() -> int:
-    """Lignes au plus pour proposer plusieurs versions d'un classeur Excel."""
-    return _entier_env("DOCUMENTS_VERSIONS_LIGNES_MAX", PARAMETRES["lignes_max_defaut"])
 
 
 def styles_valides(autres_versions, genre: str) -> list:
@@ -100,7 +92,7 @@ def refus_sans_propositions(autres_versions, genre: str):
 
     C'est au modèle de proposer les apparences : chacune doit avoir ses couleurs."""
     attendus = max(versions_max() - 1, 0)
-    complets = [style for style in styles_valides(autres_versions, genre) if style.get("couleurs") or (genre in ("word", "pdf") and (style.get("police") or style.get("langage")))]
+    complets = [style for style in styles_valides(autres_versions, genre) if style.get("couleurs") or (genre != "powerpoint" and (style.get("police") or style.get("langage")))]
     if len(complets) >= attendus:
         return None
     return (
@@ -121,7 +113,7 @@ def schema_versions_exigees(schema):
     attendus = max(versions_max() - 1, 0)
     if not attendus:
         return schema
-    genre = "powerpoint" if "diapositives" in proprietes else "excel" if "lignes" in proprietes else "word"
+    genre = "powerpoint" if "diapositives" in proprietes else "word"
     reglages = {cle: {"type": "string"} for cle in PARAMETRES["cles_style"][genre]}
     noms_couleurs = ("fond", "texte", "principale", "accent", "couverture") if genre == "powerpoint" else (
         "principale", "accent", "texte")

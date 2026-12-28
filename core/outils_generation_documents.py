@@ -676,8 +676,6 @@ generer_document_long = mcp_generation.tool()(generer_document_long)
 _DOC_EXCEL = (
     "Pour MODIFIER un classeur existant, ne le recrée pas : modifier_document_conversation, sinon "
     "gerer_execution_code sur le même fichier.\n\n"
-    "Pour un nouveau classeur fait en une fois, donne dans autres_versions 2 styles différents du premier "
-    "(couleurs, police, description_fr, description_en) et description_version pour le premier.\n\n"
     "Génère un classeur Excel (.xlsx). Renvoie l'URL du fichier et, si possible, un aperçu PDF affiché "
     "dans la conversation.\n\n"
     "Données : soit en_tetes (noms des colonnes, ex. [\"Nom\", \"Note\"]) et lignes (une sous-liste par ligne, "
@@ -784,8 +782,6 @@ def generer_document_excel(
     mise_en_forme_conditionnelle: list = None,
     listes_deroulantes: list = None,
     tableau: bool = False,
-    autres_versions: list | None = None,
-    description_version: dict | None = None,
 ) -> str:
     try:
         classeur_precedent = None
@@ -801,10 +797,16 @@ def generer_document_excel(
                 formats=formats, graphiques=graphiques, classeur_precedent=classeur_precedent,
                 garder_source=suite_a_venir, mise_en_forme_conditionnelle=mise_en_forme_conditionnelle,
                 listes_deroulantes=listes_deroulantes, tableau=tableau, controler=not suite_a_venir,
-                autres_versions=autres_versions,
             )
         except ValueError as e:
             return f"Erreur : {e}"
+        if suite_a_venir and resultat.get("versions"):
+            texte = (
+                f"Début, version 1 : {resultat['url']}"
+                + "".join(f"\nAttention : {a}" for a in resultat.get("avertissements") or [])
+                + _phrase_versions(resultat["versions"], resultat.get("avertissements")) + _CHOIX_DU_DEBUT
+            )
+            return texte + "\nEnsuite, rappelle generer_document_word avec suite_du_document = le lien choisi."
         if suite_a_venir:
             texte = (
                 f"Partie enregistrée : {resultat['url']}\n"
@@ -815,13 +817,11 @@ def generer_document_excel(
             for avertissement in resultat.get("avertissements") or []:
                 texte += f"\nAttention : {avertissement}"
             return texte
-        type_mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        nom_principal = _ranger_versions(ctx, resultat, resultat["titre"], "xlsx", type_mime)
-        _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, type_mime)
-        _creer_cartes(resultat, "excel", description_version, autres_versions)
-        _versions_documents.marquer_versions(resultat, fini=True)
-        texte = _formater_resultat_document(resultat) + _phrase_versions(
-            resultat.get("versions"), resultat.get("avertissements"))
+        _sauvegarder_generation_bibliotheque(
+            ctx, resultat["url"], f"{resultat['titre']}.xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        texte = _formater_resultat_document(resultat)
         if resultat.get("valeurs"):
             texte += "\nValeurs calculées : " + " ; ".join(resultat["valeurs"])
         return texte
