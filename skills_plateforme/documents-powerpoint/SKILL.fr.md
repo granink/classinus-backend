@@ -17,7 +17,7 @@ Choisis la forme de chaque diapositive selon son idée, avant de l'écrire : des
 
 **Illustre ce qui se voit.** Pour la nature, les sciences, la géographie, le corps humain ou un cours pour enfants, au moins une diapositive porte `"svg"` : ton propre dessin en SVG, comme dans la conversation, placé en image vectorielle. La clé `"dessin"` (formes modifiables) sert quand la personne veut déplacer chaque élément. Un schéma à cases ne remplace pas ce dessin : pour un cycle naturel, dessine la scène. Quand la personne demande un fichier, l'illustration va DANS le fichier : n'ajoute pas de bloc animation dans le chat sans qu'elle le demande.
 
-**Images et dessins sont indépendants.** Une présentation peut avoir les deux, seulement des images ou seulement des dessins : aucun ne remplace ni n'exclut l'autre, et si la personne ne veut que l'un, ne mets que lui. Quand il y a les deux, donne à chacun sa propre diapositive.
+**Images et dessins sont indépendants.** Une présentation peut avoir les deux, seulement des images ou seulement des dessins : aucun ne remplace ni n'exclut l'autre, et si la personne ne veut que l'un, ne mets que lui. Une diapositive accepte deux images (ou une image et un dessin) : avec `images`, elles sont posées côte à côte sans se chevaucher. Si chacune est plus belle en grand (détails, textes dans le dessin, sujets différents), donne à chacune sa propre diapositive.
 
 **Images.** Pour un sujet qui se voit, cherche des images libres de droits avec `rechercher_image` avant de créer le fichier (voir Images plus bas) et place-les avec `image` sur plusieurs diapositives, dont la première, sans le demander, sauf si la personne n'en veut pas.
 

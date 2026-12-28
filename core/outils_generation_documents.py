@@ -919,7 +919,9 @@ def generer_document_powerpoint(
 
     IMAGES ET DESSINS SONT INDÉPENDANTS : une présentation peut avoir les deux, seulement des images ou
     seulement des dessins. Aucun ne remplace ni n'exclut l'autre, et si la personne ne veut que l'un, ne mets
-    que lui. Quand il y a les deux, donne à chacun sa propre diapositive.
+    que lui. Une diapositive accepte deux images (ou une image et un dessin) : avec "images", elles sont
+    posées côte à côte sans se chevaucher. Si chacune est plus belle en grand (détails, textes dans le
+    dessin, sujets différents), donne à chacune sa propre diapositive.
 
     IMAGES : quand elles sont pertinentes, ajoute-les toi-même sans le demander (aucune
     si la personne n'en veut pas). Pour un sujet qui se voit (nature, sciences, géographie, histoire, corps
