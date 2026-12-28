@@ -24,6 +24,7 @@ from core.couleurs_documents import melange
 from pptx.oxml.ns import qn
 import re
 from core import styles_imposes_pptx
+from core import deux_images_pptx
 from core.generation_pptx_riche import PARAMETRES, _NOM_PUCES, _couleur, _extra_espace, _hauteur_element, _hauteur_ligne, _lignes_necessaires, _pages_de_tableau, _paginer, _partager_colonnes, _position_image, _reglages_de, _sur, _taille_image
 
 
@@ -262,6 +263,9 @@ class _DessinContenus:
         # Image en plein cadre : une diapositive à elle, avant les pages de texte.
         pleins = [{"plein": v} for v in visuels if _reglages_de(v).get("position") == "plein"]
         visuels = [v for v in visuels if _reglages_de(v).get("position") != "plein"]
+        if not pleins and deux_images_pptx.concerne(visuels):
+            deux_images_pptx.dessiner(self, titre, flux, visuels, notes)
+            return
         plan = []  # un dictionnaire par page : page, colonnes, taille, visuel, lt (largeur du texte), lv (du visuel)
         taille = PARAMETRES["tailles_corps_pt"][-1]
 

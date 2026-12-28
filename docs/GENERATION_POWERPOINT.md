@@ -98,3 +98,7 @@ Charts stay real PowerPoint charts, styled by `core/graphiques_pptx.py`.
 ## SVG drawings
 
 A slide can carry an `svg` key: a complete SVG document written by the chosen model. `core/dessin_svg_pptx.py` removes scripts and external resources, renders a PNG copy with Chromium (no network) and places the vector image with that fallback. Recent PowerPoint shows the SVG and can convert it to shapes; other readers show the PNG. Text that overflows or overlaps inside the drawing is reported to the model so it can redraw it. The `dessin` key (editable shapes) is still available.
+
+## Two images on one slide
+
+With two images (or an image and a drawing), `core/deux_images_pptx.py` places them side by side on the same slide, without overlap. The positions `haut` (top) and `bas` (bottom) with no text stack them. A short text stays above; a long text keeps its own pages, before the images page. The model is still free to give each one its own slide. Three images or more keep being spread over several pages.

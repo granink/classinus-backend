@@ -17,7 +17,7 @@ Choose the form of each slide from its idea, before writing it: values that are 
 
 **Illustrate what can be seen.** For nature, science, geography, the human body or a lesson for children, at least one slide carries `"svg"`: your own SVG drawing, as in the chat, placed as a vector image. The `"dessin"` key (editable shapes) is for when the person wants to move each element. A diagram made of boxes does not replace this drawing: for a natural cycle, draw the scene. When the person asks for a file, the illustration goes INSIDE the file: do not add an animation block in the chat unless they ask for it.
 
-**Images and drawings are independent.** A presentation can have both, only images or only drawings: neither replaces nor excludes the other, and if the person wants only one, use only that one. When there are both, give each its own slide.
+**Images and drawings are independent.** A presentation can have both, only images or only drawings: neither replaces nor excludes the other, and if the person wants only one, use only that one. One slide takes two images (or an image and a drawing): with `images`, they are placed side by side without overlapping. If each looks better large (details, text inside the drawing, different subjects), give each its own slide.
 
 **Images.** For a subject that can be seen, search for free-to-reuse images with `rechercher_image` before creating the file (see Images below) and place them with `image` on several slides, including the first one, without asking, unless the person does not want any.
 
