@@ -15,6 +15,7 @@ from pathlib import PurePosixPath
 from typing import Literal
 
 from mcp.server.mcpserver import Context, MCPServer as FastMCP
+from core.fichiers_sortis_workspace import ranger
 from core.import_workspace import _preparer_import
 from core.execution_code_textes import (
     _chemin_relatif_sur,
@@ -1431,7 +1432,6 @@ def gerer_execution_code(
             user_id, conversation_id, reservation, action,
             lambda sandbox, config: _voir_image(sandbox, config, path, question, page, url_fichier, user_id),
         )
-        # Pas de troncature ici : elle couperait l'enveloppe JSON et son image. L'image est déjà réduite.
         return resultat
 
     if action in ("pousser_github", "publier_page"):
@@ -1460,7 +1460,7 @@ def gerer_execution_code(
         return retour
 
     resultat = _travailler_dans_workspace(user_id, conversation_id, reservation, action, _travail)
-    return _tronquer(resultat, max(1000, int(configuration.get("max_output_chars", 20000))))
+    return _tronquer(ranger(action, path, user_id, resultat), max(1000, int(configuration.get("max_output_chars", 20000))))
 
 
 def des_sandboxes_ouverts() -> bool:

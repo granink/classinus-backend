@@ -119,8 +119,9 @@ def _modifier_depuis_brouillon(ctx: Context, user_id: str, url_fichier: str, ope
     brouillon = brouillons.charger(url_fichier, user_id)
     if brouillon is None:
         return (
-            "Aucun brouillon gardé pour ce fichier. Utilise les opérations sur fichier de cet outil "
-            "(lis-le d'abord avec lire_document_conversation)."
+            "Aucun brouillon gardé pour ce fichier. Pour un Word, Excel ou PowerPoint, utilise les opérations sur "
+            "fichier de cet outil (lis-le d'abord avec lire_document_conversation). Pour un PDF, retouche ce même "
+            "fichier avec gerer_execution_code (importer_fichier, puis download_files avec path)."
         )
     voir = [o for o in operations if isinstance(o, dict) and o.get("action") == brouillons.ACTION_VOIR]
     if voir:
@@ -192,6 +193,10 @@ def modifier_document_conversation(ctx: Context, url_fichier: str, operations: l
     lien, puis python-pptx, python-docx ou openpyxl, puis voir_image pour contrôler, puis
     download_files avec path). Ne change que ce qui est demandé. Ne recrée JAMAIS un document
     existant pour le modifier, sauf si la personne demande de le refaire.
+
+    Un PDF retouché par code (filigrane, page posée dans le fichier fini) n'a plus de brouillon : fais d'abord
+    les changements de texte ici, la retouche par code en dernier, et ensuite repars toujours du NOUVEAU lien,
+    jamais de l'ancien (la retouche serait perdue).
 
     Word : {"action": "remplacer_texte", "chercher": "...", "remplacer": "..."} (partout : corps,
     tableaux, en-têtes, pieds de page, la mise en forme est gardée) ;
