@@ -11,8 +11,6 @@ Le langage "classique" reproduit exactement l'apparence d'avant ce module : il s
 commencées sans langage, pour que leur suite reste identique à leur début.
 """
 
-import zlib
-
 CLASSIQUE = "classique"
 
 # Chaque langage : un nom, un résumé (donné à l'IA) et ses réglages.
@@ -71,7 +69,7 @@ LANGAGES = {
     },
 }
 
-# Langages tirés au hasard et partagés avec Word. "rapport" en PowerPoint se demande seulement.
+# Langages communs avec Word. "rapport" en PowerPoint est un grand style (core/cartes_styles.py).
 NOMS = tuple(n for n in LANGAGES if n != "rapport")
 
 
@@ -85,11 +83,6 @@ def nom_valide(valeur) -> str:
     """Le nom du langage demandé s'il existe (sans tenir compte de la casse ni des accents), sinon ''."""
     cle = sans_accent(valeur).strip().lower().replace("é", "e")
     return cle if cle in LANGAGES or cle in ("affiche", "rapport") else ""
-
-
-def choisir_automatiquement(titre: str) -> str:
-    """Quand l'IA n'en choisit aucun : un langage tiré du titre, pour que deux présentations se ressemblent peu."""
-    return NOMS[zlib.crc32(sans_accent(titre).lower().encode("utf-8")) % len(NOMS)]
 
 
 def reglages(nom: str) -> dict:

@@ -27,7 +27,7 @@ import uuid
 import markdown as md_lib
 from weasyprint import HTML, URLFetcher
 
-from core import controle_visuel, langages_documents, styles_composes_word, styles_pdf, versions_documents
+from core import cartes_styles, controle_visuel, langages_documents, styles_composes_word, styles_pdf, versions_documents
 from core import generation_word_riche as _word
 from core.normalisation_document import normaliser_markdown
 from core import stockage_r2
@@ -502,8 +502,7 @@ def generer_pdf_riche(
         markdown = source_precedente["markdown"] + "\n\n" + contenu_markdown
     else:
         markdown = contenu_markdown
-        # Un nouveau document a toujours un langage : celui demandé, sinon un langage tiré du titre.
-        options["langage"] = langages_documents.nom_valide(options.get("langage")) or langages_documents.choisir_automatiquement(titre)
+        options["langage"] = cartes_styles.premiere("pdf", options.get("langage"))
     if len(markdown) > PARAMETRES["source_max_caracteres"]:
         raise ValueError("Le document est trop long pour être regroupé en un seul PDF.")
     resultat = _rendre_et_stocker(titre, markdown, options, controler)
@@ -514,9 +513,8 @@ def generer_pdf_riche(
         if motif:
             resultat["avertissements"].append(motif)
         else:
-            for rang, style in enumerate(styles, start=1):
+            for autre in cartes_styles.suivantes("pdf", options.get("langage"), styles):
                 try:
-                    autre = {"langage": langages_documents.autre_langage(titre, options.get("langage"), rang), **style}
                     version = _rendre_et_stocker(titre, markdown, {**options, **autre}, controler)
                     resultat["versions"].append({**version, "reglages": autre})
                 except Exception as erreur:

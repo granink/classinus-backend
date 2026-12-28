@@ -50,7 +50,7 @@ def test_phrase_seule_sans_puce_et_au_milieu():
 
     from core.generation_pptx_riche import construire_presentation
 
-    for langage in ("", "affiche", "rapport"):
+    for langage in ("magazine", "affiche", "rapport"):
         octets, _ = construire_presentation(
             "Bilan", [{"titre": "Croissance", "contenu": "- Le chiffre d'affaires passe de 60 à 92 kTND."}],
             langage=langage)

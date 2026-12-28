@@ -502,14 +502,9 @@ def test_les_langages_changent_la_structure_pas_seulement_les_couleurs():
 def test_langage_classique_garde_l_apparence_d_origine():
     classique, _ = _construire(_DIAPOS_LANGAGE, langage="classique")
     d_origine, _ = _construire(_DIAPOS_LANGAGE, langage="nom inconnu")
-    # Un nom inconnu n'est pas classique : le langage est tiré du titre. Seul "classique" garde l'origine.
+    # Un nom inconnu vaut "classique" : rien n'est tiré du titre.
     assert theme_pptx.lire_reglages(classique)["langage"] == "classique"
-    assert theme_pptx.lire_reglages(d_origine)["langage"] in langages_pptx.NOMS
-
-
-def test_sans_choix_le_langage_est_tire_du_titre_et_varie():
-    choisis = {langages_pptx.choisir_automatiquement(t) for t in ("Climat", "Budget", "Histoire", "Cuisine", "Sport", "Droit", "Chimie", "Musique")}
-    assert len(choisis) >= 3
+    assert theme_pptx.lire_reglages(d_origine)["langage"] == "classique"
 
 
 def test_la_suite_garde_le_langage_du_debut():

@@ -20,6 +20,8 @@ Réglages (variables d'environnement, lues à chaque appel) :
 import hashlib
 import os
 
+from core import cartes_styles
+
 PARAMETRES = {
     "versions_max_defaut": 3,
     "pages_max_defaut": 8,
@@ -126,11 +128,13 @@ def schema_versions_exigees(schema):
         ),
     }
     ajoutes = {"autres_versions": champ}
-    # PowerPoint : le modèle choisit le style de la première version d'après le contenu (27/12/2026).
-    if genre == "powerpoint" and "langage" in proprietes:
+    # Le modèle choisit le style de la première version d'après le contenu (27/12/2026).
+    if "langage" in proprietes:
+        format_ = genre if genre == "powerpoint" else ("word" if "filigrane" in proprietes else "pdf")
         ajoutes["langage"] = {**proprietes["langage"], "description": (
-            "Obligatoire pour un nouveau document : le langage visuel de la première version, choisi d'après le "
-            "contenu et le public du document. Vide seulement pour la suite d'un document."
+            "Obligatoire pour un nouveau document : le style de la première version, choisi d'après le contenu et "
+            f"le public, parmi {', '.join(cartes_styles.legers(format_))}. Les autres versions prennent les styles "
+            f"{' et '.join(cartes_styles.GRANDS[format_])}. Vide seulement pour la suite d'un document."
         )}
     requis = [nom for nom in schema.get("required") or [] if nom not in ajoutes]
     return {**schema, "properties": {**proprietes, **ajoutes}, "required": [*requis, *ajoutes]}

@@ -54,8 +54,8 @@ Les couleurs et les polices étaient déjà choisies par le modèle, mais la str
 | `solennel` | cadre fin autour de chaque page, titres centrés, couverture encadrée, puces en losange |
 
 - **Ce qu'un langage règle :** la place du titre de la couverture et son décor, l'en-tête de chaque diapositive de contenu (trait, bandeau, barre verticale, onglet, centré), un décor derrière le texte (bande latérale, bande en pied, cadre, coin), un fond de page teinté, la forme des cartes de chiffres clés, celle des étapes d'un schéma et les symboles des puces.
-- **Choix :** le modèle passe `langage`. Sans lui, le serveur en tire un du titre (`choisir_automatiquement`), donc deux présentations se ressemblent rarement. Un nom inconnu compte comme aucun choix.
-- **Suite et versions :** une suite (`url_presentation`) garde le langage du début. Une présentation faite avant cette fonction reste `classique`. Chaque version de `autres_versions` prend le langage suivant sauf si elle en nomme un.
+- **Choix :** le modèle précise toujours `langage` pour une nouvelle présentation, sinon l'outil refuse. Rien n'est tiré du titre. Un nom inconnu compte comme aucun choix.
+- **Suite et versions :** une suite (`url_presentation`) garde le langage du début. Une présentation faite avant cette fonction reste `classique`. La carte 1 est un des 8 langages, les cartes 2 et 3 sont `affiche` et `rapport`.
 - **Modèle et anciennes présentations :** avec un modèle de la personne, ou une présentation faite avant le thème, le langage est ignoré (`classique`) : le modèle l'emporte.
 - **La couverture et le fond sont dans les mises en page**, donc changer le thème dans PowerPoint restyle toujours chaque diapositive. Les animations et les transitions marchent avec chaque langage.
 - **Mode libre :** seulement quand la personne, après une première livraison, veut plus de variété que les langages n'en donnent, le modèle construit le fichier lui-même dans le bac à sable. Jamais comme premier geste.

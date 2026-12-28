@@ -1338,10 +1338,9 @@ def construire_document_word(
         mise_en_page = _mise_en_page_valide(*(options[c] for c in ("orientation", "marge", "taille", "interligne")))
     else:
         langue = _langue_valide(langue)
-        # Un nouveau document a toujours un langage visuel : celui demandé, sinon un tiré du titre.
         theme_resolu = _resoudre_theme(
             couleurs, police, police_titres, titre,
-            langages_documents.nom_valide(langage) or langages_documents.choisir_pour_word(titre),
+            langages_documents.nom_valide(langage) or langages_documents.CLASSIQUE,
         )
         mise_en_page = _mise_en_page_valide(orientation, marges_cm, taille_police_pt, interligne)
     rendu = {

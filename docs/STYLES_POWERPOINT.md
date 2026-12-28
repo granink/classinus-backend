@@ -5,7 +5,7 @@ versions get a layout imposed by the server (`core/styles_imposes_pptx.py`): `af
 still chooses colours and fonts.
 
 An imposed style is a module `core/style_<name>_pptx.py` with a `Style` class. While the module is missing, its
-version uses another of the 8 languages.
+version is not built. The same three cards rule applies to Word and PDF (`core/cartes_styles.py`).
 
 `affiche`: very large cover title, numbered lists, one dominant figure (the first percentage, else the first one), timeline with numbered dots.
 

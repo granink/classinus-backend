@@ -54,8 +54,8 @@ Colors and fonts were already chosen by the model, but the structure of the slid
 | `solennel` | a thin frame around every page, centered titles, framed cover, diamond bullets |
 
 - **What a language sets:** where the cover title sits and its decor, the header of every content slide (rule, band, vertical bar, tab, centered), a decor behind the text (side strip, foot strip, frame, corner), a tinted page background, the shape of key figure cards, the shape of diagram steps and the bullet symbols.
-- **Choice:** the model passes `langage`. Without it the server picks one from the title (`choisir_automatiquement`), so two decks rarely look alike. An unknown name counts as no choice.
-- **Continuation and versions:** a continuation (`url_presentation`) keeps the language of the beginning. A deck made before this feature stays `classique`. Each version of `autres_versions` takes the next language unless it names one.
+- **Choice:** the model always passes `langage` for a new deck, otherwise the tool refuses. Nothing is drawn from the title. An unknown name counts as no choice.
+- **Continuation and versions:** a continuation (`url_presentation`) keeps the language of the beginning. A deck made before this feature stays `classique`. Card 1 is one of the 8 languages, cards 2 and 3 are `affiche` and `rapport`.
 - **Template and old decks:** with a user template or a deck made before the theme existed, the language is ignored (`classique`): the template wins.
 - **Cover and background live in the layouts**, so changing the theme in PowerPoint still restyles every slide. Animations and transitions work with every language.
 - **Free mode:** only when the person, after a first delivery, asks for more variety than the languages give, the model builds the file itself in the sandbox. Never as the first step.

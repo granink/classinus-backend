@@ -1311,7 +1311,7 @@ def construire_presentation(
         if mode != MODE_CLASSINUS:
             langage = langages_pptx.CLASSIQUE
         elif not base:
-            langage = langages_pptx.nom_valide(langage) or langages_pptx.choisir_automatiquement(_texte_propre(titre))
+            langage = langages_pptx.nom_valide(langage) or langages_pptx.CLASSIQUE
         style = style_rapport_pptx.police(_palette(couleurs, _texte_propre(titre), _texte_propre(decor).lower(),
                                           _texte_propre(police_titre), _texte_propre(police_corps), langage))
     transition_generale = _lire_transition(transition, "la présentation", avertissements)

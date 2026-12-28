@@ -56,11 +56,10 @@ def charger(url: str, user_id: str) -> dict | None:
     return reponse.data[0] if reponse.data else None
 
 
-def _langage_retenu(genre: str, titre: str, demande) -> str:
-    """Le langage visuel réellement appliqué, pour qu'un changement de titre ne change pas l'apparence."""
+def _langage_retenu(genre: str, demande) -> str:
+    """Le langage visuel réellement appliqué, pour qu'une retouche ne change pas l'apparence."""
     module = langages_pptx if genre == "powerpoint" else langages_documents
-    choisir = langages_documents.choisir_pour_word if genre == "word" else module.choisir_automatiquement
-    return module.nom_valide(demande) or choisir(titre)
+    return module.nom_valide(demande) or langages_pptx.CLASSIQUE
 
 
 def garder(user_id: str, resultat: dict, genre: str, source: dict) -> None:
@@ -72,7 +71,7 @@ def garder(user_id: str, resultat: dict, genre: str, source: dict) -> None:
         options = source["options"]
         if genre == "powerpoint" and resultat.get("versions"):
             options["langage"] = styles_imposes_pptx.premier(options.get("langage"))
-        options["langage"] = _langage_retenu(genre, source["titre"], options.get("langage"))
+        options["langage"] = _langage_retenu(genre, options.get("langage"))
         lignes = [{"user_id": user_id, "url": sans_ancre(resultat["url"]), "genre": genre, "source": source}]
         for version in resultat.get("versions") or []:
             variante = {**source, "options": {**options, **(version.get("reglages") or {})}}

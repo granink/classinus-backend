@@ -34,12 +34,6 @@ def test_revue_met_la_longue_prose_sur_deux_colonnes():
     assert styles_composes_word.preparer_markdown(longue, {"langage": "grille"}) == longue
 
 
-def test_word_sans_langage_evite_les_gardes_identiques():
-    tires = {langages_documents.choisir_pour_word(f"Titre {i}") for i in range(60)}
-    assert set(langages_documents.COMPOSES) <= tires
-    assert not tires & {"moderne", "entreprise", "magazine", "rapport"}
-
-
 def test_pdf_dossier_signatures_et_garde_non_numerotee():
     rendu = {"langue": "fr", "avertissements": [], "images": 0, "debut": 0.0}
     page = construire_html("Bilan", MARKDOWN, {"langage": "dossier", "page_de_garde": True}, rendu)
