@@ -823,13 +823,12 @@ from core.aiguillage_hote_mcp import AiguillageHoteMcp, hote_depuis_url
 from core.mcp_auth_public import URL_BASE_PUBLIQUE
 
 # Chemin interne du serveur MCP "espace" (celui du connecteur Claude).
-# Le connecteur s'ajoute avec l'adresse nue du domaine dedie (ex.
-# https://mcp.classinus.com) : voir core/aiguillage_hote_mcp.py, qui
-# renvoie la racine de ce domaine vers ce chemin.
+# Sur le domaine dedie, https://mcp.classinus.com/mcp y est renvoye : voir
+# core/aiguillage_hote_mcp.py.
 CHEMIN_INTERNE_MCP_ESPACE = "/mcp/espace"
 
-# Domaine dedie du connecteur, deduit de URL_RESOURCE_SERVER_PUBLIC.
-_hote_mcp_public = hote_depuis_url(URL_BASE_PUBLIQUE)
+# Adresse normalisee du connecteur, sur son domaine dedie.
+URL_MCP_PUBLIC = os.environ.get("URL_MCP_PUBLIC") or "https://mcp.classinus.com/mcp"
 
 _domaine_public_railway = os.environ.get("RAILWAY_PUBLIC_DOMAIN")
 # Render pose RENDER_EXTERNAL_HOSTNAME (nom d'hote seul, sans schema) sur
@@ -842,7 +841,12 @@ _domaine_public_render = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
 # Misdirected Request).
 _hotes_autorises_transport = [
     hote
-    for hote in (_domaine_public_railway, _domaine_public_render, _hote_mcp_public)
+    for hote in (
+        _domaine_public_railway,
+        _domaine_public_render,
+        hote_depuis_url(URL_BASE_PUBLIQUE),
+        hote_depuis_url(URL_MCP_PUBLIC),
+    )
     if hote
 ]
 _reglages_securite_transport = (
@@ -1039,8 +1043,9 @@ app.add_middleware(GZipSaufChat)
 # limitation de debit qui lit le chemin pour choisir la route.
 app.add_middleware(
     AiguillageHoteMcp,
-    hote_mcp=_hote_mcp_public,
+    url_mcp=URL_MCP_PUBLIC,
     chemin_interne=CHEMIN_INTERNE_MCP_ESPACE,
+    serveur_autorisation=str(construire_auth_settings(CHEMIN_AUTH_MCP_ESPACE).issuer_url),
 )
 
 app.include_router(agents_router)
