@@ -891,8 +891,15 @@ def generer_document_powerpoint(
     étapes par diapositive (3 à 8 pour un cycle), au-delà le schéma continue sur la suivante. Les
     formes et les flèches se modifient ensuite dans PowerPoint.
 
-    ILLUSTRE les sujets qui se voient (nature, sciences, géographie, corps humain, cours pour enfants) :
-    au moins une diapositive dessinée avec "dessin" {"elements": [...]}, posée en formes modifiables. Coordonnées
+    IMAGES : quand elles sont pertinentes, ajoute-les toi-même sans le demander (aucune si la personne n'en
+    veut pas). Pour un sujet qui se voit (nature, sciences, géographie, histoire, corps humain, cours pour
+    enfants), appelle rechercher_image AVANT cet outil, puis place des photos ou illustrations avec "image"
+    sur plusieurs diapositives, dont la première. Elles doivent être libres de droits : page d'origine sur
+    Wikimedia Commons, Pixabay, Pexels, Unsplash, NASA ou Library of Congress, ou licence libre indiquée ;
+    cite l'auteur quand la licence l'exige. Un dessin en formes ne remplace pas ces images.
+
+    DESSIN, en complément, pour un cycle ou un mécanisme : "dessin" {"elements": [...]}, posé en formes
+    modifiables. Coordonnées
     en pourcentage de la zone sous le titre (x vers la droite, y vers le bas, de 0 à 100). Une forme :
     {"forme": rectangle|arrondi|ellipse|triangle|nuage|soleil|goutte|vague|eclair|etoile|coeur|lune|cylindre|
     cube|anneau|hexagone, "x", "y", "largeur", "hauteur", "couleur": "RRGGBB", "texte" facultatif}. Une étiquette :
@@ -900,7 +907,6 @@ def generer_document_powerpoint(
     "vers": [x, y], "courbure": -50 à 50 (positif : bombée à gauche du sens de la flèche)}. Les formes se
     superposent dans l'ordre (le fond d'abord) ; les étiquettes ne doivent toucher ni flèche ni autre texte.
     Pour un cycle naturel, dessine la scène (soleil, nuage, mer, montagne en triangle) et ses flèches courbes.
-    Ajoute aussi une vraie image (generer_image puis "image") quand un dessin en formes ne suffit pas.
 
     Mouvement, avec mesure : `transition` ("fondu", "poussee" ou "balayage") donne à toutes les
     diapositives le même effet d'entrée ; une diapositive peut avoir sa propre clé "transition"
