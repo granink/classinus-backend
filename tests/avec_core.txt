@@ -55,3 +55,4 @@ test_titre_fil_historique.py
 test_schema_versions_exigees.py
 test_style_rapport_pptx.py
 test_reprise_apres_redemarrage.py
+test_voir_rendu_espace.py
