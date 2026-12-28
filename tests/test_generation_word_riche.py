@@ -74,8 +74,8 @@ class TestCouleurs(unittest.TestCase):
         self.assertIn(g._eclaircir("14A0A8", 0.85), corps)
 
     def test_aucune_couleur_imposee_et_texte_toujours_lisible(self):
-        a = _xml(g.construire_document_word("Les océans", "# A"), "word/styles.xml")
-        b = _xml(g.construire_document_word("La forêt", "# A"), "word/styles.xml")
+        a = _xml(g.construire_document_word("Les océans", "# A", langage="editorial"), "word/styles.xml")
+        b = _xml(g.construire_document_word("La forêt", "# A", langage="vivant"), "word/styles.xml")
         self.assertNotEqual(a, b)
         styles = _xml(g.construire_document_word("T", "# A", couleurs={"principale": "FFFF00"}), "word/styles.xml")
         titre1 = re.search(r'w:styleId="Heading1".*?</w:style>', styles, re.S).group(0)
@@ -572,7 +572,7 @@ class TestOutilMcp(unittest.TestCase):
         resultat = {"url": self.URL, "url_apercu": None, "avertissements": ["image perdue"]}
         with patch.object(self.o, "_generer_docx", return_value=resultat) as generer, \
                 patch.object(self.o, "_sauvegarder_generation_bibliotheque") as bibliotheque:
-            texte = self.fonction("T", "# A", {}, MagicMock(), suite_a_venir=True)
+            texte = self.fonction("T", "# A", {}, MagicMock(), suite_a_venir=True, langage="editorial")
         self.assertFalse(generer.call_args.kwargs["avec_apercu"])
         bibliotheque.assert_not_called()
         self.assertIn(f'suite_du_document="{self.URL}"', texte)

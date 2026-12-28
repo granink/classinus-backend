@@ -12,17 +12,12 @@ long) reste classique pour que sa suite soit identique à son début.
 """
 
 import re
-import zlib
 
 from core import langages_pptx
 
 CLASSIQUE = langages_pptx.CLASSIQUE
 COMPOSES = ("grille", "revue", "dossier")
 NOMS = langages_pptx.NOMS + COMPOSES
-# Un Word sans langage demandé prend une apparence de cette liste (27/12/2026). Sans aplat de couleur, les
-# pages de garde de moderne, entreprise et magazine sont presque identiques : ils restent disponibles sur demande.
-AUTOMATIQUES_WORD = tuple(n for n in NOMS if n not in ("moderne", "entreprise", "magazine"))
-choisir_automatiquement = langages_pptx.choisir_automatiquement
 _RE_DEJA_NUMEROTE = re.compile(r"^\s*(\d+|[IVXL]+[.)]|chapitre\b|partie\b|chapter\b|part\b)", re.IGNORECASE)
 
 # titres : souligne, barre, bandeau, filet, centre, simple (aucun ornement)
@@ -139,22 +134,9 @@ def texte_sur(fond: str) -> str:
     return "111111" if 0.299 * r + 0.587 * v + 0.114 * b > 150 else "FFFFFF"
 
 
-def choisir_pour_word(titre: str) -> str:
-    """Quand l'IA ne choisit aucun langage pour un Word : un de ceux d'AUTOMATIQUES_WORD, tiré du titre."""
-    cle = langages_pptx.sans_accent(titre).lower().encode("utf-8")
-    return AUTOMATIQUES_WORD[zlib.crc32(cle) % len(AUTOMATIQUES_WORD)]
-
-
 def titres_a_numeroter(titres: list) -> bool:
     """False si un des titres porte déjà son numéro, pour ne pas numéroter deux fois."""
     return not any(_RE_DEJA_NUMEROTE.match(str(t)) for t in titres)
-
-
-def autre_langage(titre: str, langage, rang: int, noms: tuple = NOMS) -> str:
-    """Le langage de la version numéro `rang` (1, 2...) d'un document : le suivant de celui de la première."""
-    premier = nom_valide(langage) or choisir_automatiquement(titre)
-    depart = noms.index(premier) if premier in noms else -1
-    return noms[(depart + rang) % len(noms)]
 
 
 def css(theme: dict) -> str:

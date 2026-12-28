@@ -39,6 +39,7 @@ from core.calcul_symbolique import calculer_symbolique as _calculer_symbolique, 
 
 from core import document_long as _document_long
 from core import couleurs_presentation as _couleurs_presentation
+from core import cartes_styles as _cartes_styles
 from core import versions_documents as _versions_documents
 from core.theme_pptx import ErreurModele as _ErreurModele
 from core import modele_du_tour as _modele_du_tour
@@ -76,8 +77,8 @@ _BLOC_CONTROLE = (
 _BLOC_LANGAGE_DOCUMENT = (
     "\n\nLangage visuel : `langage` change la STRUCTURE de la page (titres, page de garde, tableaux, citations, "
     "en-tête courant), pas seulement les couleurs. Choisis-le TOI-MÊME selon le sujet et le public, et varie-le d'un "
-    "document à l'autre : {langages}. Sans choix, le serveur en tire un du titre ; la suite d'un document garde celui "
-    "du début et chaque version de `autres_versions` prend un autre langage sauf si elle en nomme un. "
+    "document à l'autre : {langages}. Précise le toujours pour un nouveau document ; la suite garde celui du début. "
+    "Les autres versions prennent les grands styles du format, imposés par le serveur. "
     "Si, après une première livraison, la personne veut encore plus de variété ou un style très particulier que ces "
     "langages ne donnent pas, tu peux alors construire le fichier toi-même dans le bac à sable, jamais d'emblée."
 )
@@ -230,7 +231,10 @@ def generer_document(
     try:
         source_precedente = None
         suite = _versions_documents.sans_ancre(suite_du_document)
-        refus = None if suite else _versions_documents.refus_sans_propositions(autres_versions, "pdf")
+        refus = None if suite else (
+            _cartes_styles.refus_sans_langage("pdf", langage)
+            or _versions_documents.refus_sans_propositions(autres_versions, "pdf")
+        )
         if refus:
             return refus
         if suite:
@@ -444,7 +448,10 @@ def generer_document_word(
     try:
         document_existant = None
         suite = _versions_documents.sans_ancre(suite_du_document)
-        refus = None if suite else _versions_documents.refus_sans_propositions(autres_versions, "word")
+        refus = None if suite else (
+            _cartes_styles.refus_sans_langage("word", langage)
+            or _versions_documents.refus_sans_propositions(autres_versions, "word")
+        )
         if refus:
             return refus
         if suite:
@@ -592,6 +599,10 @@ def generer_document_long(
             if (reprise_id or "").strip():
                 etat = _document_long.charger_etat(reprise_id, user_id)
             else:
+                if format in ("word", "pdf", "powerpoint"):
+                    refus = _cartes_styles.refus_sans_langage(format, langage)
+                    if refus:
+                        return refus
                 options = {
                     "couleurs": couleurs or {}, "police": police, "police_titres": police_titres,
                     "page_de_garde": page_de_garde, "sous_titre": sous_titre, "auteur": auteur, "date": date,
@@ -901,8 +912,8 @@ def generer_document_powerpoint(
 
     `langage` : le langage visuel, qui change la STRUCTURE des diapositives (couverture, en-tête de chaque
     page, cartes, puces, schémas, décor, fond), pas seulement les couleurs. À choisir TOI-MÊME selon le sujet et
-    le public, et à varier d'une présentation à l'autre : {LANGAGES_PPTX}. Sans choix, le serveur en tire un du
-    titre. Une suite (`url_presentation`) garde le langage du début.
+    le public, et à varier d'une présentation à l'autre : {LANGAGES_PPTX}. Précise le toujours pour
+    une nouvelle présentation. Une suite (`url_presentation`) garde le langage du début.
     Si la personne, après une première livraison, en veut encore plus de variété ou un style très particulier
     que ces langages ne donnent pas (positions libres, formes sur mesure), tu peux alors construire le fichier
     toi-même dans le bac à sable (voir le skill PowerPoint), jamais d'emblée.
@@ -942,7 +953,8 @@ def generer_document_powerpoint(
     """
     url_presentation = _versions_documents.sans_ancre(url_presentation)
     if not url_presentation and not (url_modele or "").strip():
-        refus = (_versions_documents.refus_sans_propositions(autres_versions, "powerpoint")
+        refus = (_cartes_styles.refus_sans_langage("powerpoint", langage)
+                 or _versions_documents.refus_sans_propositions(autres_versions, "powerpoint")
                  or _couleurs_presentation.refus_sans_palettes(autres_couleurs))
         if refus:
             return refus

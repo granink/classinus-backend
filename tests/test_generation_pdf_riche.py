@@ -279,6 +279,7 @@ class TestOutilMcp(unittest.TestCase):
         self.ctx = MagicMock()
 
     def _appel(self, **kw):
+        kw.setdefault("langage", "editorial")
         with patch.object(g, "stockage_r2", self.faux), patch.object(self.o, "_sauvegarder_generation_bibliotheque") as biblio:
             texte = self.o.generer_document(ctx=self.ctx, **kw)
         return texte, biblio

@@ -60,15 +60,10 @@ class TestLangagesDocuments(unittest.TestCase):
         options = word._lire_options(docx_lib.Document(io.BytesIO(document)))
         self.assertEqual(options["langage"], "classique")
 
-    def test_sans_choix_le_langage_est_tire_du_titre(self):
-        octets = word.construire_document_word("Budget 2026", MD, COULEURS)
-        options = word._lire_options(docx_lib.Document(io.BytesIO(octets)))
-        self.assertEqual(options["langage"], lang.choisir_automatiquement("Budget 2026"))
-
-    def test_autre_langage_differe_de_la_premiere_version(self):
-        premier = lang.nom_valide("moderne")
-        self.assertNotEqual(lang.autre_langage("T", premier, 1), premier)
-        self.assertEqual(len({lang.autre_langage("T", premier, r) for r in range(1, 8)}), 7)
+    def test_sans_choix_le_langage_est_classique_quel_que_soit_le_titre(self):
+        for titre in ("Budget 2026", "Rapport annuel"):
+            octets = word.construire_document_word(titre, MD, COULEURS)
+            self.assertEqual(word._lire_options(docx_lib.Document(io.BytesIO(octets)))["langage"], "classique")
 
     def test_en_tete_aucun_retire_le_trait_du_word(self):
         avec = _word("classique", en_tete="Rapport").sections[0].header.paragraphs[0]._p.xml

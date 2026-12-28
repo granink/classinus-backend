@@ -39,15 +39,9 @@ def test_la_suite_garde_le_style():
 def test_versions_imposees(monkeypatch):
     monkeypatch.setattr(styles_imposes_pptx, "disponibles", lambda: ("affiche", "rapport"))
     styles = [{"couleurs": {"principale": "111111"}, "langage": "epure"}, {"couleurs": {"principale": "222222"}}]
-    faites = styles_imposes_pptx.versions(styles, "moderne", langages_pptx.NOMS, 2)
+    faites = styles_imposes_pptx.versions(styles)
     assert [v["langage"] for v in faites] == ["affiche", "rapport"]
     assert faites[0]["couleurs"] == styles[0]["couleurs"]
-
-
-def test_sans_module_rapport_la_rotation_complete(monkeypatch):
-    monkeypatch.setattr(styles_imposes_pptx, "disponibles", lambda: ("affiche",))
-    faites = styles_imposes_pptx.versions([{"couleurs": {}}, {"couleurs": {}}], "moderne", langages_pptx.NOMS, 2)
-    assert faites[0]["langage"] == "affiche" and faites[1]["langage"] in langages_pptx.NOMS
 
 
 def test_la_premiere_version_reste_un_des_huit():

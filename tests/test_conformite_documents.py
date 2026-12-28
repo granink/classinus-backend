@@ -262,6 +262,9 @@ class TestOutilMcp(unittest.TestCase):
         refus = patch("core.versions_documents.refus_sans_propositions", return_value=None)
         refus.start()
         self.addCleanup(refus.stop)
+        sans_langage = patch("core.cartes_styles.refus_sans_langage", return_value=None)
+        sans_langage.start()
+        self.addCleanup(sans_langage.stop)
         from core import outils_generation_documents as o
 
         self.o = o

@@ -42,11 +42,8 @@ def premier(langage: str) -> str:
     return "" if str(langage or "").strip().lower() in NOMS_IMPOSES else langage
 
 
-def versions(styles: list, langage_premier: str, noms: tuple, depart: int) -> list:
-    """Les styles des autres versions : couleurs et polices du modèle, mise en page imposée par le serveur."""
-    imposes = [n for n in disponibles() if n != langage_premier]
+def versions(styles: list) -> list:
+    """Cartes 2 et 3 : les grands styles, avec les couleurs et polices du modèle."""
+    imposes = disponibles()
     complets = list(styles) + [{}] * (len(imposes) - len(styles))
-    # Un style dont le module manque encore laisse sa place à la rotation : jamais de carte en moins.
-    complets = complets[: max(len(styles), len(imposes))]
-    rotation = [noms[(depart + rang) % len(noms)] for rang in range(1, len(complets) + 1)]
-    return [{**style, "langage": nom} for style, nom in zip(complets, imposes + rotation[len(imposes):])]
+    return [{**style, "langage": nom} for style, nom in zip(complets, imposes)]

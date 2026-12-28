@@ -31,7 +31,7 @@ from core.fichiers_envoyes import fichier_de_la_personne
 from core import stockage_r2
 from core.conversion_pdf import conversion_disponible, convertir_en_pdf
 from core.recalcul_excel import verifier_formules
-from core import conformite_documents, controle_visuel, couleurs_presentation, langages_documents, langages_pptx, styles_imposes_pptx, versions_documents
+from core import cartes_styles, conformite_documents, controle_visuel, couleurs_presentation, langages_pptx, styles_imposes_pptx, versions_documents
 
 BUCKET = "generations"
 
@@ -299,10 +299,8 @@ def generer_docx(
         if motif:
             avertissements.append(motif)
         else:
-            for rang, style in enumerate(styles, start=1):
+            for autre in cartes_styles.suivantes("word", (options or {}).get("langage"), styles):
                 try:
-                    autre = {"langage": langages_documents.autre_langage(
-                        titre, (options or {}).get("langage"), rang, langages_documents.AUTOMATIQUES_WORD), **style}
                     versions.append(_version_word(titre, contenu_markdown, options, autre, avec_controle))
                 except Exception as e:
                     logging.error(f"ERREUR version supplémentaire Word : {e}")
@@ -465,9 +463,9 @@ def generer_pptx(
     base = lire_presentation(url_presentation) if url_presentation else None
     if autres_versions and not base:
         langage = styles_imposes_pptx.premier(langage)
-    # Le langage tiré automatiquement est fixé ici : la fiche des couleurs doit garder le même.
+    # Le langage retenu est fixé ici : la fiche des couleurs doit garder le même.
     if not base and not modele and str(langage or "").strip().lower() not in styles_imposes_pptx.NOMS_IMPOSES:
-        langage = langages_pptx.nom_valide(langage) or langages_pptx.choisir_automatiquement(titre)
+        langage = langages_pptx.nom_valide(langage) or langages_pptx.CLASSIQUE
     contenu, avertissements = construire_presentation(
         titre, diapositives, sous_titre, couleurs, decor, police_titre, titre_sommaire, base,
         police_corps=police_corps, modele=None if base else modele, transition=transition, langage=langage,
@@ -497,11 +495,7 @@ def generer_pptx(
                 "couleurs": couleurs, "decor": decor, "police_titre": police_titre, "police_corps": police_corps,
                 "transition": transition,
             }
-            # Chaque autre version prend, sauf demande, un autre langage visuel que la première.
-            noms = langages_pptx.NOMS
-            depart = noms.index(langages_pptx.nom_valide(langage) or langages_pptx.choisir_automatiquement(titre))
-            # Les styles imposés (core/styles_imposes_pptx.py) remplacent la rotation.
-            for autre in styles_imposes_pptx.versions(styles, noms[depart], noms, depart):
+            for autre in styles_imposes_pptx.versions(styles):
                 try:
                     versions.append(_version_pptx(titre, diapositives, sous_titre, titre_sommaire, reglages, autre, avec_controle))
                 except Exception as e:

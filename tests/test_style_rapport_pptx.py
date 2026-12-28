@@ -34,10 +34,6 @@ def test_les_etapes_ont_un_grand_numero_et_les_polices_des_empattements():
     assert lire_reglages(p)["police"] == lire_reglages(p)["corps"] == "Cambria"
 
 
-def test_rapport_n_est_jamais_tire_au_hasard():
-    assert all(langages_pptx.choisir_automatiquement(f"Titre {n}") != "rapport" for n in range(200))
-
-
 def test_rapport_se_construit_avec_schema_anime_sans_sortir_de_la_page():
     p = _construire([{"titre": "Partie"}, {"titre": "Points", "contenu": "- a\n- b\n- c"},
                      {"titre": "Etapes", "schema": {"type": "cycle", "etapes": ["A", "B", "C"]}, "animation": "etapes"}])
