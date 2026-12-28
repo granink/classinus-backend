@@ -83,9 +83,14 @@ def test_masquage_reste_rapide_sur_un_long_fichier():
 
     bloc = 'T = Table(data, colWidths=["a", "b"])\n"Une phrase entre guillemets."\n'
     arguments = '{"content": ' + json.dumps(bloc * 800)
-    debut = time.perf_counter()
-    _masquer_texte(arguments)
-    assert time.perf_counter() - debut < 0.5
+    # Meilleure de trois mesures : une machine chargee peut ralentir une seule mesure, alors qu'un
+    # vrai ralentissement du masquage les ralentit toutes. Le seuil de 0,5 s ne change pas.
+    durees = []
+    for _ in range(3):
+        debut = time.perf_counter()
+        _masquer_texte(arguments)
+        durees.append(time.perf_counter() - debut)
+    assert min(durees) < 0.5
 
 
 def test_masque_un_champ_dont_le_nom_entoure_le_mot_sensible():
