@@ -26,6 +26,10 @@ The public `/mcp/public` and `/mcp/espace` servers rely on Supabase OAuth as des
 
 Public configuration uses, among other values, `URL_RESOURCE_SERVER_PUBLIC` and the OAuth callback URL. Enabling OAuth 2.1 / Dynamic Client Registration in Supabase is an operational prerequisite separate from the code. Check [`RAILWAY_DEPLOY.md`](./deployment/RAILWAY_DEPLOY.md) and the Supabase dashboard before activating a new instance.
 
+## App connectors seen from Claude
+
+The `clovis_demander_outils` tool of `/mcp/espace` shows the apps the person connected in Classinus (accounts and custom servers), their tools and the permission chosen in Classinus (allowed, ask first, blocked). The permission is computed with the same function as the Classinus conversation. The rule is generic: every server of the registry that is not an internal Classinus tool is a connector (`core/pont_connecteurs_claude.py::SERVEURS_INTERNES`). This tool only reads; running a tool from Claude is not available yet.
+
 ## Account connectors
 
 Connection routes are organized in `connexions/` and `api/connexions*`. The backend manages OAuth start, status, and completion flows. Account tokens must remain server-side and be stored separately by user and provider.

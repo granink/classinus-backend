@@ -26,6 +26,10 @@ Les serveurs publics `/mcp/public` et `/mcp/espace` s’appuient sur le mécanis
 
 La configuration publique utilise notamment `URL_RESOURCE_SERVER_PUBLIC` et l’URL de retour OAuth. Les réglages OAuth 2.1 / Dynamic Client Registration dans Supabase sont des prérequis opérationnels distincts du code. Vérifier [RAILWAY_DEPLOY.md](./deployment/RAILWAY_DEPLOY.md) et le tableau de bord Supabase avant d’activer une nouvelle instance.
 
+## Les connecteurs vus depuis Claude
+
+L’outil `clovis_demander_outils` de `/mcp/espace` montre les applications connectées par la personne dans Classinus (comptes et serveurs personnalisés), leurs outils et le réglage choisi dans Classinus (autorisé, demander, refusé). Le réglage est calculé avec la même fonction que la conversation dans Classinus. La règle est généraliste : tout serveur du registre qui n’est pas un outil interne de Classinus est un connecteur (`core/pont_connecteurs_claude.py::SERVEURS_INTERNES`). Cet outil ne fait que consulter ; exécuter un outil depuis Claude n’est pas encore possible.
+
 ## Connecteurs de comptes
 
 Les routes de connexion sont organisées dans `connexions/` et `api/connexions*`. Les flux de démarrage, d’état et de finalisation OAuth sont gérés par le backend. Les jetons liés aux comptes doivent rester côté serveur et être séparés par utilisateur et fournisseur.
