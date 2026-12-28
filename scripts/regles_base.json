@@ -23,7 +23,7 @@
   "core/generation_pptx_riche.py": 2,
   "core/lecture_urls_externes.py": 1,
   "core/libelles_activite_ia.py": 4,
-  "core/main.py": 6,
+  "core/main.py": 2,
   "core/messagerie_directe.py": 1,
   "core/outils_bibliotheque.py": 6,
   "core/outils_dossiers_catalogue_public.py": 2,
@@ -37,10 +37,5 @@
   "core/serveur_mcp_espace.py": 1,
   "core/serveur_mcp_public.py": 1
  },
- "E5": {
-  "connexions/mcp_personnalises.py": 1834,
-  "core/boucle_agent.py": 1627,
-  "core/fournisseurs_llm.py": 1641,
-  "core/main.py": 2326
- }
+ "E5": {}
 }

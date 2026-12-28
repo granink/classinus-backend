@@ -67,6 +67,7 @@ def test_le_prompt_permanent_ne_depasse_pas_son_plafond():
 
 
 def test_la_reprise_apres_confirmation_donne_la_note_et_dit_que_le_refus_vient_de_la_carte():
-    source = (RACINE / "core" / "main.py").read_text(encoding="utf-8")
+    # Ce code vit dans core/main_reprise_confirmation.py depuis le découpage de chat() (règle des 1500 lignes).
+    source = (RACINE / "core" / "main_reprise_confirmation.py").read_text(encoding="utf-8")
     assert "consignes_affichage.note_confirmation(messages_agent)" in source
     assert "Action annulée par l'utilisateur sur la carte de confirmation" in source

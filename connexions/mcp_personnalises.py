@@ -517,199 +517,6 @@ _OUTILS_INTERNES = (
 _OUTILS_INTERNES_PAR_MARQUEUR = {o["marqueur"]: o for o in _OUTILS_INTERNES}
 
 
-def _texte_depuis_blocs(blocs) -> str:
-    """Même assemblage des blocs que pour les outils : textes joints, images en galerie. Ne lève jamais."""
-    try:
-        from core.mcp_tools import _texte_depuis_blocs_mcp
-
-        return _texte_depuis_blocs_mcp(blocs)
-    except Exception as exc:
-        logging.warning("Contenu d'un MCP personnalisé illisible (%s).", type(exc).__name__)
-        return ""
-
-
-def _message_erreur_serveur(exc: Exception) -> str:
-    """Message d'une erreur du serveur, rendu au modèle pour qu'il corrige sa demande."""
-    detail = getattr(getattr(exc, "error", None), "message", None) or str(exc) or type(exc).__name__
-    return f"Erreur renvoyée par le serveur : {str(detail)[:300]}"
-
-
-def _couper(texte: str, limite: int) -> str:
-    return texte if len(texte) <= limite else texte[:limite] + "…"
-
-
-async def _toutes_les_pages(appel, champ: str, interface: bool = False) -> tuple[list, bool]:
-    """Lit les pages d'une liste MCP (curseur) jusqu'au plafond ; renvoie (éléments, liste tronquée).
-
-    `interface` : liste montrée à la personne (plafonds larges, arrêt avant le délai) et non rendue au modèle.
-    """
-    maximum = RESSOURCES_MAX_INTERFACE if interface else RESSOURCES_MAX_LISTEES
-    pages = PAGES_MAX_INTERFACE if interface else PAGES_MAX_DECOUVERTE
-    debut = time.monotonic()
-    elements: list = []
-    curseur = None
-    vus: set = set()
-    for _ in range(pages):
-        parametres = types_mcp.PaginatedRequestParams(cursor=curseur) if curseur else None
-        resultat = await appel(params=parametres)
-        elements.extend(getattr(resultat, champ, None) or [])
-        curseur = getattr(resultat, "next_cursor", None)
-        if not curseur or curseur in vus:
-            return elements[:maximum], len(elements) > maximum
-        if len(elements) >= maximum:
-            return elements[:maximum], True
-        if interface and time.monotonic() - debut > BUDGET_TEMPS_LISTE_INTERFACE:
-            return elements[:maximum], True
-        vus.add(curseur)
-    return elements[:maximum], True
-
-
-async def _appeler_outil_interne(session, marqueur: str, arguments, erreurs: list | None = None) -> str:
-    """Exécute un des outils ressources et prompts. Une erreur du serveur est rendue en texte.
-
-    `erreurs`, si donnée, reçoit l'exception rendue en texte (l'appelant peut ainsi savoir que la connexion est en cause).
-    """
-    arguments = arguments if isinstance(arguments, dict) else {}
-    try:
-        if marqueur == "__classinus_lister_ressources":
-            ressources, tronque = await _toutes_les_pages(session.list_resources, "resources")
-            modeles: list = []
-            try:
-                modeles, _ = await _toutes_les_pages(session.list_resource_templates, "resource_templates")
-            except Exception:
-                modeles = logging.getLogger(__name__).warning("_appeler_outil_interne : erreur ignorée", exc_info=True) or []
-            lignes = []
-            for r in ressources:
-                mime = getattr(r, "mimeType", None) or getattr(r, "mime_type", None)
-                lignes.append(
-                    f"- {getattr(r, 'uri', '')} | {getattr(r, 'name', '') or ''}"
-                    + (f" ({mime})" if mime else "")
-                    + (f" : {_couper(str(r.description), 200)}" if getattr(r, "description", None) else "")
-                )
-            for m in modeles:
-                modele_uri = getattr(m, "uriTemplate", None) or getattr(m, "uri_template", "")
-                lignes.append(
-                    f"- modèle d'adresse {modele_uri} | {getattr(m, 'name', '') or ''}"
-                    + (f" : {_couper(str(m.description), 200)}" if getattr(m, "description", None) else "")
-                )
-            if not lignes:
-                return "Ce serveur ne propose aucune ressource."
-            if tronque:
-                lignes.append(f"(liste coupée à {RESSOURCES_MAX_LISTEES} ressources)")
-            return "\n".join(lignes)
-
-        if marqueur == "__classinus_lire_ressource":
-            uri = arguments.get("uri")
-            if not isinstance(uri, str) or not uri.strip():
-                return "Indique l'adresse (uri) de la ressource à lire, telle que donnée par lister_ressources."
-            resultat = await session.read_resource(uri.strip())
-            texte = _texte_depuis_blocs(getattr(resultat, "contents", None))
-            if not texte:
-                return "Cette ressource est vide."
-            # Une galerie d'images est du JSON : la couper en deux la rendrait illisible.
-            return texte if texte.startswith('{"images"') else _couper(texte, TAILLE_MAX_TEXTE_RESSOURCE)
-
-        if marqueur == "__classinus_lister_prompts":
-            prompts, tronque = await _toutes_les_pages(session.list_prompts, "prompts")
-            lignes = []
-            for pr in prompts:
-                args = []
-                for a in getattr(pr, "arguments", None) or []:
-                    args.append(f"{a.name} ({'obligatoire' if getattr(a, 'required', False) else 'facultatif'})")
-                lignes.append(
-                    f"- {getattr(pr, 'name', '')}"
-                    + (f" : {_couper(str(pr.description), 200)}" if getattr(pr, "description", None) else "")
-                    + (f" | arguments : {', '.join(args)}" if args else "")
-                )
-            if not lignes:
-                return "Ce serveur ne propose aucun modèle de consigne."
-            if tronque:
-                lignes.append(f"(liste coupée à {RESSOURCES_MAX_LISTEES} modèles)")
-            return "\n".join(lignes)
-
-        if marqueur == "__classinus_obtenir_prompt":
-            nom = arguments.get("nom")
-            if not isinstance(nom, str) or not nom.strip():
-                return "Indique le nom du modèle de consigne, tel que donné par lister_prompts."
-            valeurs = arguments.get("arguments")
-            valeurs = {str(k): str(v) for k, v in valeurs.items()} if isinstance(valeurs, dict) else None
-            resultat = await session.get_prompt(nom.strip(), valeurs or None)
-            blocs = []
-            description = getattr(resultat, "description", None)
-            if description:
-                blocs.append(types_mcp.TextContent(type="text", text=str(description)))
-            for message in getattr(resultat, "messages", None) or []:
-                blocs.append(types_mcp.TextContent(type="text", text=f"[{getattr(message, 'role', '')}]"))
-                blocs.append(message.content)
-            texte = _texte_depuis_blocs(blocs)
-            return texte if texte.startswith('{"images"') else _couper(texte or "Ce modèle de consigne est vide.", TAILLE_MAX_TEXTE_RESSOURCE)
-    except Exception as exc:
-        logging.info("Outil interne MCP %s en erreur (%s).", marqueur, type(exc).__name__)
-        if erreurs is not None:
-            erreurs.append(exc)
-        return _message_erreur_serveur(exc)
-    return ""
-
-
-def texte_depuis_resultat_personnalise(resultat) -> str:
-    """Texte donné au modèle pour le résultat d'un outil d'un serveur personnalisé.
-
-    Même assemblage que les MCP intégrés (core/mcp_tools._texte_depuis_blocs_mcp) : tous les blocs
-    texte sont joints, les images deviennent une galerie, les sons et ressources restent lisibles.
-    Avant, seul le premier bloc texte était gardé et le reste était jeté. Deux ajouts :
-    - un résultat que le serveur marque en erreur (isError) est annoncé comme tel au modèle ;
-    - si le serveur ne renvoie aucun bloc mais un contenu structuré, il est donné en JSON.
-    Ne lève jamais.
-    """
-    try:
-        from core.mcp_tools import _texte_depuis_blocs_mcp
-
-        texte = _texte_depuis_blocs_mcp(getattr(resultat, "content", None))
-        if not texte:
-            structure = getattr(resultat, "structuredContent", None)
-            if structure is None:
-                structure = getattr(resultat, "structured_content", None)
-            if structure:
-                import json
-
-                texte = json.dumps(structure, ensure_ascii=False, default=str)
-        en_erreur = getattr(resultat, "isError", None)
-        if en_erreur is None:
-            en_erreur = getattr(resultat, "is_error", False)
-        if en_erreur is True:
-            return f"Erreur renvoyée par l'outil : {texte}" if texte else "Erreur renvoyée par l'outil (sans détail)."
-        return texte
-    except Exception as exc:
-        logging.warning("Résultat d'un MCP personnalisé illisible (%s).", type(exc).__name__)
-        return ""
-
-
-def preparer_appel_personnalise(route: dict) -> tuple[str, dict]:
-    """Adresse et en-têtes à jour pour un appel d'outil ; à exécuter hors boucle asyncio.
-
-    Relit le serveur au moment de l'appel : il doit appartenir à l'utilisateur, être actif,
-    et l'adresse comme le jeton sont ceux d'aujourd'hui (jamais un jeton gardé en mémoire).
-    """
-    serveur_id, user_id = route.get("serveur_id"), route.get("user_id")
-    if not serveur_id or not user_id:
-        raise ValueError("Ce serveur MCP n’est plus disponible.")
-    try:
-        lignes = (
-            _SUPABASE.table("mcp_personnalises").select("*")
-            .eq("id", serveur_id).eq("user_id", user_id).limit(1).execute().data or []
-        )
-    except Exception as exc:
-        logging.error("Lecture d'un MCP personnalisé impossible avant appel (%s).", type(exc).__name__)
-        raise ValueError("Ce serveur MCP est momentanément indisponible. Réessaie dans un instant.")
-    if not lignes or not lignes[0].get("actif", True):
-        raise ValueError("Ce serveur MCP a été supprimé ou désactivé.")
-    serveur = lignes[0]
-    headers = _headers_serveur(serveur, user_id)
-    if headers is None:
-        raise ValueError("Ce serveur MCP n’est plus connecté. Reconnecte-le depuis Personnaliser Classinus.")
-    return valider_url_mcp(serveur["url"]), headers
-
-
 _LIBELLES_PAR_OUTIL: dict[str, str] = {}
 
 _VERBES_LECTURE_ONGLET = {
@@ -1248,299 +1055,6 @@ def outils_interface_pour_utilisateur(user_id: str) -> list[dict]:
     return [{cle: outil[cle] for cle in ("nom", "label", "icone", "onglet")} for outil in outils]
 
 
-def _get_metadata_oauth(url: str) -> dict:
-    cible = valider_url_mcp(url)
-    reponse = requete_securisee("GET", cible, timeout=8, headers={"Accept": "application/json"})
-    if reponse.status_code == 404:
-        return {}
-    reponse.raise_for_status()
-    data = reponse.json()
-    return data if isinstance(data, dict) else {}
-
-
-def _metadata_resource(url: str) -> dict:
-    p = urlparse(valider_url_mcp(url))
-    origin = f"{p.scheme}://{p.netloc}"
-    chemin = p.path.strip("/")
-    candidats = []
-    if chemin:
-        candidats.append(f"{origin}/.well-known/oauth-protected-resource/{chemin}")
-    candidats.append(f"{origin}/.well-known/oauth-protected-resource")
-    for candidat in dict.fromkeys(candidats):
-        try:
-            data = _get_metadata_oauth(candidat)
-            if data.get("authorization_servers"):
-                return data
-        except Exception:
-            logging.getLogger(__name__).debug("Erreur ignorée dans _metadata_resource", exc_info=True)
-            continue
-    raise ValueError("Ce serveur ne publie pas de métadonnées OAuth Protected Resource compatibles.")
-
-
-def _metadata_serveur_autorisation(issuer: str) -> dict:
-    issuer = valider_url_mcp(issuer.rstrip("/"))
-    p = urlparse(issuer)
-    origin = f"{p.scheme}://{p.netloc}"
-    prefixe = p.path.rstrip("/")
-    candidats = [
-        f"{origin}/.well-known/oauth-authorization-server{prefixe}",
-        f"{origin}/.well-known/openid-configuration{prefixe}",
-        f"{issuer}/.well-known/oauth-authorization-server",
-        f"{issuer}/.well-known/openid-configuration",
-    ]
-    for candidat in dict.fromkeys(candidats):
-        try:
-            data = _get_metadata_oauth(candidat)
-            if data.get("authorization_endpoint") and data.get("token_endpoint"):
-                data["_issuer"] = issuer
-                return data
-        except Exception:
-            logging.getLogger(__name__).debug("Erreur ignorée dans _metadata_serveur_autorisation", exc_info=True)
-            continue
-    raise ValueError("Le fournisseur OAuth du serveur MCP ne publie pas les métadonnées attendues.")
-
-
-def _poster_json_securise(url: str, payload: dict) -> dict:
-    cible = valider_url_mcp(url)
-    reponse = requete_securisee("POST", cible, timeout=10, json=payload, headers={"Accept": "application/json"})
-    reponse.raise_for_status()
-    data = reponse.json()
-    if not isinstance(data, dict):
-        raise ValueError("Réponse OAuth invalide.")
-    return data
-
-
-def demarrer_oauth(serveur_id: str, user_id: str) -> str:
-    serveur = _serveur_pour_utilisateur(serveur_id, user_id)
-    if serveur.get("auth_type") != "oauth":
-        _erreur("MCP_OAUTH_NON_REQUIS", "Ce serveur n’utilise pas l’authentification OAuth.")
-    if not URL_RETOUR:
-        _erreur("OAUTH_NON_CONFIGURE", "La variable URL_RETOUR_APP n’est pas configurée côté backend.", 503)
-    try:
-        url_mcp = valider_url_mcp(serveur["url"])
-        resource = _metadata_resource(url_mcp)
-        issuers = resource.get("authorization_servers") or []
-        if not issuers or not isinstance(issuers[0], str):
-            raise ValueError("Aucun serveur d’autorisation OAuth n’est annoncé.")
-        metadata = _metadata_serveur_autorisation(issuers[0])
-        registration_endpoint = metadata.get("registration_endpoint")
-        if not registration_endpoint:
-            raise ValueError("Ce serveur OAuth n’accepte pas l’enregistrement dynamique. Si possible, choisis l’authentification Bearer.")
-        methods = metadata.get("token_endpoint_auth_methods_supported") or []
-        methode = "none" if not methods or "none" in methods else ("client_secret_post" if "client_secret_post" in methods else methods[0])
-        client = _poster_json_securise(registration_endpoint, {
-            "client_name": "Classinus",
-            "redirect_uris": [URL_RETOUR],
-            "grant_types": ["authorization_code", "refresh_token"],
-            "response_types": ["code"],
-            "token_endpoint_auth_method": methode,
-        })
-        client_id = client.get("client_id")
-        if not client_id:
-            raise ValueError("Le fournisseur OAuth n’a pas renvoyé de client_id.")
-        client_secret = client.get("client_secret")
-        methode_retenue = client.get("token_endpoint_auth_method") or methode
-        if client_secret and methode_retenue == "none":
-            methode_retenue = "client_secret_post" if "client_secret_post" in methods else (
-                "client_secret_basic" if "client_secret_basic" in methods else "client_secret_post"
-            )
-        verifier = secrets.token_urlsafe(64)
-        challenge = __import__("base64").urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-        state = secrets.token_urlsafe(32)
-        resource_url = valider_url_mcp(resource.get("resource") or url_mcp)
-        _SUPABASE.table("mcp_personnalises_oauth_temp").delete().lt(
-            "created_at", (datetime.now(timezone.utc) - DUREE_ETAT_OAUTH).isoformat()
-        ).execute()
-        _SUPABASE.table("mcp_personnalises_oauth_temp").insert({
-            "state": state, "server_id": serveur_id, "user_id": user_id, "server_url": url_mcp,
-            "code_verifier": verifier, "client_id": client_id, "client_secret": chiffrer_jeton(client_secret),
-            "token_endpoint": valider_url_mcp(metadata["token_endpoint"]),
-            "issuer": metadata.get("_issuer") or metadata.get("issuer") or issuers[0],
-            "resource_url": resource_url, "redirect_uri": URL_RETOUR, "token_auth_method": methode_retenue,
-        }).execute()
-        params = {
-            "response_type": "code", "client_id": client_id, "redirect_uri": URL_RETOUR,
-            "code_challenge": challenge, "code_challenge_method": "S256", "state": state,
-        }
-        scopes = metadata.get("scopes_supported") or []
-        if scopes:
-            params["scope"] = " ".join(str(s) for s in scopes[:30])
-        if resource_url:
-            params["resource"] = resource_url
-        endpoint = valider_url_mcp(metadata["authorization_endpoint"])
-        return f"{endpoint}?{urlencode(params)}"
-    except HTTPException:
-        raise
-    except Exception as exc:
-        logging.warning("Démarrage OAuth d’un MCP personnalisé impossible (%s).", type(exc).__name__)
-        _erreur("MCP_OAUTH_INDISPONIBLE", str(exc)[:300] or "La connexion OAuth n’a pas pu démarrer.", 400)
-
-
-def etat_oauth_en_attente(state: str) -> bool:
-    if not state:
-        return False
-    try:
-        rows = (
-            _SUPABASE.table("mcp_personnalises_oauth_temp").select("state").eq("state", state)
-            .gte("created_at", (datetime.now(timezone.utc) - DUREE_ETAT_OAUTH).isoformat()).limit(1).execute().data or []
-        )
-        return bool(rows)
-    except Exception as exc:
-        logging.info("Lecture d’un état OAuth MCP personnel impossible (%s).", type(exc).__name__)
-        return False
-
-
-def finaliser_oauth(code: str, state: str) -> tuple[bool, str, str | None]:
-    """Finalise OAuth via state à usage unique ; aucun jeton n'est renvoyé."""
-    try:
-        rows = (
-            _SUPABASE.table("mcp_personnalises_oauth_temp").select("*").eq("state", state)
-            .gte("created_at", (datetime.now(timezone.utc) - DUREE_ETAT_OAUTH).isoformat()).limit(1).execute().data or []
-        )
-        if not rows:
-            return False, "Session OAuth MCP expirée ou déjà utilisée.", None
-        pending = dechiffrer_ligne(rows[0], ("client_secret",))
-        _SUPABASE.table("mcp_personnalises_oauth_temp").delete().eq("state", state).execute()
-        endpoint = valider_url_mcp(pending["token_endpoint"])
-        method = pending.get("token_auth_method") or "none"
-        payload = {
-            "grant_type": "authorization_code", "code": code, "redirect_uri": pending["redirect_uri"],
-            "code_verifier": pending["code_verifier"], "resource": pending["resource_url"],
-        }
-        auth = None
-        if method == "client_secret_basic":
-            auth = (pending["client_id"], pending.get("client_secret") or "")
-        elif method == "none":
-            payload["client_id"] = pending["client_id"]
-        else:
-            payload["client_id"] = pending["client_id"]
-            if pending.get("client_secret"):
-                payload["client_secret"] = pending["client_secret"]
-        response = requete_securisee("POST", endpoint, timeout=12, data=payload, auth=auth, headers={"Accept": "application/json"})
-        response.raise_for_status()
-        tokens = response.json()
-        if not isinstance(tokens, dict) or not tokens.get("access_token"):
-            raise ValueError("Le fournisseur OAuth n’a pas renvoyé de jeton d’accès.")
-        expire = datetime.now(timezone.utc) + timedelta(seconds=max(60, int(tokens.get("expires_in", 3600))))
-        _SUPABASE.table("mcp_personnalises_oauth_connections").upsert({
-            "server_id": pending["server_id"], "user_id": pending["user_id"],
-            "client_id": pending["client_id"], "client_secret": chiffrer_jeton(pending.get("client_secret")),
-            "token_endpoint": pending["token_endpoint"], "token_auth_method": method,
-            "resource_url": pending["resource_url"], "access_token": chiffrer_jeton(tokens["access_token"]),
-            "refresh_token": chiffrer_jeton(tokens.get("refresh_token")), "expires_at": expire.isoformat(),
-            "updated_at": datetime.now(timezone.utc).isoformat(),
-        }, on_conflict="server_id").execute()
-        _invalider_cache_serveur(pending["server_id"])
-        return True, "Serveur MCP personnalisé connecté.", "mcp_personnalise"
-    except Exception as exc:
-        logging.warning("Finalisation OAuth d’un MCP personnalisé impossible (%s).", type(exc).__name__)
-        return False, "La connexion OAuth à ce serveur MCP a échoué. Réessaie ou vérifie sa configuration.", "mcp_personnalise"
-
-
-def obtenir_token_oauth(serveur_id: str, user_id: str) -> str | None:
-    """Jeton d'accès valide, rafraîchi une seule fois à la fois (voir connexions/mcp_personnalises_jeton.py)."""
-    return _jeton.obtenir_token_oauth(_SUPABASE, serveur_id, user_id, valider_url_mcp, requete_securisee, _invalider_cache_serveur)
-
-
-def _statut_sans_authentification(url: str) -> int | None:
-    """Code HTTP renvoyé quand on se présente sans aucun jeton ; None si le serveur ne répond pas."""
-    try:
-        reponse = requete_securisee(
-            "POST", url, timeout=min(DELAI_SONDAGE, 8),
-            json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-                "protocolVersion": "2025-03-26", "capabilities": {},
-                "clientInfo": {"name": "Classinus", "version": "1.0"},
-            }},
-            headers={"Accept": "application/json, text/event-stream", "Content-Type": "application/json"},
-        )
-        return reponse.status_code
-    except Exception as exc:
-        logging.info("Sondage MCP sans réponse (hôte %s, type %s).", hote_de(url), type(exc).__name__)
-        return None
-
-
-def _autorisation_en_un_clic_possible(url: str) -> bool:
-    """Vrai si le serveur annonce l'autorisation en un clic (même condition que demarrer_oauth)."""
-    try:
-        emetteurs = _metadata_resource(url).get("authorization_servers") or []
-        if not emetteurs or not isinstance(emetteurs[0], str):
-            return False
-        return bool(_metadata_serveur_autorisation(emetteurs[0]).get("registration_endpoint"))
-    except Exception:
-        return logging.getLogger(__name__).warning("_autorisation_en_un_clic_possible : erreur ignorée", exc_info=True) or False
-
-
-def _sonder_reseau(url: str) -> dict:
-    """
-    Dit comment se connecter à ce serveur, en l'interrogeant sans aucun jeton :
-    "none" s'il répond librement, "oauth" s'il demande une autorisation que Classinus sait lancer,
-    "bearer" s'il demande un jeton, "inconnu" si sa réponse n'est pas celle d'un serveur MCP.
-    """
-    try:
-        _lister_outils_reseau(url, {}, delai=DELAI_SONDAGE)
-        return {"joignable": True, "acces": "none"}
-    except ValueError:
-        pass
-    statut = _statut_sans_authentification(url)
-    if statut is None:
-        return {"joignable": False, "acces": "inconnu"}
-    if statut in (401, 403):
-        return {"joignable": True, "acces": "oauth" if _autorisation_en_un_clic_possible(url) else "bearer"}
-    return {"joignable": True, "acces": "inconnu"}
-
-
-def _sondage_autorise(user_id: str) -> bool:
-    maintenant = time.time()
-    with _VERROU_SONDAGES:
-        recents = [t for t in _SONDAGES_PAR_COMPTE.get(user_id, []) if t > maintenant - FENETRE_SONDAGES_SECONDES]
-        if len(recents) >= SONDAGES_MAX_PAR_FENETRE:
-            _SONDAGES_PAR_COMPTE[user_id] = recents
-            return False
-        recents.append(maintenant)
-        _SONDAGES_PAR_COMPTE[user_id] = recents
-        if len(_SONDAGES_PAR_COMPTE) > 2000:
-            for cle in [c for c, ts in _SONDAGES_PAR_COMPTE.items() if not ts or ts[-1] <= maintenant - FENETRE_SONDAGES_SECONDES]:
-                _SONDAGES_PAR_COMPTE.pop(cle, None)
-        return True
-
-
-def sonder_serveur(url: str, site_officiel: str | None, user_id: str, lien_jeton: str | None = None) -> dict:
-    """
-    Ce que la carte du chat montre avant que l'utilisateur décide : domaine réel, adresse du site
-    officiel ou non, joignable ou non, et façon de se connecter. Lève ValueError si l'adresse est
-    refusée (HTTPS public seulement). Un serveur qui répond est gardé en mémoire quelques minutes ;
-    un serveur muet ne l'est pas, pour qu'un nouvel essai soit possible tout de suite.
-    """
-    cible = valider_url_mcp(url)
-    maintenant = time.time()
-    with _VERROU_SONDAGES:
-        en_memoire = _CACHE_SONDAGES.get(cible)
-        resultat = dict(en_memoire[1]) if en_memoire and en_memoire[0] > maintenant else None
-    if resultat is None:
-        if not _sondage_autorise(user_id):
-            raise erreur_api(
-                429,
-                "MCP_SONDAGE_LIMITE",
-                maximum=int(SONDAGES_MAX_PAR_FENETRE),
-                secondes=int(FENETRE_SONDAGES_SECONDES),
-            )
-        resultat = _sonder_reseau(cible)
-        if resultat["joignable"]:
-            with _VERROU_SONDAGES:
-                _CACHE_SONDAGES[cible] = (time.time() + DUREE_CACHE_SONDAGE, dict(resultat))
-                if len(_CACHE_SONDAGES) > 200:
-                    for cle in [c for c, (exp, _) in _CACHE_SONDAGES.items() if exp <= time.time()]:
-                        _CACHE_SONDAGES.pop(cle, None)
-    return {
-        "url": cible,
-        "domaine": hote_de(cible),
-        "officiel": adresse_du_site_officiel(cible, site_officiel),
-        # Un lien de jeton officiel est sur le site officiel de l'outil, jamais ailleurs.
-        "lien_jeton_officiel": bool(lien_jeton) and adresse_du_site_officiel(lien_jeton, site_officiel),
-        **resultat,
-    }
-
-
 def _config_publique(ligne: dict, user_id: str, permissions=None) -> dict:
     connecte = False
     if ligne.get("auth_type") in ("none", "bearer"):
@@ -1832,3 +1346,39 @@ def demarrer_connexion_oauth(serveur_id: str, utilisateur=Depends(utilisateur_co
 @router.get("/outils-interface")
 def lister_outils_interface(utilisateur=Depends(utilisateur_courant)):
     return {"outils": outils_interface_pour_utilisateur(utilisateur.id)}
+
+
+if "." in __name__:  # chargé comme connexions.mcp_personnalises ; sinon son dossier est sur le chemin Python
+    from connexions.mcp_personnalises_oauth import (  # noqa: F401,E402
+        _get_metadata_oauth, _metadata_resource, _metadata_serveur_autorisation, _poster_json_securise,
+        demarrer_oauth, etat_oauth_en_attente, finaliser_oauth, obtenir_token_oauth,
+    )
+else:
+    from mcp_personnalises_oauth import (  # noqa: F401,E402
+        _get_metadata_oauth, _metadata_resource, _metadata_serveur_autorisation, _poster_json_securise,
+        demarrer_oauth, etat_oauth_en_attente, finaliser_oauth, obtenir_token_oauth,
+    )
+
+
+if "." in __name__:  # chargé comme connexions.mcp_personnalises ; sinon son dossier est sur le chemin Python
+    from connexions.mcp_personnalises_appel import (  # noqa: F401,E402
+        _texte_depuis_blocs, _message_erreur_serveur, _couper, _toutes_les_pages, _appeler_outil_interne,
+        texte_depuis_resultat_personnalise, preparer_appel_personnalise,
+    )
+else:
+    from mcp_personnalises_appel import (  # noqa: F401,E402
+        _texte_depuis_blocs, _message_erreur_serveur, _couper, _toutes_les_pages, _appeler_outil_interne,
+        texte_depuis_resultat_personnalise, preparer_appel_personnalise,
+    )
+
+
+if "." in __name__:  # chargé comme connexions.mcp_personnalises ; sinon son dossier est sur le chemin Python
+    from connexions.mcp_personnalises_sondage import (  # noqa: F401,E402
+        _statut_sans_authentification, _autorisation_en_un_clic_possible, _sonder_reseau,
+        _sondage_autorise, sonder_serveur,
+    )
+else:
+    from mcp_personnalises_sondage import (  # noqa: F401,E402
+        _statut_sans_authentification, _autorisation_en_un_clic_possible, _sonder_reseau,
+        _sondage_autorise, sonder_serveur,
+    )
