@@ -1183,6 +1183,8 @@ def modeles_disponibles_pour_agent(distributeur_debloque, palier_debloque, email
                 "rangs_specialites": dict(info.get("rangs_specialites") or {}),
                 "efforts": efforts,
                 "libelles_efforts": libelles_efforts(efforts),
+                # Mention sous le nom du modele (28/12/2026), texte note_<modele_id> de textes_modeles_llm, vide sans texte.
+                "libelles_note": dict(config["textes"].get("note_" + info["id"]) or {}),
                 # Titre de la ligne d'efforts du panneau (texte effort_titre), par langue.
                 "libelle_effort_titre": dict(_config_modeles()["textes"].get("effort_titre") or {}),
                 "effort_defaut": effort_defaut(efforts),
