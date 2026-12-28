@@ -28,6 +28,10 @@ Revenir en arrière : `UPDATE public.fournisseurs_llm SET openrouter_actif = fal
 
 Le serveur relit cette configuration environ chaque minute : pas de redéploiement.
 
+## Plusieurs clés
+
+Les clés du serveur tournent entre elles (`core/rotation_cles_openrouter.py`) : d'abord celle désignée dans Supabase, puis `OPENROUTER_API_KEY`, `OPENROUTER_API_KEY_1`, `_2`, et ainsi de suite. Quand OpenRouter refuse une clé (limite gratuite, crédit épuisé, plafond, clé invalide), l'appel repart avec la suivante. OpenRouter compte la limite gratuite par compte : des clés d'un même compte la partagent.
+
 ## Modèle gratuit
 
 Le modèle `openrouter/free` reste un cas à part : le modèle gratuit de conversation est choisi par Classinus (voir `core/modeles_gratuits_openrouter.py`).

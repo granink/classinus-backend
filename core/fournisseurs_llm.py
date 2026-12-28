@@ -166,9 +166,8 @@ def creer_client_vultr(cle=None):
     return OpenAI(api_key=cle, base_url=adresse_vultr(), max_retries=1)
 
 
-# OpenRouter (11/12/2026, demande de Bourama) : API compatible OpenAI (Chat Completions), seule la base_url
-# change. Le seul modele du selecteur est le routeur openrouter/free (core/adaptateur_openrouter.py).
-# La cle se pose dans le serveur (OPENROUTER_API_KEY), jamais dans le code.
+# OpenRouter (11/12/2026) : API compatible OpenAI, seule la base_url change. Les cles se posent dans
+# le serveur, jamais dans le code, et tournent entre elles (core/rotation_cles_openrouter.py).
 ADRESSE_OPENROUTER_PAR_DEFAUT = "https://openrouter.ai/api/v1"
 VARIABLE_ADRESSE_OPENROUTER = "OPENROUTER_BASE_URL"
 
@@ -186,8 +185,8 @@ def creer_client_openrouter(cle=None):
     cle = cle or cle_api_du_distributeur("openrouter")
     if not cle:
         return None
-    from openai import OpenAI
-    return OpenAI(api_key=cle, base_url=adresse_openrouter(), max_retries=1)
+    from core.rotation_cles_openrouter import client_rotatif
+    return client_rotatif(cle, adresse_openrouter())
 
 
 def creer_client_openrouter_avec_adaptateur():
