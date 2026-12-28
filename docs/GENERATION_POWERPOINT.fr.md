@@ -98,3 +98,7 @@ Les graphiques restent de vrais graphiques PowerPoint, habillés par `core/graph
 ## Dessins SVG
 
 Une diapositive peut porter la clé `svg` : un document SVG complet écrit par le modèle choisi. `core/dessin_svg_pptx.py` retire les scripts et les ressources extérieures, rend une copie PNG avec Chromium (sans réseau) et place l'image vectorielle avec ce secours. PowerPoint récent affiche le SVG et peut le convertir en formes ; les autres lecteurs affichent le PNG. Un texte qui sort du dessin ou qui en chevauche un autre est signalé au modèle pour qu'il le redessine. La clé `dessin` (formes modifiables) reste disponible.
+
+## Deux images sur une diapositive
+
+Avec deux images (ou une image et un dessin), `core/deux_images_pptx.py` les pose côte à côte sur la même diapositive, sans chevauchement. Les positions `haut` et `bas` sans texte les empilent. Un texte court reste au dessus ; un texte long garde ses pages, avant celle des images. Le modèle reste libre de donner sa propre diapositive à chacune. Trois images ou plus gardent la répartition sur plusieurs pages.
