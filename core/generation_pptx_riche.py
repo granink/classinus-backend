@@ -49,6 +49,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange, teinte_tournee
+from core import coude_pptx
 from core import chiffres_pptx, colonnes_pptx, graphiques_pptx, langages_pptx, style_rapport_pptx, styles_imposes_pptx, theme_pptx, variete_pptx
 from core.formules_vectorielles import image_ou_tableau as image_de_formule, lignes_de_formule, segments_en_ligne
 from core.theme_pptx import MODE_ANCIEN, MODE_CLASSINUS, MODE_MODELE
@@ -1312,19 +1313,18 @@ class _Dessin:
         return [(x + l // 2, y), (x, y + h // 2), (x + l // 2, y + h), (x + l, y + h // 2)]
 
     def fleche(self, diapositive, depart, arrivee, coude: bool = False):
-        """Vraie flèche (connecteur collé aux deux formes : elle suit si on les déplace).
+        """Flèche entre deux étapes. Sur une rangée : connecteur collé aux formes, il les suit si on les déplace.
         Un coude relie le bas de la dernière étape d'une rangée au haut de la première de la suivante."""
         if coude:
-            meilleur = (2, 0)
-        else:
-            meilleur = min(
-                ((i, j) for i in range(4) for j in range(4)),
-                key=lambda ij: math.dist(self._sites(depart)[ij[0]], self._sites(arrivee)[ij[1]]),
-            )
+            return coude_pptx.tracer(diapositive, depart, arrivee, _couleur(self.theme["accent"]),
+                                     Pt(PARAMETRES["schema_epaisseur_fleche_pt"]))
+        meilleur = min(
+            ((i, j) for i in range(4) for j in range(4)),
+            key=lambda ij: math.dist(self._sites(depart)[ij[0]], self._sites(arrivee)[ij[1]]),
+        )
         x1, y1 = self._sites(depart)[meilleur[0]]
         x2, y2 = self._sites(arrivee)[meilleur[1]]
-        genre = MSO_CONNECTOR.ELBOW if coude else MSO_CONNECTOR.STRAIGHT
-        liaison = diapositive.shapes.add_connector(genre, x1, y1, x2, y2)
+        liaison = diapositive.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, x1, y1, x2, y2)
         liaison.begin_connect(depart, meilleur[0])
         liaison.end_connect(arrivee, meilleur[1])
         liaison.name = "classinus_schema_fleche"
