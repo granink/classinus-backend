@@ -49,7 +49,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from core.couleurs_documents import couleur_de_secours, couleur_valide, lisible, melange, teinte_tournee
-from core import coude_pptx
+from core import coude_pptx, deux_images_pptx
 from core import chiffres_pptx, colonnes_pptx, graphiques_pptx, langages_pptx, style_rapport_pptx, styles_imposes_pptx, theme_pptx, variete_pptx
 from core.formules_vectorielles import image_ou_tableau as image_de_formule, lignes_de_formule, segments_en_ligne
 from core.theme_pptx import MODE_ANCIEN, MODE_CLASSINUS, MODE_MODELE
@@ -1118,6 +1118,8 @@ class _Dessin:
         # Image en plein cadre : une diapositive à elle, avant les pages de texte.
         pleins = [{"plein": v} for v in visuels if _reglages_de(v).get("position") == "plein"]
         visuels = [v for v in visuels if _reglages_de(v).get("position") != "plein"]
+        if not pleins and deux_images_pptx.concerne(visuels):
+            return deux_images_pptx.dessiner(self, titre, flux, visuels, notes)
         plan = []  # un dictionnaire par page : page, colonnes, taille, visuel, lt (largeur du texte), lv (du visuel)
         taille = PARAMETRES["tailles_corps_pt"][-1]
 
@@ -1147,7 +1149,7 @@ class _Dessin:
         restants = visuels[1:] if plan else visuels
         if not plan:
             taille, pages = _paginer(flux, self.zone, hauteur)
-            deux = self.deux_colonnes(flux, taille, pages, hauteur)
+            deux = colonnes_pptx.long_texte(self, flux, taille, pages, hauteur, PARAMETRES, _partager_colonnes)
             if deux:
                 plan.append({"colonnes": deux[1], "taille": deux[0], "visuel": None, "lt": self.zone, "lv": 0})
             else:
@@ -1202,19 +1204,6 @@ class _Dessin:
             if notes and numero == 1:
                 diapositive.notes_slide.notes_text_frame.text = notes
                 notes = ""
-
-    def deux_colonnes(self, flux: list, taille: int, pages: list, hauteur: float):
-        """Un long texte tient souvent en deux colonnes, en plus gros, au lieu de plusieurs pages."""
-        if not flux or (len(pages) <= 1 and taille >= PARAMETRES["taille_min_une_colonne_pt"]):
-            return None
-        largeur_col = (self.zone - PARAMETRES["ecart_colonnes_po"]) / 2
-        for essai in PARAMETRES["tailles_corps_pt"]:
-            if essai < PARAMETRES["taille_min_deux_colonnes_pt"]:
-                break
-            coupe = _partager_colonnes(flux, essai, largeur_col, hauteur)
-            if coupe and (len(pages) > 1 or essai > taille):
-                return essai, coupe
-        return None
 
     def colonnes(self, titre: str, colonnes: list, notes: str) -> object:
         """Diapositive à 2 ou 3 colonnes (core/colonnes_pptx.py). Renvoie la première diapositive."""

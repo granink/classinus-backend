@@ -70,3 +70,17 @@ def dessiner(dessin, titre: str, colonnes: list, notes: str, parametres: dict, p
         if notes and rang == 0:
             diapositive.notes_slide.notes_text_frame.text = notes
     return premiere
+
+
+def long_texte(dessin, flux: list, taille: int, pages: list, hauteur: float, parametres: dict, partager):
+    """Un long texte tient souvent en deux colonnes, en plus gros, au lieu de plusieurs pages."""
+    if not flux or (len(pages) <= 1 and taille >= parametres["taille_min_une_colonne_pt"]):
+        return None
+    largeur_col = (dessin.zone - parametres["ecart_colonnes_po"]) / 2
+    for essai in parametres["tailles_corps_pt"]:
+        if essai < parametres["taille_min_deux_colonnes_pt"]:
+            break
+        coupe = partager(flux, essai, largeur_col, hauteur)
+        if coupe and (len(pages) > 1 or essai > taille):
+            return essai, coupe
+    return None

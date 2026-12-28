@@ -86,3 +86,7 @@ Les graphiques restent de vrais graphiques PowerPoint, habillés par `core/graph
 ## Tests
 
 `tests/test_generation_pptx_riche.py` vérifie les formes et les flèches collées, les deux rangées, le cycle fermé sans chevauchement, la continuation, les avertissements, l'ordre des éléments XML exigé par PowerPoint pour les transitions et les animations, et qu'une suite garde la transition.
+
+## Deux images sur une diapositive
+
+Avec deux images, `core/deux_images_pptx.py` les pose côte à côte sur la même diapositive, sans chevauchement. Les positions `haut` et `bas` sans texte les empilent. Un texte court reste au dessus ; un texte long garde ses pages, avant celle des images. Le modèle reste libre de donner sa propre diapositive à chacune. Trois images ou plus gardent la répartition sur plusieurs pages.

@@ -86,3 +86,7 @@ Charts stay real PowerPoint charts, styled by `core/graphiques_pptx.py`.
 ## Tests
 
 `tests/test_generation_pptx_riche.py` also checks that every visual language builds without warning or overflow, that the structures differ, that a continuation keeps its language and that animations work with each one. It checks the shapes and glued arrows, the two rows, the closed cycle without overlap, the continuation, the warnings, the order of the XML elements that PowerPoint requires for transitions and animations, and that a continuation keeps the transition.
+
+## Two images on one slide
+
+With two images, `core/deux_images_pptx.py` places them side by side on the same slide, without overlap. The positions `haut` (top) and `bas` (bottom) with no text stack them. A short text stays above; a long text keeps its own pages, before the images page. The model is still free to give each one its own slide. Three images or more keep being spread over several pages.
