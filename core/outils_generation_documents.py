@@ -905,7 +905,13 @@ def generer_document_powerpoint(
     "vers": [x, y], "courbure": -50 à 50 (positif : bombée à gauche du sens de la flèche)}. Les formes se
     superposent dans l'ordre (le fond d'abord) ; les étiquettes ne doivent toucher ni flèche ni autre texte.
     Pour un cycle naturel, dessine la scène (soleil, nuage, mer, montagne en triangle) et ses flèches courbes.
-    Ajoute une vraie image (generer_image puis "image") quand une photo sert mieux qu'un dessin.
+
+    IMAGES, en plus des dessins : quand elles sont pertinentes, ajoute-les toi-même sans le demander (aucune
+    si la personne n'en veut pas). Pour un sujet qui se voit (nature, sciences, géographie, histoire, corps
+    humain, cours pour enfants), appelle rechercher_image AVANT cet outil, puis place des photos ou
+    illustrations avec "image" sur plusieurs diapositives, dont la première. Un dessin ne remplace pas ces
+    images. Elles doivent être libres de droits : page d'origine sur Wikimedia Commons, Pixabay, Pexels,
+    Unsplash, NASA ou Library of Congress, ou licence libre indiquée ; cite l'auteur quand la licence l'exige.
 
     Mouvement, avec mesure : `transition` ("fondu", "poussee" ou "balayage") donne à toutes les
     diapositives le même effet d'entrée ; une diapositive peut avoir sa propre clé "transition"
