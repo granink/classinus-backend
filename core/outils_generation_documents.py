@@ -152,6 +152,11 @@ def _ranger_versions(ctx, resultat: dict, titre: str, extension: str, type_mime:
 _DOC_PDF = (
     "Génère un document PDF à partir d'un titre et d'un contenu markdown. Renvoie le lien public du PDF.\n\n"
     "Pour MODIFIER un PDF que tu as créé, ne le réécris pas : modifier_document_conversation, avec voir_brouillon.\n\n"
+    "Ce générateur fait TOUJOURS le document. gerer_execution_code ne vient qu'en renfort, pour un dessin ou une "
+    "page précise que ce générateur ne sait pas faire (schéma électrique, plan, figure sur mesure) : ne fabrique "
+    "jamais tout le document par code. Dessine en PNG haute résolution, sors-le avec download_files et path, puis "
+    "insère son lien ici avec ![légende](lien) (ou brouillon_inserer après coup) : le dessin reste dans le "
+    "brouillon et dans le style choisi.\n\n"
     "Contenu : titres #/##/###/####, **gras**, *italique*, <u>souligné</u>, ~~barré~~, `code`, "
     "[liens](https://...), listes à puces et numérotées, tableaux (| a | b | avec ligne |---|---|), "
     "citations (> ), blocs de code (```), séparateurs (---).\n"
