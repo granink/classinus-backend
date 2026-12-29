@@ -1176,7 +1176,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # echoue, et pas de frames video en secours) -- meme message
             # d'erreur bloquant qu'avant le correctif, une seule image en
             # echec.
-            logging.error(f"ERREUR TELECHARGEMENT IMAGE(S) : aucune image recuperee sur {len(toutes_les_urls_images)} URL(s) : {urls_en_echec}")
+            logging.error(f"ERREUR TELECHARGEMENT IMAGE(S) -- aucune image recuperee sur {len(toutes_les_urls_images)} URL(s) : {urls_en_echec}")
             yield {"type": "reponse", "texte": "Désolé, je n'ai pas pu récupérer l'image envoyée. Réessaie."}
             return
 

@@ -880,7 +880,7 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
                     yield {"type": "images", "images": images}
                     contenu_pour_modele = (
                         f"{contenu_pour_modele}\n\n[{len(images)} image(s) trouvée(s) "
-                        f"et déjà affichée(s) à l'utilisateur dans une galerie, ne "
+                        f"et déjà affichée(s) à l'utilisateur dans une galerie -- ne "
                         f"recopie AUCUNE de ces URLs dans ta réponse, décris-les "
                         f"juste brièvement en texte si besoin.]"
                     )

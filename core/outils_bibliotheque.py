@@ -583,7 +583,7 @@ def gerer_document_bibliotheque(
         resultat_txt = entete + " :\n" + "\n".join(lignes)
         if reste:
             resultat_txt += (
-                f"\n\n(Il en reste d'autres, tu peux rappeler \"lister_catalogue_public\" avec "
+                f"\n\n(Il en reste d'autres -- tu peux rappeler \"lister_catalogue_public\" avec "
                 f"decalage={decalage_val + len(documents)} si rien de pertinent ici, sans redemander "
                 f"confirmation à l'utilisateur.)"
             )
@@ -629,7 +629,7 @@ def gerer_document_bibliotheque(
         resultat_txt = "\n".join(lignes)
         if reste:
             resultat_txt += (
-                f"\n\n(Il en reste d'autres, tu peux rappeler \"lister\" avec "
+                f"\n\n(Il en reste d'autres -- tu peux rappeler \"lister\" avec "
                 f"decalage={decalage_val + len(fichiers)} si rien de pertinent ici, sans redemander "
                 f"à l'utilisateur.)"
             )

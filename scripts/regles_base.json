@@ -1,13 +1,31 @@
 {
- "E4": {
-  "api/historique.py": 1,
-  "boites_service/docker_cli.py": 2,
-  "core/generation_pptx_riche.py": 1,
-  "core/libelles_activite_ia.py": 4,
-  "core/main.py": 1,
-  "core/outils_execution_code.py": 8,
-  "core/push_workspace_github.py": 1,
-  "core/routage_outils.py": 2
- },
- "E5": {}
+  "E4": {
+    "api/apercu_lien.py": 1,
+    "api/canal_agent_applicatif.py": 1,
+    "api/canal_temps_reel.py": 1,
+    "api/historique.py": 1,
+    "api/main.py": 1,
+    "api/webhooks_github.py": 1,
+    "boites_service/docker_cli.py": 2,
+    "core/bibliotheque_rag.py": 2,
+    "core/boucle_agent.py": 7,
+    "core/catalogue_public_rag.py": 2,
+    "core/comportements_etudiants.py": 4,
+    "core/constantes_agent.py": 1,
+    "core/construction_system_prompt.py": 4,
+    "core/contenu_dynamique_matiere.py": 1,
+    "core/execution_outils.py": 1,
+    "core/generation_pptx_riche.py": 1,
+    "core/lecture_urls_externes.py": 1,
+    "core/libelles_activite_ia.py": 4,
+    "core/main.py": 2,
+    "core/outils_bibliotheque.py": 2,
+    "core/outils_dossiers_catalogue_public.py": 1,
+    "core/outils_execution_code.py": 8,
+    "core/proactivite.py": 2,
+    "core/profils_agents.py": 33,
+    "core/push_workspace_github.py": 1,
+    "core/routage_outils.py": 19
+  },
+  "E5": {}
 }

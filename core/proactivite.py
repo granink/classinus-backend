@@ -51,7 +51,7 @@ SENTINELLE_AUCUNE_RELANCE = "AUCUNE_RELANCE"
 INSTRUCTION_PROACTIVITE_DEFAUT = (
     "Ne relance QUE s'il y a une vraie raison concrète ancrée dans la "
     "conversation (un objectif mentionné, une échéance, quelque chose "
-    "resté inachevé), jamais une relance générique du style \"tu es "
+    "resté inachevé) -- jamais une relance générique du style \"tu es "
     "là ?\" ou \"des nouvelles ?\" sans contenu réel."
 )
 
@@ -170,7 +170,7 @@ def _decider_relance(
             contenu = contenu[:TAILLE_MAX_MESSAGE] + "… (tronqué)"
         messages.append({"role": role, "content": contenu})
     messages.append(
-        {"role": "user", "content": "[Aucun nouveau message, décide si tu relances, selon les consignes ci-dessus.]"}
+        {"role": "user", "content": "[Aucun nouveau message -- décide si tu relances, selon les consignes ci-dessus.]"}
     )
 
     try:

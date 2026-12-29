@@ -249,12 +249,12 @@ def _generer_skill(texte: str) -> dict:
                     "caractères), `description` (UNE phrase à la troisième "
                     "personne, qui dit CE QUE fait ce comportement ET QUAND "
                     "l'appliquer, avec des mots concrets qui déclenchent son usage, "
-                    f"environ {cible} caractères, PROPORTIONNELLE à la longueur du "
+                    f"environ {cible} caractères -- PROPORTIONNELLE à la longueur du "
                     "texte source ci-dessous : si le texte source est court, la "
                     "description doit rester courte, ne jamais l'allonger "
                     "artificiellement) et `nom_affichage` (un nom court et soigné, "
                     "2 à 5 mots, avec accents/majuscules/espaces normaux, pensé pour "
-                    "être LU par l'étudiant dans une liste, pas un slug technique, "
+                    "être LU par l'étudiant dans une liste -- pas un slug technique, "
                     "max 40 caractères), suivi d'un corps en Markdown qui détaille "
                     "l'instruction de façon claire et directe, à la deuxième "
                     "personne, comme des consignes que l'assistant doit suivre. Le "
@@ -590,7 +590,7 @@ def choisir_comportements_pertinents(message_utilisateur: str, comportements: li
         return []
 
     catalogue = "\n".join(
-        f"- {c['id']} : {c.get('nom') or '(sans nom)'}, {c['description']}"
+        f"- {c['id']} : {c.get('nom') or '(sans nom)'} -- {c['description']}"
         for c in comportements
         if c.get("description")
     )
@@ -602,7 +602,7 @@ def choisir_comportements_pertinents(message_utilisateur: str, comportements: li
         "seulement quelles instructions personnelles (parmi la liste ci-dessous, "
         "écrites par l'étudiant lui-même) pourraient s'appliquer à ce message. Si "
         "aucune n'est pertinente (message général, salutation, sujet sans rapport), "
-        "renvoie une liste vide, ne force jamais une instruction par défaut ni "
+        "renvoie une liste vide -- ne force jamais une instruction par défaut ni "
         "\"au cas où\". Sois large plutôt que restrictif : en cas de doute, inclut "
         "le candidat, c'est le modèle principal qui tranchera ensuite s'il lit le "
         "texte complet ou non.\n\n"

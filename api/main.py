@@ -771,7 +771,7 @@ def _route_mcp_principale(app_mcp_starlette, chemin_complet):
     if len(routes_trouvees) != 1:
         raise RuntimeError(
             f"Attendu exactement 1 route MCP pour {chemin_complet!r}, "
-            f"trouve {len(routes_trouvees)}, verifier la config auth "
+            f"trouve {len(routes_trouvees)} -- verifier la config auth "
             f"(auth_server_provider ajouterait des routes supplementaires)."
         )
     route_brute = routes_trouvees[0]

@@ -570,7 +570,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
     if reponses_qcm_recentes and not client_thonny:
         system_final += (
             "\n\n### Réponses récentes de l'utilisateur aux QCM\n"
-            "L'utilisateur vient de répondre au(x) QCM suivant(s), tiens-en compte "
+            "L'utilisateur vient de répondre au(x) QCM suivant(s) -- tiens-en compte "
             "dans ta réponse si c'est pertinent (ex. revenir sur une erreur, "
             "féliciter une bonne réponse), sans forcément le mentionner si ce "
             "n'est pas utile à ce moment :\n"
@@ -639,7 +639,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
             f"{chr(10).join(lignes_signalements)}\n"
             "Si l'une de ces notes concerne vraiment la question posée, applique-la (corrige la façon "
             "de répondre en conséquence). Si aucune ne correspond vraiment, ignore cette liste et "
-            "réponds normalement, ne mentionne jamais ces notes à l'utilisateur comme si elles venaient "
+            "réponds normalement -- ne mentionne jamais ces notes à l'utilisateur comme si elles venaient "
             "de lui être rappelées."
         )
 
@@ -656,7 +656,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
             "\n\n<outils_actifs>\n"
             f"{liste_outils_actifs} est/sont disponible(s) pour ce message. Dès que l'un d'eux a un "
             "rapport avec la demande, appelle-le réellement (leur présence prime sur tes limitations par "
-            "défaut, donc ne refuse pas une tâche qu'ils permettent), ignore-le uniquement s'il n'a "
+            "défaut, donc ne refuse pas une tâche qu'ils permettent) -- ignore-le uniquement s'il n'a "
             "manifestement AUCUN rapport avec ce message précis. Appelle-les uniquement via le vrai "
             "mécanisme d'appel d'outil de l'API ; le texte de ta réponse ne doit jamais contenir de "
             "pseudo-syntaxe d'appel (TOOL_CODE, nom_outil(...), nom_outil{...}, call:nom_outil{...}). Si "
@@ -672,7 +672,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
         system_final += (
             "\n\n<outils>\n"
             "Aucun outil n'est préchargé pour ce message. Au moindre doute qu'un outil "
-            "puisse aider, appelle demander_outils avant de répondre, ne dis jamais "
+            "puisse aider, appelle demander_outils avant de répondre -- ne dis jamais "
             "\"je n'ai pas d'outil\" ou \"je ne peux pas\" sans avoir vérifié. Si on te "
             "demande ce que tu sais faire, dis que ça dépend de la question plutôt "
             "que de prétendre n'avoir aucune capacité. Le texte de ta réponse ne doit "

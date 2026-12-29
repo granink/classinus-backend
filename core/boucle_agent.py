@@ -384,7 +384,7 @@ def _generer_conclusion_forcee(client_groq, messages_agent, outils_mcp, modele, 
     for evenement in _finaliser_fragment_texte(etat_filtre, messages_agent):
         yield evenement
     if etat_filtre["tool_code_detecte"]:
-        logging.error(f"Faux appel d'outil (bloc TOOL_CODE) détecté sur {modele} (conclusion forcée), abandon.")
+        logging.error(f"Faux appel d'outil (bloc TOOL_CODE) détecté sur {modele} (conclusion forcée) -- abandon.")
         yield {
             "type": "reponse",
             "texte": "Désolé, je n'ai pas réussi à exécuter l'action demandée. Peux-tu réessayer ou reformuler ta demande ?",
@@ -881,7 +881,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
 
         if dernier_finish_reason == "length":
             logging.error(
-                f"TRONCATURE (finish_reason=length) sur {modele}, usage : {dernier_usage}"
+                f"TRONCATURE (finish_reason=length) sur {modele} -- usage : {dernier_usage}"
             )
         elif dernier_finish_reason and dernier_finish_reason != "stop":
             logging.info(f"Fin de flux {modele} avec finish_reason={dernier_finish_reason} (usage : {dernier_usage})")
@@ -898,7 +898,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
             # rattrapage.
             if rattrapage_tool_code_restant > 0 and outils_mcp:
                 logging.warning(
-                    f"Faux appel d'outil (bloc TOOL_CODE) détecté sur {modele}, rattrapage automatique déclenché."
+                    f"Faux appel d'outil (bloc TOOL_CODE) détecté sur {modele} -- rattrapage automatique déclenché."
                 )
                 messages_agent.append({
                     "role": "system",
@@ -924,7 +924,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                 return
             else:
                 logging.error(
-                    f"Faux appel d'outil (bloc TOOL_CODE) détecté à nouveau sur {modele} après rattrapage (ou sans outil dispo), abandon."
+                    f"Faux appel d'outil (bloc TOOL_CODE) détecté à nouveau sur {modele} après rattrapage (ou sans outil dispo) -- abandon."
                 )
                 yield {
                     "type": "reponse",
@@ -945,7 +945,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                 texte_reflexion = "".join(reflexion_recue)
                 logging.warning(
                     f"Reflexion coupee avant la reponse sur {modele} (finish_reason={dernier_finish_reason}, "
-                    f"{len(texte_reflexion)} caracteres, usage : {dernier_usage}), reprise automatique "
+                    f"{len(texte_reflexion)} caracteres, usage : {dernier_usage}) -- reprise automatique "
                     f"({reprises_restantes} restante(s))."
                 )
                 message_reprise = {"role": "system", "content": _consigne_reprise_reflexion(texte_reflexion)}
@@ -979,7 +979,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
             if erreur_si_vide:
                 logging.error(
                     f"Passage sans texte ni outil sur {modele} (finish_reason={dernier_finish_reason}, "
-                    f"usage : {dernier_usage}), erreur envoyee au chat."
+                    f"usage : {dernier_usage}) -- erreur envoyee au chat."
                 )
                 raise ReponseVideErreur(
                     f"{modele} : aucun texte ni outil (finish_reason={dernier_finish_reason})",
@@ -1051,7 +1051,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         historique_appels_tour.extend(cle_appel(a) for a in appels_normaux)
         if appel_repete:
             logging.warning(
-                f"Répétition détectée sur {modele}, même appel ({appel_repete['name']}) "
+                f"Répétition détectée sur {modele} -- même appel ({appel_repete['name']}) "
                 f"refait {tolerance_repetition}x d'affilée, arrêt avant exécution."
             )
             messages_agent.append({
