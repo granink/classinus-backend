@@ -227,6 +227,9 @@ class PlanTest(unittest.TestCase):
 class RedactionTest(unittest.TestCase):
     def setUp(self):
         self.faux, self.fichiers = _faux_stockage()
+        sans_memoire = patch.dict(os.environ, {"DOCUMENT_LONG_MEMOIRE": "0"})  # voir test_document_long_memoire.py
+        sans_memoire.start()
+        self.addCleanup(sans_memoire.stop)
         for cible in (dl, ):
             patcher = patch.object(cible, "stockage_r2", self.faux)
             patcher.start()

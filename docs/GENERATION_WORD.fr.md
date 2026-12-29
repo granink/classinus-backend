@@ -99,6 +99,27 @@ En plus de `pages` et `consigne`, chaque chapitre du plan peut porter une `minia
 | `DOCUMENT_LONG_PLANIFICATION_ESSAIS` | `2` | essais ratés avant de sauter un lot |
 | `DOCUMENT_LONG_MODELE_PLANIFICATION` | - | modèle de la planification ; vide : le modèle d’écriture du document |
 
+### Mémoire vivante d’un long document
+
+Après chaque chapitre fini, un appel court à un modèle économique écrit le résumé réel du chapitre, les renvois possibles et les faits nouveaux (noms, chiffres, termes, définitions, choix), puis reporte les écarts sur la miniature des chapitres suivants. La fiche de faits ne perd et ne remplace jamais un fait : une valeur différente est notée dans `contradictions`. Un résumé raté est retenté une fois, puis le document continue. Code : `core/document_long_memoire.py`.
+
+Le modèle se change sans redéploiement : colonne `valeur_texte` de la ligne `document_long_modele_resume` de la table `parametres_outils`, lue à chaque appel. Si elle est vide ou illisible : `DOCUMENT_LONG_MODELE_RESUME`, puis le modèle DeepSeek principal. Les fournisseurs Claude, GPT, Gemini et Grok ignorent le plafond de sortie : le serveur arrête alors de lire à la taille maximale.
+
+| Variable d’environnement | Défaut | Rôle |
+|---|---|---|
+| `DOCUMENT_LONG_MEMOIRE` | `1` | `0` désactive la mémoire vivante |
+| `DOCUMENT_LONG_MODELE_RESUME` | - | modèle de secours des résumés |
+| `DOCUMENT_LONG_RESUME_ESSAIS` | `2` | essais par chapitre |
+| `DOCUMENT_LONG_RESUME_DELAI_SECONDES` | `120` | délai d’un appel |
+| `DOCUMENT_LONG_RESUME_SORTIE_TOKENS` | `4000` | plafond de sortie demandé |
+| `DOCUMENT_LONG_RESUME_REPONSE_MAX` | `16000` | caractères lus au plus |
+| `DOCUMENT_LONG_RESUME_CARACTERES_MAX` | `900` | caractères d’un résumé |
+| `DOCUMENT_LONG_FAIT_CARACTERES_MAX` | `200` | caractères d’un fait |
+| `DOCUMENT_LONG_FAITS_PAR_CHAPITRE_MAX` | `40` | faits gardés par chapitre, chiffres et termes d’abord |
+| `DOCUMENT_LONG_RESUMES_DETAILLES` | `3` | derniers résumés gardés en entier à la lecture |
+| `DOCUMENT_LONG_RESUME_COURT_CARACTERES` | `160` | longueur d’un résumé ancien |
+| `DOCUMENT_LONG_RESUMES_TOTAL_MAX` | `6000` | taille visée pour tous les résumés |
+
 ### Comptage des pages dans les outils normaux
 `generer_document_word` et `generer_document` acceptent `pages_demandees` : au dernier appel le serveur compte les pages réelles et dit à l'IA combien il en manque.
 
