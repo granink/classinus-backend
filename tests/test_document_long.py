@@ -184,6 +184,8 @@ def _faux_stockage():
     depot.upload.side_effect = lambda chemin, contenu, *_a, **_k: fichiers.__setitem__(chemin, contenu)
     depot.download.side_effect = lambda chemin: fichiers[chemin]
     depot.get_public_url.side_effect = lambda chemin: "https://stock.test/" + chemin
+    depot.lister.side_effect = lambda prefixe: [c for c in list(fichiers) if c.startswith(prefixe)]
+    depot.remove.side_effect = lambda chemins: [fichiers.pop(c, None) for c in chemins]
     faux = MagicMock()
     faux.from_.return_value = depot
     return faux, fichiers
@@ -351,29 +353,27 @@ class OutilTest(unittest.TestCase):
         ctx.request_context.request.query_params.get.return_value = user
         return ctx
 
-    def test_outil_en_reprises_puis_livraison(self):
+    def _attendre(self):
+        from core import document_long_fil
+
+        for ecrivain in list(document_long_fil._ecrivains.values()):
+            ecrivain.join(timeout=10)
+
+    def test_outil_rend_la_main_puis_livre(self):
         ecrire, _ = _ecrivain(mots_par_reponse=600, fin_apres=1)
-        with patch.object(dl, "ecrire_texte", ecrire), patch.object(
-            self.o, "_sauvegarder_generation_bibliotheque"
+        with patch.object(dl, "ecrire_texte", ecrire), patch(
+            "core.outils_generation_commun.sauvegarder_generation_pour", return_value=True
         ) as biblio:
             premier = self._outil()(
                 titre="L", format="markdown", plan=[{"titre": "A", "pages": 3}, {"titre": "B", "pages": 3}], ctx=self._ctx()
             )
-        self.assertIn("Document généré", premier)
-        self.assertIn("estimé", premier)
-        biblio.assert_called_once()
-
-    def test_outil_reponse_d_avancement_et_reprise(self):
-        ecrire, _ = _ecrivain(mots_par_reponse=600)
-        with patch.object(dl, "ecrire_texte", ecrire), patch.dict(dl.PARAMETRES, {"duree_appel_secondes": 0}):
-            reponse = self._outil()(
-                titre="L", format="markdown", plan=[{"titre": "A", "pages": 2}], ctx=self._ctx()
-            )
-        self.assertIn("reprise_id=", reponse)
-        identifiant = reponse.split('reprise_id="')[1].split('"')[0]
-        with patch.object(dl, "ecrire_texte", ecrire), patch.object(self.o, "_sauvegarder_generation_bibliotheque"):
+            self._attendre()
+            self.assertIn("arrière-plan", premier)
+            identifiant = premier.split('reprise_id="')[1].split('"')[0]
             fin = self._outil()(reprise_id=identifiant, ctx=self._ctx())
         self.assertIn("Document généré", fin)
+        self.assertIn("estimé", fin)
+        biblio.assert_called_once()
 
     def test_outil_erreurs_claires(self):
         self.assertIn("Erreur", self._outil()(titre="L", plan=[], ctx=self._ctx()))

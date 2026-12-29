@@ -89,8 +89,18 @@ def ranger_dans_bibliotheque(user_id: str, url: str, nom_fichier: str, type_mime
 def _sauvegarder_generation_bibliotheque(ctx: Context, url: str, nom_fichier: str, type_mime: str) -> None:
     try:
         user_id = ctx.request_context.request.query_params.get("user_id")
-        if not user_id:
-            return
-        ranger_dans_bibliotheque(user_id, url, nom_fichier, type_mime)
     except Exception as e:
         logging.error(f"ERREUR sauvegarde bibliotheque (generation IA, {nom_fichier}) : {e}")
+        return
+    if user_id:
+        sauvegarder_generation_pour(user_id, url, nom_fichier, type_mime)
+
+
+def sauvegarder_generation_pour(user_id: str, url: str, nom_fichier: str, type_mime: str) -> bool:
+    """Même rangement sans requête en cours (écriture en arrière-plan). True si le fichier est rangé."""
+    try:
+        ranger_dans_bibliotheque(user_id, url, nom_fichier, type_mime)
+        return True
+    except Exception as e:
+        logging.error(f"ERREUR sauvegarde bibliotheque (generation IA, {nom_fichier}) : {e}")
+        return False

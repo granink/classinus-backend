@@ -26,6 +26,8 @@ from core.limitation_debit import limiteur, gestionnaire_limite_depassee
 from api.requetes_groupees import router as requetes_groupees_router
 from api.auth import utilisateur_courant, supabase
 from api.agents import router as agents_router
+from api.documents_longs import router_documents_longs
+from core import document_long_fil
 from api.profiles import router as profiles_router
 from api.uploads import router as uploads_router
 from api.lecteurs import router as lecteurs_router
@@ -219,6 +221,17 @@ async def _boucle_suivi_higgsfield():
             await asyncio.sleep(5)
         else:
             await reveils.attendre("higgsfield")
+
+
+async def _boucle_reprise_documents_longs():
+    # Longs documents écrits en arrière-plan : reprend ceux dont l'écrivain a disparu (redémarrage,
+    # plantage). Voir core/document_long_fil.py.
+    while True:
+        await asyncio.sleep(60)
+        try:
+            await asyncio.to_thread(document_long_fil.reprendre_orphelins)
+        except Exception as e:
+            logging.error(f"ERREUR boucle de reprise des longs documents : {e}")
 
 
 async def _boucle_planificateur_minuteurs():
@@ -577,6 +590,7 @@ async def _lifespan(app: FastAPI):
         tache_pause_sandboxes_execution_code = asyncio.create_task(_boucle_pause_sandboxes_execution_code())
         tache_suivi_higgsfield = asyncio.create_task(_boucle_suivi_higgsfield())
         tache_synchro_skills = asyncio.create_task(synchroniser_au_demarrage())
+        tache_reprise_documents_longs = asyncio.create_task(_boucle_reprise_documents_longs())
         # Noms des agents charges des le demarrage (01/12/2026) : aucun message ne les attend.
         # Import par le nom court, comme le fait core/main.py : un import par "core." creerait une
         # seconde copie du module, avec son propre cache, que les messages ne liraient jamais.
@@ -598,6 +612,7 @@ async def _lifespan(app: FastAPI):
         yield
         tache_synchro_skills.cancel()
         tache_suivi_higgsfield.cancel()
+        tache_reprise_documents_longs.cancel()
         if tache_planificateur:
             tache_planificateur.cancel()
         if tache_proactivite:
@@ -1157,6 +1172,7 @@ app.include_router(messages_sites_router)
 app.include_router(partages_visuels_router)  # 22/11/2026, partage par lien d'un widget, d'une animation ou d'un dessin svg
 app.include_router(avatar_napster_router)  # 16/11/2026, avatar Napster du mode vocal
 app.include_router(router_minuteurs)
+app.include_router(router_documents_longs)
 app.include_router(router_liste_attente)
 app.include_router(router_deblocage_paliers)
 app.include_router(router_recherche_approfondie)
