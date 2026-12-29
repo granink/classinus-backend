@@ -5,7 +5,7 @@ Connexion OAuth des serveurs MCP personnalisés (découverte, démarrage, retour
 Déplacé de connexions/mcp_personnalises.py (règle des 1500 lignes).
 """
 
-from connexions.mcp_application import application_configuree
+from connexions.mcp_application import MESSAGE_NON_APPROUVEE, application_configuree, enregistrement_refuse
 import importlib
 from fastapi import HTTPException
 from connexions import mcp_personnalises_jeton as _jeton
@@ -105,7 +105,7 @@ def demarrer_oauth(serveur_id: str, user_id: str) -> str:
             raise ValueError("Aucun serveur d’autorisation OAuth n’est annoncé.")
         metadata = _metadata_serveur_autorisation(issuers[0])
         registration_endpoint = metadata.get("registration_endpoint")
-        application = None if registration_endpoint else application_configuree(url_mcp)
+        application = application_configuree(url_mcp)
         if not registration_endpoint and not application:
             raise ValueError("Ce serveur OAuth n’accepte pas l’enregistrement dynamique. Si possible, choisis l’authentification Bearer.")
         methods = metadata.get("token_endpoint_auth_methods_supported") or []
@@ -114,13 +114,22 @@ def demarrer_oauth(serveur_id: str, user_id: str) -> str:
             secret = application[1]
             seulement_basic = "client_secret_basic" in methods and "client_secret_post" not in methods
             methode = ("client_secret_basic" if seulement_basic else "client_secret_post") if secret else "none"
-        client = {"client_id": application[0], "client_secret": application[1] or None} if application else _poster_json_securise(registration_endpoint, {
-            "client_name": "Classinus",
-            "redirect_uris": [_origine().URL_RETOUR],
-            "grant_types": ["authorization_code", "refresh_token"],
-            "response_types": ["code"],
-            "token_endpoint_auth_method": methode,
-        })
+        if application:
+            client = {"client_id": application[0], "client_secret": application[1] or None}
+        else:
+            try:
+                client = _poster_json_securise(registration_endpoint, {
+                    "client_name": "Classinus",
+                    "redirect_uris": [_origine().URL_RETOUR],
+                    "grant_types": ["authorization_code", "refresh_token"],
+                    "response_types": ["code"],
+                    "token_endpoint_auth_method": methode,
+                })
+            except Exception as exc:
+                if not enregistrement_refuse(exc):
+                    raise
+                logging.info("Enregistrement refusé par le fournisseur : application non approuvée.")
+                _origine()._erreur("MCP_APPLICATION_NON_APPROUVEE", MESSAGE_NON_APPROUVEE, 400)
         client_id = client.get("client_id")
         if not client_id:
             raise ValueError("Le fournisseur OAuth n’a pas renvoyé de client_id.")
