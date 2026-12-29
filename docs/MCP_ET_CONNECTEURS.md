@@ -32,6 +32,8 @@ The `clovis_demander_outils` tool of `/mcp/espace` shows the apps the person con
 
 The confirmation is shown by Claude, not by Classinus. In the connector settings on Claude, `clovis_utiliser_outil` can be set to always allow (Classinus only runs allowed tools through it), while `clovis_utiliser_outil_avec_accord` must stay on ask: otherwise the Classinus "ask first" setting no longer triggers any question.
 
+**Read or write.** One rule applies to every connector: a tool is a write until it is recognised as a read, from the first word of its name (`core/registre_outils.py::est_outil_sensible_serveur_personnel`). The conversation, the permissions page and the bridge follow the same rule, so blocking the read or write category covers exactly the same tools everywhere. Tools of a custom server ask by default. Every connector in the registry must have its permission settings (`core/permissions_outils.py`), which `tests/test_classement_connecteurs.py` checks.
+
 ## Account connectors
 
 Connection routes are organized in `connexions/` and `api/connexions*`. The backend manages OAuth start, status, and completion flows. Account tokens must remain server-side and be stored separately by user and provider.

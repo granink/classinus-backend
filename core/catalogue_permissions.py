@@ -6,7 +6,7 @@ Liste des outils d'une application pour la page "Permissions des outils" (25/11/
 Deux sources :
 - application connectée (Notion, GitHub, Vercel...) : le catalogue du chat, outils dont le groupe est
   cette application. Un outil est "écriture" s'il est dans OUTILS_SENSIBLES (une clé "outil:action" donne
-  une ligne par action), sinon "lecture" ;
+  une ligne par action) ou s'il n'est pas reconnu comme une lecture, sinon "lecture" ;
 - serveur MCP personnalisé : ses outils découverts ; "lecture" quand le serveur ou le nom le dit
   (est_outil_non_sensible), sinon "écriture".
 
@@ -19,16 +19,17 @@ import logging
 from core.permissions_outils import ECRITURE, LECTURE, groupe_de_outil
 
 
-def classer_outils_application(groupe, noms, outils_sensibles, nom_lisible):
+def classer_outils_application(groupe, noms, outils_sensibles, nom_lisible, est_ecriture=None):
     """[{"cle", "nom_lisible", "type"}] pour les outils `noms` de ce groupe.
 
-    `nom_lisible(nom, action)` donne le texte affiché (action peut être None)."""
+    `nom_lisible(nom, action)` donne le texte affiché (action peut être None).
+    `est_ecriture(nom)` : la règle des connecteurs, la même que celle qui demande la confirmation."""
     resultat = {}
     for nom in noms:
         if groupe_de_outil(nom) != groupe:
             continue
         actions = sorted(c.split(":", 1)[1] for c in outils_sensibles if c.startswith(f"{nom}:"))
-        if nom in outils_sensibles:
+        if nom in outils_sensibles or (est_ecriture and est_ecriture(nom)):
             resultat[nom] = {"cle": nom, "nom_lisible": nom_lisible(nom, None), "type": ECRITURE}
         elif actions:
             # Outil à plusieurs actions : une ligne par action sensible, les autres actions restent en lecture.
@@ -63,7 +64,7 @@ def lister_outils_application(groupe, user_id, get_secret):
     from core.constantes_agent import AGENT_ID_PAR_DEFAUT
     from core.mcp_tools import lister_outils_autorises_pour_agent
     from core.profils_agents import _nom_lisible_appel
-    from core.registre_outils import OUTILS_SENSIBLES
+    from core.registre_outils import OUTILS_SENSIBLES, est_outil_sensible_serveur_personnel
 
     outils_llm, _ = lister_outils_autorises_pour_agent(get_secret, user_id, AGENT_ID_PAR_DEFAUT)
     noms = [o["function"]["name"] for o in outils_llm]
@@ -76,7 +77,9 @@ def lister_outils_application(groupe, user_id, get_secret):
             logging.getLogger(__name__).warning("libelle : erreur ignorée", exc_info=True)
             return nom
 
-    return classer_outils_application(groupe, noms, OUTILS_SENSIBLES, libelle)
+    return classer_outils_application(
+        groupe, noms, OUTILS_SENSIBLES, libelle, est_outil_sensible_serveur_personnel
+    )
 
 
 def serveur_perso_appartient(groupe, user_id):

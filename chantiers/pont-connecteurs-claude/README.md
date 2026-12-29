@@ -8,25 +8,17 @@ Les réglages se gèrent dans Classinus : autorisé, demander, refusé.
 1. Voir (`clovis_demander_outils`) : fait sur la branche, à tester.
 2. Utiliser les outils autorisés, refuser les outils bloqués (`clovis_utiliser_outil`) : fait sur la branche, à tester.
 3. Outils "demander" (`clovis_utiliser_outil_avec_accord`), avec confirmation de Claude : fait sur la branche, à tester.
-4. Vérification générale : chaque connecteur dans la page des permissions, documentation, base de connaissances.
+4. Vérification générale : fait sur la branche.
 
-## Constaté pendant le lot 1, à traiter au lot 4
+## Lot 4, fait le 29/12
 
-- La page des permissions classe en "lecture" des actions des applications à préfixe (ex. vercel_delete_project),
-  alors que la conversation les traite comme des écritures (core/catalogue_permissions.py n'utilise que OUTILS_SENSIBLES).
-  Un blocage de la catégorie "lecture" ne les bloque pas.
-- Google Drive n'a pas de groupe de permissions (core/permissions_outils.py::_APPLI_PAR_PREFIXE).
+- Une seule règle lecture ou écriture pour tous les connecteurs (suppressions Vercel et Notion comprises), suivie par la
+  conversation, la page des permissions et le pont.
+- Google Drive et les outils de ressources Notion, GitHub et Drive ont leurs réglages.
+- Un test échoue si un connecteur est ajouté sans réglages.
 
-## Constaté pendant le lot 2, à traiter au lot 4
+## À la mise en service (fusion dans main)
 
-- Des écritures et suppressions Notion (ex. notion-delete-pages) ne sont pas dans OUTILS_SENSIBLES : elles sont
-  classées "lecture" et s'exécutent sans confirmation, dans la conversation comme depuis Claude. La règle à poser
-  doit être généraliste : tout outil de connecteur non reconnu en lecture est une écriture.
-
-## Traité pendant le lot 2
-
-- Le pont n'exécute rien quand les réglages sont illisibles (la conversation, elle, retombe sur les défauts).
-
-## Avant fusion dans main
-
-Supprimer ce dossier.
+1. Supprimer ce dossier.
+2. Appliquer migrations/2026_12_29_documentation_connecteurs_depuis_claude.sql sur Supabase (staging et prod).
+3. Recalculer l'embedding de la fiche 11-connecter-claude.md.

@@ -32,6 +32,8 @@ L’outil `clovis_demander_outils` de `/mcp/espace` montre les applications conn
 
 La confirmation est affichée par Claude, pas par Classinus. Dans les réglages du connecteur sur Claude, `clovis_utiliser_outil` peut être mis sur « toujours autoriser » (Classinus n’exécute par lui que les outils autorisés), tandis que `clovis_utiliser_outil_avec_accord` doit rester sur « demander » : sinon le réglage « demander » de Classinus ne provoque plus aucune question.
 
+**Lecture ou écriture.** Une seule règle vaut pour tous les connecteurs : un outil est une écriture tant qu'il n'est pas reconnu comme une lecture, d'après le premier mot de son nom (`core/registre_outils.py::est_outil_sensible_serveur_personnel`). La conversation, la page des permissions et le pont suivent la même règle, donc bloquer la catégorie « lecture » ou « écriture » porte exactement sur les mêmes outils partout. Les outils d'un serveur personnalisé demandent toujours par défaut. Chaque connecteur du registre doit avoir ses réglages de permissions (`core/permissions_outils.py`), ce que vérifie `tests/test_classement_connecteurs.py`.
+
 ## Connecteurs de comptes
 
 Les routes de connexion sont organisées dans `connexions/` et `api/connexions*`. Les flux de démarrage, d’état et de finalisation OAuth sont gérés par le backend. Les jetons liés aux comptes doivent rester côté serveur et être séparés par utilisateur et fournisseur.

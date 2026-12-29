@@ -56,3 +56,4 @@ test_schema_versions_exigees.py
 test_style_rapport_pptx.py
 test_reprise_apres_redemarrage.py
 test_pont_connecteurs_claude.py
+test_classement_connecteurs.py
