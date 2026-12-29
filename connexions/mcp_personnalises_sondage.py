@@ -6,6 +6,7 @@ Déplacé de connexions/mcp_personnalises.py (règle des 1500 lignes).
 """
 
 import importlib
+from connexions.mcp_application import application_configuree
 from connexions.mcp_site_officiel import adresse_du_site_officiel
 from core.erreurs import erreur_api
 from connexions.mcp_site_officiel import hote_de
@@ -45,7 +46,8 @@ def _autorisation_en_un_clic_possible(url: str) -> bool:
         emetteurs = _origine()._metadata_resource(url).get("authorization_servers") or []
         if not emetteurs or not isinstance(emetteurs[0], str):
             return False
-        return bool(_origine()._metadata_serveur_autorisation(emetteurs[0]).get("registration_endpoint"))
+        metadata = _origine()._metadata_serveur_autorisation(emetteurs[0])
+        return bool(metadata.get("registration_endpoint") or application_configuree(url))
     except Exception:
         return logging.getLogger(__name__).warning("_autorisation_en_un_clic_possible : erreur ignorée", exc_info=True) or False
 
