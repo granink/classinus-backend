@@ -22,7 +22,7 @@ Les chemins, transports et paramètres de sécurité doivent être vérifiés da
 
 ## Documents depuis un client externe
 
-Un client connecté à `/mcp/espace` peut créer un Word ou un PowerPoint et le modifier, avec les mêmes outils que Classinus. Ces outils sont ouverts un par un par la table `outils_exposition_externe` (`core/exposition_externe.py`). L’outil `clovis_voir_rendu_document` (`core/outils_voir_rendu_espace.py`), toujours présent, lui montre en image une page ou une diapositive du fichier pour qu’il contrôle le résultat. Il ne passe ni par un espace d’exécution de code ni par un autre modèle.
+Un client connecté à `/mcp/espace` peut créer un Word ou un PowerPoint et le modifier, avec les mêmes outils que Classinus. La recherche d’images, les PDF, les classeurs Excel, les fichiers LaTeX et le travail sur des PDF existants (fusionner, découper, tourner, remplir) sont ouverts de la même façon. Ces outils sont ouverts un par un par la table `outils_exposition_externe` (`core/exposition_externe.py`). L’outil `clovis_voir_rendu_document` (`core/outils_voir_rendu_espace.py`), toujours présent, lui montre en image une page ou une diapositive du fichier pour qu’il contrôle le résultat. Il ne passe ni par un espace d’exécution de code ni par un autre modèle.
 
 ## MCP publics et authentification
 

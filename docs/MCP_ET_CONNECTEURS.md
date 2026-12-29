@@ -22,7 +22,7 @@ Verify paths, transports, and security settings in `api/main.py` and the `core/s
 
 ## Documents from an external client
 
-A client connected to `/mcp/espace` can create a Word or PowerPoint file and edit it, with the same tools as Classinus. Those tools are opened one by one through the `outils_exposition_externe` table (`core/exposition_externe.py`). The `clovis_voir_rendu_document` tool (`core/outils_voir_rendu_espace.py`), always present, shows it a page or slide of the file as an image so it can check the result. It uses neither a code execution workspace nor another model.
+A client connected to `/mcp/espace` can create a Word or PowerPoint file and edit it, with the same tools as Classinus. Image search, PDF files, Excel workbooks, LaTeX files and work on existing PDFs (merge, split, rotate, fill) are opened the same way. Those tools are opened one by one through the `outils_exposition_externe` table (`core/exposition_externe.py`). The `clovis_voir_rendu_document` tool (`core/outils_voir_rendu_espace.py`), always present, shows it a page or slide of the file as an image so it can check the result. It uses neither a code execution workspace nor another model.
 
 ## Public MCP and authentication
 
