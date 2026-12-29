@@ -117,7 +117,7 @@ EFFORTS_PAR_PREFIXE_MODELE = (
 
 # Fournisseurs dont les modèles passent par un adaptateur d'outils (voir
 # core/clients_outils_llm.py). DeepSeek garde son propre chemin.
-DISTRIBUTEURS_AVEC_ADAPTATEUR = ("claude", "gpt", "gemini", "grok", "meta", "zai", "alibaba", "nvidia", "openrouter", "mistral")
+DISTRIBUTEURS_AVEC_ADAPTATEUR = ("claude", "gpt", "gemini", "grok", "meta", "zai", "alibaba", "nvidia", "openrouter", "mistral", "kilo")
 
 # Effort choisi quand rien de valide n'a été demandé : le plus rapide qui existe, comme le
 # défaut historique de DeepSeek (DEEPSEEK_REASONING_EFFORT = "low").

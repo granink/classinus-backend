@@ -72,6 +72,12 @@ def client_avec_outils(modele_id):
     # OpenRouter (11/12/2026) : routeur de modèles gratuits, client compatible OpenAI sans route de repli.
     if distributeur == "openrouter":
         return fournisseurs_llm.creer_client_openrouter_avec_adaptateur()
+    if distributeur == "kilo":
+        try:
+            from fournisseur_kilo import creer_client
+        except ImportError:
+            from core.fournisseur_kilo import creer_client
+        return creer_client()
     origine = _client_d_origine(modele_id)
     if fournisseurs_llm.slug_openrouter_route(modele_id):
         return fournisseurs_llm.envelopper_route_openrouter(modele_id, origine)

@@ -45,7 +45,11 @@ def completer_config(config, client_supabase, lignes_modeles):
                 entree["route"] = str(ligne["route"]).strip().lower()
             if isinstance(ligne.get("noms_routes"), dict):
                 entree["noms_routes"] = ligne["noms_routes"]
-    return config
+    try:
+        from fournisseur_kilo import ajouter
+    except ImportError:
+        from core.fournisseur_kilo import ajouter
+    return ajouter(config)
 
 
 def _trouver(modele_id, config):
@@ -83,7 +87,7 @@ def route_active(modele_id, config=None):
     route = entree.get("route")
     if not route:
         # Le routeur gratuit openrouter/free n'existe que chez OpenRouter : le reglage general l'ignore.
-        route = None if distributeur == "openrouter" else config.get("route_generale")
+        route = None if distributeur in ("openrouter", "kilo") else config.get("route_generale")
     if not route or not _nom_chez(route, entree, config):
         return None
     return route
