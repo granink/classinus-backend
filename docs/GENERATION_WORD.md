@@ -155,3 +155,7 @@ Word and PDF share the catalogue of `core/langages_documents.py` (same names as 
 - **"rapport" template** (`core/modele_rapport_word.py`): the cover and the styles come from `modeles_documents/rapport.docx`, recoloured with the document colours. `scripts/construire_modele_rapport.py` rebuilds that file.
 - **Charts** (`core/graphiques_word.py`): a `:::graphique colonnes Title` block (or `barres`, `ligne`, `camembert`) followed by a table and closed by `:::` becomes a real, editable Word chart with a numbered caption.
 - **Tests:** `tests/test_modele_rapport_word.py`, `tests/test_graphiques_word.py`.
+
+## Token measurement
+
+Each call that writes a long document leaves a `[USAGE]` line in the logs, with the document id and chapter number: input, cache read and output tokens. `python scripts/mesurer_document_long.py` estimates, offline, the volume sent to the model for 20 to 300 pages.

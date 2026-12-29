@@ -21,9 +21,13 @@ une preuve que le cache ne marche pas. Et un fournisseur qui ne renvoie aucun us
 ligne « usage non rapporté », ce qui est déjà une information.
 """
 
+import contextvars
 import hashlib
 import json
 import logging
+
+# Contexte ajouté à chaque ligne [USAGE] (par exemple le long document en cours).
+contexte_usage = contextvars.ContextVar("contexte_usage", default=None)
 
 
 def _lire(objet, nom):
@@ -151,7 +155,7 @@ def journaliser_usage(modele, usage, **contexte):
     doit pas casser une réponse.
     """
     try:
-        logging.warning(ligne_usage(modele, usage, **contexte))
+        logging.warning(ligne_usage(modele, usage, **{**(contexte_usage.get() or {}), **contexte}))
     except Exception as erreur:  # pragma: no cover - garde-fou
         logging.warning(f"[USAGE] mesure impossible ({modele}) : {erreur}")
 
@@ -180,3 +184,29 @@ def ouvrir_flux_avec_usage(creer, arguments):
             raise
         logging.warning(f"[USAGE] le fournisseur refuse stream_options, nouvel essai sans mesure : {erreur}")
         return creer(**arguments)
+
+
+def ouvrir_flux_mesure(modele, creer, arguments):
+    """Flux Chat Completions du chemin texte seul (sans outils), avec sa ligne [USAGE] à la fin.
+
+    L'appel au fournisseur part tout de suite (pas au premier morceau lu) : un refus à l'ouverture reste
+    visible par le repli de l'appelant."""
+    return _mesurer(modele, ouvrir_flux_avec_usage(creer, arguments))
+
+
+def _mesurer(modele, flux):
+    usage = None
+    for morceau in flux:
+        usage = _lire(morceau, "usage") or usage
+        yield morceau
+    journaliser_usage(modele, usage, chemin="texte")
+
+
+def journaliser_fin_claude(modele, flux):
+    """Ligne [USAGE] d'un flux Anthropic terminé (chemin texte seul). Ne lève jamais."""
+    try:
+        usage = flux.get_final_message().usage
+    except Exception as erreur:
+        logging.warning(f"[USAGE] mesure impossible ({modele}) : {erreur}")
+        return
+    journaliser_usage(modele, usage, chemin="texte")

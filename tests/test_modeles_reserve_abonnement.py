@@ -40,8 +40,8 @@ class ModelesReserveAbonnement(unittest.TestCase):
             reserve_abonnement = modeles_reserve_abonnement_pour_agent("claude", "ultra")
         self.assertEqual({m["distributeur"] for m in disponibles}, {"deepseek"})
         self.assertEqual({m["distributeur"] for m in reserve_abonnement}, set(DISTRIBUTEURS_RESERVE_ABONNEMENT))
-        # 4 groupes pour Claude et GPT, 4 pour Gemini (Gemini Helium ajoute le 23/12/2026), 3 modèles pour Grok (grok-4.3 sert deux niveaux, plus grok-build-0.1), 2 pour Meta (avance et pro).
-        self.assertEqual(len(reserve_abonnement), 17)
+        # 4 groupes pour Claude et GPT, 4 pour Gemini (Gemini Helium ajoute le 23/12/2026), 2 modèles pour Grok (grok-4.3 sert deux niveaux), 2 pour Meta (avance et pro).
+        self.assertEqual(len(reserve_abonnement), 16)
 
     def test_nom_du_fournisseur_vient_de_supabase(self):
         def modifier(config):
@@ -179,7 +179,7 @@ class ModelesReserveAbonnement(unittest.TestCase):
             disponibles = modeles_disponibles_pour_agent("claude", "ultra")
             reserve_abonnement = modeles_reserve_abonnement_pour_agent("claude", "ultra")
         self.assertEqual({m["distributeur"] for m in disponibles}, {"deepseek"})
-        self.assertEqual(len(reserve_abonnement), 17)
+        self.assertEqual(len(reserve_abonnement), 16)
 
     def test_supabase_en_panne_garde_la_derniere_configuration_connue(self):
         def ouvrir_gpt(config):
@@ -220,9 +220,9 @@ class ModelesGrok(unittest.TestCase):
         self.assertEqual(ORDRE_DISTRIBUTEURS[:6], ["claude", "gpt", "gemini", "deepseek", "grok", "meta"])
         self.assertEqual(ORDRE_DISTRIBUTEURS[6:], ["zai", "alibaba", "nvidia", "openrouter"])
 
-    def test_grok_trois_modeles_trois_niveaux_et_reserve_abonnement(self):
+    def test_grok_deux_modeles_deux_niveaux_et_reserve_abonnement(self):
         config = _config_modeles_de_repli()
-        self.assertEqual(config["modeles"]["grok"][4]["id"], "grok-build-0.1")
+        self.assertNotIn(4, config["modeles"]["grok"])  # grok-build-0.1 arrêté par xAI le 19/11/2026
         self.assertEqual(config["modeles"]["grok"][3]["id"], "grok-4.3")
         self.assertEqual(config["modeles"]["grok"][2]["id"], "grok-4.7")
         self.assertTrue(config["fournisseurs"]["grok"]["reserve_abonnement"])
@@ -232,7 +232,7 @@ class ModelesGrok(unittest.TestCase):
         with patch.dict(os.environ, {"XAI_API_KEY": "x", "DEEPSEEK_API_KEY": "x"}, clear=True):
             reserve_abonnement = modeles_reserve_abonnement_pour_agent("claude", "ultra")
             grok = [m["modele_id"] for m in reserve_abonnement if m["distributeur"] == "grok"]
-            self.assertEqual(grok, ["grok-4.7", "grok-4.3", "grok-build-0.1"])
+            self.assertEqual(grok, ["grok-4.7", "grok-4.3"])
             self.assertFalse(modele_id_est_autorise("grok-4.7", "claude", "ultra"))
 
     def test_grok_utilisable_quand_reserve_abonnement_retire_et_cle_presente(self):
@@ -240,20 +240,12 @@ class ModelesGrok(unittest.TestCase):
             with patch.dict(os.environ, {"XAI_API_KEY": "x"}, clear=True):
                 disponibles = modeles_disponibles_pour_agent("gemini", "ultra")
                 ids = [m["modele_id"] for m in disponibles]
-                self.assertEqual(ids, ["grok-4.7", "grok-4.3", "grok-build-0.1"])
+                self.assertEqual(ids, ["grok-4.7", "grok-4.3"])
                 self.assertTrue(modele_id_est_autorise("grok-4.7", "gemini", "ultra"))
                 # Grok est le dernier de la hierarchie : un agent debloque a DeepSeek le voit aussi.
                 self.assertIn("grok-4.7", [m["modele_id"] for m in modeles_disponibles_pour_agent("deepseek", "ultra")])
                 # Un agent debloque a Grok seul ne voit que Grok.
                 self.assertEqual({m["distributeur"] for m in modeles_disponibles_pour_agent("grok", "ultra")}, {"grok"})
-
-    def test_grok_build_choisissable_des_l_abonnement_pro_sans_reserve_abonnement(self):
-        # Grok Build est du groupe 4 : Free (groupe 5 seulement) ne l'ouvre pas, Pro, Max et Ultra l'ouvrent.
-        with _avec_config_supabase(lambda config: config["fournisseurs"]["grok"].update(reserve_abonnement=False)):
-            with patch.dict(os.environ, {"XAI_API_KEY": "x"}, clear=True):
-                self.assertFalse(modele_id_est_autorise("grok-build-0.1", "claude", "free"))
-                for palier in ("pro", "max", "ultra"):
-                    self.assertTrue(modele_id_est_autorise("grok-build-0.1", "claude", palier))
 
     def test_grok_sans_cle_invisible(self):
         with _avec_config_supabase(lambda config: config["fournisseurs"]["grok"].update(reserve_abonnement=False)):

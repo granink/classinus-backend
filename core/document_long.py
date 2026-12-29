@@ -27,6 +27,7 @@ import uuid
 from core import document_long_miniature as _miniature
 from core import stockage_r2
 from core.generation_documents import BUCKET
+from core.usage_llm import contexte_usage, journaliser_usage
 
 PARAMETRES = {
     "source_caracteres": 30000,
@@ -83,6 +84,7 @@ def ecrire_texte(systeme: str, consigne: str, modele: str = "", effort: str = No
         max_tokens=4096,
         temperature=0.6,
     )
+    journaliser_usage(GROQ_PRIMARY, reponse.usage, chemin="texte")
     return (reponse.choices[0].message.content or "").strip()
 
 
@@ -220,10 +222,14 @@ def _normaliser_encadres(texte: str) -> str:
 def _avancer_chapitre(etat: dict, indice: int) -> None:
     """Un appel au modèle d'écriture pour le chapitre `indice`, et mise à jour de son texte."""
     chapitre = etat["chapitres"][indice]
-    brut = ecrire_texte(
-        _systeme(etat["langue"], etat["format"]), _consigne_chapitre(etat, indice),
-        modele=etat.get("modele") or "", effort=etat.get("effort"),
-    )
+    jeton = contexte_usage.set({"document": etat["id"], "chapitre": indice + 1})
+    try:
+        brut = ecrire_texte(
+            _systeme(etat["langue"], etat["format"]), _consigne_chapitre(etat, indice),
+            modele=etat.get("modele") or "", effort=etat.get("effort"),
+        )
+    finally:
+        contexte_usage.reset(jeton)
     morceau, fini = _nettoyer(brut, chapitre["titre"])
     morceau = _normaliser_encadres(morceau)
     chapitre["reponses"] += 1

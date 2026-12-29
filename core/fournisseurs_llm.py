@@ -32,6 +32,10 @@ _construire_parts_gemini) -- brancher les outils sur les 3 nouveaux SDKs
 fait ici. A previlegier pour la v2 si Bourama le confirme.
 """
 
+try:
+    from usage_llm import journaliser_fin_claude, ouvrir_flux_mesure
+except ImportError:
+    from core.usage_llm import journaliser_fin_claude, ouvrir_flux_mesure
 import json
 import os
 import time
@@ -78,11 +82,10 @@ HIERARCHIE_MODELES = {
     },
     "gemini": MODELES_GEMINI,
     "grok": {
-        # Seulement grok-4.3, grok-4.7 et grok-build-0.1 (modele de code). Pas grok-4.20-multi-agent
+        # Seulement grok-4.3 et grok-4.7 (grok-build-0.1 arrete par xAI le 19/11/2026). Pas grok-4.20-multi-agent
         # (recherche approfondie en beta).
         2: {"id": "grok-4.7", "label": "Grok 4.7"},
         3: {"id": "grok-4.3", "label": "Grok 4.3"},
-        4: {"id": "grok-build-0.1", "label": "Grok Build 0.1"},
     },
     "deepseek": {
         # L'API DeepSeek n'expose que 2 modeles stables a la fois (deepseek-v4-flash et deepseek-v4-pro),
@@ -1126,6 +1129,7 @@ def _stream_claude(modele_id, system_prompt, messages, effort=None):
     with client.messages.stream(**arguments) as stream:
         for texte in stream.text_stream:
             yield texte
+        journaliser_fin_claude(modele_id, stream)
 
 
 def _stream_gpt(modele_id, system_prompt, messages, effort=None):
@@ -1134,12 +1138,12 @@ def _stream_gpt(modele_id, system_prompt, messages, effort=None):
     messages_openai = ([{"role": "system", "content": system_prompt}] if system_prompt else []) + messages
     # Effort choisi (22/11/2026) : reasoning_effort de Chat Completions, jamais laisse tomber.
     effort_envoye = effort_a_envoyer(modele_id, effort, "gpt")
-    flux = client.chat.completions.create(
+    flux = ouvrir_flux_mesure(modele_id, client.chat.completions.create, dict(
         model=modele_id,
         messages=messages_openai,
         stream=True,
         **({"reasoning_effort": effort_envoye} if effort_envoye else {}),
-    )
+    ))
     for morceau in flux:
         delta = morceau.choices[0].delta.content if morceau.choices else None
         if delta:
@@ -1194,12 +1198,12 @@ def _stream_deepseek(modele_id, system_prompt, messages, effort=None):
     client = creer_client_deepseek(modele_id) or OpenAI(api_key=get_secret("DEEPSEEK_API_KEY"), base_url="https://api.deepseek.com")
     system_deepseek = ajouter_consigne_langue_reflexion(system_prompt)
     messages_openai = [{"role": "system", "content": system_deepseek}] + messages
-    flux = client.chat.completions.create(
+    flux = ouvrir_flux_mesure(modele_id, client.chat.completions.create, dict(
         model=modele_id,
         messages=messages_openai,
         stream=True,
         reasoning_effort=normaliser_effort_reflexion(effort) or DEEPSEEK_REASONING_EFFORT,
-    )
+    ))
     for morceau in flux:
         if not morceau.choices:
             continue
@@ -1227,12 +1231,12 @@ def _stream_grok(modele_id, system_prompt, messages, effort=None):
     client = OpenAI(api_key=get_secret("XAI_API_KEY"), base_url="https://api.x.ai/v1")
     messages_openai = ([{"role": "system", "content": system_prompt}] if system_prompt else []) + messages
     effort_envoye = effort_a_envoyer(modele_id, effort, "grok")
-    flux = client.chat.completions.create(
+    flux = ouvrir_flux_mesure(modele_id, client.chat.completions.create, dict(
         model=modele_id,
         messages=messages_openai,
         stream=True,
         **({"reasoning_effort": effort_envoye} if effort_envoye else {}),
-    )
+    ))
     for morceau in flux:
         delta = morceau.choices[0].delta.content if morceau.choices else None
         if delta:
@@ -1253,12 +1257,12 @@ def _stream_meta(modele_id, system_prompt, messages, effort=None):
     messages_openai = ([{"role": "system", "content": system_prompt}] if system_prompt else []) + messages
     # Effort choisi (22/11/2026), niveaux de core/efforts_modeles.py : jamais laisse tomber.
     effort_envoye = effort_a_envoyer(modele_id, effort, "meta")
-    flux = client.chat.completions.create(
+    flux = ouvrir_flux_mesure(modele_id, client.chat.completions.create, dict(
         model=modele_id,
         messages=messages_openai,
         stream=True,
         **({"reasoning_effort": effort_envoye} if effort_envoye else {}),
-    )
+    ))
     for morceau in flux:
         delta = morceau.choices[0].delta.content if morceau.choices else None
         if delta:
@@ -1275,12 +1279,12 @@ def _stream_baseten_seul(modele_id, system_prompt, messages, effort=None):
     messages_openai = ([{"role": "system", "content": system_prompt}] if system_prompt else []) + messages
     # Effort choisi (22/11/2026) : sans lui, Baseten reflechit au niveau le plus profond par defaut.
     effort_envoye = effort_a_envoyer(modele_id, effort)
-    flux = client.chat.completions.create(
+    flux = ouvrir_flux_mesure(modele_id, client.chat.completions.create, dict(
         model=modele_id,
         messages=messages_openai,
         stream=True,
         **({"reasoning_effort": effort_envoye} if effort_envoye else {}),
-    )
+    ))
     for morceau in flux:
         if not morceau.choices:
             continue
@@ -1302,12 +1306,12 @@ def _stream_vultr(modele_id, system_prompt, messages, distributeur=None, effort=
     messages_openai = ([{"role": "system", "content": system_prompt}] if system_prompt else []) + messages
     # Effort choisi (22/11/2026) : GLM 5.3 reflechit sinon au niveau maximal par defaut.
     effort_envoye = effort_a_envoyer(modele_id, effort, distributeur)
-    flux = client.chat.completions.create(
+    flux = ouvrir_flux_mesure(modele_id, client.chat.completions.create, dict(
         model=modele_id,
         messages=messages_openai,
         stream=True,
         **({"reasoning_effort": effort_envoye} if effort_envoye else {}),
-    )
+    ))
     for morceau in flux:
         if not morceau.choices:
             continue
@@ -1335,12 +1339,12 @@ def _stream_openrouter(modele_id, system_prompt, messages, distributeur=None, ef
     messages_openai = ([{"role": "system", "content": system_prompt}] if system_prompt else []) + messages
     effort_envoye = effort_a_envoyer(modele_id, effort, distributeur or "openrouter")
     try:
-        flux = client.chat.completions.create(
+        flux = ouvrir_flux_mesure(modele_id, client.chat.completions.create, dict(
             model=modele_id,
             messages=messages_openai,
             stream=True,
             **({"reasoning_effort": effort_envoye} if effort_envoye else {}),
-        )
+        ))
     except Exception as erreur:
         if repli is None:
             raise

@@ -155,3 +155,7 @@ Word et PDF partagent le catalogue de `core/langages_documents.py` (mêmes noms 
 - **Modèle « rapport »** (`core/modele_rapport_word.py`) : la couverture et les styles viennent de `modeles_documents/rapport.docx`, recoloré aux couleurs du document. `scripts/construire_modele_rapport.py` reconstruit ce fichier.
 - **Graphiques** (`core/graphiques_word.py`) : un bloc `:::graphique colonnes Titre` (ou `barres`, `ligne`, `camembert`) suivi d'un tableau, fermé par `:::`, donne un vrai graphique Word modifiable avec une légende numérotée.
 - **Tests :** `tests/test_modele_rapport_word.py`, `tests/test_graphiques_word.py`.
+
+## Mesure des tokens
+
+Chaque appel qui écrit un long document laisse une ligne `[USAGE]` dans les journaux, avec l'identifiant du document et le numéro du chapitre : tokens d'entrée, lus en cache et générés. `python scripts/mesurer_document_long.py` estime, sans réseau, le volume envoyé au modèle pour 20 à 300 pages.

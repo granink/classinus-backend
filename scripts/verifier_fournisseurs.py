@@ -116,7 +116,7 @@ def main():
         fournisseur = config["fournisseurs"].get(distributeur) or {}
         modeles = []
         for info in (config["modeles"].get(distributeur) or {}).values():
-            if info["id"] not in modeles and info["id"] != "grok-build-0.1":
+            if info["id"] not in modeles:
                 modeles.append(info["id"])
         print(f"\n== {distributeur} (reserve_abonnement={fournisseur.get('reserve_abonnement')}, "
               f"clé {'présente' if fournisseurs_llm.cle_api_du_distributeur(distributeur) else 'ABSENTE'})")
