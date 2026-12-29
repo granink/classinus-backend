@@ -1,0 +1,14 @@
+{
+  "name": "classinus-ecran-presentation",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "postinstall": "node appliquer-correctif-pptx-preview.mjs",
+    "build": "node construire.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "2.2.0",
+    "pptx-preview": "1.0.7"
+  },
+  "devDependencies": { "esbuild": "^0.25.0" }
+}

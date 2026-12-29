@@ -72,6 +72,15 @@ Every tool of a server added by the user (`custommcp_` prefix) asks for confirma
 - **Failure mode.** If the setting cannot be read (outage, column missing), confirmation is asked as before.
 - Tests: `tests/test_mcp_perso_autorisation_non_sensibles.py`.
 
+## PowerPoint card in an external client
+
+When a presentation is created or edited through `/mcp/espace`, Claude can show it inside the conversation instead of a bare link (MCP Apps): slide, previous, next, download, full screen. In full screen: thumbnails, Present, Share.
+
+- Page: `ecrans_mcp/presentation.html`, built from `ecrans_mcp/presentation/` with `npm install && npm run build`. It draws with the same engine as the frontend preview (pptx-preview 1.0.7 and its patches, copied from the classinus-frontend repository: copy them again when they change there). File animations are not replayed.
+- Server side: `core/ecran_presentation.py`. The file is sent to the card in chunks through the `clovis_ecran_presentation` tool, reserved for the card.
+- Displayed words: `textes_ecrans` table (migration `2026_12_29_textes_ecrans.sql`), French and English. Without the table, only icons are shown.
+- Tools concerned: `clovis_generer_document_powerpoint` and `clovis_modifier_document_conversation`, only when opened in `outils_exposition_externe`.
+
 ## Interactive widgets (MCP-UI and MCP Apps)
 
 An MCP tool can come with an interactive widget (Higgsfield, for example). The backend reads it in `core/ressources_ui.py` and sends it to the frontend as a `ressources_ui` event, separately from the text result, which stays as the fallback. The frontend shows it in an isolated iframe.

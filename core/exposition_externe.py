@@ -45,6 +45,7 @@ from typing import Any, Callable, Optional
 from mcp.types import ToolAnnotations
 
 from core import origine_appel
+from core.ecran_presentation import meta_outil
 
 PREFIXE_EXTERNE = "clovis_"
 # Classinus n'a qu'un seul agent. Valeur fournie aux outils qui la lisent.
@@ -437,6 +438,7 @@ class ExpositionExterne:
                     title=outil.title or outil.name,
                     description=outil.description,
                     annotations=_annotations(outil.name, self._est_sensible),
+                    meta=meta_outil(outil.name),
                 )
                 self._enregistres.add(nom)
             except Exception as e:
