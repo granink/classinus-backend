@@ -40,6 +40,10 @@ _DEFAUTS = {
     "DOCUMENT_LONG_RESUMES_DETAILLES": 3,
     "DOCUMENT_LONG_RESUME_COURT_CARACTERES": 160,
     "DOCUMENT_LONG_RESUMES_TOTAL_MAX": 6000,
+    "DOCUMENT_LONG_RELECTURE_PAGES_MIN": 1,
+    "DOCUMENT_LONG_RELECTURE_ESSAIS": 2,
+    "DOCUMENT_LONG_REECRITURES_MAX": 8,
+    "DOCUMENT_LONG_REECRITURE_PART_MIN": 70,
 }
 
 
@@ -283,7 +287,11 @@ def _lire_json(brut: str) -> dict:
     trouve = re.search(r"\{.*\}", brut or "", re.DOTALL)
     if not trouve:
         raise ValueError("aucun objet JSON dans la réponse")
-    lu = json.loads(trouve.group(0))
+    # Dans une formule, "\times" serait lu comme une tabulation suivie de "imes" : on double ses barres.
+    objet = re.sub(
+        r'\$[^$"\n]+\$', lambda f: re.sub(r"(?<!\\)\\(?=[A-Za-z{}, ;!])", r"\\\\", f.group(0)), trouve.group(0),
+    )
+    lu = json.loads(objet)
     if not isinstance(lu, dict):
         raise ValueError("la réponse n'est pas un objet JSON")
     return lu

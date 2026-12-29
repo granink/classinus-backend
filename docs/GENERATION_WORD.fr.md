@@ -120,6 +120,20 @@ Le modèle se change sans redéploiement : colonne `valeur_texte` de la ligne `d
 | `DOCUMENT_LONG_RESUME_COURT_CARACTERES` | `160` | longueur d’un résumé ancien |
 | `DOCUMENT_LONG_RESUMES_TOTAL_MAX` | `6000` | taille visée pour tous les résumés |
 
+### Relecture finale
+
+Une fois le fichier livré, un appel lit les résumés des chapitres et la fiche de faits et liste les contradictions et les répétitions nettes. Seuls les chapitres signalés sont corrigés, un appel chacun : le modèle reçoit le chapitre découpé en blocs numérotés et ne renvoie que les blocs à changer, le reste est gardé à l’identique. Une correction qui raccourcit trop le chapitre ou fait disparaître un chiffre ou un terme de la fiche est refusée et retentée une fois. Si un chapitre a changé, le fichier est refabriqué. Tout échec laisse le document livré tel quel, et les problèmes non corrigés sont signalés à l’IA du chat. La relecture demande la mémoire vivante et au moins deux chapitres résumés. Code : `core/document_long_relecture.py`.
+
+Modèle : le modèle d’écriture du document, sauf si la colonne `valeur_texte` de la ligne `document_long_modele_relecture` de `parametres_outils` (ou sinon `DOCUMENT_LONG_MODELE_RELECTURE`) en désigne un autre.
+
+| Variable | Défaut | Rôle |
+| --- | --- | --- |
+| `DOCUMENT_LONG_RELECTURE` | `1` | `0` désactive la relecture |
+| `DOCUMENT_LONG_RELECTURE_PAGES_MIN` | `1` | nombre de pages visé à partir duquel on relit |
+| `DOCUMENT_LONG_RELECTURE_ESSAIS` | `2` | essais par appel |
+| `DOCUMENT_LONG_REECRITURES_MAX` | `8` | chapitres corrigés au plus |
+| `DOCUMENT_LONG_REECRITURE_PART_MIN` | `70` | part minimale de mots gardés, en pourcentage |
+
 ### Ce que reçoit le modèle d’écriture
 
 Quand le document a une mémoire (miniature, feuille de style, fiche de faits ou résumés), la consigne a une partie stable puis une partie propre au chapitre (`core/document_long_consigne.py`). Stable : brief, fichiers, feuille de style, référence de style (à défaut, le début du premier chapitre), plan avec le rôle de chaque chapitre. Propre au chapitre : miniature du chapitre en cours et de ses voisins, fiche de faits, résumés de ce qui est écrit, fin du chapitre précédent. Au-dessus de la taille maximale, les éléments lointains sont raccourcis ; la fiche de faits ne l’est jamais. Un document sans mémoire garde l’ancienne consigne. La partie stable est marquée pour le cache chez Claude ; les autres fournisseurs la mettent en cache d’eux-mêmes.
