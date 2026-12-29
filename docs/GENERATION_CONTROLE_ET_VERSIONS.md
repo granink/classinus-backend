@@ -78,7 +78,7 @@ Added on 27 December 2026. Once a version is chosen, the reader offers color swa
 - For every new presentation, the model gives 3 palettes suited to the subject (`autres_couleurs`). No file is built at that point.
 - The slide content is kept next to the file (`documents/<id>.contenu.json`) and deleted with it.
 - `GET /api/documents/couleurs?url=` returns the palettes, `POST /api/documents/couleurs` (`url`, `rang`) builds the file on tap, then reuses it.
-- More palettes are added by calling the tool again with `url_presentation`, empty `diapositives` and `autres_couleurs`.
+- More palettes are added by calling the tool again with `url_presentation`, empty `diapositives` and `autres_couleurs`. The tool then returns the link, marked `#couleurs-lot-X`: its card comes back in the reply with the new swatches.
 - Long presentation: the link ends with `-suite` and the rest waits for the “Continue” button.
 - No colors for a presentation built on the person's own template, nor for presentations created before this addition.
 - A completed long presentation, or one modified afterwards, keeps its palettes: its link ends with `#couleurs-lot-X` and the reader offers the colors.
