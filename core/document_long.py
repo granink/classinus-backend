@@ -29,6 +29,7 @@ import uuid
 from core import document_long_consigne as _consignes
 from core import document_long_memoire as _memoire
 from core import document_long_miniature as _miniature
+from core import document_long_relecture as _relecture
 from core import document_long_sortie as _sortie
 from core import stockage_r2
 from core.generation_documents import BUCKET
@@ -613,9 +614,12 @@ def avancer(etat: dict, duree_secondes: float = None, avant_etape=None, sauver=N
                 break
             if _miniature.a_planifier(etat):
                 jeton = contexte_usage.set({"document": etat["id"], "etape": "planification"})
+                # Sans ce contexte, certains fournisseurs gardent leur petit plafond et coupent le JSON.
+                appel = _sortie.ouvrir(_sortie.limites(_modele_d_ecriture(etat))[0])
                 try:
                     _miniature.planifier_lot(etat, ecrire_texte)
                 finally:
+                    _sortie.fermer(appel)
                     contexte_usage.reset(jeton)
                 etapes += 1
                 sauver(etat)
@@ -626,10 +630,31 @@ def avancer(etat: dict, duree_secondes: float = None, avant_etape=None, sauver=N
         elif etat["phase"] == "assemblage":
             if etapes and time.monotonic() >= limite and etat["format"] != "markdown":
                 break
-            _livrer(etat)
+            try:
+                _livrer(etat)
+            except Exception as e:
+                # Après la relecture, une version livrée existe déjà : on la garde.
+                if not (etat.get("relecture") and etat.get("url")):
+                    raise
+                logging.error(f"ERREUR long document {etat['id']}, assemblage après relecture : {e}")
+                etat["relecture"]["non_corriges"] += etat["relecture"].pop("corriges", [])
+                etat["relecture"]["corriges"] = []
+                etat["phase"] = "termine"
+                sauver(etat)
+                continue
             etapes += 1
             if not _completer_si_court(etat):
-                etat["phase"] = "termine"
+                etat["phase"] = "relecture" if _relecture.a_faire(etat) else "termine"
+            sauver(etat)
+        elif etat["phase"] == "relecture":
+            if etapes and time.monotonic() >= limite:
+                break
+            a_retenir = _memoire.chapitre_a_retenir(etat)
+            if a_retenir is not None:
+                _memoire.retenir(etat, a_retenir)
+            else:
+                _relecture.etape(etat, ecrire_texte)
+            etapes += 1
             sauver(etat)
     return etat
 
@@ -654,6 +679,8 @@ def resume_avancement(etat: dict) -> str:
         ligne = f"Avancement : {finis} section(s) sur {len(chapitres)} rédigée(s), environ {mots} mots."
     else:
         ligne = f"Avancement : {finis} chapitre(s) sur {len(chapitres)} rédigé(s), environ {mots} mots."
-    if etat["extensions"]:
+    if etat.get("phase") == "relecture":
+        ligne += " Relecture de cohérence en cours."
+    elif etat["extensions"]:
         ligne += f" Complément en cours (tour {etat['extensions']}) : le fichier avait moins de {PARAMETRES['unite'][etat['format']]}s que voulu."
     return ligne

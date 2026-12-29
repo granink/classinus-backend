@@ -120,6 +120,20 @@ The model can be changed without redeploying: column `valeur_texte` of row `docu
 | `DOCUMENT_LONG_RESUME_COURT_CARACTERES` | `160` | length of an older summary |
 | `DOCUMENT_LONG_RESUMES_TOTAL_MAX` | `6000` | target size for all summaries |
 
+### Final proofreading
+
+Once the file is delivered and long enough, one call reads the chapter summaries and the fact sheet and lists contradictions and clear repetitions. Only the reported chapters are corrected, one call each: the model receives the chapter cut into numbered blocks and returns only the blocks to change, the rest stays byte for byte. A correction that shortens the chapter too much or drops a figure or term of the fact sheet is refused and retried once. If a chapter changed, the file is built again. Any failure leaves the document delivered as it was, and uncorrected problems are reported to the chat AI. Proofreading needs live memory and at least two summarised chapters. Code: `core/document_long_relecture.py`.
+
+Model: the writing model of the document, unless column `valeur_texte` of row `document_long_modele_relecture` in `parametres_outils` (or else `DOCUMENT_LONG_MODELE_RELECTURE`) names another one.
+
+| Variable | Default | Role |
+| --- | --- | --- |
+| `DOCUMENT_LONG_RELECTURE` | `1` | `0` turns proofreading off |
+| `DOCUMENT_LONG_RELECTURE_PAGES_MIN` | `1` | target pages from which the document is proofread |
+| `DOCUMENT_LONG_RELECTURE_ESSAIS` | `2` | attempts per call |
+| `DOCUMENT_LONG_REECRITURES_MAX` | `8` | chapters corrected at most |
+| `DOCUMENT_LONG_REECRITURE_PART_MIN` | `70` | minimum share of words kept, in percent |
+
 ### What the writing model receives
 
 When the document has a memory (chapter outlines, style sheet, fact sheet or summaries), the prompt has a stable part followed by a chapter part (`core/document_long_consigne.py`). Stable: brief, files, style sheet, style reference (by default the start of the first chapter), plan with the role of each chapter. Chapter part: outline of the current chapter and its neighbours, fact sheet, summaries of what is written, end of the previous chapter. Above the maximum size, distant items are shortened; the fact sheet never is. A document without memory keeps the former prompt. The stable part is marked for caching with Claude; other providers cache it on their own.

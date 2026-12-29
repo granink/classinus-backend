@@ -40,6 +40,7 @@ from core.calcul_symbolique import calculer_symbolique as _calculer_symbolique, 
 
 from core import document_long as _document_long
 from core import couleurs_presentation as _couleurs_presentation
+from core import document_long_relecture as _relecture_longue
 from core import document_long_fil as _fil_document
 from core import cartes_styles as _cartes_styles
 from core import versions_documents as _versions_documents
@@ -690,6 +691,8 @@ def _texte_livraison(etat: dict) -> str:
         texte += f" (aperçu visuel : {etat['url_apercu']})"
     for avertissement in etat.get("avertissements") or []:
         texte += f"\nAttention : {avertissement}"
+    if _relecture_longue.avertissement(etat):
+        texte += f"\nAttention : {_relecture_longue.avertissement(etat)}"
     voulues = etat["pages_cible"]
     unite = _document_long.PARAMETRES["unite"][etat["format"]]
     if etat["pages"]:

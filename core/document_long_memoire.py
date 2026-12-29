@@ -29,19 +29,23 @@ def active() -> bool:
     return os.environ.get("DOCUMENT_LONG_MEMOIRE", "1").strip().lower() not in ("0", "false", "non", "off")
 
 
-def modele_resume() -> str:
-    """Modèle des résumés, relu à chaque appel : table parametres_outils, puis variable d'environnement,
-    puis le modèle DeepSeek principal."""
+def reglage_texte(cle: str, variable: str) -> str:
+    """Réglage en texte relu à chaque appel : table parametres_outils, puis variable d'environnement, sinon vide."""
     try:
         from api.auth import supabase
 
-        res = supabase.table("parametres_outils").select("valeur_texte").eq("cle", CLE_MODELE).limit(1).execute()
+        res = supabase.table("parametres_outils").select("valeur_texte").eq("cle", cle).limit(1).execute()
         valeur = (res.data[0].get("valeur_texte") or "").strip() if res.data else ""
         if valeur:
             return valeur
     except Exception as e:
-        logging.warning(f"Lecture du modèle des résumés impossible : {e}")
-    valeur = os.environ.get("DOCUMENT_LONG_MODELE_RESUME", "").strip()
+        logging.warning(f"Lecture du réglage {cle} impossible : {e}")
+    return os.environ.get(variable, "").strip()
+
+
+def modele_resume() -> str:
+    """Modèle des résumés : réglage (voir reglage_texte), sinon le modèle DeepSeek principal."""
+    valeur = reglage_texte(CLE_MODELE, "DOCUMENT_LONG_MODELE_RESUME")
     if valeur:
         return valeur
     from core.constantes_agent import DEEPSEEK_PRIMARY
