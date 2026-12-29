@@ -80,6 +80,15 @@ Tous les outils d’un serveur ajouté par l’utilisateur (préfixe `custommcp_
 - **En cas de panne.** Si le réglage ne peut pas être lu (panne, colonne absente), la confirmation est demandée comme avant.
 - Tests : `tests/test_mcp_perso_autorisation_non_sensibles.py`.
 
+## Carte PowerPoint dans un client externe
+
+Quand une présentation est créée ou modifiée depuis `/mcp/espace`, Claude peut l'afficher dans la conversation au lieu d'un simple lien (MCP Apps) : diapositive, précédente, suivante, téléchargement, plein écran. En plein écran : miniatures, Présenter, Partager.
+
+- Page : `ecrans_mcp/presentation.html`, fabriquée depuis `ecrans_mcp/presentation/` avec `npm install && npm run build`. Elle dessine avec le même moteur que le lecteur du frontend (pptx-preview 1.0.7 et ses correctifs, recopiés du dépôt classinus-frontend : à recopier quand ils y changent). Les animations du fichier ne sont pas rejouées.
+- Côté serveur : `core/ecran_presentation.py`. Le fichier est envoyé à la carte par morceaux avec l'outil `clovis_ecran_presentation`, réservé à la carte.
+- Mots affichés : table `textes_ecrans` (migration `2026_12_29_textes_ecrans.sql`), en français et en anglais. Sans la table, seules les icônes s'affichent.
+- Outils concernés : `clovis_generer_document_powerpoint` et `clovis_modifier_document_conversation`, seulement s'ils sont ouverts dans `outils_exposition_externe`.
+
 ## Widgets interactifs (MCP-UI et MCP Apps)
 
 Un outil MCP peut venir avec un widget interactif (Higgsfield, par exemple). Le backend le lit dans `core/ressources_ui.py` et l’envoie au frontend par un événement `ressources_ui`, séparément du résultat texte, qui reste le repli. Le frontend l’affiche dans une iframe isolée.

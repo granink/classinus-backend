@@ -175,11 +175,14 @@ from core.serveur_mcp_espace import mcp_espace
 import core.outils_voir_rendu_espace  # noqa: F401, déclare clovis_voir_rendu_document sur mcp_espace
 from core.exposition_externe import installer_exposition_externe  # 02/12/2026, interrupteur d'exposition externe des outils
 from core.mcp_auth_public import user_id_depuis_contexte as _user_id_verifie_externe
+from core.ecran_presentation import installer_ecran_presentation
 from core.erreurs import erreur_api
 
 # Les outils du serveur interne (mcp_generation) deviennent disponibles sur le serveur externe (mcp_espace)
 # par un simple interrupteur, sans etre reecrits. Tout est ferme tant que l'interrupteur n'est pas ouvert.
 installer_exposition_externe(mcp_generation, mcp_espace, identifier=_user_id_verifie_externe)
+# Carte PowerPoint affichee dans Claude (MCP Apps).
+installer_ecran_presentation(mcp_espace, _user_id_verifie_externe)
 
 logging.basicConfig(level=logging.INFO)
 
