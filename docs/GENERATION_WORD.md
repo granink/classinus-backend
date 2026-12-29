@@ -99,6 +99,27 @@ Besides `pages` and `consigne`, each chapter of the plan can carry a `miniature`
 | `DOCUMENT_LONG_PLANIFICATION_ESSAIS` | `2` | failed attempts before a batch is skipped |
 | `DOCUMENT_LONG_MODELE_PLANIFICATION` | - | model of the planning pass; empty: the writing model of the document |
 
+### Live memory of a long document
+
+After each finished chapter, a short call to a low cost model writes the chapter's actual summary, possible cross references and new facts (names, figures, terms, definitions, choices), then reports deviations on the outlines of later chapters. The fact sheet never loses or replaces a fact: a different value is recorded in `contradictions`. A failed summary is retried once, then the document carries on. Code: `core/document_long_memoire.py`.
+
+The model can be changed without redeploying: column `valeur_texte` of row `document_long_modele_resume` in table `parametres_outils`, read on every call. If empty or unreadable: `DOCUMENT_LONG_MODELE_RESUME`, then the main DeepSeek model. Claude, GPT, Gemini and Grok ignore the output cap: the server then stops reading at the maximum size.
+
+| Environment variable | Default | Role |
+|---|---|---|
+| `DOCUMENT_LONG_MEMOIRE` | `1` | `0` turns live memory off |
+| `DOCUMENT_LONG_MODELE_RESUME` | - | fallback summary model |
+| `DOCUMENT_LONG_RESUME_ESSAIS` | `2` | attempts per chapter |
+| `DOCUMENT_LONG_RESUME_DELAI_SECONDES` | `120` | time limit of one call |
+| `DOCUMENT_LONG_RESUME_SORTIE_TOKENS` | `4000` | requested output cap |
+| `DOCUMENT_LONG_RESUME_REPONSE_MAX` | `16000` | characters read at most |
+| `DOCUMENT_LONG_RESUME_CARACTERES_MAX` | `900` | characters of a summary |
+| `DOCUMENT_LONG_FAIT_CARACTERES_MAX` | `200` | characters of a fact |
+| `DOCUMENT_LONG_FAITS_PAR_CHAPITRE_MAX` | `40` | facts kept per chapter, figures and terms first |
+| `DOCUMENT_LONG_RESUMES_DETAILLES` | `3` | latest summaries kept whole when read |
+| `DOCUMENT_LONG_RESUME_COURT_CARACTERES` | `160` | length of an older summary |
+| `DOCUMENT_LONG_RESUMES_TOTAL_MAX` | `6000` | target size for all summaries |
+
 ### Page count in the normal tools
 `generer_document_word` and `generer_document` accept `pages_demandees`: on the final call the server counts the real pages and tells the AI how many are missing.
 

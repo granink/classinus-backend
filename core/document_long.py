@@ -24,6 +24,7 @@ import re
 import time
 import uuid
 
+from core import document_long_memoire as _memoire
 from core import document_long_miniature as _miniature
 from core import stockage_r2
 from core.generation_documents import BUCKET
@@ -453,6 +454,14 @@ def avancer(etat: dict, duree_secondes: float = None) -> dict:
     _sauver(etat)
     while etat["phase"] != "termine":
         if etat["phase"] == "redaction":
+            a_retenir = _memoire.chapitre_a_retenir(etat)
+            if a_retenir is not None:
+                if etapes and time.monotonic() >= limite:
+                    break
+                _memoire.retenir(etat, a_retenir)
+                etapes += 1
+                _sauver(etat)
+                continue
             suivant = next((i for i, c in enumerate(etat["chapitres"]) if not c["fini"]), None)
             if suivant is None:
                 etat["phase"] = "assemblage"
@@ -461,7 +470,11 @@ def avancer(etat: dict, duree_secondes: float = None) -> dict:
             if etapes and time.monotonic() >= limite:
                 break
             if _miniature.a_planifier(etat):
-                _miniature.planifier_lot(etat, ecrire_texte)
+                jeton = contexte_usage.set({"document": etat["id"], "etape": "planification"})
+                try:
+                    _miniature.planifier_lot(etat, ecrire_texte)
+                finally:
+                    contexte_usage.reset(jeton)
                 etapes += 1
                 _sauver(etat)
                 continue
