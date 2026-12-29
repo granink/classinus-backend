@@ -22,7 +22,7 @@ ROLES = ("fond", "texte", "principale", "accent", "couverture", "texte_couvertur
 _NOM_DESSIN = "classinus_couverture"
 _NOM_MOTIF = "classinus_motif"
 _PARAMETRES = {"motif_po": 1.0, "motif_section_po": 4.2, "ecart_po": 0.2, "gras": 0.6, "taille_min_pt": 24,
-               "taille_mot_max_pt": 400}
+               "taille_mot_max_pt": 400, "page_dessin": (1600, 900)}
 _ZONES = {
     "titre": {"x": 6, "y": 10, "largeur": 55, "hauteur": 45, "taille": 66},
     "sous_titre": {"x": 6, "y": 76, "largeur": 55, "hauteur": 14, "taille": 22},
@@ -62,9 +62,28 @@ def _borne(valeur, defaut: float, mini: float, maxi: float) -> float:
     return min(maxi, max(mini, nombre)) if nombre == nombre else defaut
 
 
-def _zone(brut, nom: str) -> dict:
+def _en_pourcentages(brut: dict, svg: str) -> dict:
+    """Certains modèles placent les textes dans les unités du dessin (y: 250, largeur: 560) au lieu de pourcentages.
+    Une seule valeur au-dessus de 100 le trahit : toute la zone est alors convertie d'après le viewBox."""
+    valeurs = {}
+    for cle in ("x", "y", "largeur", "hauteur"):
+        try:
+            valeurs[cle] = float(brut.get(cle))
+        except (TypeError, ValueError):
+            continue
+    if not any(valeur > 100 for valeur in valeurs.values()):
+        return brut
+    boite = re.search(r"""viewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)""", svg)
+    largeur, hauteur = (float(boite[1]), float(boite[2])) if boite else _PARAMETRES["page_dessin"]
+    if not (largeur > 0 and hauteur > 0):
+        largeur, hauteur = _PARAMETRES["page_dessin"]
+    echelles = {"x": largeur, "largeur": largeur, "y": hauteur, "hauteur": hauteur}
+    return {**brut, **{cle: valeur * 100 / echelles[cle] for cle, valeur in valeurs.items()}}
+
+
+def _zone(brut, nom: str, svg: str = "") -> dict:
     """Place (en pourcentage de la page) et style d'un texte de couverture."""
-    brut = brut if isinstance(brut, dict) else {}
+    brut = _en_pourcentages(brut if isinstance(brut, dict) else {}, svg)
     defaut = _ZONES[nom]
     x = _borne(brut.get("x"), defaut["x"], 0, 95)
     y = _borne(brut.get("y"), defaut["y"], 0, 95)
@@ -73,7 +92,7 @@ def _zone(brut, nom: str) -> dict:
         "largeur": _borne(brut.get("largeur"), min(defaut["largeur"], 100 - x), 5, 100 - x),
         "hauteur": _borne(brut.get("hauteur"), min(defaut["hauteur"], 100 - y), 5, 100 - y),
         "taille": _borne(brut.get("taille"), defaut["taille"], 10, _PARAMETRES["taille_mot_max_pt"]),
-        "couleur": str(brut.get("couleur") or "").strip().lower(),
+        "couleur": str(brut.get("couleur") or "").strip().strip("{}").lower(),
         "italique": brut.get("italique") is True,
         "alignement": _ALIGNEMENTS.get(str(brut.get("alignement") or "").strip().lower(), PP_ALIGN.LEFT),
         "texte": str(brut.get("texte") or "").strip(),
@@ -133,7 +152,7 @@ def appliquer(dessin, brut, lignes_necessaires, avertissements: list):
         return dessin
     dessin.__class__ = type("DessinCouverture", (_Couverture, type(dessin)), {})
     dessin.dessins, dessin.nb_lignes_texte = prets, lignes_necessaires
-    dessin.zones = {nom: _zone(brut.get(nom), nom) for nom in _ZONES}
+    dessin.zones = {nom: _zone(brut.get(nom), nom, str(brut.get("svg") or "")) for nom in _ZONES}
     dessin.reserve_motif = 0.0
     return dessin
 
