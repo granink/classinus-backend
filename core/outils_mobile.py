@@ -703,7 +703,7 @@ async def explorer_dossier(
             logging.error(f"ERREUR gerer_document_bibliotheque (donner_fichier, {nom_fichier}) : {e}")
             return f'Erreur : impossible de transférer "{nom_fichier}" depuis le téléphone, réessaie.'
 
-        return f"Fichier envoyé : {nom_fichier} -- {ligne['url_publique']}"
+        return f"Fichier envoyé : {nom_fichier} ({ligne['url_publique']})"
 
     elements = resultat.get("elements") or []
     if not elements:

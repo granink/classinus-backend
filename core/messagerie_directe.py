@@ -173,7 +173,7 @@ def resoudre_destinataire_autorise(expediteur_id: str, nom_destinataire: str) ->
         return None, f"Je ne trouve personne nommé {nom_destinataire} parmi tes contacts."
     if len(correspondances) > 1:
         noms = ", ".join(c["nom_affiche"] for c in correspondances)
-        return None, f"Plusieurs personnes correspondent à {nom_destinataire} ({noms}) -- précise le nom complet."
+        return None, f"Plusieurs personnes correspondent à {nom_destinataire} ({noms}), précise le nom complet."
     return correspondances[0]["user_id"], None
 
 

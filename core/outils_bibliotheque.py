@@ -522,7 +522,7 @@ def gerer_document_bibliotheque(
         for r in resultats:
             ligne = f"- {r['nom']}"
             if r.get("description"):
-                ligne += f" — {r['description']}"
+                ligne += f" : {r['description']}"
             if r.get("url_publique"):
                 ligne += f" ({r['url_publique']})"
             lignes.append(ligne)
@@ -572,7 +572,7 @@ def gerer_document_bibliotheque(
         for r in documents:
             ligne = f"- {r['nom']}"
             if r.get("description"):
-                ligne += f" — {r['description']}"
+                ligne += f" : {r['description']}"
             if r.get("url_publique"):
                 ligne += f" ({r['url_publique']})"
             lignes.append(ligne)
@@ -583,7 +583,7 @@ def gerer_document_bibliotheque(
         resultat_txt = entete + " :\n" + "\n".join(lignes)
         if reste:
             resultat_txt += (
-                f"\n\n(Il en reste d'autres -- tu peux rappeler \"lister_catalogue_public\" avec "
+                f"\n\n(Il en reste d'autres, tu peux rappeler \"lister_catalogue_public\" avec "
                 f"decalage={decalage_val + len(documents)} si rien de pertinent ici, sans redemander "
                 f"confirmation à l'utilisateur.)"
             )
@@ -623,13 +623,13 @@ def gerer_document_bibliotheque(
             # (déjà connu, remonté par le select("*") de _lister_fichiers)
             # pour que l'IA puisse le redonner sans appel d'outil séparé.
             if f.get("url_publique"):
-                ligne += f" -- {f['url_publique']}"
+                ligne += f" ({f['url_publique']})"
             lignes.append(ligne)
         reste = total is not None and total > decalage_val + len(fichiers)
         resultat_txt = "\n".join(lignes)
         if reste:
             resultat_txt += (
-                f"\n\n(Il en reste d'autres -- tu peux rappeler \"lister\" avec "
+                f"\n\n(Il en reste d'autres, tu peux rappeler \"lister\" avec "
                 f"decalage={decalage_val + len(fichiers)} si rien de pertinent ici, sans redemander "
                 f"à l'utilisateur.)"
             )
@@ -724,7 +724,7 @@ def gerer_document_bibliotheque(
         titre_val = (titre or "").strip()
         description_val = (description or "").strip()
         description_finale = (
-            f"{titre_val} — {description_val}" if titre_val and description_val
+            f"{titre_val} : {description_val}" if titre_val and description_val
             else (description_val or titre_val or nom_original)
         )
         try:

@@ -1022,7 +1022,7 @@ async def uploader_fichier_bibliotheque(
                 pass
 
     description_finale = (
-        f"{titre.strip()} — {description.strip()}" if (titre or "").strip() and (description or "").strip()
+        f"{titre.strip()} : {description.strip()}" if (titre or "").strip() and (description or "").strip()
         else (description or titre or "").strip()
     )
 
@@ -1093,7 +1093,7 @@ def ajouter_lien_bibliotheque(
         raise erreur_api(403, "PAS_LE_DROIT_SUR_CET_AGENT")
 
     description_finale = (
-        f"{payload.titre.strip()} — {payload.description.strip()}"
+        f"{payload.titre.strip()} : {payload.description.strip()}"
         if (payload.titre or "").strip() and (payload.description or "").strip()
         else (payload.description or payload.titre or "").strip()
     )

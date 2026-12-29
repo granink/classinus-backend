@@ -158,7 +158,7 @@ def _outil_garder_outils(noms_disponibles=None):
                 "question suivante de l'utilisateur. Sans effet sur ta "
                 "reponse actuelle. Si tu veux le garder encore apres le "
                 "prochain message, rappelle cet outil a nouveau a ce "
-                "moment-la -- rien n'est conserve automatiquement plus "
+                "moment-la, rien n'est conserve automatiquement plus "
                 "d'un message a l'avance."
             ),
             "parameters": {
@@ -348,7 +348,7 @@ def _outil_demander_outils(categories_perso=None):
                 "tour-ci. Une entree par besoin dans `recherches` : "
                 "decris en une phrase claire ce que tu cherches a faire "
                 "(jamais un nom d'outil que tu devinerais), et precise la "
-                "categorie si tu sais ou chercher -- ca evite que ta "
+                "categorie si tu sais ou chercher, ca evite que ta "
                 "recherche se noie parmi tous les autres outils. Si "
                 "plusieurs besoins te bloquent en meme temps (par ex. un "
                 "outil Notion ET un outil de generation), mets une entree "
@@ -360,7 +360,7 @@ def _outil_demander_outils(categories_perso=None):
                 "tout de suite : appelle-le dans la foulee avec "
                 "appeler_outil(nom, arguments), sans attendre le prochain "
                 "message de l'utilisateur. Si rien ne correspond, on te "
-                "le dit clairement -- adapte-toi alors plutot que de "
+                "le dit clairement, adapte-toi alors plutot que de "
                 "rester bloque en silence. A utiliser seulement quand tu "
                 "es reellement bloque par l'absence d'un outil, pas "
                 "systematiquement au debut de chaque tache. "
@@ -378,7 +378,7 @@ def _outil_demander_outils(categories_perso=None):
                 "(ex: envoyer un message, gerer un document, un skill, "
                 "chercher sur le web). N'utilise gerer_base_connaissance "
                 "qu'en dernier recours, apres au maximum 2 recherches "
-                "d'outils precis infructueuses -- sauf si la question "
+                "d'outils precis infructueuses, sauf si la question "
                 "porte clairement sur Classinus ou l'application elle-meme "
                 "(fonctionnement, bug, fonctionnalite), auquel cas "
                 "demande directement gerer_base_connaissance des la "
@@ -857,22 +857,22 @@ def _router_outils(message_utilisateur, outils_disponibles, historique=None):
         "Une demande de ce type (\"fais-moi un diagramme de...\", "
         "\"montre-moi une carte de...\", \"trace un graphique de...\") ne "
         "justifie donc JAMAIS de suggestion, même si un outil de la liste "
-        "semble vaguement proche -- réponds liste vide dans ce cas.\n\n"
+        "semble vaguement proche, réponds liste vide dans ce cas.\n\n"
         # CORRECTIF 2026-07-31 (signalé par Bourama, test réel : le
         # routeur suggérait une recherche web pour "1+1") : un petit
         # modèle rapide (voir MODELE_ROUTEUR_OUTILS) a besoin d'exemples
-        # concrets, pas seulement d'une règle abstraite -- "évite les
+        # concrets, pas seulement d'une règle abstraite : "évite les
         # outils inutiles" ne suffit pas à empêcher un réflexe "au cas
         # où" sur une question triviale. Les exemples ci-dessous couvrent
         # explicitement calcul simple, connaissance générale stable et
         # salutation/conversation normale.
         # UNIFICATION 2026-08-29 (signalé par Bourama : "il mélange le
-        # privé et le public avec la base de connaissance de Clovis" --
+        # privé et le public avec la base de connaissance de Clovis" :
         # même si chaque monde de documents avait déjà reçu sa propre
         # règle au fil des bugs (15/08 bibliothèque perso, 18/08 base de
         # connaissance, 28/08 catalogue public/plugins publics), ces
         # règles étaient ajoutées une par une, séparément, jamais les
-        # unes à côté des autres -- le petit modèle 8B/20B n'avait donc
+        # unes à côté des autres : le petit modèle 8B/20B n'avait donc
         # jamais vu les 5 mondes (web compris, qui n'avait AUCUNE règle
         # jusqu'ici) posés côte à côte avec une seule frontière claire
         # entre chaque paire. Bloc réécrit en un seul morceau, structuré
@@ -880,21 +880,21 @@ def _router_outils(message_utilisateur, outils_disponibles, historique=None):
         # règles indépendantes ajoutées au fil de l'eau.
         "Il existe QUATRE mondes de documents/information totalement "
         "différents. Pour CHAQUE question, commence par identifier à "
-        "quel monde elle appartient AVANT de choisir un outil -- ne te "
+        "quel monde elle appartient AVANT de choisir un outil, ne te "
         "fie JAMAIS à un mot-clé ('bibliothèque', 'public', 'catalogue', "
         "'Classinus'...), base-toi sur l'intention réelle :\n\n"
-        "1) MES DOCUMENTS À MOI -- cours, exercice, fichier que "
+        "1) MES DOCUMENTS À MOI : cours, exercice, fichier que "
         "L'UTILISATEUR LUI-MÊME a uploadé dans SA bibliothèque personnelle. "
         "-> gerer_document_bibliotheque (action \"chercher\"). "
         "Exemples : \"explique-moi le chapitre 3\", \"résume mon cours "
         "sur les intégrales\", \"qu'est-ce que dit mon document sur la "
         "photosynthèse ?\", \"aide-moi avec l'exercice 4\".\n\n"
-        "2) CLOVIS / L'APPLICATION ELLE-MÊME -- comment fonctionne "
+        "2) CLOVIS / L'APPLICATION ELLE-MÊME : comment fonctionne "
         "Classinus, ses fonctionnalités, un bug, une question sur "
         "l'application, même vaguement. L'utilisateur ne sait pas que "
         "cette base de connaissances existe, ne connaît aucun nom "
         "d'outil, et ne dira jamais \"cherche dans la base de "
-        "connaissance\" -- mets-toi à sa place. "
+        "connaissance\", mets-toi à sa place. "
         "-> gerer_base_connaissance. "
         "Exemples : \"comment fonctionne le partage de code sur "
         "Classinus ?\", \"est-ce que tu peux générer un PDF ?\", \"c'est "
@@ -902,7 +902,7 @@ def _router_outils(message_utilisateur, outils_disponibles, historique=None):
         "programme ?\", \"ça bug chez moi, tu peux m'aider ?\", \"c'est "
         "quoi Classinus ?\", \"je comprends pas comment marche cette "
         "fonctionnalité\".\n\n"
-        "3) CATALOGUE PUBLIC -- LOCALISER un document dans la section "
+        "3) CATALOGUE PUBLIC : LOCALISER un document dans la section "
         "\"Bibliothèque publique\", ouverte à tout le monde, PAS "
         "l'utilisateur qui l'a uploadé, PAS Classinus lui-même. "
         "-> gerer_document_bibliotheque (action "
@@ -947,7 +947,7 @@ def _router_outils(message_utilisateur, outils_disponibles, historique=None):
         "publiée (type_element=\"programme\") : "
         "basculer_etoile_catalogue_public / "
         "ajouter_commentaire_catalogue_public.\n\n"
-        "4) WEB -- tout ce qui n'est NI un document de l'utilisateur, NI "
+        "4) WEB : tout ce qui n'est NI un document de l'utilisateur, NI "
         "Classinus/l'application, NI le catalogue public : actualité, "
         "information générale externe, sujet "
         "sans rapport avec Classinus ou les documents de l'utilisateur. "
@@ -957,14 +957,14 @@ def _router_outils(message_utilisateur, outils_disponibles, historique=None):
         "?\" (question générale, PAS \"MON cours sur la photosynthèse\" "
         "qui est le monde 1). Ne suggère PAS tavily_search pour une "
         "connaissance générale stable que tu connais déjà sans "
-        "recherche (ex: \"1+1\", \"capitale de la France\") -- même "
+        "recherche (ex: \"1+1\", \"capitale de la France\"), même "
         "règle que plus haut, une info ne devient pas une recherche web "
         "juste parce qu'elle est \"externe\" à Classinus.\n\n"
         "Piège fréquent à éviter : une question généraliste et une "
         "question sur LES documents personnels de l'utilisateur peuvent se "
         "ressembler en surface (\"c'est quoi la mitose ?\" = web ou "
         "connaissance générale, \"c'est quoi dans MON cours sur la "
-        "mitose ?\" = monde 1) -- le mot \"mon\"/\"ma\" ou une référence "
+        "mitose ?\" = monde 1), le mot \"mon\"/\"ma\" ou une référence "
         "implicite à un cours déjà uploadé est le signal, pas le sujet "
         "lui-même.\n\n"
         "SI TU HÉSITES entre plusieurs mondes, élargis au lieu de "
@@ -1000,10 +1000,10 @@ def _router_outils(message_utilisateur, outils_disponibles, historique=None):
         "\"ajoute un fichier de références à mon skill\", \"désactive mon "
         "skill de résumé\". Ne le confonds JAMAIS avec une question sur les "
         "compétences, talents ou aptitudes personnelles de l'utilisateur "
-        "(\"qu'est-ce que je sais bien faire ?\") -- aucun rapport, ne "
+        "(\"qu'est-ce que je sais bien faire ?\"), aucun rapport, ne "
         "suggère rien dans ce cas.\n\n"
         # AJOUT 09/09/2026 (demande Bourama : "pareil avec les skills
-        # publique" -- avant cet ajout, le catalogue public de skills
+        # publique" : avant cet ajout, le catalogue public de skills
         # ("Catalogue" de l'interface) était invisible du LLM). NE PAS
         # confondre avec gerer_skill ci-dessus (skills PERSONNELS, jamais
         # publiés) : même piège que le monde bibliothèque
@@ -1023,7 +1023,7 @@ def _router_outils(message_utilisateur, outils_disponibles, historique=None):
         # catalogue, un piège classique pour un petit modèle qui ne
         # regarde que le mot-clé. Même logique que le bloc "quatre
         # mondes" plus haut : en cas de doute, élargir plutôt que
-        # choisir au hasard OU ne rien suggérer -- l'erreur qui coûte le
+        # choisir au hasard OU ne rien suggérer : l'erreur qui coûte le
         # plus cher ici est de rester silencieux, pas de suggérer un
         # outil de trop.
         "IMPORTANT : ne confonds JAMAIS un dossier de la BIBLIOTHÈQUE "
@@ -1051,20 +1051,20 @@ def _router_outils(message_utilisateur, outils_disponibles, historique=None):
         "téléphone\", \"donne-moi ce fichier qui est dans mon dossier "
         "Cours sur mon tel\". RÈGLE STRICTE : gerer_dossier_telephone et "
         "explorer_dossier forment UNE SEULE paire, jamais suggérés "
-        "séparément -- dès que le monde téléphone est identifié, "
+        "séparément, dès que le monde téléphone est identifié, "
         "suggère TOUJOURS les DEUX ensemble (explorer_dossier a besoin "
         "des noms listés par gerer_dossier_telephone pour fonctionner). "
         "SI TU HÉSITES entre bibliothèque personnelle, catalogue public "
         "et téléphone, suggère les outils des mondes en doute.\n\n"
         # AJOUT 2026-09-04 (bug remonté par Bourama : le nouveau
-        # comportement "donner le fichier en pièce jointe" -- actions
+        # comportement "donner le fichier en pièce jointe" : actions
         # "donner"/"donner_catalogue_public" de gerer_document_bibliotheque,
-        # voir [[clovis-fichiers-pieces-jointes]] -- ne se déclenchait
+        # voir [[clovis-fichiers-pieces-jointes]] : ne se déclenchait
         # jamais). Cause trouvée : AUCUN exemple ci-dessus ne ressemble à
         # une demande de fichier lui-même (tous parlent d'expliquer/
         # résumer/localiser un contenu), donc le petit routeur ne
         # suggérait gerer_document_bibliotheque pour aucune de ces
-        # formulations -- outil absent du tour, donc littéralement
+        # formulations : outil absent du tour, donc littéralement
         # impossible à appeler pour le grand modèle, quelle que soit sa
         # docstring (le routeur ne voit qu'un résumé de 200 caractères
         # par outil, jamais la liste de ses actions).
@@ -1073,7 +1073,7 @@ def _router_outils(message_utilisateur, outils_disponibles, historique=None):
         "deux cas. (1) Fichier dans SA bibliothèque personnelle (monde 1), "
         "dans le catalogue public (monde 3), OU déjà GÉNÉRÉ PAR TOI plus "
         "tôt dans cette même conversation (image, document, audio, "
-        "vidéo...) -- un fichier que tu génères est automatiquement "
+        "vidéo...), un fichier que tu génères est automatiquement "
         "enregistré dans la bibliothèque personnelle de l'utilisateur, "
         "donc retrouvable ensuite : suggère TOUJOURS gerer_document_bibliotheque. "
         "(2) Fichier ENVOYÉ (uploadé) par l'utilisateur PLUS TÔT DANS "
@@ -1088,7 +1088,7 @@ def _router_outils(message_utilisateur, outils_disponibles, historique=None):
         "ce cas précis. Signal de reconnaissance : "
         "\"donne-moi\", \"envoie-moi\", \"renvoie-moi\", \"redonne-moi\", "
         "\"j'aimerais avoir/récupérer le fichier\", \"mets-le en pièce "
-        "jointe\", \"attache ce document\" -- appliqué à un fichier, pas à "
+        "jointe\", \"attache ce document\", appliqué à un fichier, pas à "
         "une information. Exemples qui DOIVENT suggérer "
         "gerer_document_bibliotheque : \"donne-moi le PDF sur les "
         "intégrales\", \"envoie-moi ce document de la bibliothèque "

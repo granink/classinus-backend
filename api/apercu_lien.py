@@ -148,7 +148,7 @@ def apercu_lien(url: str, response: Response):
     try:
         valider_url_externe(url)
     except UrlNonAutorisee as e:
-        logging.warning(f"APERCU LIEN BLOQUE (SSRF) : {url} -- {e}")
+        logging.warning(f"APERCU LIEN BLOQUE (SSRF) : {url}, {e}")
         return {}
 
     try:

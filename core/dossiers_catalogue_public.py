@@ -498,7 +498,7 @@ def creer_demande(
         user_id=createur_id,
         type_notif="demande_confirmation_dossier_public",
         titre="Une demande attend ta confirmation",
-        contenu=f"{_LIBELLES_ACTIONS.get(action, action)} -- quelqu'un le demande dans un de tes dossiers de la bibliothèque publique.",
+        contenu=f"{_LIBELLES_ACTIONS.get(action, action)}, quelqu'un le demande dans un de tes dossiers de la bibliothèque publique.",
         lien="/bibliotheque-publique?demandes=1",
     )
     return demande
@@ -565,7 +565,7 @@ def confirmer_demande(demande_id: str, acteur_id: str) -> dict:
         user_id=demande["demandeur_id"],
         type_notif="demande_dossier_public_traitee",
         titre="Ta demande a été confirmée",
-        contenu=f"{_LIBELLES_ACTIONS.get(action, action)} -- confirmé, c'est fait.",
+        contenu=f"{_LIBELLES_ACTIONS.get(action, action)}, confirmé, c'est fait.",
         lien="/bibliotheque-publique",
     )
     return mise_a_jour
@@ -587,7 +587,7 @@ def refuser_demande(demande_id: str, acteur_id: str) -> dict:
         user_id=demande["demandeur_id"],
         type_notif="demande_dossier_public_traitee",
         titre="Ta demande a été refusée",
-        contenu=f"{_LIBELLES_ACTIONS.get(demande['action'], demande['action'])} -- refusé par le créateur concerné.",
+        contenu=f"{_LIBELLES_ACTIONS.get(demande['action'], demande['action'])}, refusé par le créateur concerné.",
         lien="/bibliotheque-publique",
     )
     return mise_a_jour

@@ -55,7 +55,7 @@ def _signature_valide(corps_brut: bytes, signature_recue: str | None, secret: st
 async def webhook_github_release(requete: Request):
     secret = _secret()
     if not secret:
-        logging.error("GITHUB_WEBHOOK_SECRET_RELEASE absent -- webhook release refusé.")
+        logging.error("GITHUB_WEBHOOK_SECRET_RELEASE absent, webhook release refusé.")
         return Response(status_code=500)
 
     corps_brut = await requete.body()

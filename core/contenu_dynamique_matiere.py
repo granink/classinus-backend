@@ -146,7 +146,7 @@ def _choisir_matiere(message_utilisateur: str, matieres: list[str]) -> str | Non
         "toi-même, tu choisis seulement à quelle matière ci-dessous elle "
         "correspond le mieux. Si la question ne correspond clairement à "
         "aucune de ces matières (bavardage, question générale, salutation, "
-        "autre sujet), réponds \"aucune\" -- ne force jamais une matière par "
+        "autre sujet), réponds \"aucune\", ne force jamais une matière par "
         "défaut.\n\n"
         f"Matières disponibles :\n{catalogue}\n\n"
         f"Question de l'étudiant : {message_utilisateur}\n\n"

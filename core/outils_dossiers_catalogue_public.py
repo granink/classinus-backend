@@ -195,7 +195,7 @@ def gerer_dossier_catalogue_public(
             f = res.data
             ligne = f"- [fichier] {f.get('nom')} ({f.get('type_mime', 'inconnu')}) [id: {f_id}]"
             if f.get("description"):
-                ligne += f" -- {f['description']}"
+                ligne += f" : {f['description']}"
             if f.get("url_publique"):
                 ligne += f" ({f['url_publique']})"
             lignes.append(ligne)
@@ -211,7 +211,7 @@ def gerer_dossier_catalogue_public(
         if statut_val not in STATUTS_VALIDES:
             return (
                 "Erreur : avant de créer ce dossier, demande explicitement à l'utilisateur s'il doit être "
-                "\"contribution_libre\" (n'importe qui peut y ranger un document) ou \"privee\" (lui seul) -- "
+                "\"contribution_libre\" (n'importe qui peut y ranger un document) ou \"privee\" (lui seul), "
                 "ne choisis jamais ce statut toi-même. Rappelle cette action avec `statut` valant exactement "
                 "l'un des deux une fois qu'il a répondu."
             )

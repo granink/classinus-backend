@@ -115,7 +115,7 @@ def verifier_consignes_code_actif(action: str, ctx: Context, nom_notion: str = "
             return "Erreur : impossible de relire les comportements reçus, réessaie."
         if not recus:
             return "Aucun comportement/skill reçu via le code actif de cet utilisateur en ce moment."
-        lignes = [f"- [id: {c['id']}] {c['nom']} -- {c['description']}" for c in recus]
+        lignes = [f"- [id: {c['id']}] {c['nom']} : {c['description']}" for c in recus]
         return "Comportements reçus, à l'instant présent :\n" + "\n".join(lignes)
 
     if action == "programme":
@@ -182,7 +182,7 @@ def verifier_consignes_code_actif(action: str, ctx: Context, nom_notion: str = "
             return "Erreur : impossible d'identifier l'agent."
         code = _resoudre_code_actif_eleve(etudiant_id, rattachement_id_actif)
         if code is None:
-            return "Cet élève n'est rattaché à aucune matière -- aucune note à consulter."
+            return "Cet élève n'est rattaché à aucune matière, aucune note à consulter."
         if isinstance(code, list):
             return "Cet élève est rattaché à plusieurs matières sans mode actif choisi, impossible de savoir laquelle consulter."
         try:

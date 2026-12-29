@@ -549,7 +549,7 @@ async def diffuser_document_matiere(
 
     nom_original = fichier.filename or "fichier"
     description_finale = (
-        f"{titre.strip()} — {description.strip()}" if (titre or "").strip() and (description or "").strip()
+        f"{titre.strip()} : {description.strip()}" if (titre or "").strip() and (description or "").strip()
         else (description or titre or "").strip() or nom_original
     )
 
@@ -629,7 +629,7 @@ def diffuser_lien_matiere(
         return ResultatDiffusionMatiere(diffuse_a=0, total_receveurs=0, echecs=[])
 
     description_finale = (
-        f"{payload.titre.strip()} — {payload.description.strip()}"
+        f"{payload.titre.strip()} : {payload.description.strip()}"
         if (payload.titre or "").strip() and (payload.description or "").strip()
         else (payload.description or payload.titre or "").strip()
     )

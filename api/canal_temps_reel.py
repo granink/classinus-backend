@@ -8,7 +8,7 @@ et 01-canal-temps-reel.md a la racine du depot).
 
 Route WebSocket separee de api/appareils_mobiles.py, qui reste dedie au
 systeme d'actions fire-and-forget existant (voir docstring de ce
-fichier). Ce lot ne contient AUCUNE logique de dossier -- uniquement le
+fichier). Ce lot ne contient AUCUNE logique de dossier, uniquement le
 canal lui-meme, plus une route de test pour valider l'aller-retour de
 bout en bout (critere de fin du Lot 1). La vraie logique d'exploration
 (lots 2 a 5) branchera sur core/canal_temps_reel.poser_question_appareil

@@ -95,5 +95,5 @@ def qui_suis_je(ctx: Context) -> str:
     """
     user_id = _user_id_depuis_contexte(ctx)
     if not user_id:
-        return "Aucune identité vérifiée -- authentification manquante ou invalide."
+        return "Aucune identité vérifiée, authentification manquante ou invalide."
     return f"Authentifié avec succès sur Classinus (id utilisateur : {user_id})."

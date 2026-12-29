@@ -302,7 +302,7 @@ def _lire_url(url, user_id=None):
         # Distinct du except générique plus bas : ceci est un blocage
         # VOLONTAIRE (SSRF), pas un échec de récupération -- utile pour
         # repérer un pattern d'abus (voir core/securite_url.py).
-        logging.warning(f"URL BLOQUEE (SSRF) : {url} -- {e}")
+        logging.warning(f"URL BLOQUEE (SSRF) : {url}, {e}")
         return None
     except Exception as e:
         logging.error(f"ERREUR LECTURE URL ({url}): {e}")

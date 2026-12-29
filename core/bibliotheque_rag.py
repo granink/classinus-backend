@@ -219,7 +219,7 @@ def lire_document_bibliotheque_en_entier(fichier_id: str, user_id: str) -> str |
     type_mime = meta.data.get("type_mime")
     est_lien = type_mime == "text/uri-list"
 
-    entete = f'[Document de ta bibliothèque personnelle : "{nom}"' + (" -- ceci est un lien" if est_lien else "") + "]"
+    entete = f'[Document de ta bibliothèque personnelle : "{nom}"' + (", ceci est un lien" if est_lien else "") + "]"
     if description:
         entete += f"\nDescription donnée par l'utilisateur : {description}"
 
@@ -252,7 +252,7 @@ def lire_document_bibliotheque_en_entier(fichier_id: str, user_id: str) -> str |
     entete += f"\nURL : {url}"
     if contenu_url:
         return f"{entete}\n\n{contenu_url}"
-    return f"{entete}\n\n[Extraction automatique du contenu échouée -- redonne quand même l'URL ci-dessus telle quelle.]"
+    return f"{entete}\n\n[Extraction automatique du contenu échouée, redonne quand même l'URL ci-dessus telle quelle.]"
 
 
 def formater_source_bibliotheque(r: dict) -> str | None:

@@ -474,7 +474,7 @@ def ajouter_document_bibliotheque(
     titre = (titre or "").strip()
     description = (description or "").strip()
     description_finale = (
-        f"{titre} — {description}" if titre and description
+        f"{titre} : {description}" if titre and description
         else (description or titre or nom_original)
     )
 

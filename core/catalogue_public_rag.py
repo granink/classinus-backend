@@ -174,7 +174,7 @@ def lire_document_catalogue_public(fichier_id: str) -> str | None:
     type_mime = meta.data.get("type_mime")
     est_lien = type_mime == "text/uri-list"
 
-    entete = f'[Document du catalogue public : "{nom}"' + (" -- ceci est un lien" if est_lien else "") + "]"
+    entete = f'[Document du catalogue public : "{nom}"' + (", ceci est un lien" if est_lien else "") + "]"
     if description:
         entete += f"\nDescription : {description}"
 
@@ -206,7 +206,7 @@ def lire_document_catalogue_public(fichier_id: str) -> str | None:
     entete += f"\nURL : {url}"
     if contenu_url:
         return f"{entete}\n\n{contenu_url}"
-    return f"{entete}\n\n[Extraction automatique du contenu échouée -- redonne quand même l'URL ci-dessus telle quelle.]"
+    return f"{entete}\n\n[Extraction automatique du contenu échouée, redonne quand même l'URL ci-dessus telle quelle.]"
 
 
 def lister_catalogue_public(

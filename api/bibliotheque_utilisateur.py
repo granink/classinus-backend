@@ -143,7 +143,7 @@ async def uploader_document(
     # garder autre chose que le dernier segment, / et \ compris (Windows).
     nom_original = (fichier.filename or "fichier").replace("\\", "/").rsplit("/", 1)[-1]
     description_finale = (
-        f"{titre.strip()} — {description.strip()}" if (titre or "").strip() and (description or "").strip()
+        f"{titre.strip()} : {description.strip()}" if (titre or "").strip() and (description or "").strip()
         else (description or titre or "").strip() or nom_original
     )
 
@@ -431,7 +431,7 @@ def ajouter_lien(
         raise erreur_api(400, "URL_MANQUANTE")
 
     description_finale = (
-        f"{payload.titre.strip()} — {payload.description.strip()}"
+        f"{payload.titre.strip()} : {payload.description.strip()}"
         if (payload.titre or "").strip() and (payload.description or "").strip()
         else (payload.description or payload.titre or "").strip() or payload.url.strip()
     )

@@ -87,7 +87,7 @@ MESSAGE_ERREUR = "Désolé, je rencontre un souci technique pour répondre. Merc
 MODERATION_ENTREE_ACTIVE = False
 
 MODELE_MODERATION = "openai/gpt-oss-safeguard-20b"
-POLITIQUE_MODERATION = """# Politique de modération -- messages d'étudiants vers un assistant IA éducatif
+POLITIQUE_MODERATION = """# Politique de modération : messages d'étudiants vers un assistant IA éducatif
 
 ## Catégories de violation
 - violence : instructions ou encouragement à la violence, fabrication d'armes ou d'explosifs.

@@ -180,7 +180,7 @@ def generer_image(prompt: str) -> str:
         apercu = image_bytes[:200].decode("utf-8", errors="replace") if image_bytes else "(vide)"
         logging.error(f"ERREUR GENERATION IMAGE : réponse reçue n'est pas une image valide. Aperçu : {apercu!r}")
         raise RuntimeError(
-            "Le service de génération d'image a renvoyé un contenu invalide (pas une image) -- réessaie dans un instant."
+            "Le service de génération d'image a renvoyé un contenu invalide (pas une image), réessaie dans un instant."
         )
 
     return _televerser_image(image_bytes, "image/png", prefixe)
