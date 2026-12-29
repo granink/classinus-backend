@@ -126,6 +126,16 @@ def marquer(resultat: dict) -> None:
         resultat["url"] = f"{url}#couleurs-lot-{lot}"
 
 
+def lien_a_redonner(url: str) -> str:
+    """Le lien à réécrire après l'ajout de palettes, pour que la carte revienne dans la réponse (29/12/2026).
+
+    La marque change avec le nombre de palettes : le site traite ce lien comme une nouvelle carte et relit les
+    couleurs."""
+    nombre = len((lire_fiche(url) or {}).get("palettes", []))
+    lot = hashlib.sha1(f"{url}:{nombre}".encode("utf-8")).hexdigest()[:8]
+    return f"{url}#couleurs-lot-{lot}"
+
+
 def reporter(url_avant: str, resultat: dict) -> None:
     """Après une modification, le nouveau fichier garde les palettes du précédent."""
     avant = lire_fiche(url_avant)

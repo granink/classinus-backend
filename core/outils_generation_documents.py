@@ -996,8 +996,10 @@ def generer_document_powerpoint(
         if not ajoutees:
             return "Erreur : ces palettes existent déjà ou sont incomplètes, propose-en d'autres."
         return (
-            f"{ajoutees} palette(s) ajoutée(s), sans nouveau fichier. Dis à la personne de les toucher dans le "
-            "lecteur de la présentation."
+            f"{ajoutees} palette(s) ajoutée(s), sans nouveau fichier. Lien de la présentation : "
+            f"{_couleurs_presentation.lien_a_redonner(url_presentation)}\n"
+            "Redonne obligatoirement ce lien dans ta réponse, en lien Markdown avec le nom de la présentation : "
+            "sa carte réapparaît et s'ouvre avec les nouvelles pastilles de couleur."
         )
     etrangers = libelles_etrangers(titre, sous_titre, diapositives)
     if etrangers:
