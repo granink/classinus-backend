@@ -248,14 +248,13 @@ class TestPowerPoint(unittest.TestCase):
 
 
 class TestPropositionsObligatoires(unittest.TestCase):
-    def test_refus_tant_que_le_modele_ne_propose_pas_deux_styles_avec_couleurs(self):
-        self.assertIn("Propose", vd.refus_sans_propositions(None, "word"))
-        # Word et PDF sont en noir et blanc par défaut : une police ou une structure suffit à faire un style.
-        self.assertIsNone(vd.refus_sans_propositions([STYLE_A, {"police": "Arial"}], "word"))
-        self.assertIsNotNone(vd.refus_sans_propositions([STYLE_A, {"police": "Arial"}], "powerpoint"))
-        self.assertIsNotNone(vd.refus_sans_propositions([STYLE_A, {}], "word"))
-        self.assertIsNone(vd.refus_sans_propositions([STYLE_A, STYLE_B], "word"))
-        self.assertNotIn("--", vd.refus_sans_propositions([], "pdf"))
+    def test_le_serveur_complete_au_lieu_de_refuser(self):
+        for genre in ("word", "pdf", "powerpoint"):
+            faites = vd.completer_propositions(None, genre, {"principale": "14365C", "fond": "FFFFFF"}, "Titre")
+            self.assertEqual(len(faites), 2)
+            self.assertEqual(len(vd.styles_valides(faites, genre)), 2)
+            self.assertTrue(all(style["couleurs"] for style in faites))
+        self.assertEqual(vd.completer_propositions([STYLE_A, STYLE_B], "word"), vd.styles_valides([STYLE_A, STYLE_B], "word"))
 
     def test_les_liens_d_un_lot_sont_marques_et_un_fichier_seul_ne_l_est_pas(self):
         seul = {"url": "https://a/1.pdf", "versions": []}
@@ -272,13 +271,13 @@ class TestPropositionsObligatoires(unittest.TestCase):
 class TestOutilsMcp(unittest.TestCase):
     def setUp(self):
         # Les propositions obligatoires sont testées à part (TestPropositionsObligatoires).
-        refus = patch("core.versions_documents.refus_sans_propositions", return_value=None)
+        refus = patch("core.versions_documents.completer_propositions", side_effect=lambda versions, *a: versions)
         refus.start()
         self.addCleanup(refus.stop)
-        sans_langage = patch("core.cartes_styles.refus_sans_langage", return_value=None)
+        sans_langage = patch("core.cartes_styles.completer_langage", side_effect=lambda genre, demande, titre="": demande)
         sans_langage.start()
         self.addCleanup(sans_langage.stop)
-        palettes = patch("core.couleurs_presentation.refus_sans_palettes", return_value=None)
+        palettes = patch("core.couleurs_presentation.completer_palettes", side_effect=lambda valeur, *a: valeur)
         palettes.start()
         self.addCleanup(palettes.stop)
         from core import outils_generation_documents as o

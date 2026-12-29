@@ -259,10 +259,10 @@ class TestPdfDuWord(unittest.TestCase):
 class TestOutilMcp(unittest.TestCase):
     def setUp(self):
         # Les propositions obligatoires sont testées à part (TestPropositionsObligatoires).
-        refus = patch("core.versions_documents.refus_sans_propositions", return_value=None)
+        refus = patch("core.versions_documents.completer_propositions", side_effect=lambda versions, *a: versions)
         refus.start()
         self.addCleanup(refus.stop)
-        sans_langage = patch("core.cartes_styles.refus_sans_langage", return_value=None)
+        sans_langage = patch("core.cartes_styles.completer_langage", side_effect=lambda genre, demande, titre="": demande)
         sans_langage.start()
         self.addCleanup(sans_langage.stop)
         from core import outils_generation_documents as o

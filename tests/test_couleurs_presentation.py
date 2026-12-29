@@ -49,8 +49,8 @@ def _generer(**plus):
 
 def test_palettes_completes_sans_doublon():
     assert couleurs.palettes_valides([PALETTES[0], PALETTES[0], {"fond": "FFF"}, "x"]) == [PALETTES[0]]
-    assert couleurs.refus_sans_palettes([]) is not None
-    assert couleurs.refus_sans_palettes(PALETTES) is None
+    assert len(couleurs.palettes_valides(couleurs.completer_palettes([], {}, "Titre"))) == 3
+    assert couleurs.completer_palettes(PALETTES) == couleurs.palettes_valides(PALETTES)
 
 
 def test_fabrique_au_clic_seulement_puis_reutilise(stockage):

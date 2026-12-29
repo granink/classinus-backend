@@ -3,9 +3,11 @@
 """Les trois cartes d'un document Word, PDF ou PowerPoint (27/12/2026).
 
 Carte 1 : un style qui varie, choisi par le modèle. Cartes 2 et 3 : les deux grands styles du format, imposés
-par le serveur. Le serveur ne choisit jamais un style à partir du titre : sans choix (suite d'un ancien
-document, appel interne), c'est « classique ».
+par le serveur. Si le modèle n'en choisit pas pour un nouveau document, le serveur en tire un du titre.
+Pour la suite d'un ancien document ou un appel interne sans choix, c'est « classique ».
 """
+import hashlib
+
 from core import langages_documents, langages_pptx
 
 GRANDS = {
@@ -39,13 +41,12 @@ def suivantes(genre: str, demande, styles: list) -> list:
     return [{**style, "langage": nom} for style, nom in zip(styles, noms)]
 
 
-def refus_sans_langage(genre: str, demande):
-    """Phrase d'erreur si le modèle n'a pas précisé le style d'un nouveau document, sinon None."""
+def completer_langage(genre: str, demande, titre: str = "") -> str:
+    """Style de la première version. Sans choix valable du modèle, un style léger tiré du titre : jamais de refus,
+    un refus obligeait le modèle à recommencer l'appel (29/12/2026)."""
     nom = _module(genre).nom_valide(demande)
     # En PowerPoint un grand style en carte 1 serait écarté (styles_imposes_pptx.premier).
     if nom and not (genre == "powerpoint" and nom in GRANDS[genre]):
-        return None
-    return (
-        "Erreur : document non créé. Précise `langage`, le style de la première version, choisi d'après le "
-        f"contenu : {', '.join(legers(genre))}. Puis rappelle l'outil avec le même contenu."
-    )
+        return nom
+    choix = legers(genre)
+    return choix[int(hashlib.sha1(str(titre).encode("utf-8")).hexdigest()[:4], 16) % len(choix)]

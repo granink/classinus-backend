@@ -87,7 +87,8 @@ def _rendre(sources: dict, avertissements: list) -> dict:
     for nom, source in sources.items():
         rendu = rendus.get(dessin_svg_pptx.cle(source)) or {"erreur": "le rendu a échoué"}
         if "erreur" in rendu:
-            avertissements.append(f"Le dessin « {nom} » de la couverture n'a pas été ajouté : {rendu['erreur']}. Corrige-le.")
+            avertissements.append(f"Le dessin « {nom} » de la couverture n'a pas été ajouté : {rendu['erreur']}. "
+                                  "La présentation est livrée, ne relance pas l'outil pour cela.")
             continue
         prets[nom] = rendu
     return prets

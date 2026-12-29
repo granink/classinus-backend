@@ -17,10 +17,10 @@ def test_les_deux_grands_styles_suivent_toujours(genre):
 
 
 @pytest.mark.parametrize("genre", ["word", "pdf", "powerpoint"])
-def test_le_modele_doit_preciser_le_style(genre):
-    assert cartes_styles.refus_sans_langage(genre, "")
-    assert cartes_styles.refus_sans_langage(genre, "inconnu")
-    assert cartes_styles.refus_sans_langage(genre, "editorial") is None
+def test_style_manquant_complete_sans_refus(genre):
+    assert cartes_styles.completer_langage(genre, "", "Titre") in cartes_styles.legers(genre)
+    assert cartes_styles.completer_langage(genre, "inconnu", "Titre") in cartes_styles.legers(genre)
+    assert cartes_styles.completer_langage(genre, "editorial", "Titre") == "editorial"
 
 
 def test_un_grand_style_demande_garde_trois_cartes_differentes():

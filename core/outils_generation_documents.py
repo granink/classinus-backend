@@ -12,7 +12,6 @@ déplacement de code.
 import logging
 
 from core import brouillons_documents as _brouillons
-from core.dessin_libre_pptx import rappel_illustration
 from core.texte_genere import libelles_etrangers
 from core.generation_documents import (
     generer_docx as _generer_docx,
@@ -23,6 +22,7 @@ from core.generation_documents import (
 )
 from core.generation_code import generer_zip_depuis_fichiers
 from core import origine_appel as _origine_appel
+from core import couverture_secours as _couverture_secours
 from core import langages_documents as _langages_documents
 from core import langages_pptx as _langages_pptx
 from core.generation_pdf_riche import (
@@ -96,7 +96,7 @@ _BLOC_VERSIONS = (
     "\n\nPlusieurs versions, toujours : le serveur fabrique le même contenu en plusieurs apparences et renvoie un "
     "lien par version. Donne dans autres_versions {autres} styles vraiment différents du premier (autre police ; "
     "en Word et PDF la couleur reste facultative, noir et blanc par défaut), par exemple [{\"couleurs\": {\"principale\": \"...\", \"accent\": \"...\", "
-    "\"texte\": \"...\"}, {reglages}}]. Sans eux, le document n'est pas créé. Au delà de {plafond} {unite}, ne fais "
+    "\"texte\": \"...\"}, {reglages}}]. Ce qui manque est complété par le serveur. Au delà de {plafond} {unite}, ne fais "
     "pas tout d'un coup : écris d'abord le début seulement ({partie}), présente ses versions, attends le choix de "
     "la personne, puis écris la suite à partir du lien choisi."
 )
@@ -235,12 +235,9 @@ def generer_document(
     try:
         source_precedente = None
         suite = _versions_documents.sans_ancre(suite_du_document)
-        refus = None if suite else (
-            _cartes_styles.refus_sans_langage("pdf", langage)
-            or _versions_documents.refus_sans_propositions(autres_versions, "pdf")
-        )
-        if refus:
-            return refus
+        if not suite:
+            langage = _cartes_styles.completer_langage("pdf", langage, titre)
+            autres_versions = _versions_documents.completer_propositions(autres_versions, "pdf", couleurs, titre)
         if suite:
             try:
                 source_precedente = _charger_source_pdf_precedente(suite)
@@ -459,12 +456,9 @@ def generer_document_word(
     try:
         document_existant = None
         suite = _versions_documents.sans_ancre(suite_du_document)
-        refus = None if suite else (
-            _cartes_styles.refus_sans_langage("word", langage)
-            or _versions_documents.refus_sans_propositions(autres_versions, "word")
-        )
-        if refus:
-            return refus
+        if not suite:
+            langage = _cartes_styles.completer_langage("word", langage, titre)
+            autres_versions = _versions_documents.completer_propositions(autres_versions, "word", couleurs, titre)
         if suite:
             try:
                 document_existant = _charger_document_word_precedent(
@@ -613,9 +607,7 @@ def generer_document_long(
                 etat = _document_long.charger_etat(reprise_id, user_id)
             else:
                 if format in ("word", "pdf", "powerpoint"):
-                    refus = _cartes_styles.refus_sans_langage(format, langage)
-                    if refus:
-                        return refus
+                    langage = _cartes_styles.completer_langage(format, langage, titre)
                 options = {
                     "couleurs": couleurs or {}, "police": police, "police_titres": police_titres,
                     "page_de_garde": page_de_garde, "sous_titre": sous_titre, "auteur": auteur, "date": date,
@@ -871,6 +863,17 @@ def _lire_modele_powerpoint(url_modele: str, ctx: Context):
     return contenu
 
 
+def _modele_choisi(ctx) -> tuple:
+    """(modèle, effort) choisis par la personne pour cette conversation, ("", None) s'ils sont inconnus."""
+    try:
+        parametres = ctx.request_context.request.query_params
+        modele, effort = _modele_du_tour.lire(parametres.get("user_id"), parametres.get("conversation_id"))
+    except Exception:
+        logging.getLogger(__name__).warning("Modèle choisi illisible", exc_info=True)
+        return "", None
+    return modele or "", effort
+
+
 def generer_document_powerpoint(
     titre: str, diapositives: list, couleurs: dict, ctx: Context, sous_titre: str = "",
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
@@ -1009,12 +1012,6 @@ def generer_document_powerpoint(
     ajoutée telle quelle : corrige-la ou signale-le.
     """
     url_presentation = _versions_documents.sans_ancre(url_presentation)
-    if not url_presentation and not (url_modele or "").strip():
-        refus = (_cartes_styles.refus_sans_langage("powerpoint", langage)
-                 or _versions_documents.refus_sans_propositions(autres_versions, "powerpoint")
-                 or _couleurs_presentation.refus_sans_palettes(autres_couleurs))
-        if refus:
-            return refus
     if url_presentation and not diapositives and autres_couleurs:
         try:
             ajoutees = _couleurs_presentation.ajouter_palettes(
@@ -1037,13 +1034,13 @@ def generer_document_powerpoint(
             "de la présentation, puis rappelle l'outil."
         )
     url_presentation = _versions_documents.sans_ancre(url_presentation)
-    if not url_presentation and not (url_modele or "").strip():
-        refus = (
-            _cartes_styles.refus_sans_langage("powerpoint", langage)
-            or _versions_documents.refus_sans_propositions(autres_versions, "powerpoint")
-        )
-        if refus:
-            return refus + rappel_illustration(diapositives)
+    nouvelle = not url_presentation and not (url_modele or "").strip()
+    if nouvelle:
+        langage = _cartes_styles.completer_langage("powerpoint", langage, titre)
+        autres_versions = _versions_documents.completer_propositions(autres_versions, "powerpoint", couleurs, titre)
+        autres_couleurs = _couleurs_presentation.completer_palettes(autres_couleurs, couleurs, titre)
+        couverture_dessin = _couverture_secours.assurer(
+            couverture_dessin, titre, sous_titre, diapositives, *_modele_choisi(ctx))
     try:
         modele = None
         if (url_modele or "").strip() and not url_presentation:

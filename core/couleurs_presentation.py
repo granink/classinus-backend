@@ -16,7 +16,7 @@ import logging
 import threading
 
 from core import stockage_r2
-from core.couleurs_documents import couleur_valide
+from core.couleurs_documents import couleur_de_secours, couleur_valide, teinte_tournee
 
 PARAMETRES = {
     "palettes_demandees": 3,
@@ -62,16 +62,23 @@ def palettes_valides(valeur) -> list:
     return palettes[: PARAMETRES["palettes_max"]]
 
 
-def refus_sans_palettes(valeur):
-    """Phrase d'erreur pour le modèle si une nouvelle présentation n'a pas ses palettes, sinon None."""
+def completer_palettes(valeur, couleurs=None, titre: str = "") -> list:
+    """Les palettes d'une nouvelle présentation : celles du modèle, complétées par des teintes dérivées.
+
+    Jamais de refus : un refus obligeait le modèle à recommencer l'appel (29/12/2026)."""
+    palettes = palettes_valides(valeur)
+    base = _normaliser(couleurs)
+    teinte = base.get("principale") or couleur_de_secours(titre)
+    if teinte_tournee(teinte, 0.5) == teinte:  # gris : tourner la teinte ne changerait rien
+        teinte = couleur_de_secours(titre)
     attendues = PARAMETRES["palettes_demandees"]
-    if len(palettes_valides(valeur)) >= attendues:
-        return None
-    return (
-        f"Erreur : présentation non créée. Donne dans autres_couleurs {attendues} palettes différentes, adaptées "
-        "au sujet (fond, texte, principale, accent, couverture en hexadécimal), puis rappelle l'outil avec le "
-        "même contenu."
-    )
+    for rang in range(1, attendues + 1):
+        if len(palettes) >= attendues:
+            break
+        principale = teinte_tournee(teinte, rang / (attendues + 1))
+        palettes.append({**base, "principale": principale, "couverture": principale,
+                         "accent": teinte_tournee(principale, 0.5)})
+    return palettes
 
 
 def chemin_fiche(chemin_pptx: str) -> str:

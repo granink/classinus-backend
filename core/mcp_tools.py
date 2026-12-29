@@ -55,7 +55,7 @@ from registre_outils import SERVEURS_MCP
 from core.cache_arriere_plan import CacheArrierePlan
 from core.consignes_description_tavily import complement_description_tavily
 from core.ressources_ui import adresse_widget_declaree, collecter_ressources_ui, extensions_client_ui, joindre_ressources_ui
-from core.plafonds_reglables import DELAI_APPEL_EXECUTION_CODE_SECONDES
+from core.plafonds_reglables import DELAI_APPEL_EXECUTION_CODE_SECONDES, DELAI_APPEL_GENERATION_DOCUMENTS_SECONDES
 from core.suivi_progression_outil import SuiviProgression, definir_suivi, echeance_appel, options_progression, retirer_suivi
 from core import fonctions_desactivees
 from libelles_activite_ia import PARAMETRE_LIBELLE_OUTIL, schema_avec_libelle
@@ -1175,6 +1175,8 @@ def appeler_outil(nom_outil, arguments, table_routage, arret=None):
         # puis la commande peut durer jusqu'à 180 secondes (04/12/2026). Ce délai transporte l'appel MCP,
         # sans élargir la durée d'une commande : démarrage 60 s + commande 180 s + marge.
         delai = DELAI_APPEL_EXECUTION_CODE_SECONDES
+    elif nom_outil.startswith("generer_document"):
+        delai = max(_delai_demande(delai_demande), DELAI_APPEL_GENERATION_DOCUMENTS_SECONDES)
     else:
         delai = _delai_demande(delai_demande)
     if nom_outil == "gerer_execution_code":

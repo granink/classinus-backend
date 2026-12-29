@@ -112,3 +112,4 @@ The chosen model can draw the cover with the `couverture_dessin` argument: a ful
 - **Continuing a presentation:** the motif already placed is reused.
 - **Limits:** not on the person's own `.pptx` template. Fonts stay those of the list. Drawing quality depends on the model. An unreadable drawing is reported to the model and the usual cover is kept.
 - The PNG fallback is rendered by `core/dessin_svg_pptx.py` (Chromium, no network).
+- **Guaranteed from the first call (29 December 2026):** a missing or unreadable drawing is requested from the model the person selected (`core/couverture_secours.py`); as a last resort the usual cover is kept. The call is never refused for this, nor for a missing `langage` or `autres_versions`, which the server fills in.

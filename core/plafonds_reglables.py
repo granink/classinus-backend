@@ -217,3 +217,6 @@ DUREE_MAX_CONVERSION_OFFICE_SECONDES = _entier_positif_env("CLASSINUS_OFFICE_DUR
 # Delai de transport de l'appel MCP vers l'execution de code et le navigateur (core/mcp_tools.py) :
 # demarrage de la boite 60 s, commande jusqu'a 180 s, plus une marge.
 DELAI_APPEL_EXECUTION_CODE_SECONDES = _entier_positif_env("CLASSINUS_EXECUTION_CODE_DELAI_APPEL_SECONDES", 300)
+# Attente minimale d'un outil generer_document* (core/mcp_tools.py) : avec la couverture dessinée, les versions et
+# le contrôle visuel, 60 s ne suffisaient pas et le modèle recommençait l'appel (29/12/2026).
+DELAI_APPEL_GENERATION_DOCUMENTS_SECONDES = _entier_positif_env("CLASSINUS_GENERATION_DOCUMENTS_DELAI_APPEL_SECONDES", 600)

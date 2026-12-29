@@ -374,11 +374,17 @@ def _livrer_presentation(etat: dict) -> None:
     options = etat["options"] or {}
     couleurs = options.get("couleurs") or {}
     sommaire = options.get("sommaire", True)
+    from core.couverture_secours import assurer
+
+    diapositives = diapositives_depuis_etat(etat)
+    couverture = assurer(None, etat["titre"], options.get("sous_titre") or "", diapositives,
+                         etat.get("modele") or "", etat.get("effort"))
     resultat = generer_pptx(
-        etat["titre"], diapositives_depuis_etat(etat), options.get("sous_titre") or "", couleurs,
+        etat["titre"], diapositives, options.get("sous_titre") or "", couleurs,
         options.get("decor") or "", options.get("police_titres") or "",
         PARAMETRES["titre_sommaire"].get(etat["langue"], PARAMETRES["titre_sommaire"]["fr"]) if sommaire else "",
         police_corps=options.get("police") or "", langage=options.get("langage") or "",
+        **({"couverture_dessin": couverture} if couverture else {}),
     )
     etat["url"] = resultat["url"]
     etat["url_apercu"] = resultat.get("url_apercu")

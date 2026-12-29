@@ -110,5 +110,5 @@ Le modèle choisi peut dessiner la couverture avec l'argument `couverture_dessin
 - **Couleurs par rôle :** les SVG écrivent `{principale}`, `{accent}`, `{fond}`, `{texte}`, `{couverture}` et `{texte_couverture}`. Les autres versions recolorent donc le dessin.
 - **Accord entre les pages :** le motif revient en haut à droite des pages de contenu (la largeur du titre est réduite d'autant) et en grand sur les pages de section.
 - **Suite d'une présentation :** le motif déjà posé est repris.
-- **Limites :** pas sur le modèle `.pptx` de la personne. Les polices restent celles de la liste. La qualité du dessin dépend du modèle. Un dessin illisible est signalé au modèle et la couverture habituelle est gardée.
+- **Limites :** pas sur le modèle `.pptx` de la personne. Les polices restent celles de la liste. La qualité du dessin dépend du modèle. Si le dessin manque ou est illisible, le serveur le demande au modèle choisi (`core/couverture_secours.py`) ; en dernier recours la couverture habituelle est gardée. L'appel n'est jamais refusé pour cela.
 - Le rendu PNG de secours utilise `core/dessin_svg_pptx.py` (Chromium, sans réseau).

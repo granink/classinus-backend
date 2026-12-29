@@ -8,7 +8,7 @@ modèle réécrive le texte : c'est rapide et ça ne coûte pas de jetons en plu
 
 Garde-fous, parce que chaque version coûte du temps de fabrication (conversion, contrôle, envoi) :
 - un maximum de versions, de pages et de diapositives, réglable par variables d'environnement ;
-- le modèle doit toujours proposer les styles, sinon le document n'est pas créé ;
+- le modèle doit toujours proposer les styles, et le serveur complète ce qui manque sans refuser ;
 - pour un document écrit en plusieurs appels, seul le début est décliné, la suite reprend la version choisie ;
 - si le nombre de pages n'a pas pu être vérifié, aucune autre version n'est faite.
 
@@ -22,12 +22,15 @@ import os
 
 from core import cartes_styles
 from core import couleurs_presentation
+from core.couleurs_documents import couleur_de_secours, couleur_valide, teinte_tournee
 
 PARAMETRES = {
     "versions_max_defaut": 3,
     "pages_max_defaut": 8,
     "diapositives_max_defaut": 15,
     # Réglages de style que le modèle peut changer d'une version à l'autre, par genre de document.
+    "tour_de_teinte": 0.33,
+    "polices_de_complement": ("Georgia", "Trebuchet MS"),
     "cles_style": {
         "word": ("couleurs", "police", "police_titres", "langage"),
         "pdf": ("couleurs", "police", "police_titres", "langage"),
@@ -88,18 +91,38 @@ def styles_valides(autres_versions, genre: str) -> list:
     return styles[: max(versions_max() - 1, 0)]
 
 
-def refus_sans_propositions(autres_versions, genre: str):
-    """Phrase d'erreur si le modèle n'a pas proposé assez de styles complets pour un nouveau document, sinon None.
+def completer_propositions(autres_versions, genre: str, couleurs=None, titre: str = "") -> list:
+    """Les styles des autres versions. Ceux du modèle d'abord ; ce qui manque est dérivé de la première palette.
 
-    C'est au modèle de proposer les apparences : chacune doit avoir ses couleurs."""
+    Jamais de refus : un refus obligeait le modèle à recommencer l'appel (29/12/2026)."""
     attendus = max(versions_max() - 1, 0)
     complets = [style for style in styles_valides(autres_versions, genre) if style.get("couleurs") or (genre != "powerpoint" and (style.get("police") or style.get("langage")))]
-    if len(complets) >= attendus:
-        return None
-    return (
-        f"Erreur : document non créé. Propose dans autres_versions {attendus} style(s) différents du premier, "
-        "chacun avec ses couleurs ou sa police, puis rappelle l'outil avec le même contenu."
-    )
+    base = _couleurs_valides(couleurs)
+    principale = couleur_valide(base.get("principale")) or couleur_de_secours(titre)
+    cle_police = "police_titre" if genre == "powerpoint" else "police"
+    for rang in range(len(complets), attendus):
+        tour = PARAMETRES["tour_de_teinte"] * (rang + 1)
+        teintes = {"principale": teinte_tournee(principale, tour), "accent": teinte_tournee(principale, tour + 0.5)}
+        if genre == "powerpoint":
+            teintes = {**base, **teintes, "couverture": teintes["principale"]}
+        polices = PARAMETRES["polices_de_complement"]
+        complets.append({"couleurs": teintes, cle_police: polices[rang % len(polices)]})
+    return complets
+
+
+def schema_couverture() -> dict:
+    """La couverture dessinée, obligatoire dans le schéma : le modèle l'envoie dès le premier appel."""
+    zone = {"type": "object", "properties": {
+        **{nom: {"type": "number"} for nom in ("x", "y", "largeur", "hauteur", "taille")},
+        "couleur": {"type": "string"}, "alignement": {"type": "string"}}}
+    return {
+        "type": "object",
+        "properties": {"svg": {"type": "string"}, "motif": {"type": "string"}, "titre": zone, "sous_titre": zone},
+        "description": (
+            "Obligatoire pour une nouvelle présentation : ta couverture dessinée, comme décrit dans l'outil. "
+            "Objet vide seulement pour la suite d'une présentation ou le modèle de la personne."
+        ),
+    }
 
 
 def _champ_description() -> dict:
@@ -114,9 +137,7 @@ def _champ_description() -> dict:
 def schema_versions_exigees(schema):
     """Schéma d'outil où `autres_versions` est obligatoire et décrit style par style (copie).
 
-    Le serveur refuse un nouveau document sans ces styles (refus_sans_propositions) : le modèle doit le lire dans
-    le schéma, pas le découvrir par l'erreur. Une suite de document passe une liste vide. Sans effet sur les
-    outils qui n'ont pas ce champ."""
+    Une suite de document passe une liste vide. Sans effet sur les outils qui n'ont pas ce champ."""
     proprietes = schema.get("properties") if isinstance(schema, dict) else None
     if not isinstance(proprietes, dict):
         return schema
@@ -159,6 +180,8 @@ def schema_versions_exigees(schema):
         )}
     if "autres_couleurs" in proprietes:
         ajoutes["autres_couleurs"] = _champ_palettes()
+    if "couverture_dessin" in proprietes:
+        ajoutes["couverture_dessin"] = schema_couverture()
     requis = [nom for nom in schema.get("required") or [] if nom not in ajoutes]
     return {**schema, "properties": {**proprietes, **ajoutes}, "required": [*requis, *ajoutes]}
 
