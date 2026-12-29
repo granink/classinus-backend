@@ -39,8 +39,10 @@ from connexions.mcp_reseau_securise import (
 )
 from connexions.mcp_site_officiel import adresse_du_site_officiel, hote_de
 from connexions.mcp_application import (
-    MESSAGE_NON_APPROUVEE,
+    MESSAGE_NON_APPROUVEE,  # noqa: F401 (lu par connecteurs_plateforme)
     application_configuree,
+    client_oauth,
+    autorisation_possible,
     noms_variables_application,
 )
 from core.chiffrement_jetons import chiffrer_jeton, dechiffrer_jeton, dechiffrer_ligne
@@ -1338,22 +1340,7 @@ def demarrer_oauth(serveur_id: str, user_id: str) -> str:
             secret = application[1]
             seulement_basic = "client_secret_basic" in methods and "client_secret_post" not in methods
             methode = ("client_secret_basic" if seulement_basic else "client_secret_post") if secret else "none"
-        if application:
-            client = {"client_id": application[0], "client_secret": application[1] or None}
-        else:
-            try:
-                client = _poster_json_securise(registration_endpoint, {
-                    "client_name": "Classinus",
-                    "redirect_uris": [URL_RETOUR],
-                    "grant_types": ["authorization_code", "refresh_token"],
-                    "response_types": ["code"],
-                    "token_endpoint_auth_method": methode,
-                })
-            except Exception as exc:
-                if getattr(getattr(exc, "response", None), "status_code", None) not in (401, 403):
-                    raise
-                logging.info("Enregistrement refusé par le fournisseur : application non approuvée.")
-                _erreur("MCP_APPLICATION_NON_APPROUVEE", MESSAGE_NON_APPROUVEE, 400)
+        client = client_oauth(application, registration_endpoint, _poster_json_securise, URL_RETOUR, methode, _erreur)
         client_id = client.get("client_id")
         if not client_id:
             raise ValueError("Le fournisseur OAuth n’a pas renvoyé de client_id.")
@@ -1479,15 +1466,7 @@ def _statut_sans_authentification(url: str) -> int | None:
 
 
 def _autorisation_en_un_clic_possible(url: str) -> bool:
-    """Vrai si le serveur annonce l'autorisation en un clic (même condition que demarrer_oauth)."""
-    try:
-        emetteurs = _metadata_resource(url).get("authorization_servers") or []
-        if not emetteurs or not isinstance(emetteurs[0], str):
-            return False
-        metadata = _metadata_serveur_autorisation(emetteurs[0])
-        return bool(metadata.get("registration_endpoint") or application_configuree(url))
-    except Exception:
-        return logging.getLogger(__name__).warning("_autorisation_en_un_clic_possible : erreur ignorée", exc_info=True) or False
+    return autorisation_possible(url, _metadata_resource, _metadata_serveur_autorisation)
 
 
 def _sonder_reseau(url: str) -> dict:
