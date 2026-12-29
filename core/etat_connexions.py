@@ -375,6 +375,24 @@ def texte_prompt_connexions(etats, serveurs_perso):
     return "\n".join(lignes)
 
 
+def texte_connecteurs_ajoutes():
+    """Connecteurs proposés à tous (table connecteurs_plateforme) : l'IA les propose avec la carte serveur."""
+    try:
+        from connexions.connecteurs_plateforme import connecteurs_actifs
+        lignes = connecteurs_actifs()
+    except Exception:
+        logging.warning("Connecteurs de la plateforme illisibles", exc_info=True)
+        return ""
+    if not lignes:
+        return ""
+    liste = " ; ".join(f"{c['nom']} (url {c['url']}, site_officiel {c['site_officiel']})" for c in lignes)
+    return (
+        f"\n<connecteurs_classinus>Connecteurs que chacun peut brancher : {liste}. Si la demande en relève et "
+        f"qu'il n'est pas déjà dans les serveurs de l'utilisateur, propose le avec un bloc ```{NOM_BLOC_SERVEUR_MCP}``` "
+        "contenant nom, url et site_officiel tels quels, sans recherche.</connecteurs_classinus>"
+    )
+
+
 def bloc_prompt_pour_utilisateur(user_id):
     """
     Bloc <connexions> complet pour un utilisateur (services connectés + serveurs MCP personnels),
@@ -388,7 +406,7 @@ def bloc_prompt_pour_utilisateur(user_id):
         with ThreadPoolExecutor(max_workers=2) as pool:
             f_etats = pool.submit(etats_connexions, user_id)
             f_perso = pool.submit(etats_serveurs_pour_llm, user_id)
-            return texte_prompt_connexions(f_etats.result(), f_perso.result())
+            return texte_prompt_connexions(f_etats.result(), f_perso.result()) + texte_connecteurs_ajoutes()
     except Exception as exc:
         logging.warning("Bloc des connexions non construit (%s).", type(exc).__name__)
         return None

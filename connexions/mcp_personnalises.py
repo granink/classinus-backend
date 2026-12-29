@@ -1324,11 +1324,16 @@ def demarrer_oauth(serveur_id: str, user_id: str) -> str:
             raise ValueError("Aucun serveur d’autorisation OAuth n’est annoncé.")
         metadata = _metadata_serveur_autorisation(issuers[0])
         registration_endpoint = metadata.get("registration_endpoint")
-        if not registration_endpoint:
+        application = None if registration_endpoint else application_configuree(url_mcp)
+        if not registration_endpoint and not application:
             raise ValueError("Ce serveur OAuth n’accepte pas l’enregistrement dynamique. Si possible, choisis l’authentification Bearer.")
         methods = metadata.get("token_endpoint_auth_methods_supported") or []
         methode = "none" if not methods or "none" in methods else ("client_secret_post" if "client_secret_post" in methods else methods[0])
-        client = _poster_json_securise(registration_endpoint, {
+        if application:
+            secret = application[1]
+            seulement_basic = "client_secret_basic" in methods and "client_secret_post" not in methods
+            methode = ("client_secret_basic" if seulement_basic else "client_secret_post") if secret else "none"
+        client = {"client_id": application[0], "client_secret": application[1] or None} if application else _poster_json_securise(registration_endpoint, {
             "client_name": "Classinus",
             "redirect_uris": [URL_RETOUR],
             "grant_types": ["authorization_code", "refresh_token"],
@@ -1459,13 +1464,26 @@ def _statut_sans_authentification(url: str) -> int | None:
         return None
 
 
+def noms_variables_application(url: str) -> tuple[str, str]:
+    """Variables du serveur (Coolify) pour une application créée chez le fournisseur, nommées d'après l'adresse."""
+    base = "MCP_APP_" + re.sub(r"[^A-Z0-9]+", "_", (hote_de(url) or "").upper()).strip("_")
+    return f"{base}_ID", f"{base}_SECRET"
+
+
+def application_configuree(url: str) -> tuple[str, str] | None:
+    nom_id, nom_secret = noms_variables_application(url)
+    identifiant = os.environ.get(nom_id, "").strip()
+    return (identifiant, os.environ.get(nom_secret, "").strip()) if identifiant else None
+
+
 def _autorisation_en_un_clic_possible(url: str) -> bool:
     """Vrai si le serveur annonce l'autorisation en un clic (même condition que demarrer_oauth)."""
     try:
         emetteurs = _metadata_resource(url).get("authorization_servers") or []
         if not emetteurs or not isinstance(emetteurs[0], str):
             return False
-        return bool(_metadata_serveur_autorisation(emetteurs[0]).get("registration_endpoint"))
+        metadata = _metadata_serveur_autorisation(emetteurs[0])
+        return bool(metadata.get("registration_endpoint") or application_configuree(url))
     except Exception:
         return logging.getLogger(__name__).warning("_autorisation_en_un_clic_possible : erreur ignorée", exc_info=True) or False
 

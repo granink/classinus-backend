@@ -97,6 +97,7 @@ from api.mes_sessions import router as mes_sessions_router
 from api.mes_notifications import router as mes_notifications_router
 from api.connexions import router as connexions_router
 from connexions.mcp_personnalises import router as mcp_personnalises_router
+from connexions.connecteurs_plateforme import router as connecteurs_plateforme_router
 from connexions.ressources_applications import router as ressources_applications_router
 from api.connexions_notion import router as connexions_notion_router
 from api.connexions_github import router as connexions_github_router
@@ -1141,6 +1142,7 @@ app.include_router(mes_sessions_router)
 app.include_router(mes_notifications_router)
 app.include_router(connexions_router)
 app.include_router(mcp_personnalises_router)
+app.include_router(connecteurs_plateforme_router)
 app.include_router(ressources_applications_router)
 app.include_router(connexions_notion_router)
 app.include_router(connexions_github_router)
