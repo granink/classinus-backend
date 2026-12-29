@@ -100,7 +100,7 @@ supabase = create_client(SUPABASE_URL, SUPABASE_SECRET, options=ClientOptions(ht
 # additionnels envoyés SEULEMENT lors de l'échange/rafraîchissement de
 # token (pas sur l'URL d'autorisation). Nécessaire pour GitHub, dont le
 # endpoint de token répond en `application/x-www-form-urlencoded` par
-# défaut au lieu de JSON -- `reponse.json()` plus bas planterait sans
+# défaut au lieu de JSON, `reponse.json()` plus bas planterait sans
 # `Accept: application/json`. Absent (comme pour les autres services) ->
 # aucun en-tête supplémentaire, comportement inchangé.
 SERVICES = {
@@ -112,10 +112,10 @@ SERVICES = {
     #     "client_secret_env": "SLACK_CLIENT_SECRET",
     #     "scopes": "channels:read chat:write",
     # },
-    # GitHub (2026-07-22) -- nécessite une GitHub OAuth App créée
+    # GitHub (2026-07-22), nécessite une GitHub OAuth App créée
     # manuellement (https://github.com/settings/developers), avec comme
     # callback URL la valeur de URL_RETOUR_APP. Scope "repo" pour lire
-    # aussi les dépôts privés (lecture seule côté usage -- le scope
+    # aussi les dépôts privés (lecture seule côté usage, le scope
     # GitHub "repo" est plus large que la lecture seule à proprement
     # parler, GitHub n'a pas de scope "repo:read" séparé pour les dépôts
     # privés classiques).
@@ -124,13 +124,13 @@ SERVICES = {
     # SANS l'option "Enable token expiration" activée dans ses paramètres
     # émet des tokens qui n'expirent JAMAIS, sans `expires_in` ni
     # `refresh_token` dans la réponse. `finaliser_connexion` ci-dessus
-    # suppose alors `expires_in=3600` (valeur par défaut du .get()) --
+    # suppose alors `expires_in=3600` (valeur par défaut du .get()),
     # la connexion GitHub semblerait donc "expirée" au bout d'1h alors
     # que le token réel reste valide indéfiniment, et `_rafraichir`
     # échouerait (pas de refresh_token stocké), forçant une reconnexion
     # inutile. Pour un comportement cohérent avec le reste de ce système
     # (tokens courts + refresh), activer "Enable token expiration" dans
-    # les paramètres de l'app GitHub -- sinon prévoir ce comportement.
+    # les paramètres de l'app GitHub, sinon prévoir ce comportement.
     "github": {
         "authorization_endpoint": "https://github.com/login/oauth/authorize",
         "token_endpoint": "https://github.com/login/oauth/access_token",
@@ -139,21 +139,21 @@ SERVICES = {
         "scopes": "repo",
         "token_headers": {"Accept": "application/json"},
     },
-    # Google Drive (01/09/2026) -- se connecte au serveur MCP Drive
+    # Google Drive (01/09/2026), se connecte au serveur MCP Drive
     # OFFICIEL de Google (drivemcp.googleapis.com/mcp/v1, voir
     # core/registre_outils.py), pas une intégration API Drive maison.
     # Nécessite un client OAuth Google Cloud créé manuellement par
-    # Bourama (console Google Cloud -- API Drive activée, écran de
+    # Bourama (console Google Cloud, API Drive activée, écran de
     # consentement, identifiant client OAuth type "Application Web",
     # URI de redirection = URL_RETOUR_APP), avec GOOGLE_DRIVE_CLIENT_ID
     # / GOOGLE_DRIVE_CLIENT_SECRET sur Railway.
     #
     # Scopes documentés par Google pour ce serveur MCP précis :
     # drive.readonly (lecture) + drive.file (fichiers créés/ouverts par
-    # l'app) -- jamais un accès complet au Drive.
+    # l'app), jamais un accès complet au Drive.
     #
     # "extra_auth_params" (access_type=offline + prompt=consent) :
-    # sans ça, Google NE RENVOIE PAS de refresh_token -- sinon la
+    # sans ça, Google NE RENVOIE PAS de refresh_token, sinon la
     # connexion redeviendrait "morte" au bout d'une heure sans jamais
     # pouvoir se rafraîchir toute seule. include_granted_scopes=true
     # pour ne pas perdre un scope Google déjà accordé ailleurs (ex. si
@@ -321,7 +321,7 @@ def demarrer_connexion(service, user_id, agent_id):
         params["scope"] = config["scopes"]
     # Paramètres additionnels propres à certains fournisseurs (ex. Google
     # a besoin de access_type=offline + prompt=consent pour renvoyer un
-    # refresh_token -- voir SERVICES["google_drive"] ci-dessus). Absent
+    # refresh_token, voir SERVICES["google_drive"] ci-dessus). Absent
     # pour les autres services, comportement inchangé.
     if config.get("extra_auth_params"):
         params.update(config["extra_auth_params"])
@@ -398,7 +398,7 @@ def finaliser_connexion(service, code, state):
         return False, f"Connexion {service} impossible (erreur interne au stockage)."
 
     # Cache invalidé (11/09/2026) : voir connexions/notion.py, même
-    # raison -- sans ça un "None" mis en cache juste avant cette connexion
+    # raison, sans ça un "None" mis en cache juste avant cette connexion
     # resterait servi jusqu'à 2 minutes.
     _cache_token.pop((service, user_id), None)
 
@@ -447,7 +447,7 @@ def _rafraichir(service, config, connexion):
 
 
 # Cache très court (11/09/2026, demande Bourama : "pas à chaque message
-# si ça peut être évité") : même principe que connexions/notion.py --
+# si ça peut être évité") : même principe que connexions/notion.py,
 # TTL bien plus court que MARGE_RAFRAICHISSEMENT (2 minutes < 5 minutes),
 # donc un token servi depuis ce cache est toujours loin de son heure de
 # rafraîchissement.

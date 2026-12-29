@@ -58,7 +58,7 @@ def _ocr_tesseract(image_bytes: bytes) -> str | None:
 
 
 # Alias public : même fonction, utilisable directement sur une image
-# quelconque (pas seulement une page de PDF rendue) -- voir
+# quelconque (pas seulement une page de PDF rendue), voir
 # core/main.py, chemin image du chat (27/09/2026, demande Bourama).
 ocr_tesseract_image = _ocr_tesseract
 

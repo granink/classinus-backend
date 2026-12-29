@@ -100,14 +100,14 @@ supabase = create_client(SUPABASE_URL, SUPABASE_SECRET, options=ClientOptions(ht
 logging.basicConfig(level=logging.INFO)
 
 # Même petit modèle rapide que le routeur d'outils existant (voir
-# MODELE_ROUTEUR_OUTILS dans core/main.py) -- utilisé seulement pour le
+# MODELE_ROUTEUR_OUTILS dans core/main.py), utilisé seulement pour le
 # routeur ci-dessous (choisir_comportements_pertinents), pas pour la
 # génération du skill (voir MODELE_SKILL, plus costaud, plus bas).
 # 17/08 : llama-3.1-8b-instant decommissionne par Groq (404 en prod).
 MODELE_PETIT = "openai/gpt-oss-20b"
 
 # Même modèle "costaud" que le modèle principal de la cascade de chat
-# (GROQ_PRIMARY, core/main.py) -- écrire un skill complet (16/08/2026,
+# (GROQ_PRIMARY, core/main.py), écrire un skill complet (16/08/2026,
 # demande Bourama : "un modèle costaud") est un travail plus lourd qu'un
 # résumé d'une phrase, pas de raison de se limiter à MODELE_PETIT ici.
 MODELE_SKILL = "openai/gpt-oss-120b"
@@ -366,10 +366,10 @@ def _lire_comportements(agent_id: str, etudiant_id: str) -> list[dict]:
             }
         except Exception as e:
             logging.error(f"ERREUR SUPABASE (lecture activations publiques {etudiant_id}) : {e}")
-            # Silencieux -- depuis_public reste False pour tout le monde plutôt
+            # Silencieux, depuis_public reste False pour tout le monde plutôt
             # que de faire planter toute la liste pour un souci secondaire.
 
-    # Résolution mati_id/nom pour les skills liés à un chapitre -- batch,
+    # Résolution mati_id/nom pour les skills liés à un chapitre, batch,
     # pas de N+1.
     chapitre_ids = {l["lien_id"] for l in lignes if l.get("lien_type") == "chapitre" and l.get("lien_id")}
     matiere_id_par_chapitre: dict[str, str] = {}
@@ -560,7 +560,7 @@ def modifier_skill_comportement(agent_id: str, etudiant_id: str, comportement_id
     ligne = res.data[0]
     # 12/09/2026, correction bug : cette fonction n'invalidait aucun cache
     # avant (ni le propriétaire, ni les élèves receveurs), contrairement à
-    # toutes les autres fonctions d'écriture de ce fichier -- voir
+    # toutes les autres fonctions d'écriture de ce fichier, voir
     # core/codes_partage.py::invalider_cache_recus_pour_comportement.
     _invalider_cache_comportements(agent_id, etudiant_id)
     _invalider_cache_recus_pour_comportement(comportement_id)
@@ -1032,13 +1032,13 @@ def definir_portee_comportement(agent_id: str, etudiant_id: str, comportement_id
 # api/plugins_programme.py) : publier prend un INSTANTANÉ indépendant du
 # comportement source (l'original de l'auteur n'est jamais modifié ni
 # lié après coup) ; activer crée une VRAIE ligne comportements_etudiants
-# chez l'utilisateur qui active (toujours pour AGENT_ID_ESPACE -- "Mon
+# chez l'utilisateur qui active (toujours pour AGENT_ID_ESPACE, "Mon
 # espace" est le seul endroit où cette section existe côté frontend),
 # actif=true par défaut, indépendante elle aussi du comportement public
 # d'origine dès sa création.
 # ---------------------------------------------------------------------
 
-# Valeur vérifiée dans core/serveur_mcp_espace.py::AGENT_ID_ESPACE -- pas
+# Valeur vérifiée dans core/serveur_mcp_espace.py::AGENT_ID_ESPACE, pas
 # importée directement ici (import circulaire : serveur_mcp_espace.py
 # importe déjà ce module), donc dupliquée avec ce commentaire comme
 # rappel si jamais l'une des deux valeurs change sans l'autre.

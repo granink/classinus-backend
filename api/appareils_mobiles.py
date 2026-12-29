@@ -267,7 +267,7 @@ def rapporter_resultat_action(
 # --- Lot 5 : connecteurs tiers (Notion en premier) ---
 #
 # CONTRAT APP MOBILE (voir 05-connecteurs-tiers.md) : l'app n'appelle jamais
-# Notion directement, elle passe par ce routeur -- clovis-backend pilote
+# Notion directement, elle passe par ce routeur, clovis-backend pilote
 # l'OAuth et stocke les tokens (connexions_notion), reutilisant exactement
 # la meme infra que celle deja utilisee par le chat (core/registre_outils.py).
 #
@@ -280,7 +280,7 @@ def rapporter_resultat_action(
 # 3. POST .../connecteurs/notion/finaliser avec {code, state}.
 # 4. GET .../connecteurs/notion/statut pour verifier l'etat a tout moment.
 # 5. GET .../connecteurs/notion/rechercher?q=... pour un appel effectif de
-#    bout en bout (critere de fin du Lot 5) -- utilise directement l'API
+#    bout en bout (critere de fin du Lot 5), utilise directement l'API
 #    REST Notion (POST https://api.notion.com/v1/search), pas le MCP (le
 #    MCP Notion est concu pour l'agent de chat, pas pour un appel simple
 #    depuis le mobile ; l'API REST suffit et evite de reimplementer un
@@ -316,7 +316,7 @@ def statut_notion(utilisateur=Depends(utilisateur_courant)):
 
 
 # Ajoute le 30/08/2026, Bourama : la reponse brute de l'API Notion ne donne
-# jamais le titre directement au meme endroit -- pour une "database", il est
+# jamais le titre directement au meme endroit, pour une "database", il est
 # dans le champ "title" a la racine ; pour une "page", il faut trouver, parmi
 # ses "properties", celle dont le type vaut "title" (son nom varie, ce n'est
 # pas toujours "Name"), chacune etant une liste de blocs de texte enrichi a

@@ -73,7 +73,7 @@ def resoudre_code_par_nom(proprietaire_id: str, nom_ou_code: str) -> dict | None
         return None
     codes = res.data or []
     cible = _normaliser(nom_ou_code)
-    # Le code exact (ex. "ABC123") est unique par construction -- priorite
+    # Le code exact (ex. "ABC123") est unique par construction, priorite
     # a cette correspondance avant de chercher par nom, qui peut lui
     # etre duplique par le meme proprietaire.
     for c in codes:
@@ -459,11 +459,11 @@ def resoudre_code_actif_eleve(receveur_id: str, rattachement_id: str | None = No
         return None
     if rattachement_id is None or rattachement_id == MODE_DESACTIVE:
         # Mode pas encore choisi OU explicitement désactivé (13/09/2026,
-        # demande Bourama) : les deux traités pareil désormais -- jamais
+        # demande Bourama) : les deux traités pareil désormais, jamais
         # de repli sur l'unique rattachement même s'il n'y en a qu'un.
         return None
     # A partir d'ici, rattachement_id est forcement fourni (le early-return
-    # ci-dessus couvre None et MODE_DESACTIVE) -- plus besoin de branche
+    # ci-dessus couvre None et MODE_DESACTIVE), plus besoin de branche
     # "sans rattachement_id" (13/09/2026, retiree avec le repli automatique
     # qu'elle servait).
     try:

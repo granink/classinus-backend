@@ -66,7 +66,7 @@ def _generer_via_google(texte: str) -> bytes:
             "input": {"text": texte},
             # Voix "Standard" (pas WaveNet/Neural2) : c'est précisément
             # la catégorie couverte par le plus gros palier gratuit
-            # (4M caractères/mois) -- voir docstring en tête de fichier.
+            # (4M caractères/mois), voir docstring en tête de fichier.
             "voice": {"languageCode": "fr-FR", "name": "fr-FR-Standard-A"},
             "audioConfig": {"audioEncoding": "MP3"},
         },

@@ -41,7 +41,7 @@ except Exception:
 # reseau) remplace toujours l'ancienne (voir 01-canal-temps-reel.md).
 #
 # Modifie le 04/09/2026, Bourama : cle composite (user_id, appareil_id)
-# plutot que user_id seul -- avant cette date, un etudiant connecte sur
+# plutot que user_id seul, avant cette date, un etudiant connecte sur
 # deux telephones (ou telephone + onglet web, le meme canal servant les
 # deux, voir lib/canalTempsReel.ts) voyait sa DEUXIEME connexion
 # remplacer purement et simplement la premiere, rendant le premier
@@ -56,7 +56,7 @@ _verrou_connexions = asyncio.Lock()
 # Correctif 13/09/2026, Bourama ("explorer_dossier bugue souvent",
 # confirme par les logs : "unhandled errors in a TaskGroup") : Starlette/
 # websockets n'admet pas deux envois concurrents sur le MEME WebSocket
-# depuis deux coroutines differentes -- ca arrivait des que deux
+# depuis deux coroutines differentes, ca arrivait des que deux
 # explorer_dossier partaient en parallele pour le meme appareil
 # (poser_question_appareil appele deux fois a la suite), ou qu'une
 # notification de fond (notifier_utilisateur, ex: fin d'une action
@@ -80,7 +80,7 @@ async def _verrou_envoi_pour(cle: tuple[str, str]) -> asyncio.Lock:
 
 
 # Requetes en attente de reponse, indexees par identifiant de correlation
-# -- permet de ne jamais melanger deux echanges si plusieurs surviennent
+# permet de ne jamais melanger deux echanges si plusieurs surviennent
 # a la suite pour le meme utilisateur.
 _attentes: dict[str, "asyncio.Future[Any]"] = {}
 
@@ -142,7 +142,7 @@ async def connecter(user_id: str, appareil_id: str, websocket: WebSocket) -> Non
             await ancienne.close()
         except Exception:
             # Deja fermee cote client (cas le plus frequent d'une
-            # reconnexion) -- sans consequence.
+            # reconnexion), sans consequence.
             logging.getLogger(__name__).debug("Erreur ignorée dans connecter", exc_info=True)
 
 

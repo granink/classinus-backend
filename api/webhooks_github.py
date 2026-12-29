@@ -84,7 +84,7 @@ async def webhook_github_release(requete: Request):
         return Response(status_code=204)
 
     # "published" couvre une release normale ET une pré-release qui
-    # passe en publié -- on écarte explicitement brouillon/pré-release
+    # passe en publié, on écarte explicitement brouillon/pré-release
     # pour ne notifier que sur une VRAIE release publique (même règle
     # que l'API GitHub /releases/latest utilisée par /telecharger et
     # VerificateurMiseAJour.kt, qui les ignore déjà automatiquement).
@@ -98,7 +98,7 @@ async def webhook_github_release(requete: Request):
 
     # 09/09/2026, demande Bourama (CTA "Télécharger" dans la notification
     # in-app, pas juste une info) : même logique que
-    # VerificateurMiseAJour.kt côté app -- cherche l'asset .apk joint à la
+    # VerificateurMiseAJour.kt côté app, cherche l'asset .apk joint à la
     # release pour en faire un lien de téléchargement direct. S'il manque
     # (release publiée sans .apk joint), on retombe sur la page de la
     # release elle-même plutôt que de ne pas notifier du tout.

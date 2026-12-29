@@ -98,7 +98,7 @@ class EntreeBibliothequePublique(BaseModel):
     created_at: str
     # 29/08/2026, file d'attente de vectorisation en arrière-plan (voir
     # core/file_attente_vectorisation.py) : "en_attente" / "en_cours" /
-    # "pret" / "echec" -- sert au frontend pour le badge par fichier.
+    # "pret" / "echec", sert au frontend pour le badge par fichier.
     statut_vectorisation: str = "pret"
     # 02/09/2026, demande Bourama : 3 filtres cochables à la publication
     # (voir core/listes_bibliotheque_publique.py), optionnels.
@@ -189,7 +189,7 @@ def lister_bibliotheque_publique(
     #
     # 04/09/2026, demande Bourama : plus de plafond fixe (l'ancien
     # limit(200) cachait silencieusement les fichiers les plus anciens
-    # dès que le catalogue dépassait 200 entrées) -- scroll infini façon
+    # dès que le catalogue dépassait 200 entrées), scroll infini façon
     # réseau social, chargé par lots via decalage/limite. dossier_id
     # filtre sur la table de jonction fichiers_dossiers_catalogue_public
     # pour qu'un dossier ouvert bénéficie du même chargement par lots que
@@ -205,7 +205,7 @@ def lister_bibliotheque_publique(
 
     def _echapper_valeur_or(v: str) -> str:
         # 13/09/2026 : valeur passée telle quelle dans le mini-langage
-        # or_() de PostgREST -- toujours entre guillemets pour rester
+        # or_() de PostgREST, toujours entre guillemets pour rester
         # sûr même si elle contient une virgule ou une parenthèse.
         return '"' + v.replace('"', '""') + '"'
 
@@ -262,7 +262,7 @@ def lister_bibliotheque_publique(
         return _marquer_est_a_moi(res.data or [], utilisateur)
 
     # Mise en avant en deux temps : d'abord les entrées du pays détecté
-    # (les plus récentes en premier), puis le reste -- chaque groupe
+    # (les plus récentes en premier), puis le reste, chaque groupe
     # trié par date décroissante. Le compte du 1er groupe permet de
     # savoir, pour une fenêtre decalage/limite donnée (scroll infini),
     # quelle part de cette page vient de chaque groupe, sans jamais
@@ -437,7 +437,7 @@ async def ajouter_a_bibliotheque_publique(
     utilisateur=Depends(utilisateur_courant),
 ):
     # Nom optionnel (28/08, demande Bourama : "nom et description
-    # optionnels même pour dossier") -- repli sur le nom du fichier
+    # optionnels même pour dossier"), repli sur le nom du fichier
     # sans extension, même logique que la bibliothèque perso.
     nom_final = (nom or "").strip() or (fichier.filename or "Document").rsplit(".", 1)[0]
 
@@ -447,14 +447,14 @@ async def ajouter_a_bibliotheque_publique(
     # Limite de taille (50 Mo) retirée le 23/09/2026 (demande Bourama, "partout").
 
     # 23/09/2026 (demande Bourama : "voir ce qu'il y a dans les zip",
-    # étape 2) -- même principe que la bibliothèque privée (voir
+    # étape 2), même principe que la bibliothèque privée (voir
     # core/import_zip.py) : un .zip n'est plus stocké tel quel, il est
     # déplié, chaque fichier publié individuellement dans un nouveau
     # dossier du catalogue public nommé d'après le zip.
     if est_zip(fichier.filename or "", fichier.content_type):
         dossier_id_val = (dossier_id or "").strip() or None
         # Même vérification de permission que _classer_si_autorise (voir
-        # plus haut) -- sans ça, n'importe qui pourrait faire apparaître
+        # plus haut), sans ça, n'importe qui pourrait faire apparaître
         # un dossier dans l'arborescence d'un dossier public qu'il ne
         # contrôle pas simplement en donnant son id.
         if dossier_id_val and not (_dossier_catalogue_public(dossier_id_val) and _peut_ajouter_contenu_dossier(dossier_id_val, utilisateur.id)):
@@ -482,13 +482,13 @@ async def ajouter_a_bibliotheque_publique(
     def _stocker_et_inserer():
         # Factorisé le 02/09 (bug remonté par Bourama : upload perçu
         # comme lent) pour pouvoir déporter l'ENSEMBLE storage+DB sur un
-        # thread via asyncio.to_thread -- ces appels Supabase sont
+        # thread via asyncio.to_thread, ces appels Supabase sont
         # synchrones/bloquants, et appelés tels quels dans cette route
         # async, ils bloquaient tout le serveur (event loop) pendant
         # toute la durée de l'upload.
         nonlocal chemin_stockage, hash_contenu
         # 16/09/2026 (dedoublonnage, chantier quota Supabase) : passe
-        # par stocker_avec_dedoublonnage au lieu d'un chemin fixe --
+        # par stocker_avec_dedoublonnage au lieu d'un chemin fixe,
         # réutilise le fichier existant si le contenu est identique à
         # un fichier déjà présent (n'importe laquelle des 3 bibliothèques).
         chemin_stockage, hash_contenu = stocker_avec_dedoublonnage(
@@ -511,7 +511,7 @@ async def ajouter_a_bibliotheque_publique(
                 # arrière-plan (voir core/file_attente_vectorisation.py) :
                 # avant, la vectorisation (_indexer_catalogue_public,
                 # retirée) se faisait ici, de façon synchrone et
-                # bloquante -- long sur un gros fichier ou un upload en
+                # bloquante, long sur un gros fichier ou un upload en
                 # masse.
                 # 06/09/2026, demande Bourama : seule l'image garde une
                 # vraie vectorisation automatique ; pdf/word/excel/texte
@@ -540,7 +540,7 @@ async def ajouter_a_bibliotheque_publique(
     def _rollback_storage():
         # CORRECTIF 16/09/2026 (Bourama : fichiers orphelins dans le
         # Storage sans ligne BDD, decouverts lors d'un depassement de
-        # quota Supabase -- 714 fichiers, ~2 Go, rien que sur ce dossier
+        # quota Supabase, 714 fichiers, ~2 Go, rien que sur ce dossier
         # "publique"). _stocker_et_inserer uploade d'abord vers le
         # Storage PUIS insere en base (une seule transaction cote appel,
         # mais deux systemes distincts) ; si l'insertion echoue pour
@@ -552,7 +552,7 @@ async def ajouter_a_bibliotheque_publique(
         # l'erreur d'origine vers le client.
         # 16/09/2026 (dedoublonnage) : passe par
         # supprimer_stockage_si_dernier_usage plutot qu'un remove direct
-        # -- chemin_stockage peut desormais correspondre a un fichier
+        # chemin_stockage peut desormais correspondre a un fichier
         # REUTILISE (deja reference par une autre ligne, potentiellement
         # dans une autre bibliotheque) ; un remove direct casserait
         # alors l'acces de cet autre proprietaire.
@@ -566,7 +566,7 @@ async def ajouter_a_bibliotheque_publique(
     except APIError as e:
         # CORRECTIF 02/09 (bug remonté par Bourama : aucun traitement
         # d'erreur à l'upload, notamment pour les doublons désormais
-        # refusés par un index unique Supabase -- code Postgres 23505).
+        # refusés par un index unique Supabase, code Postgres 23505).
         await asyncio.to_thread(_rollback_storage)
         if getattr(e, "code", None) == "23505":
             raise erreur_api(409, "NOM_DEJA_UTILISE_BIBLIOTHEQUE_PUBLIQUE", nom=nom_original)
@@ -583,7 +583,7 @@ async def ajouter_a_bibliotheque_publique(
     # 16/09/2026 (chantier quota Supabase) : déclenchement immédiat en
     # arrière-plan (image -> vraie vectorisation ; pdf/word/excel/texte ->
     # extraction gratuite) au lieu d'attendre le prochain passage des
-    # boucles de polling -- celles-ci restent le filet de sécurité.
+    # boucles de polling, celles-ci restent le filet de sécurité.
     if entree.get("statut_vectorisation") == "en_attente":
         asyncio.create_task(asyncio.to_thread(vectoriser_maintenant_publique, entree["id"]))
     if entree.get("statut_extraction_texte") == "en_attente":
@@ -706,9 +706,9 @@ def ajouter_texte_bibliotheque_publique(payload: AjouterTextePayload, utilisateu
 
     entree = ligne.data[0]
     _classer_si_autorise(entree["id"], payload.dossier_id, utilisateur.id)
-    # Vectorisation en arrière-plan (29/08, voir core/file_attente_vectorisation.py) --
+    # Vectorisation en arrière-plan (29/08, voir core/file_attente_vectorisation.py),
     # avant, indexer_texte_catalogue_public était appelé directement ici.
-    # 16/09/2026 : déclenchement immédiat -- route sync (def), thread
+    # 16/09/2026 : déclenchement immédiat, route sync (def), thread
     # simple comme pour la note privée (voir ajouter_texte, api/bibliotheque_utilisateur.py).
     if entree.get("statut_vectorisation") == "en_attente":
         threading.Thread(target=vectoriser_maintenant_publique, args=(entree["id"],), daemon=True).start()

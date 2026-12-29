@@ -79,13 +79,13 @@ def _extraire_id_youtube(url):
     return match.group(1) if match else None
 
 
-# Connecteur GitHub -- lien public enregistré par l'utilisateur
+# Connecteur GitHub, lien public enregistré par l'utilisateur
 # (ou dépôt privé si connecté via OAuth, voir connexions/oauth_generique.py).
 # Quatre formes de lien reconnues :
 # - fichier précis : github.com/user/repo/blob/branche/chemin/fichier.py
 # - dossier : github.com/user/repo/tree/branche/chemin -> liste NON
 #   récursive du contenu à ce niveau (noms + type fichier/dossier), pas le
-#   contenu des fichiers -- lire un dossier entier en profondeur est un
+#   contenu des fichiers, lire un dossier entier en profondeur est un
 #   chantier à part (stratégie de sélection/troncature des fichiers).
 # - branche seule : github.com/user/repo/tree/branche -> README de CETTE
 #   branche précise (pas forcément la branche par défaut du dépôt).
@@ -135,7 +135,7 @@ def _lire_github(url, user_id=None):
         raw_url = f"https://raw.githubusercontent.com/{utilisateur}/{depot}/{branche}/{chemin_fichier}"
         # raw.githubusercontent.com accepte un Authorization: Bearer pour
         # les dépôts privés (comportement GitHub, pas garanti stable dans
-        # le temps -- à revalider si ce point casse un jour).
+        # le temps, à revalider si ce point casse un jour).
         headers = {"Authorization": f"Bearer {token_utilisateur}"} if token_utilisateur else {}
         try:
             reponse = requests.get(raw_url, timeout=10, headers=headers)
@@ -157,7 +157,7 @@ def _lire_github(url, user_id=None):
 
         if chemin_dossier:
             # Lien de dossier : liste NON récursive du contenu à ce
-            # niveau (noms + type), pas le contenu des fichiers -- lire un
+            # niveau (noms + type), pas le contenu des fichiers, lire un
             # dossier entier en profondeur nécessiterait une stratégie de
             # sélection/troncature, hors de portée ici.
             api_url = f"https://api.github.com/repos/{utilisateur}/{depot}/contents/{chemin_dossier}?ref={branche}"
@@ -240,7 +240,7 @@ def _lire_url(url, user_id=None):
     if id_youtube:
         try:
             # BUG corrigé le 2026-07-20 : même famille de bug que
-            # trafilatura.fetch_url(timeout=...) -- youtube-transcript-api
+            # trafilatura.fetch_url(timeout=...), youtube-transcript-api
             # 1.x a totalement changé son API par rapport à l'ancienne
             # version que j'avais en tête. `YouTubeTranscriptApi.get_transcript`
             # (méthode statique, résultat = liste de dicts) n'existe plus :
@@ -250,7 +250,7 @@ def _lire_url(url, user_id=None):
             # `.text`, pas une clé de dict `["text"]`). Confirmé cassé en
             # test réel le 2026-07-20 (lien YouTube collé, aucun contenu
             # récupéré, le modèle répondait qu'il ne pouvait pas voir de
-            # vidéos -- comme pour trafilatura, l'exception était avalée
+            # vidéos, comme pour trafilatura, l'exception était avalée
             # silencieusement par le except plus bas).
             from youtube_transcript_api import YouTubeTranscriptApi
             api = YouTubeTranscriptApi()
@@ -270,21 +270,21 @@ def _lire_url(url, user_id=None):
             return contenu_github
         # Si _lire_github échoue (dépôt privé, format de lien non
         # reconnu...), on retombe sur trafilatura plutôt que d'abandonner
-        # -- au moins la page HTML publique GitHub reste lisible.
+        # au moins la page HTML publique GitHub reste lisible.
 
     try:
         import trafilatura
         valider_url_externe(url)  # anti-SSRF : voir core/securite_url.py
         # BUG corrigé le 2026-07-20 : trafilatura 2.1.0 n'a pas de paramètre
         # `timeout` sur fetch_url() (TypeError à CHAQUE appel, silencieux
-        # car avalé par le except plus bas -- résultat : cette fonction ne
+        # car avalé par le except plus bas, résultat : cette fonction ne
         # récupérait jamais aucun lien depuis le déploiement initial,
         # confirmé en testant en conditions réelles contre Wikipedia et
         # ia-info.fr, qui échouaient identiquement). Le timeout par défaut
         # de trafilatura reste raisonnable, pas besoin de le personnaliser.
         telechargement = trafilatura.fetch_url(url)
         if not telechargement:
-            # Échec SILENCIEUX auparavant (aucun log) -- cas exact vécu le
+            # Échec SILENCIEUX auparavant (aucun log), cas exact vécu le
             # 2026-07-20 : impossible de distinguer depuis les logs si le
             # lien a été bloqué (ex: 429, comme YouTube l'a fait à Claude
             # directement lors du diagnostic), jamais tenté, ou un autre
@@ -300,7 +300,7 @@ def _lire_url(url, user_id=None):
         return texte[:LONGUEUR_MAX_TEXTE_URL]
     except UrlNonAutorisee as e:
         # Distinct du except générique plus bas : ceci est un blocage
-        # VOLONTAIRE (SSRF), pas un échec de récupération -- utile pour
+        # VOLONTAIRE (SSRF), pas un échec de récupération, utile pour
         # repérer un pattern d'abus (voir core/securite_url.py).
         logging.warning(f"URL BLOQUEE (SSRF) : {url} -- {e}")
         return None

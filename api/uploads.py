@@ -142,7 +142,7 @@ async def uploader_image_chat(
 
     # Persistance bibliothèque (2026-07-22, demande de Bourama : un
     # fichier uploadé par un utilisateur en chat ne doit plus être
-    # "utilisé une fois puis perdu" -- l'IA doit pouvoir le retrouver
+    # "utilisé une fois puis perdu", l'IA doit pouvoir le retrouver
     # plus tard via l'action "chercher" de gerer_fichier_conversation,
     # 14/09/2026 : référençait encore chercher_fichier, outil retiré
     # depuis, voir core/outils_bibliotheque.py). Best-effort : un souci
@@ -249,12 +249,12 @@ async def extraire_formule(
 # URL publique), un document texte n'a pas besoin d'être stocké : on
 # extrait son contenu ici et le frontend l'injecte tel quel dans le
 # message texte envoyé à /api/chat (voir ChatIA.tsx:envoyerMessage).
-# core/main.py n'a donc AUCUN changement à faire pour les documents -- le
+# core/main.py n'a donc AUCUN changement à faire pour les documents, le
 # cascade Groq habituel les traite comme du texte normal.
 
 # Déplacé dans core/extraction_documents.py le 26/09/2026 (chantier zip
 # en conversation) pour être réutilisable par core/zip_chat.py sans
-# dépendance circulaire -- ré-importé ici tel quel, comportement inchangé
+# dépendance circulaire, ré-importé ici tel quel, comportement inchangé
 # (y compris l'OCR de secours du 26/09 sur les pages PDF scannées, voir
 # ce module).
 from core.extraction_documents import (
@@ -329,16 +329,16 @@ async def uploader_document_chat(
     # principal de cet endpoint).
     #
     # REVERT du 01/08 (Bourama : "je t'ai dit que les PDF uploadés dans
-    # le chat n'y sont pas -- supprime-les de la page, eux restent que
+    # le chat n'y sont pas, supprime-les de la page, eux restent que
     # dans le chat, tel qu'elle") : la tentative de vectorisation
     # (indexer_texte_bibliotheque) ajoutée plus tôt le même jour est
     # retirée. Un document envoyé en chat reste UNIQUEMENT un artefact de
-    # cette conversation -- stocké et retrouvable par nom via
+    # cette conversation, stocké et retrouvable par nom via
     # gerer_fichier_conversation comme avant, mais PAS injecté dans
     # documents_bibliotheque (jamais vectorisé). CORRECTIF du 02/09/2026
     # (repris le 14/09/2026, ce commentaire était resté obsolète après
     # coup) : il est en fait bien listé côté affichage sur la page Mon
-    # espace > Bibliothèque, son propre onglet "Uploadé dans un chat" --
+    # espace > Bibliothèque, son propre onglet "Uploadé dans un chat",
     # seule la recherche/liste côté IA de gerer_document_bibliotheque
     # (voir le filtre ajouté dans
     # api/bibliotheque_utilisateur.py:lister). Seul ce qui est ajouté à
@@ -361,7 +361,7 @@ async def uploader_document_chat(
         url_document = None
 
     # Aperçu PDF (25/07) : uniquement pour les formats Office (voir
-    # EXTENSIONS_AVEC_APERCU) -- un PDF uploadé est déjà consultable tel
+    # EXTENSIONS_AVEC_APERCU), un PDF uploadé est déjà consultable tel
     # quel, un fichier texte n'a rien à convertir. Best-effort
     # comme le reste de cette fonction : LibreOffice absent ou
     # conversion échouée -> url_apercu reste None, le texte extrait et le
@@ -466,12 +466,12 @@ async def uploader_fichier_chat(
 # --- Zip (26/09/2026, chantier "zip en conversation", plan validé par
 # Bourama) : contrairement à document-chat ci-dessus (extraction
 # synchrone, bloquante), une archive peut contenir beaucoup de fichiers
-# -- le dépliage démarre en tâche de fond DÈS l'upload (avant même le
+# le dépliage démarre en tâche de fond DÈS l'upload (avant même le
 # clic Envoyer), et cet endpoint répond immédiatement avec un job_id, ne
 # bloque jamais l'attache du fichier côté frontend. Si le job n'est pas
 # terminé au moment de l'envoi du message, core/main.py:chat() termine
 # le travail restant lui-même en streamant une ligne de statut par
-# fichier (voir core/zip_chat.py) -- même mécanisme que pour un outil
+# fichier (voir core/zip_chat.py), même mécanisme que pour un outil
 # répété (LigneOutil.tsx, fusion "×N" déjà existante côté frontend).
 @router.post("/zip-chat/demarrer")
 async def demarrer_zip_chat(
@@ -555,18 +555,18 @@ async def uploader_zip_fichier_chat(
 #
 # Même logique que les documents : on transcrit puis on renvoie du texte
 # brut, réinjecté dans le flux texte normal. Aucun changement requis dans
-# core/main.py -- Whisper (via Groq, déjà le fournisseur du cascade
+# core/main.py, Whisper (via Groq, déjà le fournisseur du cascade
 # principal) fait la transcription en amont, hors du cascade chat().
 
 TAILLE_MAX_AUDIO_OCTETS = 20 * 1024 * 1024  # 20 Mo (limite Groq Whisper)
 
 # Whisper hallucine des phrases précises quand l'audio reçu est silencieux
-# ou quasi-vide, au lieu de renvoyer un texte vide -- artefact documenté de
+# ou quasi-vide, au lieu de renvoyer un texte vide, artefact documenté de
 # la communauté (hérité de ses données d'entraînement : sous-titres de
 # vidéos, génériques de fin...). Confirmé le 2026-07-20 : "Sous-titrage
 # Société Radio-Canada" est ressorti de façon répétée en dictée réelle.
 # Sans ce filtre, ce texte halluciné serait envoyé tel quel comme si
-# l'étudiant l'avait vraiment dit -- on le traite plutôt comme une
+# l'étudiant l'avait vraiment dit, on le traite plutôt comme une
 # transcription vide (même message d'erreur que "rien entendu").
 PHRASES_HALLUCINEES_WHISPER = {
     "sous-titrage société radio-canada",
@@ -820,12 +820,12 @@ async def uploader_media_chat(
 # sous-titres déjà écrits), ici on traite un vrai fichier vidéo uploadé :
 # on en tire (1) une transcription audio via Whisper, comme pour la
 # dictée vocale, et (2) quelques frames image envoyées à Gemini, comme
-# pour une image simple. Rien n'est stocké -- fichiers temporaires,
+# pour une image simple. Rien n'est stocké, fichiers temporaires,
 # supprimés dans le `finally` de uploader_video_chat.
 #
 # LIMITE INFRA CONNUE : nécessite ffmpeg/ffprobe sur la machine qui
 # exécute ce backend. Railway (Railpack) ne les installe PAS par défaut
-# pour un projet Python -- voir railpack.json à la racine du repo pour
+# pour un projet Python, voir railpack.json à la racine du repo pour
 # les déclarer explicitement. Sans ce fichier, cet endpoint échoue en
 # prod avec FileNotFoundError au premier subprocess.
 
@@ -835,7 +835,7 @@ TYPES_VIDEO_AUTORISES = {
     "video/quicktime": "mov",
 }
 TAILLE_MAX_VIDEO_OCTETS = 40 * 1024 * 1024  # 40 Mo
-DUREE_MAX_VIDEO_SECONDES = 120  # 2 minutes -- garde ffmpeg + Whisper rapides
+DUREE_MAX_VIDEO_SECONDES = 120  # 2 minutes, garde ffmpeg + Whisper rapides
 NB_FRAMES_VIDEO = 5
 
 
@@ -1009,7 +1009,7 @@ async def uploader_video_chat(
                     language="fr",
                 )
                 transcript = (transcription.text or "").strip()
-                # Même filtre que uploader_audio_chat -- une vidéo sans son
+                # Même filtre que uploader_audio_chat, une vidéo sans son
                 # exploitable (muette, piste corrompue) ne doit pas non
                 # plus produire une hallucination Whisper faisant croire
                 # qu'il y a un vrai contenu audio.
@@ -1032,7 +1032,7 @@ async def uploader_video_chat(
         frames_base64 = [base64.b64encode(f).decode("utf-8") for f in frames]
 
         # Persistance bibliothèque (2026-07-22) : même correctif que pour
-        # les images/documents -- la vidéo originale était traitée puis
+        # les images/documents, la vidéo originale était traitée puis
         # jetée, jamais retrouvable ensuite. Best-effort : ne doit jamais
         # faire échouer la réponse (transcript/frames sont déjà prêts).
         try:

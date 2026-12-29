@@ -91,7 +91,7 @@ def generer_pdf_depuis_markdown(titre: str, contenu_markdown: str) -> str:
 # core/conversion_pdf.py).
 #
 # Chaque fonction ci-dessous renvoie un dict {"url": ..., "url_apercu": ...}
-# -- url_apercu est None si LibreOffice est absent, ou si
+# url_apercu est None si LibreOffice est absent, ou si
 # la conversion échoue pour une autre raison (fichier abîmé, délai) : dans
 # ce cas le fichier original reste tout de même généré et téléchargeable,
 # seul l'aperçu visuel manque. Ne JAMAIS faire échouer toute la génération

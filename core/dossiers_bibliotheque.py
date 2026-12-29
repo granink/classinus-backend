@@ -268,7 +268,7 @@ def supprimer_dossier(dossier_id: str) -> None:
     supabase.table("dossiers_bibliotheque").delete().eq("id", dossier_id).execute()
 
     # Idem : suppression groupée (1 SELECT + 1 remove Storage + 1 DELETE)
-    # au lieu d'un supprimer_fichier() par fichier -- voir
+    # au lieu d'un supprimer_fichier() par fichier, voir
     # core/bibliotheque_fichiers.py:supprimer_fichiers.
     try:
         supprimer_fichiers(fichiers_a_supprimer)

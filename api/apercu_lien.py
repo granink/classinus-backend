@@ -43,7 +43,7 @@ from core.securite_url import valider_url_externe, UrlNonAutorisee
 router = APIRouter(prefix="/api", tags=["apercu-lien"])
 
 DELAI_MAX_S = 5
-TAILLE_MAX_OCTETS = 2 * 1024 * 1024  # 2 Mo -- largement assez pour le <head>
+TAILLE_MAX_OCTETS = 2 * 1024 * 1024  # 2 Mo, largement assez pour le <head>
 
 MOTIFS_META = {
     cle: [
@@ -182,7 +182,7 @@ def apercu_lien(url: str, response: Response):
     description = _extraire_meta(html, "og:description") or _extraire_meta(html, "description")
     site_name = _extraire_meta(html, "og:site_name")
 
-    # og:image est parfois une URL relative -- rare mais arrive.
+    # og:image est parfois une URL relative, rare mais arrive.
     if image and not re.match(r"^https?://", image, re.I):
         image = urljoin(url, image)
 
@@ -190,7 +190,7 @@ def apercu_lien(url: str, response: Response):
         return {}
 
     if not site_name:
-        # Repli : nom d'hôte sans le "www." -- même comportement que la
+        # Repli : nom d'hôte sans le "www.", même comportement que la
         # version djiguigne-frontend d'origine quand og:site_name est absent.
         hote = urlparse(url).hostname or ""
         site_name = hote[4:] if hote.startswith("www.") else hote

@@ -39,13 +39,13 @@ from core.main import get_secret, GROQ_PRIMARY, _construire_system_prompt, _ress
 from core.notifications_push import envoyer_notification_push, un_canal_push_disponible
 
 COOLDOWN_VERIFICATION = timedelta(hours=6)  # ne re-vérifie pas une paire (agent, utilisateur) plus souvent que ça
-NB_MESSAGES_CONTEXTE = 10  # historique récent donné au modèle pour juger (réduit du 25/07 -- voir TAILLE_MAX_MESSAGE)
+NB_MESSAGES_CONTEXTE = 10  # historique récent donné au modèle pour juger (réduit du 25/07, voir TAILLE_MAX_MESSAGE)
 TAILLE_MAX_MESSAGE = 500  # troncature (25/07) : évite de dépasser la limite TPM Groq sur de longs échanges
 
 SENTINELLE_AUCUNE_RELANCE = "AUCUNE_RELANCE"
 
 # Utilisé UNIQUEMENT si le créateur n'a rien écrit dans
-# agents.proactivite_instructions -- sinon son texte remplace ce
+# agents.proactivite_instructions, sinon son texte remplace ce
 # paragraphe de critères (mais le contrat technique de la sentinelle,
 # lui, reste toujours identique, voir _construire_instruction_proactivite).
 INSTRUCTION_PROACTIVITE_DEFAUT = (
@@ -228,7 +228,7 @@ def verifier_relances_proactives() -> int:
 
         # Dernier message (question OU réponse) par utilisateur pour cet
         # agent. NOTE : lit jusqu'à 500 lignes récentes puis déduplique
-        # côté Python -- suffisant au volume actuel (voir commentaire de
+        # côté Python, suffisant au volume actuel (voir commentaire de
         # migration), à revoir avec une vraie colonne "dernière activité"
         # si le nombre de messages par agent grossit beaucoup.
         try:
@@ -266,7 +266,7 @@ def verifier_relances_proactives() -> int:
                 logging.error(f"ERREUR SUPABASE (lecture profil user={user_id}) : {e}")
                 continue
             if not profil.data or not profil.data.get("notifications_proactives_actives"):
-                continue  # opt-out côté utilisateur -- on n'insiste jamais
+                continue  # opt-out côté utilisateur, on n'insiste jamais
 
             try:
                 suivi = (

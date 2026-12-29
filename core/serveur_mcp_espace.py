@@ -83,7 +83,7 @@ from core.mcp_auth_public import (
     user_id_depuis_contexte as _user_id_verifie,
 )
 # Fonctionnalité "Programme" désactivée et isolée le 29/08/2026 (demande
-# Bourama) -- voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
+# Bourama), voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
 # Anciens imports (ne jamais réactiver) :
 #   from core.programme_llm import lister_mes_programmes_legers, obtenir_structure_programme,
 #       obtenir_chapitres_matiere, obtenir_contenu_chapitre, obtenir_examens_programme
@@ -155,7 +155,7 @@ _supabase = create_client(_SUPABASE_URL, _SUPABASE_SECRET, options=ClientOptions
 # paramètre exposé aux outils ci-dessous.
 AGENT_ID_ESPACE = "clovis"
 
-# 17/08 (Bourama : "il faut qu'on puisse uploader tout") -- whitelist
+# 17/08 (Bourama : "il faut qu'on puisse uploader tout"), whitelist
 # retirée, comme côté api/bibliotheque_utilisateur.py (à garder en
 # phase si ça change là-bas). Seule la taille reste contrôlée.
 
@@ -165,12 +165,12 @@ mcp_espace = FastMCP(
     auth=construire_auth_settings(CHEMIN_AUTH_MCP_ESPACE),
 )
 
-# RAPPEL NON NEGOCIABLE (Bourama, 18/08) -- POUR NE PAS OUBLIER :
+# RAPPEL NON NEGOCIABLE (Bourama, 18/08), POUR NE PAS OUBLIER :
 # tout NOUVEL outil ajoute n'importe ou dans ce depot (ici, dans
 # core/serveur_mcp_generation.py, ou ailleurs) doit systematiquement
 # faire l'objet d'une question explicite a Bourama : "cet outil doit-il
 # aussi etre expose sur le serveur MCP PUBLIC (ce fichier, mcp_espace) ?"
-# -- jamais suppose oui, jamais suppose non, jamais ajoute ici sans
+# jamais suppose oui, jamais suppose non, jamais ajoute ici sans
 # validation prealable. Objectif : ne jamais en oublier un par
 # inattention au fil des sessions futures.
 
@@ -527,7 +527,7 @@ def ajouter_document_bibliotheque(
 
     message = f"Fichier ajouté (id {ligne['id']})."
     # Classement dans le programme désactivé le 29/08/2026 (demande Bourama,
-    # voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md) --
+    # voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md),
     # type_emplacement/emplacement_id restent acceptés en paramètres pour ne
     # pas casser la signature de l'outil, mais ne font plus rien.
     if type_emplacement and emplacement_id:
@@ -576,11 +576,11 @@ def supprimer_document_bibliotheque(fichier_id: str, ctx: Context) -> str:
 # Outils "clovis_classer_document_dans_programme" et
 # "clovis_retirer_document_du_programme" retirés le 29/08/2026 (demande
 # Bourama) : dépendaient de core/bibliotheque_programme.py, désormais
-# isolé et désactivé -- voir
+# isolé et désactivé, voir
 # _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
 
 
-# --- Dossiers de la bibliothèque personnelle (22/08, demande Bourama) --
+# --- Dossiers de la bibliothèque personnelle (22/08, demande Bourama),
 # Organisation en dossiers/sous-dossiers, séparée du classement dans le
 # programme ci-dessus. Un fichier peut être dans plusieurs dossiers à la
 # fois. Voir core/dossiers_bibliotheque.py pour la logique complète et
@@ -759,7 +759,7 @@ def ranger_fichier_dans_dossier(fichier_id: str, dossier_id: str, ctx: Context) 
         logging.error(f"ERREUR outil ranger_fichier_dans_dossier : {e}")
         return "Erreur : impossible de ranger ce fichier, réessaie."
     # CORRECTIF 07/09/2026 (bug remonte par Bourama) : meme trou que
-    # core/outils_bibliotheque.py -- ce chemin (MCP) ne declenchait jamais
+    # core/outils_bibliotheque.py, ce chemin (MCP) ne declenchait jamais
     # la propagation vers les receveurs d'un code partage.
     try:
         _propager_fichier_range_dossier(fichier_id, dossier_id, user_id)
@@ -827,7 +827,7 @@ def supprimer_dossier_bibliotheque(dossier_id: str, ctx: Context) -> str:
 
 # --- Dossiers du catalogue public (bibliothèque publique) -------------
 # 09/09/2026, demande Bourama : mêmes outils que core/outils_dossiers_
-# catalogue_public.py (chat), exposés ici pour un client MCP externe --
+# catalogue_public.py (chat), exposés ici pour un client MCP externe,
 # distincts des dossiers PERSONNELS ci-dessus (visibles par tout le
 # monde, statut contribution_libre/privee, voir core/dossiers_catalogue_
 # public.py).
@@ -841,7 +841,7 @@ def supprimer_dossier_bibliotheque(dossier_id: str, ctx: Context) -> str:
 # (réutilisée des deux côtés).
 
 
-# Catalogue public du PROGRAMME -- 22/09/2026, demande Bourama : même
+# Catalogue public du PROGRAMME, 22/09/2026, demande Bourama : même
 # principe que le catalogue public de la bibliothèque ci-dessus,
 # transposé au Programme (arborescence de notions par code de
 # partage). Toute la logique métier vit dans
@@ -858,7 +858,7 @@ def supprimer_dossier_bibliotheque(dossier_id: str, ctx: Context) -> str:
 # `donnees` (JSON) utilisée par consulter_memoire_utilisateur /
 # mettre_a_jour_memoire_utilisateur dans serveur_mcp_generation.py :
 # deux mécanismes distincts sur la même table, celui-ci est le seul
-# visible dans "Mon espace" côté utilisateur -- découverte faite en
+# visible dans "Mon espace" côté utilisateur, découverte faite en
 # auditant le dépôt (16/08), signalée à Bourama.
 
 
@@ -869,7 +869,7 @@ def supprimer_dossier_bibliotheque(dossier_id: str, ctx: Context) -> str:
 # clovis_attacher_comportement_espace RETIRÉ le 29/08/2026 (demande
 # Bourama) : sa seule vraie fonction (attacher un skill à un emplacement
 # du programme) était déjà morte depuis la désactivation de "Programme"
-# le même jour (TYPES_LIEN_COMPORTEMENT vidé, voir stub plus haut) -- ne
+# le même jour (TYPES_LIEN_COMPORTEMENT vidé, voir stub plus haut), ne
 # JAMAIS réintroduire cet outil sans reconstruire "Programme" à neuf. La
 # fonction _attacher_comportement (core/comportements_etudiants.py)
 # n'est plus appelée nulle part dans ce fichier, mais reste utilisée
@@ -880,14 +880,14 @@ def supprimer_dossier_bibliotheque(dossier_id: str, ctx: Context) -> str:
 # 09/09/2026, demande Bourama : mêmes outils que core/outils_
 # comportements_publics.py (chat), exposés ici pour un client MCP
 # externe. AGENT_ID_ESPACE fixe ("clovis") pour "activer", même
-# principe que le reste de cette section -- "publier" utilise
+# principe que le reste de cette section, "publier" utilise
 # directement comportement_id d'un skill de "Mes comportements" (donc
 # déjà scopé sur AGENT_ID_ESPACE lui aussi côté public).
 
 
 # --- Historique (lecture seule, agent_id fixe "clovis") ----------------
 # Clovis mono-agent : lister_conversations (multi-agent, tableau de bord
-# djiguigne) n'a pas de sens ici -- seuls les fils de discussion avec
+# djiguigne) n'a pas de sens ici, seuls les fils de discussion avec
 # l'unique agent Clovis sont exposés (voir SidebarChatLite.tsx côté
 # frontend, qui consomme exactement ce même regroupement).
 
@@ -897,7 +897,7 @@ def supprimer_dossier_bibliotheque(dossier_id: str, ctx: Context) -> str:
 # Ajouté le 18/08/2026 (demande Bourama) : mêmes outils que côté agent
 # interne (core/serveur_mcp_generation.py), pour qu'un client MCP
 # externe puisse aussi chercher dans le contenu préparé à l'avance par
-# l'équipe Clovis (pas propre à un utilisateur -- agent_id fixe
+# l'équipe Clovis (pas propre à un utilisateur, agent_id fixe
 # "clovis" comme partout ailleurs dans ce fichier).
 
 
@@ -912,14 +912,14 @@ def supprimer_dossier_bibliotheque(dossier_id: str, ctx: Context) -> str:
 # modifier_programme / supprimer_programme / ajouter_matiere / ... /
 # consulter_matiere_programme / consulter_chapitre_programme /
 # consulter_examens_programme dépendaient de core/programme_llm.py et
-# core/programme_ecriture.py, désormais isolés et désactivés -- voir
+# core/programme_ecriture.py, désormais isolés et désactivés, voir
 # _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md. NE JAMAIS
 # réintroduire ces outils sans redemander la spécification à Bourama.
 
 # --- Discuter avec Clovis ------------------------------------------------
 # Ajouté le 17/08/2026 (demande Bourama) : jusqu'ici ce fichier ne gérait
 # que les données annexes de Clovis (bibliothèque/mémoire/comportements/
-# historique/programme) -- rien ne permettait à Claude d'envoyer un
+# historique/programme), rien ne permettait à Claude d'envoyer un
 # message dans une conversation et de voir la réponse réelle de Clovis,
 # comme le ferait l'utilisateur depuis l'app. C'est ce que couvrent
 # discuter_avec_clovis et confirmer_action_clovis ci-dessous, en
@@ -929,7 +929,7 @@ def supprimer_dossier_bibliotheque(dossier_id: str, ctx: Context) -> str:
 # Point d'attention traité ici (voir migrations/2026_08_17_confirmations_mcp_espace.sql
 # et core/confirmations_mcp.py) : quand Clovis veut utiliser un outil
 # sensible en répondant, chat() s'arrête et renvoie un evenement
-# "confirmation_requise" contenant etat_reprise -- qui embarque
+# "confirmation_requise" contenant etat_reprise, qui embarque
 # table_routage, donc des secrets en clair (clé API Tavily, jetons
 # Notion/GitHub). Cet état ne sort JAMAIS de ce fichier : il est stocké
 # côté serveur (confirmations_mcp_espace), et seul un id + un résumé
@@ -938,7 +938,7 @@ def supprimer_dossier_bibliotheque(dossier_id: str, ctx: Context) -> str:
 # LIMITE CONNUE (héritée de core/main.py, pas propre à ce fichier) : le
 # chemin de reprise après confirmation ne persiste PAS l'échange dans
 # historique_conversations/conversations (voir docstring de chat(),
-# paramètre reprise) -- une conversation qui passe par une confirmation
+# paramètre reprise), une conversation qui passe par une confirmation
 # n'apparaîtra donc pas complètement dans lister_conversations_historique/
 # lire_conversation_historique pour son dernier échange.
 

@@ -64,7 +64,7 @@ DECOUVERTE_URL = "https://mcp.notion.com/.well-known/oauth-authorization-server"
 # Redirect_uri dedie a l'app mobile (Lot 5 Partie 3, 23/08/2026) : schema
 # d'URI personnalise intercepte directement par ASWebAuthenticationSession
 # (iOS) / un intent-filter dedie (Android), sans jamais passer par
-# classgpt-frontend -- pas de changement cote frontend web necessaire.
+# classgpt-frontend, pas de changement cote frontend web necessaire.
 # Enregistre en tant que redirect_uri SUPPLEMENTAIRE aupres de Notion (DCR
 # accepte un tableau), en plus de URL_RETOUR (web). Pas un secret : c'est un
 # identifiant de protocole fixe, pas une cle.
@@ -252,7 +252,7 @@ def finaliser_connexion_notion(code, state):
     code_verifier = tentative["code_verifier"]
     client_ref = tentative["client_ref"]
     # Notion exige exactement le meme redirect_uri qu'a l'etape 1 (web ou
-    # mobile) -- on ne reconstruit jamais cette valeur, on la relit telle
+    # mobile), on ne reconstruit jamais cette valeur, on la relit telle
     # que stockee par demarrer_connexion_notion.
     redirect_uri_effectif = tentative.get("redirect_uri") or URL_RETOUR
 

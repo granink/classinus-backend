@@ -1169,7 +1169,7 @@ def generer_document_latex(titre: str, contenu_latex: str, ctx: Context, accepte
 # Complementaire de wolfram (registre_outils.py, categorie 2) : celui-ci
 # fait le calcul formel EXACT (simplifier/resoudre/deriver/integrer/
 # developper/factoriser/limite), jamais de connaissance factuelle du
-# monde reel -- ca reste le role de wolfram. Les descriptions des deux
+# monde reel, ca reste le role de wolfram. Les descriptions des deux
 # outils doivent rester precises pour eviter que le modele hesite entre
 # les deux sur une meme question.
 @mcp_generation.tool()

@@ -158,7 +158,7 @@ def gerer_dossier_catalogue_public(
                 logging.getLogger(__name__).warning("gerer_dossier_catalogue_public : erreur ignorée", exc_info=True)
                 nb_fichiers = 0
             # 13/09/2026 : chaque filtre est désormais une liste (un
-            # dossier peut avoir plusieurs valeurs) -- affichage joint
+            # dossier peut avoir plusieurs valeurs), affichage joint
             # par "/" plutôt que la représentation Python brute d'une liste.
             filtres = ", ".join(
                 f"{cle}={'/'.join(d[cle])}" for cle in ("pays", "niveau", "categorie", "classe", "specialite") if d.get(cle)
@@ -222,7 +222,7 @@ def gerer_dossier_catalogue_public(
             dossier = _creer_dossier(
                 user_id, nom_val, statut=statut_val, dossier_parent_id=parent_id,
                 # 13/09/2026 : creer_dossier attend désormais une liste par
-                # filtre (un dossier peut avoir plusieurs valeurs) -- cet
+                # filtre (un dossier peut avoir plusieurs valeurs), cet
                 # outil ne propose qu'une seule valeur à la fois, on
                 # l'enveloppe simplement dans une liste d'un élément.
                 pays=[(pays or "").strip()] if (pays or "").strip() else [],

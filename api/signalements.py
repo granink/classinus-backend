@@ -28,13 +28,13 @@ from core import communaute_produits, produits_publics
 from core.erreurs import erreur_api
 from core.partages_visuels import ErreurPartageVisuel, obtenir_partage_public
 # Fonctionnalité "Programme" désactivée et isolée le 29/08/2026 (demande
-# Bourama) -- voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
+# Bourama), voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
 # from core.bibliotheque_programme import declasser_document_admin
 
 router = APIRouter(prefix="/api/signalements", tags=["signalements"])
 
 # "document_programme" retiré des types valides le 29/08/2026 (fonctionnalité
-# "Programme" désactivée) -- plus aucun nouveau signalement de ce type ne
+# "Programme" désactivée), plus aucun nouveau signalement de ce type ne
 # peut être créé. D'éventuels signalements déjà en base restent visibles à
 # l'admin mais ne peuvent plus être "retirés" via cet endpoint (voir plus bas).
 # "produit_public" ajouté le 28/11/2026 (produits publics, publication immédiate puis retrait sur signalement).
@@ -260,7 +260,7 @@ def traiter_signalement(
                 logging.error(f"ERREUR SUPABASE (retrait site {signalement['partage_visuel_id']}) : {e}")
                 raise erreur_api(500, "ERREUR_INCONNUE")
         else:
-            # "document_programme" désactivé le 29/08/2026 -- ne peut plus
+            # "document_programme" désactivé le 29/08/2026, ne peut plus
             # être retiré via cet endpoint (voir
             # _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md).
             raise erreur_api(409, "TYPE_SIGNALEMENT_DESACTIVE", message="Ce type de signalement n'est plus traitable.")

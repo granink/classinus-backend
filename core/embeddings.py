@@ -81,10 +81,10 @@ def est_erreur_quota_gemini(message: str) -> bool:
 
 # Ajoute le 05/09/2026, demande Bourama : coupe-circuit GLOBAL, partagé
 # par TOUTES les files d'attente de vectorisation (bibliotheque perso/
-# publique ET dossiers designes -- meme cle Google, meme quota
+# publique ET dossiers designes, meme cle Google, meme quota
 # quotidien). Des qu'UN SEUL fichier, n'importe lequel, n'importe
 # laquelle des files, tape le quota epuise : plus AUCUN fichier de
-# AUCUNE file n'est meme tente pendant DUREE_PAUSE_QUOTA (24h) -- "porte
+# AUCUNE file n'est meme tente pendant DUREE_PAUSE_QUOTA (24h), "porte
 # fermee" litteralement, pas juste ce fichier-la mis de cote. Stocke
 # dans la table generique parametres_outils (cle/valeur) deja existante,
 # pour survivre a un redemarrage/redeploiement Railway (une pause en
@@ -106,13 +106,13 @@ def _get_supabase_parametres():
 
 # Ajoute le 16/09/2026, demande Bourama : cette vérification était
 # appelée à CHAQUE passage de CHAQUE boucle de vectorisation (toutes les
-# 2-5s, plusieurs boucles en parallèle) -- une requête Supabase à chaque
+# 2-5s, plusieurs boucles en parallèle), une requête Supabase à chaque
 # fois, alors que la pause elle-même dure 24h une fois activée. Un
 # cache mémoire de courte durée (DUREE_CACHE_PAUSE) suffit largement :
 # la pause n'a pas besoin d'être détectée à la seconde près par les
 # autres process/boucles, 60s de retard max est négligeable face à 24h.
 # Portée : mémoire du process seulement (pas partagé entre plusieurs
-# instances Railway s'il y en a plusieurs -- chaque instance vérifie
+# instances Railway s'il y en a plusieurs, chaque instance vérifie
 # Supabase au pire toutes les 60s, jamais plus).
 DUREE_CACHE_PAUSE = timedelta(seconds=60)
 _cache_pause = {"valeur": False, "verifie_a": None}

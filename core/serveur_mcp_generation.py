@@ -56,16 +56,16 @@ uniquement un déplacement de code :
     l'élève -- jamais suggéré, jamais de sa propre initiative sinon
 """
 
-# RAPPEL NON NEGOCIABLE (Bourama, 18/08) -- POUR NE PAS OUBLIER :
+# RAPPEL NON NEGOCIABLE (Bourama, 18/08), POUR NE PAS OUBLIER :
 # tout NOUVEL outil ajoute dans un des modules ci-dessous (ou ailleurs
 # dans le depot) doit systematiquement faire l'objet d'une question
 # explicite a Bourama : "cet outil doit-il aussi etre expose sur le
-# serveur MCP PUBLIC (core/serveur_mcp_espace.py, mcp_espace) ?" --
+# serveur MCP PUBLIC (core/serveur_mcp_espace.py, mcp_espace) ?",
 # jamais suppose oui, jamais suppose non, jamais ajoute la-bas sans
 # validation prealable.
 
 # Fonctionnalité "Programme" désactivée et isolée le 29/08/2026 (demande
-# Bourama) -- voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
+# Bourama), voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
 # Anciens imports (ne jamais réactiver) :
 #   from core.programme_llm import obtenir_structure_programme, obtenir_chapitres_matiere,
 #       obtenir_contenu_chapitre, obtenir_examens_programme, lister_mes_programmes_legers

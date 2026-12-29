@@ -255,7 +255,7 @@ def _envoyer_fcm(token: str, titre: str, corps: str, prioritaire: bool = False, 
             "data": donnees,
             # Priorité haute : nécessaire pour un rappel qui doit
             # arriver à l'heure même écran éteint (voir doctrine Android
-            # Doze/App Standby). Ne garantit PAS l'alerte plein écran --
+            # Doze/App Standby). Ne garantit PAS l'alerte plein écran,
             # voir 03-notifications-rappels.md, à gérer côté app avec
             # NotificationManager.canUseFullScreenIntent (politique Play
             # depuis janvier 2025, réservée calling/alarm).
@@ -514,7 +514,7 @@ def envoyer_notification_push(user_id: str, titre: str, corps: str, url: str = N
                 except WebPushException as e:
                     code = e.response.status_code if e.response is not None else None
                     if code in (404, 410):
-                        # Abonnement mort (désinstallé/révoqué) -- nettoyage
+                        # Abonnement mort (désinstallé/révoqué), nettoyage
                         # silencieux, pas une vraie erreur.
                         supprimer_abonnement(user_id, abonnement["endpoint"])
                     else:
@@ -545,7 +545,7 @@ def envoyer_notification_push(user_id: str, titre: str, corps: str, url: str = N
                 if ok:
                     envoyes += 1
                 else:
-                    # Token mort (désinstallé, réinitialisé) -- nettoyage
+                    # Token mort (désinstallé, réinitialisé), nettoyage
                     # silencieux, même logique que les abonnements Web Push.
                     supprimer_token_natif(user_id, token)
 
@@ -603,7 +603,7 @@ def notifier_nouvelle_version_disponible(version: str, url_telechargement: str |
     appareils = res.data or []
 
     # Notification in-app (centre de notifications / cloche), une par
-    # utilisateur concerné -- indépendant du push lui-même (FCM/APNs
+    # utilisateur concerné, indépendant du push lui-même (FCM/APNs
     # peuvent être absents ou en échec, l'utilisateur voit quand même le
     # CTA dans l'app à sa prochaine visite).
     utilisateurs_notifies_en_app = set()

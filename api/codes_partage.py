@@ -41,7 +41,7 @@ class CodePayload(BaseModel):
     dossier_ids: list[str] | None = None
     texte_libre: str | None = None
     # 25/09/2026, demande Bourama : "l'élève peut choisir lui-même son
-    # mode source et son mode pédagogique" -- None laisse le défaut DB
+    # mode source et son mode pédagogique", None laisse le défaut DB
     # (true) s'appliquer à la création.
     eleve_choisit_mode: bool | None = None
 

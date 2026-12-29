@@ -90,7 +90,7 @@ def exporter_donnees(nom: str, donnees, format: str = "json") -> str:
         extension, content_type = "xml", "application/xml"
 
     # CORRECTIF 2026-07-30 (audit sécurité) : "nom" vient du modèle, jamais
-    # vérifié auparavant -- un "../../../etc/x" pouvait polluer
+    # vérifié auparavant, un "../../../etc/x" pouvait polluer
     # l'arborescence du bucket Supabase.
     nom_sur = chemin_relatif_sur(nom, repli="donnees")
     chemin = f"donnees/{uuid.uuid4()}-{nom_sur}.{extension}"

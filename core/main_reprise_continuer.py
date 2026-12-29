@@ -20,7 +20,7 @@ def _origine():
 def _reprise_continuer_agent(reprise, langue_interface, user_id, agent_id, conversation_id, parent_id, suite_de, utilisateur_autorisations, arret_tour, erreurs_typees):
     # Reprise apres "limite_outils_atteinte" ou "repetition_detectee"
     # (02/09/2026) : pas d'appel en attente ici (contrairement a la
-    # reprise apres confirmation juste en dessous) -- on relance
+    # reprise apres confirmation juste en dessous), on relance
     # directement _agent_groq avec un budget neuf a partir de l'etat
     # garde par _evenement_reprise_agent. messages_agent contient deja
     # tous les resultats d'outils obtenus jusque-la : rien n'est
@@ -28,7 +28,7 @@ def _reprise_continuer_agent(reprise, langue_interface, user_id, agent_id, conve
     #
     # `message_utilisateur` optionnel (02/09/2026, correction demandee
     # par Bourama) : le bouton "Continuer" n'est qu'un raccourci pour
-    # eviter a l'utilisateur de taper ce mot -- si a la place il tape
+    # eviter a l'utilisateur de taper ce mot, si a la place il tape
     # un ajustement ou "j'arrete", ce texte doit arriver DANS ce meme
     # contexte complet (avec tous les resultats d'outils deja
     # obtenus), pas repartir sur une conversation vierge. C'est au
@@ -48,7 +48,7 @@ def _reprise_continuer_agent(reprise, langue_interface, user_id, agent_id, conve
     modele_reprise = etat.get("modele", _origine().GROQ_PRIMARY)
     reasoning_effort_reprise = etat.get("reasoning_effort")
     # demander_outils (etape 3) : transitoire, jamais persiste dans
-    # l'etat de reprise -- voir _catalogue_pour_demander_outils.
+    # l'etat de reprise, voir _catalogue_pour_demander_outils.
     catalogue_complet, table_routage_complet = _origine()._catalogue_pour_demander_outils(user_id, agent_id, outils_mcp, conversation_id)
 
     if reprise.get("message_utilisateur"):
@@ -99,7 +99,7 @@ def _reprise_continuer_agent(reprise, langue_interface, user_id, agent_id, conve
             user_id=user_id,
         )
         # Correctif 31/10/2026 (bouton Continuer) : la continuation était seulement
-        # diffusée en direct, jamais sauvegardée -- au rechargement elle disparaissait et
+        # diffusée en direct, jamais sauvegardée, au rechargement elle disparaissait et
         # le fil était cassé. On la persiste dans la même conversation : avec un message
         # tapé par l'utilisateur, c'est un échange normal chaîné à la réponse interrompue
         # (parent_id) ; sans texte (simple clic Continuer), aucune ligne "user" inventée,

@@ -202,7 +202,7 @@ def gerer_configuration(
 
 # RAPPEL (Bourama, 15/09/2026) : cette base (table Supabase `documents`)
 # n'a plus aucune interface d'écriture, elle est modifiée directement dans
-# Supabase -- donc rien ne la met à jour automatiquement. À chaque
+# Supabase, donc rien ne la met à jour automatiquement. À chaque
 # modification frontend/backend visible par l'utilisateur, vérifier si un
 # article existant ici en parle et doit être corrigé, sinon cette base se
 # désynchronise silencieusement du produit réel.

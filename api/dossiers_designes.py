@@ -68,7 +68,7 @@ def _stocker_fichier_dossier_designe(
 
     # 16/09/2026 (correctif orphelins, chantier quota Supabase) : cette
     # route fait un upsert sur (user_id, plateforme, dossier_nom, chemin,
-    # nom_fichier) -- si le contenu a changé depuis le dernier envoi de
+    # nom_fichier), si le contenu a changé depuis le dernier envoi de
     # CE MEME fichier, l'upsert remplace la ligne mais l'ANCIEN
     # chemin_stockage n'était jusqu'ici jamais nettoyé : le fichier
     # d'avant restait orphelin dans le Storage pour toujours. On lit
@@ -90,7 +90,7 @@ def _stocker_fichier_dossier_designe(
     try:
         # 16/09/2026 (dedoublonnage, chantier quota Supabase) : passe
         # par stocker_avec_dedoublonnage au lieu d'un chemin fixe + hash
-        # calculé seulement pour info -- réutilise le fichier existant
+        # calculé seulement pour info, réutilise le fichier existant
         # si le contenu est identique à un fichier déjà présent
         # (n'importe laquelle des 3 bibliothèques), au lieu de le
         # réuploader dans un nouveau chemin "dossiers_designes/...".
@@ -135,7 +135,7 @@ def _stocker_fichier_dossier_designe(
 
     try:
         # upsert sur la contrainte unique (user_id, plateforme, dossier_nom,
-        # chemin, nom_fichier) -- un meme fichier renvoye (retry app, relance
+        # chemin, nom_fichier), un meme fichier renvoye (retry app, relance
         # apres coupure) remplace la ligne existante plutot que d'en creer
         # une en double, et repart proprement en vectorisation.
         insertion = (
@@ -147,14 +147,14 @@ def _stocker_fichier_dossier_designe(
         logging.error(f"ERREUR ECRITURE fichiers_dossier_designe ({chemin_stockage}) : {e}")
         # CORRECTIF 16/09/2026 (Bourama : fichiers orphelins dans le
         # Storage sans ligne BDD, decouverts lors d'un depassement de
-        # quota Supabase -- 141 fichiers, ~597 Mo, rien que sur ce
+        # quota Supabase, 141 fichiers, ~597 Mo, rien que sur ce
         # dossier "dossiers_designes"). L'upload Storage ci-dessus a
         # reussi mais l'insertion BDD echoue : sans ce rollback, le
         # fichier restait pour toujours dans le bucket, invisible et
         # inutilisable (rien ne le retrouve sans ligne chemin_stockage),
         # mais consommant quand meme le quota de stockage.
         # 16/09/2026 (suite, dedoublonnage) : passe par
-        # supprimer_stockage_si_dernier_usage -- chemin_stockage peut
+        # supprimer_stockage_si_dernier_usage, chemin_stockage peut
         # desormais etre un fichier REUTILISE (partage avec une autre
         # ligne, potentiellement dans une autre bibliotheque).
         try:
@@ -165,7 +165,7 @@ def _stocker_fichier_dossier_designe(
 
     entree = insertion.data[0]
     # 16/09/2026 (correctif orphelins) : le nouveau contenu remplace
-    # l'ancien (upsert) -- si l'ancien fichier stocké était différent du
+    # l'ancien (upsert), si l'ancien fichier stocké était différent du
     # nouveau, on le nettoie maintenant (après coup, pour ne jamais
     # supprimer avant d'être sûr que la nouvelle ligne a bien été écrite).
     if ancien_chemin_stockage and ancien_chemin_stockage != chemin_stockage:
@@ -189,7 +189,7 @@ async def uploader_fichier_dossier_designe(
     fichier: UploadFile = File(...),
     dossier_nom: str = Form(...),
     plateforme: str = Form(...),
-    chemin: str = Form("[]"),  # JSON -- liste ordonnee de noms de sous-dossiers depuis la racine designee
+    chemin: str = Form("[]"),  # JSON, liste ordonnee de noms de sous-dossiers depuis la racine designee
     utilisateur=Depends(utilisateur_courant),
 ):
     """
@@ -248,7 +248,7 @@ async def uploader_fichier_dossier_designe(
     )
     # 16/09/2026 (chantier quota Supabase) : declenchement immediat en
     # arriere-plan au lieu d'attendre le passage suivant des boucles de
-    # polling -- celles-ci restent le filet de securite.
+    # polling, celles-ci restent le filet de securite.
     _declencher_vectorisation_si_besoin(entree)
 
     return entree

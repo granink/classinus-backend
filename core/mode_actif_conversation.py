@@ -47,7 +47,7 @@ _cache_mode_actif = CacheArrierePlan(
 )
 
 # Sentinelle (11/09/2026, demande Bourama : ajout d'un vrai "Aucun mode",
-# jusqu'ici impossible à choisir dans le sélecteur) -- distingue "aucun
+# jusqu'ici impossible à choisir dans le sélecteur), distingue "aucun
 # rattachement pour cette conversation n'a jamais été choisi" (aucune ligne
 # en base, la valeur reste None) de "l'utilisateur a explicitement choisi
 # de désactiver le mode" (une ligne existe, rattachement_id vaut None dans
@@ -56,7 +56,7 @@ _cache_mode_actif = CacheArrierePlan(
 # resoudre_code_actif_eleve, verifier_consignes_code_actif), qui
 # retombaient alors sur le repli "un seul rattachement -> utilisé
 # automatiquement" même quand l'utilisateur venait de choisir explicitement
-# de désactiver -- c'était le bug rapporté.
+# de désactiver, c'était le bug rapporté.
 MODE_DESACTIVE = "__mode_desactive__"
 
 

@@ -151,11 +151,11 @@ SEUIL_VERIF_JSON = 60
 # Marge de securite (29/07, elargie le 29/07 pour couvrir aussi le motif
 # "call:nom_outil{", voir _trouver_debut_call_outil). Le plus long nom
 # d'outil enregistre (ex: "generer_document_powerpoint") donne un motif
-# "call:generer_document_powerpoint{" d'environ 34 caracteres -- largement
+# "call:generer_document_powerpoint{" d'environ 34 caracteres, largement
 # plus long que "```TOOL_CODE" (~12 caracteres). Si on flush tout le
 # buffer des que SEUIL_VERIF_JSON est atteint, on risque de couper un
 # motif en deux pile au mauvais moment (ex: le buffer contient juste
-# "call:generer_doc" quand le seuil est atteint) -- le debut partirait en
+# "call:generer_doc" quand le seuil est atteint), le debut partirait en
 # "reponse" normale et le reste, arrivant dans le fragment suivant, ne
 # serait plus jamais reconnu comme un faux appel (le debut manquant est
 # deja parti). On garde donc toujours les RESERVE_SUFFIXE derniers
@@ -195,7 +195,7 @@ def _nouvel_etat_filtre_texte():
         "phase": "avant",   # "avant" (texte normal en cours de verification) ou "dans_bloc" (faux appel en cours)
         "buffer": "",       # texte en attente de decision, phase "avant"
         "bloc_buffer": "",  # texte du faux bloc en cours, phase "dans_bloc"
-        "type_bloc": None,  # "tool_code" ou "call_outil" -- decide comment reperer la fin du bloc
+        "type_bloc": None,  # "tool_code" ou "call_outil", decide comment reperer la fin du bloc
         "tool_code_detecte": False,  # devient True des qu'un faux bloc a ete vu (partiel ou complet)
     }
 
@@ -258,11 +258,11 @@ def _traiter_fragment_texte(etat, fragment, messages_agent):
         # ne jamais couper un motif en cours de formation (voir le
         # commentaire de RESERVE_SUFFIXE plus haut).
         position_max = len(etat["buffer"]) - RESERVE_SUFFIXE
-        # SECURITE SUPPLEMENTAIRE (31/07, signalee par Bourama -- lien
+        # SECURITE SUPPLEMENTAIRE (31/07, signalee par Bourama, lien
         # image/pdf tronque a l'affichage) : ne jamais flusher en plein
         # milieu d'une URL non terminee (ex. "...supabase.co/storage/v1/
         # object" sans le reste du chemin ni la parenthese fermante du
-        # markdown) -- meme si la classification reponse/raisonnement est
+        # markdown), meme si la classification reponse/raisonnement est
         # correcte, couper une URL en deux casse le rendu du lien ou de
         # l'image cote frontend. Si le dernier "http" avant position_max
         # ne semble pas encore termine (aucun espace/saut de ligne/") ]"
@@ -312,16 +312,16 @@ def _finaliser_fragment_texte(etat, messages_agent):
 #   "Raisonnement de Clovis" comme aujourd'hui
 # - une simple "ingestion" de contenu deja recu (lien, resultat d'outil
 #   recopie) plutot qu'un raisonnement construit -> a ne JAMAIS afficher,
-#   meme masquee/repliee -- doit disparaitre entierement de ce que voit
+#   meme masquee/repliee, doit disparaitre entierement de ce que voit
 #   l'utilisateur
 # Critere de detection (Bourama, 12/09) : un segment est "ingestion" des
-# qu'il contient, n'importe ou dans son texte, un lien http/https --
+# qu'il contient, n'importe ou dans son texte, un lien http/https,
 # aucune exception pour un lien nu ici : un lien dans le raisonnement est
 # toujours un signe d'ingestion, jamais de vraie reflexion.
 #
 # (23/09/2026) Le 2e critere historique (recopie verbatim d'un resultat
 # d'outil, via _debut_provient_d_un_resultat_outil) a ete retire en meme
-# temps que son usage dans _reponse_suspecte_generique -- meme faux
+# temps que son usage dans _reponse_suspecte_generique, meme faux
 # positifs. `messages_agent` n'est plus utilise ici mais garde pour
 # compatibilite d'appel (voir boucle_agent.py).
 
@@ -393,7 +393,7 @@ def _finaliser_fragment_raisonnement(etat):
         return [{"type": "raisonnement", "texte": texte}]
     return []
 # Nouvel outil = ajouter une ligne dans REGISTRE_AFFICHAGE_OUTILS
-# (core/registre_outils.py), rien à faire ici -- ni dans le frontend
+# (core/registre_outils.py), rien à faire ici, ni dans le frontend
 # (voir api/outils_registre.py, expose ce meme registre en JSON).
 NOMS_OUTILS_LISIBLES = {nom: entree["label"] for nom, entree in REGISTRE_AFFICHAGE_OUTILS.items()}
 

@@ -53,7 +53,7 @@ TYPE_MIME_EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.s
 
 # Extensions traitées comme texte brut quand le type MIME est absent ou
 # générique (ex. "application/octet-stream", fréquent pour un .md selon
-# l'OS/le navigateur qui a fait l'upload) -- sans ça, ces fichiers ne
+# l'OS/le navigateur qui a fait l'upload), sans ça, ces fichiers ne
 # seraient jamais reconnus comme extractibles du tout.
 _EXTENSIONS_TEXTE_CONNUES = {
     "md", "markdown", "txt", "csv", "tsv", "json", "yml", "yaml", "xml",

@@ -440,35 +440,35 @@ def confirmer_action_clovis(id_confirmation: str, approuve: bool, ctx: Context) 
 
 # Toujours actif : Pollinations (gratuit, sans clé) par défaut, bascule
 # automatique vers Together AI (payant, meilleure qualité) si
-# TOGETHER_API_KEY est configurée -- voir core/generation_images.py.
+# TOGETHER_API_KEY est configurée, voir core/generation_images.py.
 # Duplication volontaire de l'outil generer_image de
 # core/serveur_mcp_generation.py (même convention que le reste de ce
-# fichier -- voir docstring en tête), ajoutée le 19/08/2026 (demande
+# fichier, voir docstring en tête), ajoutée le 19/08/2026 (demande
 # explicite de Bourama).
 #
 # CORRECTIF 19/08/2026 : l'outil renvoyait juste l'URL publique en
-# texte -- un client MCP externe (Claude) ne l'affiche jamais comme
+# texte, un client MCP externe (Claude) ne l'affiche jamais comme
 # une vraie pièce jointe à partir d'un simple lien dans du texte. Il
 # faut lui renvoyer les octets de l'image elle-même. _generer_image()
 # a déjà uploadé l'image dans Supabase Storage au moment où elle
 # renvoie l'URL ; on retélécharge ces octets ici (sans toucher à
-# generation_images.py, qui a d'autres appelants -- api/generation.py,
-# core/main.py, calcul_symbolique.py, serveur_mcp_generation.py --
+# generation_images.py, qui a d'autres appelants, api/generation.py,
+# core/main.py, calcul_symbolique.py, serveur_mcp_generation.py,
 # qui n'ont besoin que de l'URL) et on les enveloppe avec la classe
 # `Image` du SDK MCP (mcp.server.mcpserver.Image). Le framework
 # convertit automatiquement une instance `Image` renvoyée par un
-# outil en bloc ImageContent (base64) dans la réponse MCP -- vérifié
+# outil en bloc ImageContent (base64) dans la réponse MCP, vérifié
 # dans func_metadata.py du package mcp==2.0.0 réellement utilisé par
 # ce dépôt.
 #
 # CORRECTIF 19/08/2026 (2) : côté claude.ai/Desktop, le bloc image
 # d'un outil MCP externe s'affiche en miniature repliée dans l'appel
 # d'outil, sans bouton de téléchargement (comportement du client, pas
-# corrigeable ici -- confirmé via issue GitHub
+# corrigeable ici, confirmé via issue GitHub
 # anthropics/claude-code#53256). On renvoie donc en plus l'URL
 # publique en texte à côté de l'image : un `list`/`tuple` renvoyé par
 # un outil est éclaté élément par élément par _convert_to_content
-# (func_metadata.py) -- Image -> ImageContent, str -> TextContent --
+# (func_metadata.py), Image -> ImageContent, str -> TextContent,
 # donc les deux blocs arrivent dans la même réponse, sans rien changer
 # à la vraie pièce jointe déjà affichée.
 @mcp_espace.tool(
@@ -492,11 +492,11 @@ def generer_image(prompt: str, ctx: Context) -> list[Image | str] | str:
         return "Erreur : la génération de l'image a échoué, réessaie."
 
     # CORRECTIF 19/08/2026 (3) : url (renvoyée par
-    # generation_images.get_public_url) est un lien public "inline" --
+    # generation_images.get_public_url) est un lien public "inline",
     # cliqué, il ouvre l'image dans le navigateur au lieu de la
     # télécharger. Supabase Storage force le téléchargement
     # (Content-Disposition: attachment) via le paramètre de requête
-    # ?download=<nom> -- vérifié dans storage3 (SyncBucketProxy.
+    # ?download=<nom>, vérifié dans storage3 (SyncBucketProxy.
     # get_public_url, options={"download": ...}), reproduit ici par
     # simple concaténation plutôt que de rappeler get_public_url pour
     # ne pas dépendre du chemin de stockage interne. url ne contient
@@ -510,7 +510,7 @@ def generer_image(prompt: str, ctx: Context) -> list[Image | str] | str:
     # 02/09/2026, demande Bourama : ici aussi "généré par l'IA" (même
     # origine que côté agent interne, voir serveur_mcp_generation.py),
     # AVEC une étiquette de quel client MCP externe l'a demandé (ex.
-    # "Claude Desktop") -- ctx.session.client_params.clientInfo.name
+    # "Claude Desktop"), ctx.session.client_params.clientInfo.name
     # vient du handshake "initialize" du protocole MCP, jamais fourni
     # par l'appelant lui-même donc fiable. Repli sur "Outil externe" si
     # absent (certains clients ne l'envoient pas).
@@ -545,7 +545,7 @@ def generer_image(prompt: str, ctx: Context) -> list[Image | str] | str:
         return [Image(data=reponse.content, format="png"), url_telechargement]
     except Exception as e:
         # L'image a bien été générée et uploadée (on a l'URL), seul le
-        # re-téléchargement pour l'afficher a échoué -- on retombe sur
+        # re-téléchargement pour l'afficher a échoué, on retombe sur
         # le lien texte plutôt que de faire échouer tout l'outil pour
         # rien, l'image reste consultable via l'URL.
         logging.error(f"ERREUR re-téléchargement image pour affichage (mcp_espace) : {e}")

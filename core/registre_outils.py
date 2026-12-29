@@ -202,7 +202,7 @@ OUTILS_SENSIBLES = {
     "notion-create-view",
     "notion-update-view",
     "notion-create-attachment",
-    # 19/09/2026 (demande Bourama, répartition validée) -- les 8 outils
+    # 19/09/2026 (demande Bourama, répartition validée), les 8 outils
     # parmi les 25 nouveaux (voir REGISTRE_AFFICHAGE_OUTILS plus bas) qui
     # écrivent réellement quelque chose ou déclenchent une action côté
     # Notion (création/modification de dossier ou fichier, transformation
@@ -217,7 +217,7 @@ OUTILS_SENSIBLES = {
     "notion-spawn-session",
     "notion-send-message-to-session",
     "notion-stop-session",
-    # Google Drive (01/09) -- ÉCRIVENT réellement dans le Drive de
+    # Google Drive (01/09), ÉCRIVENT réellement dans le Drive de
     # l'utilisateur (creation/copie de fichier), meme logique que les
     # outils d'ecriture Notion/GitHub ci-dessus : TOUJOURS interrompus
     # pour confirmation avant execution.
@@ -267,7 +267,7 @@ OUTILS_SENSIBLES = {
     "gerer_depot_github:relancer_ci",
     # Entrées "supprimer_programme"/"supprimer_matiere"/"supprimer_chapitre"/
     # "supprimer_document_programme"/"supprimer_exercice_programme"/
-    # "supprimer_examen" retirées le 29/08/2026 -- ces outils n'existent
+    # "supprimer_examen" retirées le 29/08/2026, ces outils n'existent
     # plus (fonctionnalité "Programme" désactivée et isolée, voir
     # _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md).
     # Consolidé le 26/08 en une action de gerer_comportement, renommé gerer_configuration le 25/10 (voir format
@@ -282,18 +282,18 @@ OUTILS_SENSIBLES = {
     "gerer_comportement_public:retirer",
     "gerer_comportement_public:mettre_a_jour",
     # Portés depuis core/serveur_mcp_espace.py le 17/08 (demande Bourama :
-    # "ajoute à Clovis tout ce que Claude peut faire") -- mêmes garanties
+    # "ajoute à Clovis tout ce que Claude peut faire"), mêmes garanties
     # que côté MCP externe (destructive_hint=True là-bas), transposées
     # ici via OUTILS_SENSIBLES puisque c'est le mécanisme propre à
     # l'agent interne.
     # Consolidé le 26/08 en une action de gerer_document_bibliotheque (et
-    # non plus un outil séparé) : clé "nom_outil:action" -- seule cette
+    # non plus un outil séparé) : clé "nom_outil:action", seule cette
     # action précise est sensible, pas les 11 autres du même outil (voir
     # _est_outil_sensible dans main.py, qui sait lire ce format composite).
     "gerer_document_bibliotheque:supprimer",
     # Dossiers de la bibliothèque personnelle (22/08, demande Bourama) :
     # peut supprimer des fichiers avec le dossier (voir
-    # core/dossiers_bibliotheque.py:supprimer_dossier) -- irréversible,
+    # core/dossiers_bibliotheque.py:supprimer_dossier), irréversible,
     # toujours confirmé, même logique que les autres suppressions ci-dessus.
     # Consolidé le 26/08 en une action de gerer_dossier_bibliotheque (voir
     # format "nom_outil:action" expliqué au-dessus pour
@@ -482,7 +482,7 @@ def libelle_outil_plateforme(nom_outil):
 #
 # "notion" n'a volontairement AUCUNE liste figee ici : les 45 outils
 # partagent tous le prefixe "notion-", verifie par prefixe dans
-# outils_de_la_categorie() plus bas -- fiable meme si Notion ajoute encore
+# outils_de_la_categorie() plus bas, fiable meme si Notion ajoute encore
 # des outils au connecteur, contrairement a une liste a remettre a jour a
 # la main a chaque fois.
 CATEGORIES_OUTILS = {

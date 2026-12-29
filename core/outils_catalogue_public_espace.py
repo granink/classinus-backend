@@ -156,7 +156,7 @@ def creer_dossier_catalogue_public(
         dossier = _creer_dossier_public(
             user_id, nom, statut=statut, dossier_parent_id=parent_id,
             # 13/09/2026 : creer_dossier attend désormais une liste par
-            # filtre (un dossier peut avoir plusieurs valeurs) -- cet
+            # filtre (un dossier peut avoir plusieurs valeurs), cet
             # outil ne propose qu'une seule valeur à la fois, on
             # l'enveloppe simplement dans une liste d'un élément.
             pays=[(pays or "").strip()] if (pays or "").strip() else [],

@@ -293,7 +293,7 @@ def copier_programme_vers_perso(
     } for n in notions]
     # Copie en bloc : pas de revectorisation notion par notion ici
     # (coûteux en appels Gemini pour un Programme qui peut contenir
-    # beaucoup de notions d'un coup) -- les notions copiées restent
+    # beaucoup de notions d'un coup), les notions copiées restent
     # sans embedding tant qu'elles ne sont pas renommées/éditées
     # individuellement ensuite (voir core/programme_notions.py). Point
     # non discuté explicitement avec Bourama, à confirmer si la

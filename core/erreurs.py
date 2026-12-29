@@ -107,7 +107,7 @@ MESSAGES_FR: dict[str, str] = {
     "CONVERSION_MEDIA_INDISPONIBLE": "La conversion n'est pas disponible pour le moment.",
     # Zip en conversation (26-27/09/2026, voir core/zip_chat.py) : 50 Mo
     # s'est avéré trop bas en usage réel (bug signalé par Bourama,
-    # 27/09 -- un dossier exporté depuis Google Drive dépassait cette
+    # 27/09, un dossier exporté depuis Google Drive dépassait cette
     # limite, le job ne démarrait jamais, le LLM ne recevait donc rien
     # du tout). Relevé à 200 Mo.
     "ZIP_TROP_LOURD_200_MO_MAX": "Archive trop lourde (200 Mo max).",
@@ -190,7 +190,7 @@ MESSAGES_FR: dict[str, str] = {
     "LE_NOM_DE_L_AGENT_EST": "Le nom de l'agent est obligatoire.",
     "LE_TITRE_NE_PEUT_PAS_ETRE": "Le titre ne peut pas être vide.",
     "MATIERE_INCONNUE": "Matière inconnue.",
-    # Structure des notions et avancement (Partie 1, 06/09/2026) --
+    # Structure des notions et avancement (Partie 1, 06/09/2026),
     # préfixe "NOTION_PROGRAMME_" pour ne jamais se confondre avec les
     # codes "NOTION_..." plus bas, qui concernent l'intégration Notion
     # (l'application tierce), sujet totalement différent.
@@ -401,7 +401,7 @@ MESSAGES_FR: dict[str, str] = {
     "FRONTMATTER_INVALIDE": "Le skill doit commencer par --- et contenir un bloc d'en-tête valide.",
     "FRONTMATTER_INCOMPLET": "Le skill doit avoir une description et un corps de texte, tous les deux non vides.",
     # 22/08, chantier signalements (bibliothèque publique + documents
-    # publics de programme) -- voir api/signalements.py.
+    # publics de programme), voir api/signalements.py.
     "TYPE_DE_SIGNALEMENT_INVALIDE": "Type de signalement invalide.",
     "MOTIF_REQUIS": "Précise le motif du signalement.",
     "CONNEXION_REQUISE_SIGNALEMENT": "Connecte-toi pour signaler un problème.",
@@ -415,22 +415,22 @@ MESSAGES_FR: dict[str, str] = {
     # 02/09, bug remonté par Bourama : aucun traitement d'erreur à
     # l'upload biblothèque (perso + publique), notamment pour les
     # doublons refusés par un index unique côté Supabase (code Postgres
-    # 23505) -- voir api/bibliotheque_utilisateur.py et
+    # 23505), voir api/bibliotheque_utilisateur.py et
     # api/bibliotheque_publique.py.
     "NOM_DEJA_UTILISE_BIBLIOTHEQUE_PERSO": "Tu as déjà un fichier nommé « {nom} » dans ta bibliothèque. Renomme-le ou remplace l'existant.",
     "NOM_DEJA_UTILISE_BIBLIOTHEQUE_PUBLIQUE": "Un document nommé « {nom} » existe déjà dans la bibliothèque publique. Choisis un autre nom.",
-    # 02/09, centre de notifications (bouton cloche) -- voir api/notifications.py.
+    # 02/09, centre de notifications (bouton cloche), voir api/notifications.py.
     "NOTIFICATIONS_LECTURE_ECHEC": "Impossible de récupérer tes notifications pour le moment.",
     "NOTIFICATIONS_MAJ_ECHEC": "Impossible de mettre à jour tes notifications pour le moment.",
     # 09/09, confirmation contributeurs (dossiers catalogue public à
-    # contribution libre) -- voir core/dossiers_catalogue_public.py.
+    # contribution libre), voir core/dossiers_catalogue_public.py.
     "DEMANDE_INTROUVABLE": "Cette demande est introuvable.",
     "DEMANDE_DEJA_TRAITEE": "Cette demande a déjà été traitée.",
     "SEUL_LE_CREATEUR_CONCERNE_PEUT_CONFIRMER": "Seul le créateur concerné peut confirmer cette demande.",
     "SEUL_LE_CREATEUR_CONCERNE_PEUT_REFUSER": "Seul le créateur concerné peut refuser cette demande.",
     "DEPLACEMENT_CREERAIT_UNE_BOUCLE": "Ce déplacement est impossible (un dossier ne peut pas finir dans lui-même ou dans l'un de ses propres sous-dossiers).",
     "DOSSIER_DESTINATION_INTROUVABLE": "Dossier de destination introuvable.",
-    # 20/09/2026, minuteurs dans le chat -- voir core/minuteurs.py. A
+    # 20/09/2026, minuteurs dans le chat, voir core/minuteurs.py. A
     # garder synchronise avec lib/erreurs.ts cote clovis-frontend.
     "MINUTEUR_DUREE_INVALIDE": "Cette durée de minuteur n'est pas valide.",
     "MINUTEUR_INTROUVABLE": "Ce minuteur est introuvable.",

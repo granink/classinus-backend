@@ -30,7 +30,7 @@ class TraduireMessagePayload(BaseModel):
 
 
 class TraduireMessageReponse(BaseModel):
-    # None si Gemini échoue -- l'appelant garde l'erreur originale, voir
+    # None si Gemini échoue, l'appelant garde l'erreur originale, voir
     # core/traduction_erreurs.py.
     traduction: str | None
 

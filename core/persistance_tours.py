@@ -57,7 +57,7 @@ class PersistanceTour:
         self._fil: Optional[threading.Thread] = None
         self._actif = False
 
-    # -- cote thread de travail -------------------------------------------------
+    # cote thread de travail -------------------------------------------------
     def demarrer(self) -> None:
         self._actif = True
         self._fil = threading.Thread(
@@ -75,7 +75,7 @@ class PersistanceTour:
         self._actif = False
         self._file.put(("clore", None, ids))
 
-    # -- thread d'ecriture --------------------------------------------------------
+    # thread d'ecriture --------------------------------------------------------
     def _boucle_ecriture(self) -> None:
         try:
             supabase.table(TABLE_TOURS).insert(

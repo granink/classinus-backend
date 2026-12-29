@@ -81,11 +81,11 @@ from core.taches_file_attente import recycler_taches_perimees
 from description_multimedia import decrire_image_bibliotheque, transcrire_audio_bibliotheque, transcrire_et_decrire_video_bibliotheque  # noqa: E402
 
 BUCKET_DOSSIERS_DESIGNES = "bibliotheque"  # meme bucket que la bibliotheque perso, sous-dossier "dossiers_designes/" (voir api/dossiers_designes.py)
-TAILLE_LOT = 5  # meme garde-fou que file_attente_vectorisation.py -- un passage ne tourne jamais indefiniment
+TAILLE_LOT = 5  # meme garde-fou que file_attente_vectorisation.py, un passage ne tourne jamais indefiniment
 TAILLE_MAX_CHUNKS_PAR_DOCUMENT = 400  # meme plafond que bibliotheque_rag.py
 
 # Reessai automatique a froid, SANS plafond de tentatives (voir docstring
-# du module) -- seul un delai separe deux tentatives successives.
+# du module), seul un delai separe deux tentatives successives.
 COOLDOWN_REESSAI = timedelta(minutes=15)
 
 EXTENSIONS_TEXTE_BRUT = {
@@ -561,8 +561,8 @@ def traiter_file_attente_une_fois() -> int:
 
     for ligne in lignes:
         # Coupe-circuit GLOBAL (ajoute le 05/09/2026, demande Bourama) :
-        # si un fichier -- ici ou dans une AUTRE file, bibliotheque
-        # perso/publique comprise, meme quota Google partage -- a deja
+        # si un fichier, ici ou dans une AUTRE file, bibliotheque
+        # perso/publique comprise, meme quota Google partage, a deja
         # tape le quota Gemini il y a moins de 24h, on n'essaie meme
         # plus les fichiers suivants de CE lot ; ils restent
         # "en_attente" tels quels.
@@ -600,7 +600,7 @@ def traiter_file_attente_une_fois() -> int:
                 # Quota Gemini epuise (quotidien) : ferme la porte pour
                 # TOUTES les files pendant 24h (voir embeddings.py). Ce
                 # fichier reste "echec" normal, sans exclusion
-                # permanente -- passe les 24h, il repart tout seul via
+                # permanente, passe les 24h, il repart tout seul via
                 # relancer_echecs_a_froid, comme prevu par la politique
                 # "sans plafond" du module.
                 activer_pause_quota_gemini()
@@ -644,7 +644,7 @@ def chercher_dossiers_designes(question: str, user_id: str, match_count: int = 5
         return []
 
     if est_en_pause_quota_gemini():
-        # Porte fermee (pause quota Gemini en cours, voir embeddings.py) --
+        # Porte fermee (pause quota Gemini en cours, voir embeddings.py),
         # inutile de tenter un appel qu'on sait deja voue a l'echec.
         return []
 
@@ -701,7 +701,7 @@ CATEGORIES_TYPE_FICHIER = {
     "texte": "text/plain",
 }
 # Categories dont la valeur ci-dessus est un PREFIXE (type_mime commencant
-# par .../) plutot qu'une valeur EXACTE -- pdf/word/excel/texte ont un seul
+# par .../) plutot qu'une valeur EXACTE, pdf/word/excel/texte ont un seul
 # type_mime possible, image/audio/video en ont plusieurs (image/png,
 # image/jpeg, etc.), meme decoupage que necessite_vectorisation ci-dessus.
 _CATEGORIES_TYPE_FICHIER_PREFIXE = {"image", "audio", "video"}
@@ -771,7 +771,7 @@ def chercher_fichiers_dossier_designe_par_metadonnees(
     if chemin is not None:
         # Comparaison EXACTE cote Python (pas de filtre jsonb cote SQL ici,
         # pour eviter tout risque de mismatch de serialisation jsonb via le
-        # client Supabase) -- meme approche pragmatique que le filtrage par
+        # client Supabase), meme approche pragmatique que le filtrage par
         # dossier_nom deja fait cote Python sur les resultats de
         # chercher_dossiers_designes, voir core/outils_mobile.py.
         lignes = [ligne for ligne in lignes if (ligne.get("chemin") or []) == chemin]

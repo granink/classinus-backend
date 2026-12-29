@@ -94,7 +94,7 @@ def _get_secret_local(key):
 _supabase = create_client(_get_secret_local("SUPABASE_URL"), _get_secret_local("SUPABASE_SECRET"), options=ClientOptions(httpx_client=nouveau_client_http_supabase()))
 
 
-# Clovis (12/08, demande Bourama) : une seule IA -- plus de systeme
+# Clovis (12/08, demande Bourama) : une seule IA, plus de systeme
 # multi-agents/multi-createurs pour les outils (l'ancien filtrage par
 # agents_serveurs/agents_outils_generation a ete retire le 14/08, ces
 # tables n'ont plus d'usage ici). Tout ce qui est disponible cote
@@ -103,11 +103,11 @@ _supabase = create_client(_get_secret_local("SUPABASE_URL"), _get_secret_local("
 #
 # `agent_id` reste un parametre des fonctions plus bas (transmis a
 # certains url_builder/headers_builder qui en ont besoin, ex:
-# _url_generation pour planifier_rappel) -- il ne sert plus a filtrer quoi
+# _url_generation pour planifier_rappel), il ne sert plus a filtrer quoi
 # que ce soit ici, uniquement a construire l'URL/les headers.
 
 _DUREE_CACHE_SECONDES = 24 * 60 * 60  # 24h (demande Bourama 14/08 : ne plus
-# relire ca a chaque message, ca ralentit l'IA pour rien -- le catalogue
+# relire ca a chaque message, ca ralentit l'IA pour rien, le catalogue
 # d'outils ne change pas d'un message a l'autre)
 
 # Regle de CLAUDE.md "le chat n'attend rien" (01/12/2026) : a l'expiration, ces valeurs
@@ -131,7 +131,7 @@ _cache_catalogue_outils = {}  # nom_serveur -> {"outils": [...], "expire_a": ts}
 # Avant, seul un listing REUSSI etait mis en cache : un serveur en panne ou
 # endormi (ex. diagnostic_classtech, service Render gratuit en veille)
 # etait retente a CHAQUE message, avec a chaque fois une session MCP neuve
-# jamais liberee proprement cote OS -- une des montées memoire par paliers
+# jamais liberee proprement cote OS, une des montées memoire par paliers
 # derriere les OOM des 29-30/10. Apres un echec, on ne retente donc pas
 # avant ce delai. Reglable sans toucher au code (0 = retenter tout de suite).
 try:
@@ -190,7 +190,7 @@ def _outils_generation_disponibles():
 
 
 # Valeurs de repli si parametres_outils est vide/injoignable ET qu'aucun
-# cache precedent n'existe encore (tout premier appel au demarrage) --
+# cache precedent n'existe encore (tout premier appel au demarrage),
 # ce sont les memes valeurs que la ligne inseree en base a la creation
 # de la table (migration creation_parametres_outils).
 _REPLI_PARAMETRES_OUTILS = {
@@ -376,7 +376,7 @@ def _details_erreur(erreur, profondeur=0):
 
 async def _lister_outils_async(url, headers=None):
     # CORRECTION (29/07) : mcp 2.0.0 a renomme streamablehttp_client en
-    # streamable_http_client ET retire le parametre headers= direct -- les
+    # streamable_http_client ET retire le parametre headers= direct, les
     # headers (cle API, token...) passent desormais par un httpx2.AsyncClient
     # preconfigure via create_mcp_http_client (voir doc de la lib). La
     # fonction ne renvoie plus que 2 flux (read, write), plus 3.
@@ -840,7 +840,7 @@ def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, 
             if nom == "generation":
                 outils_autorises = _outils_generation_disponibles()
                 # gerer_document_bibliotheque (2026-08-01, étendu 20/08,
-                # consolidé 26/08 -- ex consulter_bibliotheque +
+                # consolidé 26/08, ex consulter_bibliotheque +
                 # consulter_bibliotheque_publique + 10 autres outils) :
                 # bibliothèque PERSONNELLE et plugins publics de
                 # l'utilisateur (voir "Mon espace"), scopés par user_id
@@ -873,7 +873,7 @@ def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, 
                         "name": f"{prefixe}{outil.name}",
                         "description": description_outil,
                         # CORRECTION (29/07) : mcp 2.0.0 a renomme inputSchema en
-                        # input_schema sur l'objet Tool retourne par list_tools() --
+                        # input_schema sur l'objet Tool retourne par list_tools(),
                         # meme famille de bug que streamable_http_client (voir plus
                         # haut). Sans ce fix, chaque appel MCP plantait
                         # silencieusement (AttributeError attrape par le except plus
@@ -1208,7 +1208,7 @@ def appeler_outil(nom_outil, arguments, table_routage, arret=None):
         return _appeler_outil_telephone_via_app(nom_outil, arguments, route, delai, arret)
     # 31/10/2026 : les outils executes cote serveur (sondes sans telephone)
     # reveillent d'abord un service gratuit endormi, au plus une fois par
-    # fenetre -- jamais avant les outils telephone, executes sur le PC.
+    # fenetre, jamais avant les outils telephone, executes sur le PC.
     _reveiller_si_recent_non_tente(route.get("reveil_url"))
     try:
         if route.get("ressource_application"):
@@ -1253,7 +1253,7 @@ def appeler_outil(nom_outil, arguments, table_routage, arret=None):
         # Correctif 13/09/2026, Bourama : "unhandled errors in a TaskGroup
         # (N sub-exception(s))" est le message par defaut d'un
         # ExceptionGroup/TaskGroup (anyio, utilise par le client MCP
-        # streamable-http) -- str(eg) seul ne montre JAMAIS la vraie cause
+        # streamable-http), str(eg) seul ne montre JAMAIS la vraie cause
         # nichee dedans, seulement ce resume vide. On deplie ici chaque
         # sous-exception (recursivement, une ExceptionGroup peut en
         # contenir d'autres) pour enfin voir le vrai type/message, avec

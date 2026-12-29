@@ -153,7 +153,7 @@ def enregistrer_fichier(
         logging.error(f"ERREUR ECRITURE fichiers_uploades ({chemin_stockage}) : {e}")
         # CORRECTIF 16/09/2026 (Bourama : fichiers orphelins dans le
         # Storage sans ligne BDD, decouverts lors d'un depassement de
-        # quota Supabase) -- l'upload Storage ci-dessus a reussi mais
+        # quota Supabase), l'upload Storage ci-dessus a reussi mais
         # l'insertion BDD echoue : sans ce rollback, le fichier restait
         # pour toujours dans le bucket "bibliotheque", invisible et
         # inutilisable (rien ne le retrouve jamais, faute de ligne
@@ -162,7 +162,7 @@ def enregistrer_fichier(
         # relancer l'erreur d'origine.
         # 16/09/2026 (suite, dedoublonnage) : passe desormais par
         # supprimer_stockage_si_dernier_usage plutot qu'un remove direct
-        # -- avec le dedoublonnage, chemin_stockage peut correspondre a
+        # avec le dedoublonnage, chemin_stockage peut correspondre a
         # un fichier REUTILISE (deja reference par une autre ligne,
         # potentiellement dans une autre bibliotheque) ; un remove
         # direct casserait alors l'acces de cet autre proprietaire.
@@ -293,7 +293,7 @@ def chercher_fichiers(recherche: str, agent_id: str = None, user_id: str = None,
     resultat = _sans_recus_masques(requete, user_id).execute()
 
     # Filtre applicatif : "agent" ne doit remonter que les fichiers du
-    # bon agent, "utilisateur" que ceux du bon user -- .in_("niveau",...)
+    # bon agent, "utilisateur" que ceux du bon user, .in_("niveau",...)
     # seul ne suffit pas à scoper correctement, ça ne fait que dire
     # quels NIVEAUX sont autorisés, pas QUEL agent/user précisément.
     fichiers = [

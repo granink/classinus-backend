@@ -432,7 +432,7 @@ def _sauvegarder_echange(user_id, agent_id, message_utilisateur, reponse_finale,
 
     # Ajouté le 2026-07-13 (Bourama : historique de conversation visible,
     # conservée par agent, dans le tableau de bord). Table SÉPARÉE de
-    # `conversations` ci-dessus, jamais purgée -- voir le commentaire de
+    # `conversations` ci-dessus, jamais purgée, voir le commentaire de
     # migration (historique_conversations) pour le detail de la
     # distinction. Volontairement dans un bloc try/except À PART : si cette
     # écriture échoue, ça ne doit jamais faire échouer la mémoire de l'IA
@@ -517,7 +517,7 @@ def _sauvegarder_echange(user_id, agent_id, message_utilisateur, reponse_finale,
                 "created_at_assistant": ligne_assistant.get("created_at"),
                 # Propage automatiquement dans tous les evenements SSE
                 # "meta" (voir chaque site d'appel plus haut, tous font
-                # **ids_historique) -- evite de dupliquer ce champ a la
+                # **ids_historique), evite de dupliquer ce champ a la
                 # main partout, voir ChatIA.tsx cote frontend pour l'usage.
                 "modele": modele,
             }

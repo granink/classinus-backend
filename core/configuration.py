@@ -50,7 +50,7 @@ def _get_supabase():
     return _supabase
 
 
-CACHE_DUREE = 86400  # 24h (Clovis, 12/08 -- demande Bourama : prompt de base rechargé une fois par jour ou sur forçage explicite via forcer_rechargement())
+CACHE_DUREE = 86400  # 24h (Clovis, 12/08, demande Bourama : prompt de base rechargé une fois par jour ou sur forçage explicite via forcer_rechargement())
 BACKOFF_ECHEC = 30  # secondes : pause avant de retenter après un échec de chargement
 
 

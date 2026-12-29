@@ -94,7 +94,7 @@ def statut_modele_3d(request_id: str) -> dict:
     reponse_resultat.raise_for_status()
     donnees = reponse_resultat.json()
 
-    # Essaie plusieurs noms de champ probables -- voir avertissement
+    # Essaie plusieurs noms de champ probables, voir avertissement
     # d'incertitude en tête de fichier.
     url_glb_temporaire = None
     for cle_possible in ("model_mesh", "model_glb", "glb", "mesh"):

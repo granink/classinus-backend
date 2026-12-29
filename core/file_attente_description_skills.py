@@ -39,7 +39,7 @@ from core.taches_file_attente import recycler_taches_perimees
 from client_http_supabase import nouveau_client_http_supabase
 
 MAX_TENTATIVES = 3
-TAILLE_LOT = 5  # skills traités par passage -- garde-fou pour qu'un passage ne tourne jamais indéfiniment avant de rendre la main à la boucle appelante.
+TAILLE_LOT = 5  # skills traités par passage, garde-fou pour qu'un passage ne tourne jamais indéfiniment avant de rendre la main à la boucle appelante.
 
 # Même logique que COOLDOWN_AUTO_REESSAI/MAX_TENTATIVES_AUTO dans
 # file_attente_vectorisation.py : laisser une chance à une panne passagère
@@ -50,7 +50,7 @@ COOLDOWN_AUTO_REESSAI = timedelta(minutes=15)
 MAX_TENTATIVES_AUTO = MAX_TENTATIVES + 3
 
 # Même modèle "costaud" que la génération de skill complet
-# (_generer_skill, core/comportements_etudiants.py) -- écrire une
+# (_generer_skill, core/comportements_etudiants.py), écrire une
 # description utile au petit routeur mérite le même soin, et ce traitement
 # tourne en arrière-plan (jamais dans le chemin critique d'une réponse),
 # donc pas de raison de sacrifier la qualité pour la vitesse ici.

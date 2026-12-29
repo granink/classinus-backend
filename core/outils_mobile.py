@@ -103,7 +103,7 @@ TYPES_ACTION_MOBILE_VALIDES = {
     #
     # "chemin"/"nouveau_chemin" (01/09/2026, demande Bourama) : listes
     # OPTIONNELLES de noms de sous-dossiers PARENTS (jamais l'élément
-    # ciblé lui-même, qui reste "element_nom"/"nom") -- même convention
+    # ciblé lui-même, qui reste "element_nom"/"nom"), même convention
     # que "chemin" dans explorer_dossier. Absent ou vide = racine du
     # dossier désigné. Profondeur illimitée. "chemin" cible l'emplacement
     # SOURCE (où créer, où trouver l'élément à renommer/supprimer/
@@ -119,7 +119,7 @@ TYPES_ACTION_MOBILE_VALIDES = {
     # Accessibilité (Lot 6/7) retirée le 01/09/2026 (demande Bourama) :
     # l'agent ne peut plus déclencher accessibilite_cliquer/
     # accessibilite_saisir. Le plugin/flavor "externe" reste inchangé côté
-    # app mobile (portée de la désactivation limitée à l'agent) -- ce
+    # app mobile (portée de la désactivation limitée à l'agent), ce
     # n'est donc plus qu'une capacité dormante côté téléphone, sans aucun
     # moyen de la déclencher tant qu'elle n'est pas réintroduite ici.
 }
@@ -267,7 +267,7 @@ def gerer_dossier_telephone(
                 return f"Erreur : \"{cle_chemin}\" doit être une liste de noms de sous-dossiers."
 
         # Ajoute le 04/09/2026, Bourama : resout l'appareil PRECIS
-        # proprietaire de "dossier_nom" AVANT de creer l'action -- sans
+        # proprietaire de "dossier_nom" AVANT de creer l'action, sans
         # ca, avec deux telephones designant un dossier du meme nom,
         # l'action partait en diffusion large et pouvait etre executee
         # (ou echouer) sur le mauvais appareil, voir
@@ -311,7 +311,7 @@ def gerer_dossier_telephone(
 # (celui-ci reste dédié au fire-and-forget) : ici la réponse arrive tout
 # de suite, dans le même tour de raisonnement, en interrogeant le
 # téléphone EN DIRECT via le canal temps réel (core/canal_temps_reel.py,
-# Lot 1) -- pas une lecture d'une table miroir en base comme
+# Lot 1), pas une lecture d'une table miroir en base comme
 # "lister_dossiers" ci-dessus.
 def _formatter_elements_dossier(elements: list) -> str:
     lignes = []
@@ -479,17 +479,17 @@ async def explorer_dossier(
         )
 
     # Ajoute le 04/09/2026, Bourama : resout l'appareil PRECIS
-    # proprietaire de "dossier_nom" AVANT toute question en direct --
+    # proprietaire de "dossier_nom" AVANT toute question en direct,
     # meme raisonnement que gerer_dossier_telephone (action "executer"),
     # voir core/dossiers_designes_mobile.resoudre_appareil_cible. Pas
     # necessaire pour la branche "vectorisee" de chercher_par_contenu
     # ci-dessous (recherche dans du contenu deja indexe, aucune question
-    # posee a un appareil precis) -- resolu seulement si cette branche
+    # posee a un appareil precis), resolu seulement si cette branche
     # ne suffit pas.
     # Correctif 05/09/2026, Bourama : _resoudre_appareil_cible fait un
     # appel Supabase SYNCHRONE (bloquant). Appelée directement dans cette
     # fonction async sans offload, elle gelait tout l'event loop asyncio
-    # du process pendant sa durée -- plus aucune tâche async ne pouvait
+    # du process pendant sa durée, plus aucune tâche async ne pouvait
     # avancer, y compris l'envoi des évènements de statut ("outil en
     # cours") vers le frontend, d'où l'impression que l'outil ne
     # s'exécutait même pas. to_thread.run_sync l'exécute dans un thread
@@ -512,10 +512,10 @@ async def explorer_dossier(
             # vectorisée (core/vectorisation_dossiers_designes.py, fusion
             # de l'ancien outil séparé chercher_dossiers_designes ici,
             # même action plutôt que deux outils qui font presque la même
-            # chose) -- instantanée, fonctionne même app fermée, lien
+            # chose), instantanée, fonctionne même app fermée, lien
             # déjà inclus dans chaque résultat.
             # 06/09/2026, demande Bourama : EN PLUS de ça, et EN
-            # PARALLÈLE (pas l'une après l'autre, pour rester rapide --
+            # PARALLÈLE (pas l'une après l'autre, pour rester rapide,
             # voir règle perf du projet), une recherche par métadonnées
             # (nom/type/emplacement), totalement indépendante de la
             # recherche vectorielle ci-dessus. Ne tombe sur la lecture EN
@@ -525,7 +525,7 @@ async def explorer_dossier(
             # les deux fonctions appelees sont SYNCHRONES (appels
             # Supabase, + appel Gemini embedding pour la premiere),
             # offload chacune sur un thread pour ne pas geler le event
-            # loop -- et les deux threads tournent en meme temps via un
+            # loop, et les deux threads tournent en meme temps via un
             # task group (anyio) plutot que l'un apres l'autre.
             resultats_vectorises_bruts = []
             resultats_metadonnees = []
@@ -556,8 +556,8 @@ async def explorer_dossier(
             # demande) : un fichier trouvé par métadonnées (donc une
             # VRAIE correspondance, chercher_fichiers_par_metadonnees a
             # déjà filtré par mot_cle) mais pas encore "pret" est
-            # vectorisé MAINTENANT -- seulement lui, jamais tout le
-            # dossier -- puis re-cherché pour renvoyer son contenu réel
+            # vectorisé MAINTENANT, seulement lui, jamais tout le
+            # dossier, puis re-cherché pour renvoyer son contenu réel
             # dès cette réponse, pas seulement au tour suivant. Plafond
             # de 3 par appel (pas de recherche "chercher_par_contenu"
             # qui déclenche 50 vectorisations d'un coup).
@@ -663,7 +663,7 @@ async def explorer_dossier(
         # 04/09/2026, demande Bourama (Partie B, dossier téléphone) :
         # CE cas-ci reste différent du reste de gerer_document_
         # bibliotheque (actions "donner"/"donner_catalogue_public"
-        # retirées le même jour, voir leur docstring -- le lien y est
+        # retirées le même jour, voir leur docstring, le lien y est
         # déjà connu dès la recherche, l'IA l'écrit directement dans sa
         # réponse). Ici, le fichier n'est lu qu'EN DIRECT sur le
         # téléphone : aucun lien n'existe encore avant ce transfert, donc

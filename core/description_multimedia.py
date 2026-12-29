@@ -48,7 +48,7 @@ PROMPT_DESCRIPTION_IMAGE = (
     "sans préambule ni commentaire."
 )
 
-# Mêmes hallucinations Whisper connues que api/uploads.py -- dupliqué
+# Mêmes hallucinations Whisper connues que api/uploads.py, dupliqué
 # volontairement ici (petite constante statique) plutôt qu'importé
 # depuis api/uploads.py, pour ne pas faire dépendre ce module core de la
 # couche api.
@@ -171,7 +171,7 @@ def transcrire_audio_bibliotheque(contenu: bytes, nom_fichier: str) -> list[dict
     segments_bruts = getattr(transcription, "segments", None) or []
     segments = []
     for segment in segments_bruts:
-        # segment peut être un dict ou un objet selon la version du SDK Groq -- gère les deux
+        # segment peut être un dict ou un objet selon la version du SDK Groq, gère les deux
         texte = (segment.get("text") if isinstance(segment, dict) else segment.text) or ""
         texte = texte.strip()
         if not texte or texte.lower().rstrip(".") in PHRASES_HALLUCINEES_WHISPER:

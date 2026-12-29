@@ -406,7 +406,7 @@ def chercher_bibliotheque_combinee(
             vus.add(cle)
             resultats.append(r)
 
-    # 1) Sémantique (contenu déjà vectorisé) -- inchangé, priorité la
+    # 1) Sémantique (contenu déjà vectorisé), inchangé, priorité la
     # plus haute car porte le meilleur extrait.
     if question.strip():
         for r in chercher_bibliotheque(question, user_id=user_id, match_count=match_count, profs_autorises=profs_autorises):
@@ -419,7 +419,7 @@ def chercher_bibliotheque_combinee(
     requete = supabase.table("fichiers_uploades").select("*").eq("niveau", "utilisateur").eq("user_id", user_id)
     if profs_autorises is not None:
         # Mode actif (08/09/2026) : personnel (uploade_par = user_id lui-même,
-        # toujours inclus) + seulement les profs listés -- jamais vu sur ce
+        # toujours inclus) + seulement les profs listés, jamais vu sur ce
         # chemin métadonnées avant ce fix, qui cherchait tout sans distinction.
         requete = requete.in_("uploade_par", list({user_id, *profs_autorises}))
 

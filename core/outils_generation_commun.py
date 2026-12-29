@@ -47,11 +47,11 @@ _supabase_memoire = create_client(_SUPABASE_URL, _SUPABASE_SECRET, options=Clien
 
 mcp_generation = FastMCP(name="generation")
 
-# RAPPEL NON NEGOCIABLE (Bourama, 18/08) -- POUR NE PAS OUBLIER :
+# RAPPEL NON NEGOCIABLE (Bourama, 18/08), POUR NE PAS OUBLIER :
 # tout NOUVEL outil ajoute ici (ou ailleurs dans le depot) doit
 # systematiquement faire l'objet d'une question explicite a Bourama :
 # "cet outil doit-il aussi etre expose sur le serveur MCP PUBLIC
-# (core/serveur_mcp_espace.py, mcp_espace) ?" -- jamais suppose oui,
+# (core/serveur_mcp_espace.py, mcp_espace) ?", jamais suppose oui,
 # jamais suppose non, jamais ajoute la-bas sans validation prealable.
 
 # Même limite que core/serveur_mcp_espace.py et
@@ -65,7 +65,7 @@ mcp_generation = FastMCP(name="generation")
 # 02/09/2026, demande Bourama : tout ce que l'IA génère (document, code,
 # image, audio, vidéo, 3D...) doit atterrir automatiquement dans la
 # bibliothèque personnelle de l'utilisateur, avec une origine dédiée
-# ("ia_generee", nouvel onglet "Généré par l'IA" côté UI) -- avant ce
+# ("ia_generee", nouvel onglet "Généré par l'IA" côté UI), avant ce
 # correctif, ces générations n'étaient JAMAIS sauvegardées nulle part,
 # juste affichées comme un lien dans le chat. Best-effort : une erreur
 # ici ne doit jamais faire échouer l'outil de génération lui-même (le

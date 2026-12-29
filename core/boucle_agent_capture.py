@@ -134,7 +134,7 @@ def _relayer_evenements(generateur, accumulateur, meta, fichiers_generes_accumul
             # s'enchaînent) : l'action est gardée pour que la petite icône
             # d'action et le regroupement survivent à la réouverture d'une
             # conversation. Absente = comme avant (anciens messages, outils
-            # sans action) -- aucune clé vide écrite dans ce cas.
+            # sans action), aucune clé vide écrite dans ce cas.
             entree_meta = {
                 "nomOutil": event["nom_outil"],
                 "nomLisible": event["nom_lisible"],
@@ -173,7 +173,7 @@ def _relayer_evenements(generateur, accumulateur, meta, fichiers_generes_accumul
             # Même principe que "sources" juste au-dessus, pour que la
             # galerie survive à la réouverture d'une conversation (sans
             # ça, elle ne serait visible qu'en direct pendant le
-            # streaming -- voir docstring de cette fonction).
+            # streaming, voir docstring de cette fonction).
             # 19/12/2026 : une capture intégrée (data:image) pèse plusieurs centaines de Ko, et plusieurs
             # dans un tour dépassaient 5 Mo, ce que la base refusait. Elle est donc déposée dans R2 et le
             # message n'en garde que l'adresse : la galerie revient à la réouverture, sans alourdir le

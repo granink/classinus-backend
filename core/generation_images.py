@@ -39,7 +39,7 @@ URL_BASE_META = "https://api.meta.ai/v1"
 # réellement une image. Si Pollinations/Together renvoie, avec un
 # statut 200, une page d'erreur ou un message ("trop de requêtes",
 # quota dépassé...) au lieu d'une vraie image, la personne se retrouvait
-# avec une image cassée qui ne s'affiche pas, sans aucune explication --
+# avec une image cassée qui ne s'affiche pas, sans aucune explication,
 # impossible pour elle de savoir si c'est sa consigne, un bug de l'app,
 # ou le service externe qui a un souci.
 #
@@ -175,7 +175,7 @@ def generer_image(prompt: str) -> str:
     if not _est_image_valide(image_bytes):
         # Le fournisseur a répondu avec un statut "succès" mais le contenu
         # n'est pas une image reconnue (page d'erreur, message de quota
-        # dépassé...) -- on le signale clairement plutôt que d'uploader
+        # dépassé...), on le signale clairement plutôt que d'uploader
         # une image cassée que la personne ne pourra jamais afficher.
         apercu = image_bytes[:200].decode("utf-8", errors="replace") if image_bytes else "(vide)"
         logging.error(f"ERREUR GENERATION IMAGE : réponse reçue n'est pas une image valide. Aperçu : {apercu!r}")

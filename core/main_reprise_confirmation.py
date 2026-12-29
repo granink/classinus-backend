@@ -28,7 +28,7 @@ def _reprise_apres_confirmation(reprise, langue_interface, user_id, agent_id, co
     modele_reprise = etat.get("modele", _origine().GROQ_PRIMARY)
     reasoning_effort_reprise = etat.get("reasoning_effort")
     # demander_outils (etape 3) : transitoire, jamais persiste dans
-    # l'etat de reprise -- voir _catalogue_pour_demander_outils.
+    # l'etat de reprise, voir _catalogue_pour_demander_outils.
     catalogue_complet, table_routage_complet = _origine()._catalogue_pour_demander_outils(user_id, agent_id, outils_mcp, conversation_id)
 
     client_groq = _origine()._client_pour_reprise(modele_reprise)
@@ -72,7 +72,7 @@ def _reprise_apres_confirmation(reprise, langue_interface, user_id, agent_id, co
             arguments = logging.getLogger(__name__).warning("chat : erreur ignorée", exc_info=True) or {}
         # CORRECTIF 2026-07-30 (audit UX, même principe que
         # _traiter_appels ci-dessus) : cet appel n'était protégé par
-        # AUCUN try/except -- une exception ici (ex: token GitHub
+        # AUCUN try/except, une exception ici (ex: token GitHub
         # invalide/expiré, panne réseau) faisait planter tout le flux
         # sans passer ni par la cascade de secours, ni par MESSAGE_ERREUR :
         # rien n'était renvoyé à la personne, pas même une erreur générique.

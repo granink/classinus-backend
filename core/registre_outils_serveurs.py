@@ -21,19 +21,19 @@ def _url_generation(get_secret, user_id, agent_id, conversation_id=None):
     #
     # user_id/agent_id ajoutés en query params (2026-07-22) : nécessaire
     # pour planifier_rappel (notifications push), le premier outil de ce
-    # serveur qui a besoin de savoir QUI l'appelle -- récupérés côté
+    # serveur qui a besoin de savoir QUI l'appelle, récupérés côté
     # serveur via ctx.request_context.request.query_params (voir
     # serveur_mcp_generation.py). Inoffensif pour les autres outils qui
     # n'en ont pas besoin.
     #
     # conversation_id ajouté en query param (08/09/2026, demande Bourama
-    # -- mode actif) : avant ça, aucun outil appelé par le LLM (documents,
+    # mode actif) : avant ça, aucun outil appelé par le LLM (documents,
     # programme...) ne pouvait savoir dans quelle conversation il était
     # appelé, donc ne pouvait jamais savoir quel prof est actif pour cette
     # conversation (voir core/mode_actif_conversation.py). Optionnel
     # (absent si conversation_id vaut None) pour ne rien casser des
     # outils qui n'en ont pas besoin. Utilisé pour l'instant seulement par
-    # gerer_document_bibliotheque (core/outils_bibliotheque.py) --
+    # gerer_document_bibliotheque (core/outils_bibliotheque.py),
     # programme pas encore branché, un pas à la fois.
     port = os.environ.get("PORT", "8000")
     url = f"http://localhost:{port}/mcp/generation?user_id={user_id}&agent_id={agent_id}"
@@ -63,7 +63,7 @@ def _headers_video(get_secret, user_id, agent_id):
 
 
 def _url_github(get_secret, user_id, agent_id, conversation_id=None):
-    # Même logique que _url_generation ci-dessus -- serveur MCP interne
+    # Même logique que _url_generation ci-dessus, serveur MCP interne
     # (core/serveur_mcp_github.py), pas un tiers externe.
     #
     # 21/10/2026 (demande de Bourama) : user_id ajouté en paramètre d'adresse,
@@ -120,7 +120,7 @@ def _url_wolfram(get_secret, user_id, agent_id, conversation_id=None):
     # CORRECTIF 2026-08-01 bis (Bourama : "j'ai pas mis de clé wolfram
     # hein" -> creuse). L'URL precedente (services.wolfram.com/api/mcp,
     # "Wolfram MCP Service") est une offre PAYANTE necessitant un
-    # abonnement + une cle API (voir support.wolfram.com/73463) -- pas la
+    # abonnement + une cle API (voir support.wolfram.com/73463), pas la
     # bonne offre pour ce cas d'usage. La veritable offre gratuite est un
     # produit DIFFERENT, "Wolfram Cloud MCP", confirme sans authentification
     # par DEUX pages officielles distinctes (support.wolfram.com/75237 et
@@ -204,7 +204,7 @@ def _headers_supabase_mcp(get_secret, user_id, agent_id):
 
 def _url_google_drive(get_secret, user_id, agent_id, conversation_id=None):
     # Serveur MCP Drive OFFICIEL de Google (tiers externe, comme Notion),
-    # pas un serveur interne -- voir connexions/oauth_generique.py pour
+    # pas un serveur interne, voir connexions/oauth_generique.py pour
     # le detail (client OAuth a creer manuellement dans Google Cloud
     # Console, scopes drive.readonly + drive.file). Encore en
     # "Developer Preview" cote Google au 01/09/2026.
@@ -213,7 +213,7 @@ def _url_google_drive(get_secret, user_id, agent_id, conversation_id=None):
 
 def _headers_google_drive(get_secret, user_id, agent_id):
     # Meme principe que _headers_notion, mais scope par user_id ET
-    # service ("google_drive") -- voir connexions/oauth_generique.py,
+    # service ("google_drive"), voir connexions/oauth_generique.py,
     # ce fichier gere plusieurs services generiques (Github, Drive...)
     # contrairement a connexions/notion.py qui n'en gere qu'un seul.
     from connexions.oauth_generique import obtenir_token_valide as _token_generique
@@ -275,19 +275,19 @@ SERVEURS_MCP = [
     # Wolfram DESACTIVE (10/09/2026, demande Bourama) : le serveur
     # agenttools.wolfram.com renvoyait des 503 Service Unavailable de
     # facon repetee, et le code retentait la connexion (1s de backoff)
-    # avant de continuer -- environ 12 secondes perdues a CHAQUE message
+    # avant de continuer, environ 12 secondes perdues a CHAQUE message
     # (tous agents, tous modeles confondus, puisque la liste d'outils MCP
     # est reconstruite avant tout appel LLM), pris a tort pour de la
     # lenteur du modele (DeepSeek) alors que lui repondait en moins d'1s.
     # _url_wolfram (juste au-dessus) reste en place pour reactivation
-    # facile si le service redevient fiable -- juste redecommenter
+    # facile si le service redevient fiable, juste redecommenter
     # l'entree ci-dessous.
     # {"nom": "wolfram", "url_builder": _url_wolfram},
     {
         "nom": "tavily",
         "url_builder": _url_tavily,
         "headers_builder": _headers_tavily,
-        # Réactivé 2026-07-23 (demande de Bourama) -- la plomberie
+        # Réactivé 2026-07-23 (demande de Bourama), la plomberie
         # existait déjà (builder d'URL ci-dessus, libellés de statut
         # tavily_search/tavily_extract/... dans core/main.py, option
         # dans le créateur d'agent) mais l'entrée manquait ici, donc
@@ -298,7 +298,7 @@ SERVEURS_MCP = [
         # 8000 TPM du tier Groq gratuit -> 413 Payload Too Large, qui
         # faisait basculer sur le fallback Gemini SANS AUCUN outil.
         # Le nouveau système de droits par agent (filtrage par outil,
-        # plus par serveur) limite le risque -- mais évite quand même
+        # plus par serveur) limite le risque, mais évite quand même
         # d'activer Notion ET Tavily ensemble pour un même agent tant
         # que ce n'est pas revérifié en conditions réelles.
     },
@@ -386,7 +386,7 @@ SERVEURS_MCP = [
         "url_builder": _url_notion,
         "headers_builder": _headers_notion,
         "necessite_utilisateur": True,
-        # Notion active a 100% (01/08, demande Bourama) -- plus de
+        # Notion active a 100% (01/08, demande Bourama), plus de
         # restriction "outils_autorises" : les 20 outils Notion
         # (recherche + creation/edition de pages, bases de donnees,
         # commentaires, equipes...) sont desormais tous disponibles.
@@ -409,13 +409,13 @@ SERVEURS_MCP = [
         # Tri demande par Bourama le 01/09 (meme raison que la
         # desactivation de Notion cote web : trop d'outils MCP, les
         # etudiants n'en utilisent qu'une petite partie). Sur les 8
-        # outils du Drive MCP officiel de Google, 7 retenus -- tout sauf
+        # outils du Drive MCP officiel de Google, 7 retenus, tout sauf
         # get_file_permissions (voir qui a acces a un fichier, jamais
         # utile a un etudiant).
         #
         # NOMS D'OUTILS NON VERIFIES EN CONDITIONS REELLES (comme
         # d'habitude pour un tiers externe, voir Pollinations dans
-        # generation_images.py) -- ceux ci-dessous viennent de la
+        # generation_images.py), ceux ci-dessous viennent de la
         # documentation Google (developers.google.com/workspace/drive/
         # api/reference/mcp), a reverifier au premier vrai test : si un
         # nom ne correspond pas exactement a celui expose par le serveur

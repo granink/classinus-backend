@@ -25,7 +25,7 @@ from urllib.parse import urlparse
 HOTES_INTERDITS = {"localhost", "metadata.google.internal"}
 
 # Ports jamais autorisés pour un lien "contenu web" (services internes
-# usuels -- bases de données, cache, etc.), en plus du filtrage par IP.
+# usuels, bases de données, cache, etc.), en plus du filtrage par IP.
 PORTS_INTERDITS = {22, 25, 3306, 5432, 6379, 27017}
 
 

@@ -110,7 +110,7 @@ def consulter(dossier_id: str, utilisateur=Depends(utilisateur_courant)):
 @router.post("", status_code=201)
 def creer(payload: CreerDossierPayload, request: Request, utilisateur=Depends(utilisateur_courant)):
     # Nom optionnel (28/08, demande Bourama : "nom optionnel même pour un
-    # dossier", retrofit depuis le catalogue public) -- repli sur "Nouveau dossier".
+    # dossier", retrofit depuis le catalogue public), repli sur "Nouveau dossier".
     nom = (payload.nom or "").strip() or "Nouveau dossier"
 
     if payload.dossier_parent_id:

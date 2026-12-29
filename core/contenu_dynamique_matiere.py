@@ -54,7 +54,7 @@ supabase = create_client(SUPABASE_URL, SUPABASE_SECRET, options=ClientOptions(ht
 MODELE_ROUTEUR_MATIERE = "openai/gpt-oss-20b"  # 17/08 : llama-3.1-8b-instant decommissionne par Groq (404 en prod)
 DELAI_MAX_ROUTEUR = 8  # secondes, même valeur que les autres routeurs rapides
 
-# Cache léger du flag "cet agent a du contenu dynamique par matière ?" --
+# Cache léger du flag "cet agent a du contenu dynamique par matière ?",
 # évite une requête Supabase à CHAQUE message pour les ~tous les autres
 # agents de la plateforme (qui restent sur get_system_prompt() classique).
 _cache_flag: dict[str, dict] = {}
@@ -177,7 +177,7 @@ def _choisir_matiere(message_utilisateur: str, matieres: list[str]) -> str | Non
 def resoudre_system_prompt(message_utilisateur: str, agent_id: str, user_id: str | None, forcer_generaliste: bool = False) -> str:
     # Bouton "Sans enseignant" (06/08/2026, demande Bourama) : l'étudiant
     # veut une réponse SANS utiliser le contenu d'aucun enseignant pour
-    # CE message précis, même s'il a des matières débloquées -- court-
+    # CE message précis, même s'il a des matières débloquées, court-
     # circuite tout le reste (pas d'appel au routeur, aucune requête
     # Supabase sur les rattachements) et retombe directement sur le
     # repli généraliste.

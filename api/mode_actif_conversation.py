@@ -30,7 +30,7 @@ def lire(conversation_id: str, utilisateur=Depends(utilisateur_courant)):
     # `choisi` (11/09/2026, ajout d'un vrai "Aucun mode") : distingue pour
     # le frontend "rien n'a jamais été choisi pour cette conversation"
     # (ligne=None) de "l'utilisateur a explicitement choisi Aucun mode"
-    # (ligne existe, rattachement_id vaut None dedans) -- les deux
+    # (ligne existe, rattachement_id vaut None dedans), les deux
     # renvoyaient sinon un rattachement_id=None identique, impossible à
     # distinguer côté sélecteur.
     return {"rattachement_id": rattachement_id, "verrouille": verrouille, "choisi": ligne is not None}

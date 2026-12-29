@@ -116,12 +116,12 @@ async def uploader_document(
     core/outils_bibliotheque.py).
     """
     # CORRECTION du 01/08 (Bourama : "plusieurs upload à la fois") :
-    # description/titre ne sont plus obligatoires -- repli sur le nom du
+    # description/titre ne sont plus obligatoires, repli sur le nom du
     # fichier tel quel, pour ne pas forcer une saisie manuelle par
     # fichier quand on en envoie plusieurs d'un coup. La recherche par
     # nom/description (action "chercher" de gerer_document_bibliotheque) reste utilisable, juste moins
     # fin sans description écrite à la main.
-    # 17/08 (Bourama : "il faut qu'on puisse uploader tout") -- la
+    # 17/08 (Bourama : "il faut qu'on puisse uploader tout"), la
     # whitelist de types (pdf/image/audio/vidéo) a été retirée : seule
     # la taille est encore contrôlée. enregistrer_fichier ci-dessous
     # accepte déjà n'importe quel type_mime (voir sa docstring), la
@@ -130,15 +130,15 @@ async def uploader_document(
     contenu = await fichier.read()
     if len(contenu) == 0:
         raise erreur_api(400, "FICHIER_VIDE")
-    # Limite de taille (50 Mo) retirée le 23/09/2026 (demande Bourama, "partout") --
+    # Limite de taille (50 Mo) retirée le 23/09/2026 (demande Bourama, "partout"),
     # plus aucun plafond ici, ni ailleurs dans la bibliothèque (privée, publique,
     # dossiers désignés).
 
     # CORRECTIF 2026-08-27 (bug remonté par Bourama : un fichier issu
-    # d'un dossier importé gardait son chemin complet comme nom --
+    # d'un dossier importé gardait son chemin complet comme nom,
     # "Cours/Chimie/td1.pdf" au lieu de "td1.pdf". Cause côté navigateur,
     # déjà corrigée dans lib/api.ts:ajouterFichierBibliothequePersonnelle
-    # -- filet de sécurité ici pour tout AUTRE client (app mobile, appel
+    # filet de sécurité ici pour tout AUTRE client (app mobile, appel
     # API direct) qui enverrait encore un chemin par erreur : ne jamais
     # garder autre chose que le dernier segment, / et \ compris (Windows).
     nom_original = (fichier.filename or "fichier").replace("\\", "/").rsplit("/", 1)[-1]
@@ -147,7 +147,7 @@ async def uploader_document(
         else (description or titre or "").strip() or nom_original
     )
 
-    # 23/09/2026 (demande Bourama : "voir ce qu'il y a dans les zip") --
+    # 23/09/2026 (demande Bourama : "voir ce qu'il y a dans les zip"),
     # un .zip n'est plus stocké tel quel : il est déplié, chaque fichier à
     # l'intérieur enregistré individuellement (lisible/vectorisable comme
     # s'il avait été uploadé seul), rangé dans un nouveau dossier nommé
@@ -178,7 +178,7 @@ async def uploader_document(
     try:
         # CORRECTIF 02/09 (bug remonté par Bourama : upload perçu comme
         # lent) : enregistrer_fichier fait des appels Supabase Storage +
-        # DB synchrones/bloquants -- appelé tel quel dans cette route
+        # DB synchrones/bloquants, appelé tel quel dans cette route
         # async, il bloquait tout le serveur (event loop) pendant toute
         # la durée de l'upload : plus aucune autre requête, y compris
         # les autres fichiers d'un envoi multiple, ne pouvait être
@@ -198,7 +198,7 @@ async def uploader_document(
     except APIError as e:
         # CORRECTIF 02/09 (bug remonté par Bourama : aucun traitement
         # d'erreur à l'upload, notamment pour les doublons désormais
-        # refusés par un index unique Supabase -- code Postgres 23505).
+        # refusés par un index unique Supabase, code Postgres 23505).
         if getattr(e, "code", None) == "23505":
             raise erreur_api(409, "NOM_DEJA_UTILISE_BIBLIOTHEQUE_PERSO", nom=nom_original)
         raise erreur_api(500, "ECHEC_DU_STOCKAGE_REESSAIE")
@@ -206,7 +206,7 @@ async def uploader_document(
         raise erreur_api(500, "ECHEC_DU_STOCKAGE_REESSAIE")
 
     # 16/09/2026 (chantier quota Supabase) : déclenche la vectorisation
-    # tout de suite en arrière-plan (sans attendre la réponse -- create_task
+    # tout de suite en arrière-plan (sans attendre la réponse, create_task
     # ne bloque pas) au lieu de laisser la boucle de polling la ramasser
     # jusqu'à 5s plus tard. La boucle reste le filet de sécurité (voir
     # docstring de vectoriser_maintenant_privee).
@@ -424,7 +424,7 @@ def ajouter_lien(
     """Pendant de uploader_document ci-dessus pour une entrée "lien" (voir enregistrer_lien)."""
     # Assoupli le 01/08 (Bourama : "pas de filtre au moment de l'upload",
     # ajout groupé fichiers+liens+texte en une seule action) : plus de
-    # titre/description obligatoire, repli sur l'URL elle-même -- même
+    # titre/description obligatoire, repli sur l'URL elle-même, même
     # logique que uploader_document ci-dessus depuis la correction
     # "plusieurs upload à la fois".
     if not (payload.url or "").strip():
@@ -495,7 +495,7 @@ def ajouter_texte(
     # CORRECTIF 02/09 : nouvelle contrainte d'unicité par utilisateur sur
     # nom_fichier (voir core/bibliotheque_fichiers.py). Sans titre, le nom
     # par défaut "Note.txt" est identique pour toutes les notes non
-    # titrées d'un même utilisateur -- ce n'est pas un vrai doublon aux
+    # titrées d'un même utilisateur, ce n'est pas un vrai doublon aux
     # yeux de l'utilisateur (il n'a rien nommé lui-même), donc on
     # auto-suffixe ("Note (2).txt", etc.) au lieu de le bloquer avec une
     # erreur. Avec un titre explicite en revanche, un vrai doublon doit
@@ -524,10 +524,10 @@ def ajouter_texte(
         except Exception:
             raise erreur_api(500, "ECHEC_DE_L_ENREGISTREMENT_DE_LA_NOTE")
 
-    # Vectorisation en arrière-plan (29/08, voir core/file_attente_vectorisation.py) --
+    # Vectorisation en arrière-plan (29/08, voir core/file_attente_vectorisation.py),
     # avant, indexer_texte_bibliotheque était appelé directement ici.
     # 16/09/2026 : déclenchement immédiat (voir uploader_document ci-dessus
-    # pour le détail) -- route sync (def, pas async def) donc thread
+    # pour le détail), route sync (def, pas async def) donc thread
     # simple plutôt que asyncio.create_task (pas de boucle asyncio à
     # récupérer depuis ce contexte).
     if ligne.get("statut_vectorisation") == "en_attente":
@@ -552,7 +552,7 @@ def lister(utilisateur=Depends(utilisateur_courant)):
     # gardait que "Document..."), remplacée par le vrai filtre origine
     # (voir migration fichiers_uploades_origine + enregistrer_fichier).
     # CORRECTIF 02/09/2026 : les 5 onglets d'origine de l'écran Bibliothèque
-    # (EspaceBibliotheque.tsx) incluent désormais "Uploadé dans un chat" --
+    # (EspaceBibliotheque.tsx) incluent désormais "Uploadé dans un chat",
     # donc plus aucun filtre d'origine ici, on remonte tout et c'est le
     # frontend qui répartit par origine. Les outils IA
     # (serveur_mcp_generation.py / serveur_mcp_espace.py) gardent eux

@@ -19,14 +19,14 @@ def _origine():
 
 def _cascade_modeles(agent_id, messages_base, longueur_reponse, effort_reflexion, recherche_imposee, user_id, conversation_id, message_utilisateur, message_enregistre, meta_utilisateur, parent_id, question_id, regenerer, arret_tour, historique, system_modele, erreurs_typees, langue_interface, outils_mcp, table_routage, catalogue_complet, table_routage_complet, system_final):
     client_groq = _origine().Groq(api_key=_origine().get_secret("GROQ_API_KEY"), max_retries=0)
-    # Nom affiché de l'agent (ex. "Nucleos"), calculé UNE fois ici -- voir
+    # Nom affiché de l'agent (ex. "Nucleos"), calculé UNE fois ici, voir
     # _nom_agent, utilisé pour que la confirmation d'une action sensible
     # dise "Nucleos veut faire X" plutôt qu'une description générique.
     agent_nom = _origine()._nom_agent(agent_id)
 
     # DeepSeek, en amont de la cascade Groq/Gemini existante (07/09/2026,
     # demande Bourama). Grok (xAI) envisage un temps a cette position mais
-    # abandonne le meme jour -- plus de tier gratuit chez xAI depuis mai
+    # abandonne le meme jour, plus de tier gratuit chez xAI depuis mai
     # 2025, facturation des le premier jour, ne correspond plus au budget
     # vise. Client cree UNE fois ici (comme client_groq juste au-dessus),
     # pas a chaque passage de la boucle plus bas. Gating silencieux (meme
@@ -64,7 +64,7 @@ def _cascade_modeles(agent_id, messages_base, longueur_reponse, effort_reflexion
 
         # 1. DeepSeek, position principale de la cascade (07/09/2026,
         # demande Bourama). Meme boucle d'agent generique (_agent_groq)
-        # que Groq juste en dessous -- outils MCP transmis pareil (format
+        # que Groq juste en dessous, outils MCP transmis pareil (format
         # de tool-calling OpenAI-compatible chez DeepSeek), y compris le
         # catalogue complet du chantier "demander_outils" (06/09). Sautee
         # silencieusement si client_deepseek est None (cle API absente,
@@ -132,18 +132,18 @@ def _cascade_modeles(agent_id, messages_base, longueur_reponse, effort_reflexion
             if evenement_repli:
                 yield evenement_repli
 
-        # 3. Fallbacks Groq — AVEC les memes outils MCP (via _agent_groq),
+        # 3. Fallbacks Groq, AVEC les memes outils MCP (via _agent_groq),
         # pour que Notion/Wolfram restent utilisables meme quand
         # GROQ_PRIMARY sature son quota TPM (ce qui est le cas le plus
         # frequent de bascule ici, pas une vraie panne du modele).
         # reasoning_pour_ce_modele vient de MODELES_AVEC_REASONING_EFFORT.get(model) :
         # chaque modele recoit sa propre valeur valide ("none" pour Qwen 3,
-        # "low" pour GPT-OSS -- jamais "none" pour ce dernier, invalide cote
+        # "low" pour GPT-OSS, jamais "none" pour ce dernier, invalide cote
         # API, voir la definition du dict plus haut), None (donc rien envoye)
         # pour les modeles non-raisonnement comme llama-3.3-70b-versatile et
         # llama-3.1-8b-instant.
         # IMPORTANT : on reutilise messages_agent tel quel (meme instance,
-        # mutee en place par _agent_groq) d'un modele a l'autre — on ne le
+        # mutee en place par _agent_groq) d'un modele a l'autre, on ne le
         # reinitialise PAS a messages_base a chaque tour de boucle (voir
         # commentaire ci-dessus).
         for model in _origine().GROQ_FALLBACKS:
@@ -169,7 +169,7 @@ def _cascade_modeles(agent_id, messages_base, longueur_reponse, effort_reflexion
                 # Signale au frontend quand la reponse vient d'un modele de
                 # qualite reduite (demande Bourama, 26/07) : evite que
                 # l'utilisateur juge la plateforme sur une reponse plus
-                # faible que la normale sans le savoir -- voir
+                # faible que la normale sans le savoir, voir
                 # MODELES_QUALITE_REDUITE plus haut et StatutOutil.tsx /
                 # ChatIA.tsx cote frontend pour l'affichage.
                 meta_a_envoyer = dict(ids_historique) if ids_historique else {}
@@ -191,15 +191,15 @@ def _cascade_modeles(agent_id, messages_base, longueur_reponse, effort_reflexion
                     yield evenement_repli
                 continue
 
-        # 4. Gemini 2.5 Flash — tout dernier recours, sans outils MCP a lui,
+        # 4. Gemini 2.5 Flash, tout dernier recours, sans outils MCP a lui,
         # mais REND COMPTE de ce qu'un outil Groq a deja execute avant lui
         # dans cette meme cascade (2026-07-31, corrige suite a un cas reel
         # observe par Bourama en logs : tavily_search execute avec succes,
         # 7000+ caracteres de resultat obtenus, mais tous les modeles Groq
-        # tombent en rate limit sur l'appel de REDACTION finale -- Gemini
+        # tombent en rate limit sur l'appel de REDACTION finale, Gemini
         # prend le relais et repond quand meme "je ne peux pas verifier en
         # direct", car il partait de messages_base (jamais mute), qui ne
-        # contient jamais les resultats d'outils -- le resultat deja obtenu
+        # contient jamais les resultats d'outils, le resultat deja obtenu
         # etait donc silencieusement jete. Utilise messages_agent (comme la
         # cascade Groq juste au-dessus, meme logique/meme commentaire) : SI
         # un outil a deja tourne, son resultat y est present et Gemini doit
@@ -221,7 +221,7 @@ def _cascade_modeles(agent_id, messages_base, longueur_reponse, effort_reflexion
                     continue
                 if m["role"] == "tool":
                     # Pas de role "tool" natif dans ce format simplifie de
-                    # contenus Gemini (contents/parts) -- integre comme
+                    # contenus Gemini (contents/parts), integre comme
                     # contexte texte explicite, marque clairement pour que
                     # l'instruction ci-dessous puisse s'y referer sans
                     # ambiguite.
@@ -231,7 +231,7 @@ def _cascade_modeles(agent_id, messages_base, longueur_reponse, effort_reflexion
                 elif m["role"] == "assistant" and not m.get("content"):
                     # Message "assistant" qui ne fait QUE declarer un appel
                     # d'outil (content=None, voir messages_agent.append
-                    # plus haut dans _agent_groq) -- rien a montrer a
+                    # plus haut dans _agent_groq), rien a montrer a
                     # Gemini, le resultat juste apres (role "tool"
                     # ci-dessus) suffit.
                     continue
@@ -240,16 +240,16 @@ def _cascade_modeles(agent_id, messages_base, longueur_reponse, effort_reflexion
                         {"role": "user" if m["role"] != "assistant" else "model", "parts": [{"text": m["content"]}]}
                     )
             # Instruction ciblee (2026-07-24, trouve par Bourama en test
-            # reel, PERDUE le 25/07 par le commit de57439 -- modification
+            # reel, PERDUE le 25/07 par le commit de57439, modification
             # concurrente partie d'une base sans ce fix, qui a ecrase la
             # ligne system_instruction=system_gemini_sans_outils par
-            # system_instruction=system_final -- reappliquee le 25/07
-            # apres reapparition confirmee du bug) -- la regle generale
+            # system_instruction=system_final, reappliquee le 25/07
+            # apres reapparition confirmee du bug), la regle generale
             # anti-hallucination du prompt (voir la page Notion Clovis, bloc
             # n'a PAS suffi ici : Gemini a quand meme invente un faux appel
             # d'outil (default_api.get_exchange_rate(...),
             # default_api.search_news(...), noms qui n'existent nulle part
-            # dans le code reel -- "default_api" est un nom generique que
+            # dans le code reel, "default_api" est un nom generique que
             # Gemini associe au function-calling dans ses propres exemples
             # d'entrainement). Ce chemin precis n'a REELEMENT aucun outil
             # branche (pas de parametre tools= sur cet appel), donc
@@ -299,7 +299,7 @@ def _cascade_modeles(agent_id, messages_base, longueur_reponse, effort_reflexion
             # chronologique de l'historique) : ce chemin de secours
             # n'envoyait PAS meta_assistant a _sauvegarder_echange,
             # contrairement aux 3 autres points de sauvegarde de la
-            # cascade juste au-dessus -- pour un message repondu via ce
+            # cascade juste au-dessus, pour un message repondu via ce
             # fallback precis, les outils (et desormais les segments)
             # deja obtenus par un modele Groq/DeepSeek avant l'echec
             # disparaissaient donc reellement a la reouverture de la

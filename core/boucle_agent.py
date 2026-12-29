@@ -55,7 +55,7 @@ import etat_connexions
 
 # Libellés français (déjà maintenus pour l'affichage à l'écran) réutilisés
 # le 10/09/2026 comme indice supplémentaire pour rechercher_outils_pertinents
-# -- corrige les outils d'origine externe (Tavily, Notion, Google Drive...)
+# corrige les outils d'origine externe (Tavily, Notion, Google Drive...)
 # dont le nom/la description technique est en anglais et ne matchait donc
 # jamais un besoin exprimé en français. Ne modifie pas les outils eux-mêmes,
 # seulement ce qui sert à les retrouver.
@@ -135,7 +135,7 @@ def _evenement_confirmation(attente, messages_agent, outils_mcp, table_routage, 
         "nom_outil_affiche": _nom_affiche(appel["name"]),
         "nom_lisible": _nom_lisible_appel(appel),
         # Message centré sur l'AGENT (2026-07-23) : "Nucleos va faire X",
-        # pas une description technique de l'outil -- valable pour
+        # pas une description technique de l'outil, valable pour
         # n'importe quelle action sensible, pas seulement GitHub. Le
         # frontend peut afficher ce message directement, ou continuer à
         # composer le sien à partir de nom_lisible s'il préfère.
@@ -618,7 +618,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
     reasoning_effort = _effort_reflexion(modele, reasoning_effort)
     kwargs_reasoning = {"reasoning_effort": reasoning_effort} if reasoning_effort else {}
     # Compteur de sources partagé sur tout le tour (26/08, citations
-    # inline bibliotheque) -- une seule boîte, passée aux deux appels de
+    # inline bibliotheque), une seule boîte, passée aux deux appels de
     # _traiter_appels ci-dessous, pour que la numérotation ne reparte
     # jamais à 1 entre "finir les appels en attente d'une confirmation"
     # et "le prochain lot d'appels du modèle". Voir _traiter_appels.
@@ -632,7 +632,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
     # texte de reponse final (delta.content). IMPORTANT : la doc Groq
     # (console.groq.com/docs/reasoning) precise que ce parametre n'est PAS
     # supporte par gpt-oss-20b/120b (eux exposent deja le raisonnement par
-    # defaut dans le champ "reasoning") -- on ne l'envoie donc qu'aux
+    # defaut dans le champ "reasoning"), on ne l'envoie donc qu'aux
     # modeles qui le supportent reellement (qwen3), pour eviter un
     # comportement indefini cote API sur GROQ_PRIMARY (gpt-oss-120b).
     if modele in MODELES_AVEC_REASONING_EFFORT and "gpt-oss" not in modele and reasoning_effort != "none":
@@ -664,7 +664,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         )
 
     # Budget dynamique d'aller-retours "outil" (02/09/2026, remplace
-    # MAX_ETAPES_OUTILS fixe -- voir sa note plus haut) : demarre a
+    # MAX_ETAPES_OUTILS fixe, voir sa note plus haut) : demarre a
     # budget_depart, s'etend de palier_extension a chaque epuisement TANT
     # QU'aucune repetition n'est detectee (progression jugee reelle),
     # jusqu'a plafond_absolu qui reste la vraie limite infranchissable.
@@ -679,7 +679,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         plafond_absolu = max(plafond_absolu, plafond_force)
     tolerance_repetition = _params_outils["tolerance_repetition"]
     # (nom, arguments) de chaque appel deja execute ce tour, dans l'ordre
-    # -- sert uniquement a _detecter_appel_repete, jamais vide entre deux
+    # sert uniquement a _detecter_appel_repete, jamais vide entre deux
     # tours (nouvelle liste a chaque appel de _agent_groq).
     historique_appels_tour = []
     suivi_boucle = SuiviBoucleOutils()
@@ -729,7 +729,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         # portée par l'API mais par le prompt (voir <outils_actifs> dans
         # _construire_system_prompt, reformulé le 05/09 en conséquence,
         # strict sur l'obligation d'appeler l'outil dès qu'il est
-        # pertinent) -- à surveiller si le bug du 28/07 (outil sélectionné
+        # pertinent), à surveiller si le bug du 28/07 (outil sélectionné
         # jamais appelé) reapparaissait malgré ce prompt renforcé.
         kwargs_tool_choice = {}
 
@@ -737,7 +737,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         # Bourama) : jusqu'ici 8192 fixe pour TOUS les appels, principal
         # comme fallbacks. Or Groq compare cette reserve demandee (pas
         # l'usage reel) a la limite TPM du modele AVANT meme de generer
-        # quoi que ce soit -- plusieurs modeles de la cascade plafonnent
+        # quoi que ce soit, plusieurs modeles de la cascade plafonnent
         # autour de 8000 TPM cote gratuit, donc demander 8192 fait echouer
         # l'appel des le depart, meme sur un premier message tout simple
         # (ex: "genere-moi une image"), constate par Bourama le 30/07.
@@ -772,14 +772,14 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         #
         # IMPORTANT (bug trouve le 26/07/2026, signale par Bourama) : cette
         # verification portait AVANT seulement sur les 60 tout premiers
-        # caracteres du flux, une seule fois -- une fois la reponse jugee
+        # caracteres du flux, une seule fois, une fois la reponse jugee
         # "normale" au debut, plus RIEN ne revenait verifier le reste du
         # flux. Desormais on re-verifie en continu pendant TOUTE la duree
         # du flux, pas juste au debut.
         #
         # CORRECTION (29/07, signalee par Bourama) : pour le cas specifique
         # du faux bloc TOOL_CODE, on ne masque plus que le bloc lui-meme
-        # (bornes precises, voir _traiter_fragment_texte) -- le texte avant
+        # (bornes precises, voir _traiter_fragment_texte), le texte avant
         # ET apres le bloc reste visible, au lieu de tout basculer en
         # "raisonnement" des la detection et jusqu'a la fin du passage.
         etat_filtre = _nouvel_etat_filtre_texte()
@@ -807,7 +807,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
             # Diagnostic du bug de troncature (27/07) : le dernier chunk
             # du flux porte finish_reason ("stop" = fin normale, "length" =
             # coupé faute de budget de tokens) et parfois x_groq.usage
-            # (tokens consommés) -- on les garde pour les logger une fois
+            # (tokens consommés), on les garde pour les logger une fois
             # le flux terminé, plutôt que de deviner la cause à l'aveugle.
             if chunk.choices and chunk.choices[0].finish_reason:
                 dernier_finish_reason = chunk.choices[0].finish_reason
@@ -968,7 +968,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                 return
 
         if reponse_directe and not appels_en_cours:
-            # Cas normal : reponse texte pure, aucun outil appele -- on
+            # Cas normal : reponse texte pure, aucun outil appele, on
             # peut s'arreter la.
             logging.info(f"Réponse via GROQ (sans outil, streaming): {modele}")
             return
@@ -995,7 +995,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         # BUG CORRIGE (2026-07-26, trouve par Bourama) : avant ce fix, la
         # simple presence de texte (reponse_directe=True) faisait sortir
         # la fonction ICI, AVANT d'atteindre le code qui execute
-        # appels_en_cours plus bas -- un appel d'outil recu dans le meme
+        # appels_en_cours plus bas, un appel d'outil recu dans le meme
         # passage qu'un peu de texte (ex: un modele qui dit "D'accord, je
         # m'en occupe..." en meme temps qu'il appelle l'outil) etait donc
         # silencieusement perdu : jamais execute, aucune erreur visible,
@@ -1007,7 +1007,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         appels = [appels_en_cours[i] for i in sorted(appels_en_cours)]
 
         # Outil interne garder_outils (2026-09-04, demande Bourama) :
-        # sorti du lot AVANT tout le reste -- jamais compte dans le
+        # sorti du lot AVANT tout le reste, jamais compte dans le
         # budget/la detection de repetition, jamais route vers un vrai
         # serveur MCP. Ecrit immediatement en base (ecrase le tour
         # precedent) des qu'il apparait dans ce lot ; les appels normaux
@@ -1027,7 +1027,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
 
         # Outil interne demander_outils (etape 3, chantier "demander_outils",
         # 06/09/2026, demande Bourama) : sorti du lot ICI, meme principe que
-        # garder_outils juste au-dessus -- jamais route vers table_routage,
+        # garder_outils juste au-dessus, jamais route vers table_routage,
         # jamais compte dans le budget ni la detection de repetition. La
         # recherche/le branchement reels se font plus bas (une fois le
         # message assistant avec tool_calls ajoute a messages_agent), pas
@@ -1043,7 +1043,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         # Detection de repetition (02/09/2026, demande Bourama) : si l'un
         # de ces appels ferait atteindre tolerance_repetition fois
         # d'affilee EXACTEMENT le meme appel (nom + arguments), on
-        # s'arrete AVANT de l'executer -- signe d'une vraie boucle, pas
+        # s'arrete AVANT de l'executer, signe d'une vraie boucle, pas
         # d'un usage legitime. On ne l'ajoute pas a messages_agent
         # (aucun tool_calls sans tool_result correspondant). Porte
         # uniquement sur appels_normaux (garder_outils exclu).
@@ -1096,7 +1096,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
             logging.warning(f"appeler_outil refuse sur {modele} : {raison}")
             messages_agent.append({"role": "tool", "tool_call_id": identifiant, "content": raison})
 
-        # Reponses synthetiques pour les appels garder_outils de ce lot --
+        # Reponses synthetiques pour les appels garder_outils de ce lot,
         # jamais via _traiter_appels (aucun evenement outil_resultat,
         # totalement invisible pour l'utilisateur, voir NOM_OUTIL_GARDER_OUTILS).
         for appel in appels:
@@ -1132,7 +1132,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                 reponse_commentaire = "Note vide ou illisible, ignoree. Continue ton travail."
             messages_agent.append({"role": "tool", "tool_call_id": commentaire["id"], "content": reponse_commentaire})
 
-        # Branchement reel de demander_outils (etape 3) -- jamais via
+        # Branchement reel de demander_outils (etape 3), jamais via
         # _traiter_appels, totalement invisible pour l'utilisateur cote UI
         # (comme garder_outils). outils_mcp/table_routage sont mis a jour
         # ICI MEME, en place : les outils trouves sont donc utilisables des
@@ -1145,7 +1145,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         for demande in demandes_outils_ce_lot:
             # Etape 5 (decision explicite de Bourama, 06/09/2026) :
             # contrairement a garder_outils, demander_outils EST visible
-            # dans le fil -- meme convention d'evenements que
+            # dans le fil, meme convention d'evenements que
             # _traiter_appels pour un vrai outil (voir execution_outils.py),
             # mais geree ici a la main puisque demander_outils ne passe
             # jamais par _traiter_appels/table_routage.
@@ -1183,7 +1183,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                 resultat_affichage = "Besoin non compris (arguments vides ou illisibles)."
             elif not catalogue_complet:
                 # None (demander_outils pas cense etre propose sans
-                # catalogue -- voir _preparer_demander_outils) ou liste
+                # catalogue, voir _preparer_demander_outils) ou liste
                 # vide (aucun outil autorise du tout sur la plateforme) :
                 # meme reponse honnete dans les deux cas.
                 contenu_reponse = "Aucun outil supplémentaire n'est disponible pour cette conversation."
@@ -1195,7 +1195,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                 # REVISION (19/09/2026, demande Bourama, categorisation) :
                 # chaque recherche du lot est traitee independamment, dans
                 # SA categorie si elle en a une (voir
-                # registre_outils.outils_de_la_categorie) -- jamais un seul
+                # registre_outils.outils_de_la_categorie), jamais un seul
                 # gros pool BM25 partage entre toutes, pour eviter qu'une
                 # recherche categorisee ne se fasse polluer par des outils
                 # d'une autre categorie (le probleme signale par Bourama
@@ -1394,12 +1394,12 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
             suivi_boucle.enregistrer(appels_normaux, messages_agent)
 
         # (2026-07-30, demande Bourama : round-trip standard apres
-        # execution des outils, SANS EXCEPTION -- y compris pour les
+        # execution des outils, SANS EXCEPTION, y compris pour les
         # outils de generation/action (ancien OUTILS_AUTONOMES, retire le
         # 15/08, voir registre_outils.py). On ne s'arrete plus ici : la
         # boucle `for` continue naturellement vers un nouvel appel Groq
         # avec les resultats d'outils ajoutes a messages_agent, pour que
-        # le modele formule sa reponse finale a partir d'eux -- le
+        # le modele formule sa reponse finale a partir d'eux, le
         # fonctionnement standard du tool calling.
         #
         # La reponse du modele n'est PLUS filtree/masquee cote backend
@@ -1408,14 +1408,14 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         # quelle. Le vrai resultat fiable de l'outil (URL correcte
         # comprise) reste disponible independamment, via les evenements
         # outil_resultat/fichiers_generes deja emis par _traiter_appels
-        # -- voir OutilResultatBulle.tsx/FichierChip.tsx cote frontend
+        # voir OutilResultatBulle.tsx/FichierChip.tsx cote frontend
         # pour leur affichage en menu repliable en bas de la reponse.
 
 
     # plafond_absolu atteint sans conclusion (02/09/2026, remplace
     # l'ancien forcage silencieux) : le modele redige quand meme une
     # vraie reponse a partir de ce qu'il a deja obtenu, en expliquant
-    # lui-meme qu'il a atteint sa limite -- puis un evenement
+    # lui-meme qu'il a atteint sa limite, puis un evenement
     # limite_outils_atteinte porte l'etat complet pour le bouton
     # "Continuer" cote frontend (voir _evenement_reprise_agent).
     messages_agent.append({

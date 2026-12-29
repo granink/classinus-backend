@@ -5,7 +5,7 @@
 
 def _stream_gemini(modele_id, system_prompt, messages, effort=None):
     # Reutilise le client google-genai deja initialise ailleurs dans le
-    # projet (voir core/main.py) -- instancie ici localement pour garder
+    # projet (voir core/main.py), instancie ici localement pour garder
     # ce module independant, cout negligeable (pas d'appel reseau a la
     # construction du client).
     try:

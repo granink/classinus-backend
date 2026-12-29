@@ -1187,7 +1187,7 @@ def ajouter_consigne_langue_reflexion(system_prompt):
 
 def _stream_deepseek(modele_id, system_prompt, messages, effort=None):
     # DeepSeek : API compatible OpenAI, seule la base_url change (voir
-    # docstring du module -- deepseek-v4-flash / deepseek-v4-pro).
+    # docstring du module, deepseek-v4-flash / deepseek-v4-pro).
     from openai import OpenAI
     # Route Baseten si l'interrupteur est ON, direct sinon. Le `or` garde
     # l'erreur d'origine quand aucune cle n'existe (meme levee qu'avant).

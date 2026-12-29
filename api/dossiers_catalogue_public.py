@@ -61,9 +61,9 @@ class CreerDossierPayload(BaseModel):
     classe: list[str] = []
     specialite: list[str] = []
     # 13/09/2026 (suite), demande Bourama : héritage vers sous-dossiers/
-    # fichiers, par valeur -- chaque liste DOIT être un sous-ensemble de
+    # fichiers, par valeur, chaque liste DOIT être un sous-ensemble de
     # la liste de base correspondante ci-dessus (voir _sous_ensemble()
-    # plus bas, silencieux -- jamais bloquant).
+    # plus bas, silencieux, jamais bloquant).
     pays_heritage_sous_dossiers: list[str] = []
     pays_heritage_fichiers: list[str] = []
     niveau_heritage_sous_dossiers: list[str] = []
@@ -80,7 +80,7 @@ class RenommerDossierPayload(BaseModel):
     nom: str
     # 20/09/2026, demande Bourama : la description (colonne existante
     # depuis le 08/09) rejoint le nom dans cette même route PATCH plutôt
-    # qu'une route séparée -- un seul bouton "Modifier" côté frontend,
+    # qu'une route séparée, un seul bouton "Modifier" côté frontend,
     # même esprit que fichier/skill. None = inchangée, chaîne (même
     # vide) = nouvelle valeur.
     description: str | None = None
@@ -129,7 +129,7 @@ def lister(request: Request, utilisateur=Depends(utilisateur_optionnel)):
     # -> utilisateur_optionnel. Signale au Lot E, corrige ici : cette liste ne
     # filtre déjà rien par utilisateur (lister_dossiers() le documente,
     # "visible par tout le monde"), l'auth obligatoire n'apportait donc
-    # aucune protection réelle -- elle empêchait juste le générateur de
+    # aucune protection réelle, elle empêchait juste le générateur de
     # sitemap (sans session) de trouver les dossiers à indexer.
     # 08/09/2026, demande Bourama : les dossiers du pays détecté de
     # l'utilisateur remontent en tête de liste (voir core/geolocalisation_pays.py).
@@ -148,7 +148,7 @@ def lister(request: Request, utilisateur=Depends(utilisateur_optionnel)):
 def creer(payload: CreerDossierPayload, utilisateur=Depends(utilisateur_courant)):
     if payload.statut not in ("contribution_libre", "privee"):
         raise erreur_api(400, "STATUT_INVALIDE")
-    # Nom optionnel (28/08, demande Bourama : "nom et description optionnels même pour dossier") -- repli sur "Nouveau dossier".
+    # Nom optionnel (28/08, demande Bourama : "nom et description optionnels même pour dossier"), repli sur "Nouveau dossier".
     nom = (payload.nom or "").strip() or "Nouveau dossier"
     pays = normaliser_et_enregistrer_liste("pays", payload.pays)
     niveau = normaliser_et_enregistrer_liste("niveau", payload.niveau)
@@ -213,7 +213,7 @@ def renommer(dossier_id: str, payload: RenommerDossierPayload, utilisateur=Depen
 @router.patch("/{dossier_id}/filtres")
 def modifier_filtres(dossier_id: str, payload: ModifierFiltresDossierPayload, utilisateur=Depends(utilisateur_courant)):
     # 13/09/2026, demande Bourama : les filtres n'étaient modifiables
-    # nulle part jusqu'ici -- réservé au créateur du dossier, même
+    # nulle part jusqu'ici, réservé au créateur du dossier, même
     # règle que renommer ci-dessus (403 sinon, jamais de flux "demande"
     # pour cette action).
     dossier = _dossier(dossier_id)
@@ -254,7 +254,7 @@ def supprimer(dossier_id: str, response: Response, utilisateur=Depends(utilisate
         return None
     # 09/09/2026, demande Bourama : un SOUS-dossier (dossier_parent_id
     # non nul) à contribution libre peut être proposé à la suppression
-    # par n'importe qui -- bloqué tant que son propre créateur n'a pas
+    # par n'importe qui, bloqué tant que son propre créateur n'a pas
     # confirmé. Le dossier racine lui-même reste strictement réservé au
     # créateur, comportement inchangé (403 ci-dessous).
     if dossier["dossier_parent_id"] and dossier["statut"] == "contribution_libre":
@@ -324,7 +324,7 @@ def retirer(dossier_id: str, fichier_id: str, response: Response, utilisateur=De
     if not dossier:
         raise erreur_api(404, "DOSSIER_INTROUVABLE")
     # 28/08, correctif Bourama : retirer reste immédiat uniquement pour
-    # le créateur du dossier -- ÉVOLUTION 09/09/2026 (demande Bourama,
+    # le créateur du dossier, ÉVOLUTION 09/09/2026 (demande Bourama,
     # "confirmation contributeurs") : en contribution_libre, un autre
     # contributeur peut désormais le PROPOSER, bloqué tant que ce
     # créateur n'a pas confirmé (voir core/dossiers_catalogue_public.py).
@@ -356,7 +356,7 @@ def deplacer_fichier_endpoint(
     if not _dossier(payload.dossier_destination_id):
         raise erreur_api(404, "DOSSIER_DESTINATION_INTROUVABLE")
     # Ranger dans la destination reste immédiat pour tout le monde (même
-    # règle que POST .../fichiers ci-dessus) -- seul le retrait de la
+    # règle que POST .../fichiers ci-dessus), seul le retrait de la
     # source peut nécessiter une confirmation, juste en-dessous.
     if not peut_ajouter_contenu(payload.dossier_destination_id, utilisateur.id):
         raise erreur_api(403, "CE_DOSSIER_EST_PRIVE_A_SON_CREATEUR")
@@ -383,7 +383,7 @@ def deplacer_fichier_endpoint(
 
 # --- Attachement à la bibliothèque perso (02/09/2026, demande Bourama) -
 # Copie réelle dans la bibliothèque perso (dossier miroir), synchronisée
-# en continu -- voir docstring de core/dossiers_publics_attaches.py.
+# en continu, voir docstring de core/dossiers_publics_attaches.py.
 # Attacher est libre pour n'importe quel dossier public quel que soit
 # son statut.
 
@@ -409,13 +409,13 @@ def detacher(dossier_id: str, utilisateur=Depends(utilisateur_courant)):
 # 10/09/2026, chantier "Clovis ouvert" (Lot E, demande Bourama : chaque
 # dossier du catalogue public retrouvable par son nom, avec son propre
 # lien). Déclarée en tout dernier, après TOUTE route statique à un seul
-# segment ("/demandes", "/attaches") -- sinon "/{dossier_id}" les
+# segment ("/demandes", "/attaches"), sinon "/{dossier_id}" les
 # intercepterait (même piège que documenté plus haut pour "/demandes").
 #
 # Pas de filtre sur `statut` : lister_dossiers() ci-dessus le documente
 # déjà, "contribution_libre"/"privee" ne concerne QUE le droit d'ajouter
 # du contenu (voir peut_ajouter_contenu), tous les dossiers sont
-# "visible[s] par tout le monde" -- ce endpoint ne fait qu'exposer
+# "visible[s] par tout le monde", ce endpoint ne fait qu'exposer
 # publiquement (sans exiger de compte, contrairement à lister() ci-dessus)
 # ce qui l'était déjà pour un utilisateur connecté.
 @router.get("/{dossier_id}")

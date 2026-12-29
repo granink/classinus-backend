@@ -346,7 +346,7 @@ def lister_dossiers_attaches(user_id: str) -> list:
     for l in (liaisons.data or []):
         dossier = l.get("dossiers_catalogue_public")
         if not dossier:
-            continue  # dossier public supprimé entre-temps -- ligne orpheline ignorée
+            continue  # dossier public supprimé entre-temps, ligne orpheline ignorée
         try:
             miroir = (
                 supabase.table("miroirs_dossiers_publics")

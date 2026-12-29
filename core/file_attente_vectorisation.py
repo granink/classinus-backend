@@ -117,14 +117,14 @@ from core.taches_file_attente import recycler_taches_perimees
 
 BUCKET_BIBLIOTHEQUE = "bibliotheque"
 MAX_TENTATIVES = 3
-TAILLE_LOT = 5  # fichiers traités par passage, par bibliothèque -- garde-fou pour qu'un passage ne tourne jamais indéfiniment avant de rendre la main à la boucle appelante.
+TAILLE_LOT = 5  # fichiers traités par passage, par bibliothèque, garde-fou pour qu'un passage ne tourne jamais indéfiniment avant de rendre la main à la boucle appelante.
 
-# Réessai automatique à froid après "echec" (voir docstring du module) --
+# Réessai automatique à froid après "echec" (voir docstring du module),
 # distinct de MAX_TENTATIVES (retries rapprochés, quasi immédiats, dans le
 # même passage de file d'attente) : ici on laisse d'abord passer un délai,
 # pour laisser une chance à une panne passagère de se résorber, avant de
 # retenter. MAX_TENTATIVES_AUTO est un plafond TOTAL (compte les tentatives
-# rapprochées initiales) -- au-delà, plus aucun réessai automatique, seul
+# rapprochées initiales), au-delà, plus aucun réessai automatique, seul
 # le bouton "Réessayer" manuel (reinitialiser_pour_reessai) reste possible.
 COOLDOWN_AUTO_REESSAI = timedelta(minutes=15)
 MAX_TENTATIVES_AUTO = MAX_TENTATIVES + 3
@@ -672,9 +672,9 @@ def _traiter_lot(table: str, colonnes: str, table_chunks: str, fonction_vectoris
         return 0
 
     for ligne in lignes:
-        # Ajouté le 05/09/2026, demande Bourama : coupe-circuit GLOBAL --
+        # Ajouté le 05/09/2026, demande Bourama : coupe-circuit GLOBAL,
         # si un fichier (ici ou dans une AUTRE file, dossiers designes
-        # compris -- même quota Google partagé) a déjà tapé le quota
+        # compris, même quota Google partagé) a déjà tapé le quota
         # Gemini il y a moins de 24h, "la porte est fermée" : on
         # n'essaie même plus les fichiers suivants de CE lot, on les
         # laisse "en_attente" tels quels.
@@ -718,7 +718,7 @@ def _traiter_lot(table: str, colonnes: str, table_chunks: str, fonction_vectoris
                 # Quota Gemini épuisé (quotidien) : ferme la porte pour
                 # TOUTES les files pendant 24h (voir embeddings.py) et
                 # laisse ce fichier "echec" normal, comme n'importe quel
-                # autre échec -- pas d'exclusion permanente : passé les
+                # autre échec, pas d'exclusion permanente : passé les
                 # 24h, il repart tout seul via relancer_echecs_a_froid,
                 # comme prévu.
                 activer_pause_quota_gemini()
@@ -726,7 +726,7 @@ def _traiter_lot(table: str, colonnes: str, table_chunks: str, fonction_vectoris
                 logging.error(f"QUOTA GEMINI épuisé ({table}, fichier_id={fichier_id}) : pause de 24h, plus aucun fichier tenté d'ici là.")
             else:
                 # MAX_TENTATIVES (retries rapprochés dans ce même passage)
-                # -- au-delà, "echec" ; relancer_echecs_a_froid ci-dessous
+                # au-delà, "echec" ; relancer_echecs_a_froid ci-dessous
                 # se charge des réessais automatiques suivants, plus
                 # espacés.
                 nouveau_statut = "echec" if tentatives >= MAX_TENTATIVES else "en_attente"
@@ -742,7 +742,7 @@ def _traiter_lot(table: str, colonnes: str, table_chunks: str, fonction_vectoris
                 logging.error(f"ERREUR mise à jour statut échec ({table}, fichier_id={fichier_id}) : {e2}")
             if est_erreur_quota_gemini(str(e)):
                 # Ne pas tenter les fichiers suivants de CE lot non plus
-                # (voir commentaire en tête de boucle) -- "personne
+                # (voir commentaire en tête de boucle), "personne
                 # d'autre n'essaie" dès le premier échec quota.
                 break
 

@@ -154,7 +154,7 @@ def consulter_profil_utilisateur(ctx: Context) -> str:
 # supprimer_programme / ajouter_matiere / ... / consulter_matiere_programme /
 # consulter_chapitre_programme / consulter_examens_programme) retirée le
 # 29/08/2026 (demande Bourama) : dépendait de core/programme_llm.py et
-# core/programme_ecriture.py, désormais isolés et désactivés -- voir
+# core/programme_ecriture.py, désormais isolés et désactivés, voir
 # _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md. NE JAMAIS
 # réintroduire ces outils sans redemander la spécification à Bourama.
 
@@ -203,17 +203,17 @@ def mettre_a_jour_profil_utilisateur(champs_json: str, ctx: Context) -> str:
 
 
 # Enregistré conditionnellement, gate par un_canal_push_disponible()
-# (voir notifications_push.py) -- élargi le 23/08/2026 (Lot 3 Partie 3
+# (voir notifications_push.py), élargi le 23/08/2026 (Lot 3 Partie 3
 # mobile) : VAPID (navigateur) OU FCM (Android) OU APNs (iOS), le
 # rappel part maintenant vers tous les canaux dont dispose
 # l'utilisateur, l'outil IA lui-même ne change pas. Outil de ce fichier
 # qui a besoin de connaître l'identité de l'appelant (user_id/agent_id) :
 # récupérés via ctx.request_context.request.query_params, transmis dans
-# l'URL par _url_generation() (registre_outils.py) -- même mécanique
+# l'URL par _url_generation() (registre_outils.py), même mécanique
 # reprise par envoyer_message ci-dessous. NON TESTÉ EN CONDITIONS
 # RÉELLES : si ça échoue au premier essai, vérifier en premier que
 # request_context.request est bien accessible dans ce mode
-# (stateless_http) -- c'est le point d'incertitude documenté ici.
+# (stateless_http), c'est le point d'incertitude documenté ici.
 if un_canal_push_disponible():
     @mcp_generation.tool()
     def planifier_rappel(contenu: str, dans_minutes: int, ctx: Context) -> str:
@@ -237,7 +237,7 @@ if un_canal_push_disponible():
 
 
 # Ajouté le 2026-08-04 (demande Bourama, hiérarchie de rôles) : contrairement
-# aux autres outils de ce fichier, PAS de gate conditionnel -- toujours
+# aux autres outils de ce fichier, PAS de gate conditionnel, toujours
 # enregistré, car actif d'office sur les IA auto-créées à choix de rôle
 # (voir _creer_agent_minimal dans api/roles.py) et sans dépendance à une
 # clé API externe. Renvoie toujours du texte (jamais de génération de
@@ -250,7 +250,7 @@ if un_canal_push_disponible():
 # qui construit une vraie requête Starlette (même mécanisme que
 # mcp/server/_streamable_http_modern.py) pour confirmer que
 # ctx.request_context.request.query_params est bien accessible en mode
-# stateless_http -- c'était le point d'incertitude non vérifié documenté
+# stateless_http, c'était le point d'incertitude non vérifié documenté
 # ici avant cette date (voir aussi planifier_rappel juste au-dessus, qui
 # repose sur le même mécanisme et reste à couvrir de la même façon).
 @mcp_generation.tool()

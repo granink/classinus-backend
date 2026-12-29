@@ -30,12 +30,12 @@ from core.fichiers_fil import adresse, appliquer_choix, lister_fichiers
 router = APIRouter(prefix="/api/historique", tags=["historique"])
 
 # Corrigé le 2026-09-14 (Bourama : "les historiques ne s'affichent pas tout,
-# y a-t-il un plafond") -- l'API Supabase (PostgREST) plafonne chaque
+# y a-t-il un plafond"), l'API Supabase (PostgREST) plafonne chaque
 # requête à 1000 lignes par défaut (réglage "Max Rows" du projet, jamais
 # modifié). Aucune des requêtes de ce fichier ne posait de .limit()
 # explicite : au-delà de 1000 lignes pour un même utilisateur, les plus
 # récentes (ou plus anciennes, selon le tri) étaient silencieusement
-# coupées par Supabase, sans erreur -- l'historique semblait juste
+# coupées par Supabase, sans erreur, l'historique semblait juste
 # incomplet. TAILLE_PAGE_SUPABASE pagine nous-mêmes par blocs de 1000
 # jusqu'à épuisement, pour ne plus jamais dépendre de ce plafond, quel que
 # soit le volume de messages accumulés.
@@ -99,7 +99,7 @@ def lister_conversations(utilisateur=Depends(utilisateur_courant)):
 
     # Un seul aller-retour supabase pour tous les messages (déjà trié du
     # plus récent au plus ancien), puis on garde juste la PREMIÈRE ligne
-    # rencontrée par agent_id -- c'est mécaniquement la plus récente,
+    # rencontrée par agent_id, c'est mécaniquement la plus récente,
     # grâce au tri ci-dessus. Évite une requête groupée par agent plus
     # coûteuse pour un gain minime ici.
     resume_par_agent = {}
@@ -127,7 +127,7 @@ def lister_conversations(utilisateur=Depends(utilisateur_courant)):
     for agent_id, ligne in resume_par_agent.items():
         agent = agents_par_id.get(agent_id)
         # Agent supprimé depuis (actif=false n'est PAS filtré ici : voir
-        # docstring — on veut quand même montrer l'historique d'un agent
+        # docstring, on veut quand même montrer l'historique d'un agent
         # désactivé, juste pas un agent qui n'existe plus du tout en base)
         # mais un id qui ne matche plus aucune ligne dans `agents` est
         # silencieusement ignoré plutôt que de planter toute la liste.

@@ -415,19 +415,19 @@ def _extraire_sources(appel, resultat_brut):
 
 
 # Mêmes extensions que EXTENSIONS_FICHIER dans FichierChip.tsx (frontend)
-# -- si une extension est ajoutée d'un côté, l'ajouter aussi de l'autre.
+# si une extension est ajoutée d'un côté, l'ajouter aussi de l'autre.
 EXTENSIONS_FICHIER_GENERE = (
     "pdf", "docx", "doc", "xlsx", "xls", "csv", "pptx", "ppt", "zip", "json",
     "xml", "png", "jpg", "jpeg", "webp", "glb", "tex", "md",
     # 04/09/2026, demande Bourama ("donner"/"donner_catalogue_public" de
     # gerer_document_bibliotheque) : un fichier audio/vidéo de la
     # bibliothèque doit pouvoir sortir en pièce jointe comme n'importe
-    # quel autre type -- absents avant car aucun outil ne renvoyait de
+    # quel autre type, absents avant car aucun outil ne renvoyait de
     # lien audio/vidéo brut par ce chemin (le cas markdown ![]() dans le
     # texte du modèle passe par LecteurMedia.tsx, pas ici). Ne PAS
     # ajouter côté FichierChip.tsx (EXTENSIONS_FICHIER, frontend) : cette
     # liste-là sert uniquement au rendu markdown, où LecteurMedia.tsx
-    # intercepte déjà l'audio/vidéo avant -- le bloc "Fichier(s) généré(s)"
+    # intercepte déjà l'audio/vidéo avant, le bloc "Fichier(s) généré(s)"
     # de BulleMessage.tsx n'a lui aucune interception, il utilise
     # FichierChip.tsx directement quelle que soit l'extension (repli sur
     # icône générique + libellé "Fichier" pour une extension absente du
@@ -667,7 +667,7 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
 
     if appels_surs:
         for appel in appels_surs:
-            # id_appel/nom_outil ajoutés (15/09/2026, demande Bourama --
+            # id_appel/nom_outil ajoutés (15/09/2026, demande Bourama,
             # chantier "ligne connectrice" côté clovis-frontend) :
             # appel["id"] est le tool_call_id, déjà unique par appel (voir
             # plus bas, messages_agent). Sans ça, le frontend ne pouvait
@@ -762,7 +762,7 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
                     texte_fini_tl, marque_tl = avancement, {}
                 yield {"type": "statut_termine", "texte": texte_fini_tl, "id_appel": appel["id"], **marque_tl}
                 # Généralisé (26/07, demande Bourama) : pour N'IMPORTE QUEL
-                # outil, présent ou futur -- pas de liste à maintenir, voir
+                # outil, présent ou futur, pas de liste à maintenir, voir
                 # docstring de _resultat_pour_affichage.
                 yield {
                     "type": "outil_resultat",
@@ -776,7 +776,7 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
                     "id_appel": appel["id"],
                 }
                 # Garanti indépendamment de ce que le modèle écrira ensuite
-                # dans sa propre réponse -- voir _extraire_fichiers_generes
+                # dans sa propre réponse, voir _extraire_fichiers_generes
                 # et le bloc "LIENS" de la page Notion Clovis (le modèle est
                 # instruit de ne plus réécrire ce lien lui-même, pour éviter
                 # le doublon).
@@ -798,7 +798,7 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
                 sources = _extraire_sources(appel, resultat)
                 # Calculé ici (pas plus bas) pour pouvoir exclure les URLs
                 # d'image de la detection generique fichiers_generes juste
-                # en dessous -- sans ça, une URL d'image (ex. .jpg)
+                # en dessous, sans ça, une URL d'image (ex. .jpg)
                 # matchait AUSSI la regex generique de fichier telecharge,
                 # et s'affichait deux fois (galerie + chip "Fichier
                 # genere").
@@ -870,7 +870,7 @@ def _traiter_appels(appels, messages_agent, table_routage, compteur_sources=None
                     # et tout futur outil sourcé sans changement ici).
                 # Galerie d'images (01/09, demande Bourama : recherche
                 # d'image affichée en vraie galerie plutôt qu'en simple
-                # lien markdown dans le texte) -- pas de numérotation ici
+                # lien markdown dans le texte), pas de numérotation ici
                 # (une image n'est pas une source à citer). Le modèle est
                 # prévenu de ne pas recopier les URLs dans sa réponse : la
                 # galerie s'affiche déjà toute seule (évite le doublon

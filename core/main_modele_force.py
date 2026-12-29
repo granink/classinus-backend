@@ -19,7 +19,7 @@ def _origine():
 
 def _modele_force(modele_force, messages_base, parties_images, longueur_reponse, recherche_imposee, user_id, agent_id, message_utilisateur, message_enregistre, conversation_id, meta_utilisateur, parent_id, question_id, regenerer, arret_tour, historique, langue_interface, erreurs_typees, effort_reflexion, system_modele, outils_mcp, table_routage, catalogue_complet, table_routage_complet, system_final):
     # Modele premium (Claude/GPT/Gemini/DeepSeek), voir docstring de
-    # chat() -- meme structure que le bloc image juste au-dessus :
+    # chat(), meme structure que le bloc image juste au-dessus :
     # pas d'outils MCP, pas de cascade de secours multi-modeles, un
     # seul appel, on retombe sur MESSAGE_ERREUR s'il echoue.
     # DeepSeek choisi dans le sélecteur (15/10/2026, demande de Bourama) :

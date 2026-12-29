@@ -23,7 +23,7 @@ from comportements_etudiants import (
     retirer_elements_destinataires_seuls,
 )
 # Fonctionnalité "Programme" désactivée et isolée le 29/08/2026 (demande
-# Bourama) -- voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
+# Bourama), voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
 # Anciens imports (ne jamais réactiver) :
 #   from programme_llm import lister_mes_programmes_legers
 #   from codes_partage import lister_programmes_recus_legers
@@ -53,12 +53,12 @@ import prompt_thonny
 GROUPES_OUTILS_EDITEUR = ["lire_editeur", "montrer_dans_editeur", "ecrire_dans_editeur"]
 
 # 05/09/2026 (demande Bourama) : main.py decoupe en plusieurs fichiers pour
-# ne plus avoir un seul fichier de presque 4000 lignes -- voir
+# ne plus avoir un seul fichier de presque 4000 lignes, voir
 # constantes_agent.py, moderation_message.py, filtre_texte_streaming.py,
 # lecture_urls_externes.py, profils_agents.py, routage_outils.py,
 # construction_system_prompt.py, persistance_echanges.py, execution_outils.py
 # et boucle_agent.py. Il ne reste ici que la fonction publique chat() et les
-# imports qui la font tenir ensemble -- aucun changement de comportement.
+# imports qui la font tenir ensemble, aucun changement de comportement.
 from constantes_agent import (
     AGENT_ID_PAR_DEFAUT, DEEPSEEK_PRIMARY, GOOGLE_MODEL, GROQ_FALLBACKS,
     GROQ_PRIMARY, MESSAGE_CONTENU_BLOQUE, MESSAGE_ERREUR,
@@ -104,7 +104,7 @@ logging.basicConfig(level=logging.INFO)
 
 # Extensions reconnues par les memes marqueurs deja utilises cote frontend
 # pour une piece jointe UPLOADEE par l'etudiant (voir ChatIA.tsx/BulleMessage.tsx)
-# -- reutilisees telles quelles ci-dessous pour un fichier GENERE, voir
+# reutilisees telles quelles ci-dessous pour un fichier GENERE, voir
 # _bloc_fichiers_generes.
 _EXTENSIONS_IMAGE_GENEREE = {"png", "jpg", "jpeg", "gif", "webp", "svg"}
 _EXTENSIONS_AUDIO_GENEREE = {"mp3", "wav", "ogg", "m4a"}
@@ -151,7 +151,7 @@ def _bloc_fichiers_generes(fichiers):
             blocs.append(f"\n\n[Document joint : {nom}]\n[Lien réel du fichier : {url}]")
     return "".join(blocs)
 
-# (13/08) Commentaire ajoute pour forcer Railway a rebuild depuis ce commit --
+# (13/08) Commentaire ajoute pour forcer Railway a rebuild depuis ce commit,
 # le deploiement precedent avait reutilise une image en cache identique a
 # celle d'avant le fix du NameError resume_memoire dans
 # _construire_system_prompt (voir commit d565000), donc le bug restait
@@ -319,13 +319,13 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
 
     # Perf (10/08, demande Bourama : "dis-moi tout ce qui se passe") : la
     # modération d'entrée (juste en dessous) est elle-même un appel LLM
-    # complet -- un modèle DE RAISONNEMENT (gpt-oss-safeguard-20b), pas un
-    # petit modèle instantané comme les routeurs -- et jusqu'ici
+    # complet, un modèle DE RAISONNEMENT (gpt-oss-safeguard-20b), pas un
+    # petit modèle instantané comme les routeurs, et jusqu'ici
     # BLOQUANTE avant absolument tout le reste (routeur d'outils, RAG,
     # prompt système...). Elle démarre maintenant en tâche de fond ICI,
     # en parallèle de tout ce qui suit, et son résultat n'est vérifié
     # qu'aux deux points où du contenu serait effectivement révélé
-    # (marqués PERF plus bas) -- jamais avant. Aucun changement de
+    # (marqués PERF plus bas), jamais avant. Aucun changement de
     # comportement de sécurité : un message toujours détecté comme non
     # sûr est toujours bloqué avant toute réponse, juste sans avoir
     # attendu son tour en premier.
@@ -337,11 +337,11 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # Modération d'entrée (25/07, remplacée Llama Guard -> gpt-oss-safeguard,
     # voir _verifier_message_utilisateur plus haut) : lancée en tâche de
     # fond juste au-dessus (perf 10/08), plus décrite ici comme un simple
-    # bloc synchrone -- son résultat est vérifié plus bas, aux deux points
+    # bloc synchrone, son résultat est vérifié plus bas, aux deux points
     # marqués PERF, jamais avant qu'une réponse ne soit sur le point d'être
     # révélée. Demande Bourama (25/07) : uniquement l'entrée pour
     # l'instant, pas de vérification sur la sortie de l'agent (pour
-    # limiter le surcoût en tokens -- l'agent garde ses garde-fous via son
+    # limiter le surcoût en tokens, l'agent garde ses garde-fous via son
     # prompt système + le filet JSON cassé déjà en place).
 
     if agent_id is None:
@@ -349,7 +349,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
 
     # Comportements de l'étudiant + programmes (14/08) : calculés UNE
     # SEULE FOIS ici, jamais recalculés plus bas (voir _construire_system_prompt,
-    # qui les reçoit désormais en paramètre) -- pas de second appel LLM
+    # qui les reçoit désormais en paramètre), pas de second appel LLM
     # inutile au petit routeur choisir_comportements_pertinents.
     #
     # Corrige une désynchronisation : le mini-routeur "à la skill"
@@ -359,25 +359,25 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # si gerer_comportement/consulter_programme sont réellement
     # branchés à l'appel Groq. Avant ce fix, le premier pouvait annoncer un
     # candidat pertinent sans que le second n'ait jamais branché l'outil
-    # correspondant -- même contradiction que le bug du 12/08 (prompt qui
+    # correspondant, même contradiction que le bug du 12/08 (prompt qui
     # affirme une capacité non réellement présente). outils_forces_contexte
     # est donc fusionné à CHAQUE point plus bas où la liste finale d'outils
     # est décidée, indépendamment de ce que dit le routeur général.
     #
     # Pas de chemin image/vidéo (Gemini, aucun outil MCP dans cette
-    # branche, voir plus bas) -- mes_programmes y
+    # branche, voir plus bas), mes_programmes y
     # restent calculés (coût négligeable, mes_programmes est déjà quasi
     # gratuit) mais outils_forces_contexte n'y est jamais fusionné.
     # Système de codes de partage (14/08, voir core/codes_partage.py) :
     # ce que cet utilisateur a REÇU (comportement/programme) via un code
     # entré est fusionné avec ses propres comportements/programmes AVANT
-    # le petit routeur "à la skill" -- même traitement, même pertinence
+    # le petit routeur "à la skill", même traitement, même pertinence
     # jugée par message, pas d'affichage systématique.
-    # Routage en deux niveaux (22/08/2026, demande Bourama -- corrige la
+    # Routage en deux niveaux (22/08/2026, demande Bourama, corrige la
     # saturation du petit routeur causée par l'audit qui a créé un skill
     # par chapitre, cf. discussion) : niveau 1 (générique/programme/matière)
     # d'abord, tout comme avant l'audit. Niveau 2 (chapitres) SEULEMENT pour
-    # les matières que le niveau 1 a retenues -- jamais les ~70 skills de
+    # les matières que le niveau 1 a retenues, jamais les ~70 skills de
     # chapitre d'un coup. Contrairement au niveau 1 (invisible), le niveau 2
     # est affiché comme un vrai résultat d'outil (voir
     # core/registre_outils.py::consulter_skills_chapitres_matiere) même si
@@ -404,7 +404,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # tout visiteur sans compte) : mode_source n'etait calcule que dans le
     # bloc ci-dessous (reserve aux utilisateurs connectes), mais deja lu
     # sans garde plus bas (ligne "if mode_source in (...)") et transmis a
-    # _construire_system_prompt dans tous les cas -- pour un visiteur sans
+    # _construire_system_prompt dans tous les cas, pour un visiteur sans
     # compte, ce bloc etait saute et la variable n'existait jamais,
     # provoquant un plantage systematique. "Aucun" (mode_source=None) est
     # le comportement par defaut existant, voir core/mode_source_conversation.py.
@@ -413,7 +413,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # juste au-dessus, oubliee pour cette variable la premiere fois) :
     # persona_pedagogique n'etait calculee que dans le bloc ci-dessous
     # (reserve aux utilisateurs connectes), mais deja lue sans garde plus
-    # bas (_construire_system_prompt) -- pour un visiteur sans compte, la
+    # bas (_construire_system_prompt), pour un visiteur sans compte, la
     # variable n'existait jamais, provoquant le meme plantage systematique
     # sur chat(). None est le comportement par defaut existant (aucun mode
     # pedagogique choisi), voir core/persona_pedagogique_conversation.py.
@@ -437,7 +437,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         # lances ensemble. Notions du programme (09/09/2026) et
         # comportements recus par code, eux, ont besoin de
         # rattachement_id_actif (resultat de mode actif) : lances
-        # ensemble juste apres, une fois mode actif connu -- jamais avant,
+        # ensemble juste apres, une fois mode actif connu, jamais avant,
         # sinon rattachement_id_actif ne serait pas encore disponible.
         # Memes donnees recuperees exactement qu'avant ce correctif, seul
         # l'ordre d'attente change (aucun changement de fraicheur des
@@ -454,14 +454,14 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             f_comportements_etudiant = executor.submit(lister_comportements_etudiant, agent_id, user_id)
             # Persona pédagogique (jonction items 1+8+9, 14/09/2026) : ne
             # dépend d'aucun des deux autres, lancé dans le même lot
-            # parallèle -- même principe que la lecture des comportements.
+            # parallèle, même principe que la lecture des comportements.
             f_persona_pedagogique = executor.submit(_si_visible, "modes_conversation", user_id, None, obtenir_persona_pedagogique, conversation_id, user_id) if conversation_id else None
             # Guide de decouverte (etape 3, 16/09/2026, demande Bourama) :
             # meme principe que persona_pedagogique juste au-dessus, ne
             # depend d'aucun des autres, lance dans le meme lot parallele.
             # guide_actif est desormais un dict {"actif", "sous_mode"}
             # (chantier "demo + guide visuel", 20/09/2026, voir
-            # core/guide_conversation.py) -- le nom de variable ne change
+            # core/guide_conversation.py), le nom de variable ne change
             # pas pour limiter le remaniement, mais ce n'est plus un bool.
             f_guide_actif = executor.submit(_si_visible, "modes_conversation", user_id, {"actif": False, "sous_mode": "textuel"}, obtenir_guide_actif, conversation_id, user_id) if conversation_id else None
             # Mode source (chantier "mode source", 16/09/2026, demande
@@ -494,18 +494,18 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
 
         # rattachement_id_actif (voir core/mode_actif_conversation.py) vaut :
         # - None si conversation_id est absent ou si aucun mode actif n'a
-        #   encore été choisi -- dans ce cas, un seul rattachement pour
+        #   encore été choisi, dans ce cas, un seul rattachement pour
         #   user_id est utilisé automatiquement (pas d'ambiguïté, voir
         #   codes_partage.py::lister_comportements_recus) ;
         # - MODE_DESACTIVE (11/09/2026) si l'utilisateur a explicitement
-        #   choisi "Aucun mode" pour cette conversation -- dans ce cas,
+        #   choisi "Aucun mode" pour cette conversation, dans ce cas,
         #   jamais de repli automatique, même s'il n'y a qu'un rattachement ;
         # - l'identifiant du rattachement choisi sinon.
         with concurrent.futures.ThreadPoolExecutor() as executor:
             f_notions = executor.submit(notions_pertinentes_pour_eleve, user_id, message_utilisateur, rattachement_id_actif)
             f_comportements_recus = executor.submit(lister_comportements_recus, user_id, rattachement_id_actif)
             # Signalements pertinents (10/09/2026, refonte, demande Bourama) :
-            # code_id actif de l'élève, même rattachement_id_actif -- ne
+            # code_id actif de l'élève, même rattachement_id_actif, ne
             # dépend d'aucun des deux autres, ajouté au même lot parallèle
             # (11/09/2026, perf) plutôt qu'après-coup en séquentiel. Voir
             # signalements.py::signalements_pertinents_pour_injection, qui a
@@ -540,7 +540,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         configuration_etudiant = {"regles": regles_actives, "styles": styles_actifs, "retenus": config_retenue}
         chrono.marquer("choix_comportements")
 
-    # mes_programmes toujours vide désormais -- fonctionnalité "Programme"
+    # mes_programmes toujours vide désormais, fonctionnalité "Programme"
     # désactivée le 29/08/2026, voir
     # _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md (anciennement :
     # lister_mes_programmes_legers(user_id) + lister_programmes_recus_legers(user_id)).
@@ -581,12 +581,12 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         # 12/09/2026, demande explicite Bourama, obligation d'appel : si
         # l'outil n'est pas dans outils_forces_contexte, rien ne garantit
         # qu'il soit dans la liste envoyée à Groq ce tour-ci (le routeur
-        # ne le suggère que s'il le juge pertinent) -- or le prompt
+        # ne le suggère que s'il le juge pertinent), or le prompt
         # <outils_actifs>/MODE COURS lui dit d'appeler un outil qui, sans
         # cette ligne, pourrait tout simplement ne pas lui être proposé.
         outils_forces_contexte.append("verifier_consignes_code_actif")
         # 25/09/2026, demande Bourama : même raison que verifier_consignes_code_actif
-        # juste au-dessus -- si un skill du code actif donne une consigne
+        # juste au-dessus, si un skill du code actif donne une consigne
         # sur le mode, rien ne garantit que le routeur juge
         # changer_mode_conversation pertinent ce tour-ci sans cette ligne.
         outils_forces_contexte.append("changer_mode_conversation")
@@ -605,7 +605,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         outils_forces_contexte.append("marquer_sujet_clos")
     # Outils toujours actifs pour Clovis (04/09/2026, demande Bourama) :
     # "sa source de connaissance dès qu'il connaît pas ou ne comprend
-    # pas" -- doivent être disponibles au grand modèle à CHAQUE message,
+    # pas", doivent être disponibles au grand modèle à CHAQUE message,
     # sans dépendre de ce que suggère _router_outils ni d'une sélection
     # manuelle. Condition en dur sur agent_id (et non une colonne agent
     # générique comme routeur_outils_auto) : décision explicite de
@@ -626,7 +626,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         # DÉSACTIVÉ TEMPORAIREMENT (05/09/2026, demande Bourama) : pour
         # libérer du budget tokens pendant les tests d'explorer_dossier/
         # gerer_dossier_telephone. Description de gerer_document_bibliotheque
-        # = ~8500 caractères à elle seule -- à réactiver dès les tests
+        # = ~8500 caractères à elle seule, à réactiver dès les tests
         # terminés (voir conversation du 05/09/2026 pour le contexte).
         # outils_forces_contexte.append("gerer_document_bibliotheque")
         #
@@ -653,7 +653,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # est actif ces outils sont automatiquement envoyés au LLM, c'est le
     # coeur du canal") : tant que canal_en_direct est vrai (envoyé par
     # clovis-frontend sur CHAQUE message, pas seulement ceux du canal
-    # lui-même -- voir api/chat.py), les outils de clic (catégorie
+    # lui-même, voir api/chat.py), les outils de clic (catégorie
     # agent_applicatif : lister_actions_disponibles,
     # executer_action_application, executer_clic_generique,
     # montrer_element_application) et dire_a_l_etudiant (bulle) sont
@@ -720,7 +720,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
 
     # Outils gardés par le grand modèle au tour précédent (2026-09-04,
     # demande Bourama) : voir _outil_garder_outils/_lire_outils_retenus.
-    # VOLONTAIREMENT séparé de outils_forces_contexte -- ne doit jamais
+    # VOLONTAIREMENT séparé de outils_forces_contexte, ne doit jamais
     # entrer dans le calcul de outils_suggeres (ligne plus bas) sous
     # peine de redéclencher le bouton de confirmation "outils_suggeres"
     # côté frontend pour un outil déjà consenti tacitement par le modèle
@@ -746,24 +746,24 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # Routeur d'outils (2026-07-28, demande Bourama) : voir _router_outils
     # plus haut pour la doc complète. Ne se déclenche QUE si rien n'est
     # déjà forcé (ni sélection manuelle via BarreDeSaisie.tsx, ni clic sur
-    # une suggestion précédente qui a renvoyé outil_force lui-même) --
+    # une suggestion précédente qui a renvoyé outil_force lui-même),
     # sinon on tournerait en boucle. Pas de chemin image/vidéo (Gemini,
     # aucun outil MCP dans cette branche de toute façon, voir plus bas) ni
     # de reprise (déjà retournée avant ce point).
     #
     # ignorer_suggestion_outils (31/07, demande Bourama) : bouton "Aucun"
-    # à côté des suggestions -- le routeur se trompe souvent (suggère un
+    # à côté des suggestions, le routeur se trompe souvent (suggère un
     # outil sans rapport avec la question), l'utilisateur doit pouvoir
     # relancer sa question SANS repasser par le routeur (sinon, comme
     # outil_force serait vide/falsy, la condition ci-dessous re-déclencherait
-    # le routeur et redonnerait potentiellement la même suggestion à côté --
+    # le routeur et redonnerait potentiellement la même suggestion à côté,
     # boucle silencieuse pour l'utilisateur). Distinct de outil_force=None
     # normal : ici on VEUT explicitement zéro outil, pas "laisse le routeur
     # décider".
     # Perf (10/08, demande Bourama : "avant c'était quasi instantané") :
     # le routeur d'outils est un appel LLM séparé et complet (voir
     # _router_outils), payé en SÉQUENCE avant même de commencer à
-    # construire le prompt de la vraie réponse -- gros ajout de latence
+    # construire le prompt de la vraie réponse, gros ajout de latence
     # sur quasi tous les messages texte normaux. Dans l'écrasante
     # majorité des cas, le routeur ne suggère RIEN (voir ses instructions :
     # "liste vide si rien n'est pertinent", conçu pour rester silencieux
@@ -791,14 +791,14 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # (14/08, demande Bourama : "enlève le catalogue que ce ne soit
             # plus suggéré, comme s'il ne fonctionne plus"). Ces deux serveurs
             # à eux seuls totalisent ~31 outils sur 62 disponibles pour Clovis,
-            # chacun avec sa description complète -- ce qui fait dépasser à
+            # chacun avec sa description complète, ce qui fait dépasser à
             # coup sûr la limite TPM (6000) du petit modèle routeur
             # (MODELE_ROUTEUR_OUTILS), d'où le 413 Payload Too Large observé
             # à CHAQUE appel et donc AUCUNE suggestion automatique possible,
             # quelle que soit la question. Filtre appliqué uniquement ici (le
             # catalogue proposé au routeur) : la sélection MANUELLE (bouton
             # Outils, outil_force) n'est pas touchée, Notion et GitHub restent
-            # entièrement utilisables ainsi -- voir lister_tous_les_outils
+            # entièrement utilisables ainsi, voir lister_tous_les_outils
             # plus bas, non modifié.
             outils_disponibles_agent = [
                 o for o in outils_disponibles_agent
@@ -813,14 +813,14 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # l'echec du routeur etait le budget de SORTIE
             # (max_completion_tokens + reasoning_effort implicite, voir
             # _router_outils plus haut), pas la taille du catalogue
-            # d'ENTREE -- retirer les outils de generation ne corrigeait
+            # d'ENTREE, retirer les outils de generation ne corrigeait
             # donc rien sur ce point precis. Les outils de generation
             # restent dans le catalogue automatique.
             return _router_outils(message_utilisateur, outils_disponibles_agent, historique)
 
         def _tache_prompt_optimiste():
             # Catalogue brut recupere UNE SEULE FOIS ici (11/09/2026) et
-            # renvoye avec le reste -- reutilise plus bas pour
+            # renvoye avec le reste, reutilise plus bas pour
             # demander_outils au lieu d'etre redemande.
             outil_force_contexte_seul = _fusionner_outils(None, outils_forces_contexte + outils_retenus_precedents)
             catalogue_complet, table_routage_complet = lister_outils_autorises_pour_agent(get_secret, user_id, agent_id, conversation_id, origine=origine, contexte_video=bool(contexte_video), client=client, recherche_approfondie=bool(recherche_approfondie))
@@ -838,7 +838,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         # répond trop lentement") : la décision d'entrer dans le bloc
         # coûteux ci-dessous (if outils_suggeres:) doit se baser
         # UNIQUEMENT sur ce que le ROUTEUR a réellement trouvé de
-        # nouveau, jamais sur outils_forces_contexte -- ces outils
+        # nouveau, jamais sur outils_forces_contexte, ces outils
         # toujours forcés (ex: gerer_document_bibliotheque pour clovis,
         # voir plus haut) sont de toute façon déjà inclus dans
         # outil_force_contexte_seul et donc dans le prompt "optimiste"
@@ -847,7 +847,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         # rendait outils_suggeres non-vide à CHAQUE message pour clovis
         # (gerer_document_bibliotheque toujours présent), qui entrait
         # donc systématiquement dans le bloc `if outils_suggeres:` plus
-        # bas -- lequel jette le prompt optimiste déjà calculé et le
+        # bas, lequel jette le prompt optimiste déjà calculé et le
         # recalcule intégralement en séquentiel (routeur_outils_auto=true
         # pour clovis, confirmé en base) : coût payé sur 100% des
         # messages au lieu des seuls cas où le petit routeur suggère
@@ -859,7 +859,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         outil_force_verifie = None
 
         # PERF (10/08) : premier point où quelque chose serait révélé à
-        # l'utilisateur (l'événement outils_suggeres juste en dessous) --
+        # l'utilisateur (l'événement outils_suggeres juste en dessous),
         # c'est ici, et seulement ici, qu'on attend enfin la modération
         # lancée en tâche de fond plus haut (déjà terminée ou presque,
         # vu qu'elle a tourné en parallèle du routeur d'outils + de la
@@ -877,7 +877,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # colonne sur `agents`, false par defaut. Si true pour CET agent,
             # on saute l'etape bouton cliquable (evenement "outils_suggeres")
             # et on envoie directement la suggestion du routeur au modele,
-            # comme si l'utilisateur avait force ces outils lui-meme --
+            # comme si l'utilisateur avait force ces outils lui-meme,
             # aucune confirmation cliquee. Les autres agents gardent le
             # comportement bouton normal (return ci-dessous inchange).
             # 02/12/2026, regle "le chat n'attend rien" (CLAUDE.md) : reglage garde en memoire
@@ -888,7 +888,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                 # Prompt optimiste invalide (calculé avec outil_force=None) :
                 # DOIT être explicitement jeté, sinon le bloc plus bas
                 # (`if system_final is None`) le laisserait passer tel
-                # quel malgré outil_force mis à jour juste en dessous --
+                # quel malgré outil_force mis à jour juste en dessous,
                 # seul cas où on repaie le coût séquentiel, exactement
                 # comme avant ce correctif.
                 outil_force = _fusionner_outils(outils_suggeres, outils_retenus_precedents)
@@ -914,18 +914,18 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # CORRECTION (29/07, Bourama) : la liste réelle d'outils (celle qui
     # part dans tools=... vers Groq, filtrée par autorisation agent en
     # base) doit être calculée AVANT le system prompt, et c'est ELLE qui
-    # doit servir à annoncer "OUTIL(S) ACTIF(S)" -- jamais outil_force brut
+    # doit servir à annoncer "OUTIL(S) ACTIF(S)", jamais outil_force brut
     # (sélection frontend non vérifiée). Avant ce fix : si un outil
     # sélectionné (ex: generer_code) n'était pas autorisé en base pour cet
     # agent, il disparaissait silencieusement de outils_mcp mais le system
     # prompt continuait d'affirmer au modèle qu'il était "disponible et
-    # prêt à être appelé" -- contradiction qui pouvait pousser le modèle à
+    # prêt à être appelé", contradiction qui pouvait pousser le modèle à
     # halluciner un faux appel (bloc TOOL_CODE) plutôt que d'utiliser un
     # vrai outil absent de son schéma technique réel.
     if system_final is None:
         if catalogue_complet is not None:
             # Catalogue deja recupere plus haut (chemin routeur, prompt
-            # optimiste toujours valide) -- reutilise tel quel, aucun
+            # optimiste toujours valide), reutilise tel quel, aucun
             # nouvel appel a lister_outils_autorises_pour_agent.
             outils_mcp, table_routage = filtrer_catalogue_par_outil_force(catalogue_complet, table_routage_complet, outil_force)
             outil_force_verifie = [o["function"]["name"] for o in outils_mcp] if outil_force else outil_force
@@ -942,12 +942,12 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         system_final = _construire_system_prompt(message_utilisateur, agent_id, user_id, longueur_reponse, fuseau_horaire, recherche_forcee, outil_force_verifie, sans_enseignant, mes_programmes, notions_programme_pertinentes, signalements_pertinents, code_id_actif is not None, persona_pedagogique, guide_actif, mode_source, actions_ecran, reponses_qcm_recentes, etat_editeur, configuration_etudiant, sommaire_memoire, client=client, libelles_client=libelles_client, origine=origine, langue_interface=langue_interface, skills_catalogue=skills_catalogue, bloc_connexions=bloc_connexions, recherche_approfondie=recherche_approfondie)
         chrono.marquer("construction_consigne")
 
-        # PERF (10/08) : second (et dernier) point de vérification --
+        # PERF (10/08) : second (et dernier) point de vérification,
         # couvre tous les chemins qui ne passent PAS par le premier
         # (outil déjà forcé côté frontend, bouton "Aucun" cliqué, ou
         # message avec image/vidéo jointe). f_moderation.result() est
         # sans coût s'il a déjà terminé (cas normal, il tourne depuis le
-        # tout début de la fonction) -- appeler .result() deux fois sur
+        # tout début de la fonction), appeler .result() deux fois sur
         # le même Future ne relance rien, renvoie juste la même valeur.
         if f_moderation is not None:
             est_sur, categorie = f_moderation.result()
@@ -959,11 +959,11 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
 
     # Outil interne garder_outils (2026-09-04, demande Bourama) : ajouté
     # UNE SEULE FOIS ici, une fois outils_mcp définitivement établi (tous
-    # les chemins ci-dessus convergent à ce point) -- voir
+    # les chemins ci-dessus convergent à ce point), voir
     # _outil_garder_outils. Rien à garder si aucun outil n'est proposé ce
     # tour-ci de toute façon. Le tour est aussi réinitialisé à liste vide
     # ici (jamais dans _agent_groq lui-même, qui peut être rappelé
-    # plusieurs fois pour CE MÊME tour -- cascade de secours, rattrapage
+    # plusieurs fois pour CE MÊME tour, cascade de secours, rattrapage
     # TOOL_CODE) : garder_outils, s'il est appelé plus loin, réécrira la
     # bonne valeur par-dessus avant la fin du tour.
     # 16/11/2026, demande Bourama (cache de prompt) : les outils forces par le contexte sortent de la
@@ -986,7 +986,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # Outil interne demander_outils (etape 3, chantier "demander_outils",
     # 06/09/2026, demande Bourama ; toujours propose depuis le 10/09/2026,
     # meme si aucun autre outil n'est deja present) : ajoute juste apres
-    # garder_outils, au meme point de convergence -- voir
+    # garder_outils, au meme point de convergence, voir
     # _preparer_demander_outils pour le catalogue complet + sa table de
     # routage necessaires au branchement reel dans _agent_groq
     # (core/boucle_agent.py). 25/10/2026, demande Bourama : un message avec image
@@ -1036,7 +1036,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     if localisation and localisation.get("latitude") is not None and localisation.get("longitude") is not None:
         # Contexte "système/environnement" (2026-07-20) : position GPS
         # transmise explicitement par l'utilisateur (bouton dédié côté
-        # frontend, jamais automatique/silencieux -- voir BarreDeSaisie.tsx
+        # frontend, jamais automatique/silencieux, voir BarreDeSaisie.tsx
         # et la permission navigateur navigator.geolocation). Ajoutée en
         # fin de prompt système, jamais comme un fait affirmé par
         # l'utilisateur lui-même.
@@ -1063,16 +1063,16 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
 
     # Chantier 15/09/2026 (demande Bourama) : reinjecte les resultats
     # d'outils des tours precedents (lecture de bibliotheque, skill,
-    # recherche web, code recu...) dans ce qui part au modele -- avant, un
+    # recherche web, code recu...) dans ce qui part au modele, avant, un
     # outil deja execute etait "oublie" par le modele des le message
     # suivant, meme si son resultat restait affiche a l'ecran cote
     # utilisateur. Voir core/historique_outils.py pour le format choisi et
     # le mecanisme de resume au-dela de SEUIL_CARACTERES_OUTILS_HISTORIQUE.
     # 27/09/2026 : allege D'ABORD le texte brut des vieux messages (voir
-    # core/historique_conversation.py -- desormais pilote par le modele
+    # core/historique_conversation.py, desormais pilote par le modele
     # lui-meme via marquer_sujet_clos, position fixe en filet de securite
     # seulement), PUIS enrichit/allege separement leurs resultats d'outils
-    # -- deux mecanismes independants, meme principe (rappel gratuit +
+    # deux mecanismes independants, meme principe (rappel gratuit +
     # recuperation a la demande). Le suivi de taille est ajoute au prompt
     # systeme pour que le modele sache s'il doit clore un sujet.
     # La version allegee de l'historique n'est utilisee que si l'outil de
@@ -1104,7 +1104,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # a l'autre et les fournisseurs le relisent depuis leur cache au lieu de le refacturer. Memes
     # textes, memes ordres ; seul l'endroit change. Sans marqueur, comportement d'avant.
     # system_modele : le meme prompt en UN seul texte (marqueur retire), pour les chemins qui n'ont qu'un
-    # champ systeme unique (modeles premium, Google) -- inchange par rapport a avant.
+    # champ systeme unique (modeles premium, Google), inchange par rapport a avant.
     system_modele = system_final.replace(MARQUEUR_PARTIE_VARIABLE, "\n\n") + (("\n\n" + journal_outils) if journal_outils else "")
     tete_systeme, queue_systeme = separer_partie_variable(system_final)
     queue_systeme = "\n\n".join(partie for partie in (queue_systeme.strip(), journal_outils, note_historique) if partie)
@@ -1118,7 +1118,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # frontend + desormais la description elle-meme, voir plus bas) doit
     # pouvoir atteindre TOUS les points de sauvegarde de la cascade plus
     # bas (DeepSeek/Groq/fallbacks/Gemini), pas seulement l'ancien retour
-    # anticipe du chemin image -- d'ou la definition ici, avant la
+    # anticipe du chemin image, d'ou la definition ici, avant la
     # branche image, a None par defaut pour un message texte classique.
     meta_utilisateur = None
     # Minuteurs du chat (20/09/2026) : message envoye par l'appli et non
@@ -1148,15 +1148,15 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     if toutes_les_urls_images or images_base64:
         # Chemin dédié image(s) : voir docstring ci-dessus. Pas de cascade
         # multi-modeles ici, Gemini est le seul maillon capable de traiter
-        # de la vision -- s'il echoue, il n'y a pas de second recours
+        # de la vision, s'il echoue, il n'y a pas de second recours
         # multimodal. `images_base64` (2026-07-20) : frames extraites d'une
         # vidéo par _extraire_frames_video, voir la branche vidéo dédiée
-        # dans api/uploads.py:uploader_video_chat -- même mécanique que
+        # dans api/uploads.py:uploader_video_chat, même mécanique que
         # l'image simple, juste plusieurs inline_data au lieu d'un seul.
         images = []
         # Correctif 12/09/2026 (Bourama) : plusieurs images possibles
         # maintenant (toutes_les_urls_images). Chaque URL est telechargee
-        # independamment -- si l'une echoue, on continue avec les autres
+        # independamment, si l'une echoue, on continue avec les autres
         # (log de l'echec) plutot que d'abandonner tout le message ; on ne
         # renvoie une erreur bloquante que si AUCUNE image (URL ou base64)
         # n'a pu etre recuperee au final.
@@ -1173,7 +1173,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
 
         if not images:
             # Aucune image recuperable au final (toutes les URLs ont
-            # echoue, et pas de frames video en secours) -- meme message
+            # echoue, et pas de frames video en secours), meme message
             # d'erreur bloquant qu'avant le correctif, une seule image en
             # echec.
             logging.error(f"ERREUR TELECHARGEMENT IMAGE(S) -- aucune image recuperee sur {len(toutes_les_urls_images)} URL(s) : {urls_en_echec}")
@@ -1194,14 +1194,14 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         # chemin, il decrit/transcrit fidelement l'image ou la video en
         # texte (etape 1). Cette description est ensuite injectee dans
         # message_pour_modele/messages_base, qui alimentent la cascade
-        # normale plus bas -- le grand modele est desormais consulte pour
+        # normale plus bas, le grand modele est desormais consulte pour
         # ce message, avec tous ses outils (etape 2). Si la description
         # echoue, le grand modele en est prevenu explicitement (etape 3).
         # La description (ou son echec) est aussi ecrite durablement dans
         # meta_utilisateur, jamais perdue (etape 4), et cette variable est
         # desormais transmise a tous les points de sauvegarde de la
         # cascade plus bas (etape 5). Reste a traiter : cout/latence
-        # (etape 6) -- toujours sur cette meme branche.
+        # (etape 6), toujours sur cette meme branche.
         instruction_description_gemini = (
             "Tu es un outil de vision qui vient en appui d'un assistant "
             "pedagogique, tu ne t'adresses jamais directement a l'eleve. "
@@ -1233,7 +1233,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             })
         if images_base64:
             # Pas d'URL persistante disponible ici (frames extraites a la
-            # volee, voir api/uploads.py:uploader_video_chat) -- la video
+            # volee, voir api/uploads.py:uploader_video_chat), la video
             # originale est bien stockee cote bibliotheque mais son URL
             # n'est aujourd'hui pas transmise jusqu'a chat(). Best-effort :
             # on note au moins qu'une video etait jointe, plutot que de
@@ -1254,13 +1254,13 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             try:
                 # 27/09/2026 (demande Bourama, suite à l'audit du chantier OCR
                 # scan PDF) : étape 6 déjà notée plus haut comme "reste à
-                # traiter" (coût/latence) -- avant d'appeler Gemini, on tente
+                # traiter" (coût/latence), avant d'appeler Gemini, on tente
                 # Tesseract (gratuit, local) sur chaque image. Si TOUTES les
                 # images donnent un texte suffisant, on saute l'appel Gemini
                 # entièrement (pas de coût, pas de dépendance au quota) ; dès
                 # qu'UNE SEULE image est insuffisante (photo, schéma, écriture
                 # manuscrite...), on revient au comportement Gemini existant
-                # pour tout le lot, inchangé -- pas de mélange partiel qui
+                # pour tout le lot, inchangé, pas de mélange partiel qui
                 # complexifierait la suite. Ne s'applique qu'aux images
                 # (`images`, bytes déjà en main) : les frames vidéo passent
                 # aussi par `images`, donc couvertes pareil.
@@ -1275,7 +1275,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     yield {"type": "statut_termine", "texte": "Lecture de l'image effectuée"}
                 else:
                     # ETAPE 6 (11/09/2026, demande Bourama) : visuel pour l'eleve
-                    # pendant la latence ajoutee par ce chantier -- meme mecanisme
+                    # pendant la latence ajoutee par ce chantier, meme mecanisme
                     # SSE statut/statut_termine deja utilise pour les outils
                     # (StatutOutil.tsx cote frontend, rien de nouveau a creer),
                     # meme style de libelle ("... " / "effectuee" / "a echoue").
@@ -1301,7 +1301,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
                     yield {"type": "statut_termine", "texte": "Lecture de l'image effectuée"}
             except Exception as e:
                 # ETAPE 3 (11/09/2026, demande Bourama) : la description echoue
-                # -- on continue quand meme vers le grand modele (pas d'arret
+                # on continue quand meme vers le grand modele (pas d'arret
                 # complet), mais il doit savoir qu'une image/video etait jointe
                 # et que sa description a echoue, plutot que de traiter le
                 # message comme s'il n'y avait jamais eu de piece jointe. Voir
@@ -1313,7 +1313,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         # ETAPE 2 (11/09/2026) : la description remplace/complete
         # message_pour_modele (en gardant la question d'origine de
         # l'eleve), et c'est cette variable qui alimente messages_base
-        # utilise par toute la cascade normale plus bas -- exactement
+        # utilise par toute la cascade normale plus bas, exactement
         # comme s'il n'y avait jamais eu d'image. Plus de `return` ici :
         # le code continue son chemin normal vers le grand modele.
         if description_generee:
@@ -1328,7 +1328,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             # piece jointe, on ne la perd jamais") : la description est
             # ecrite sur chaque piece jointe de meta_utilisateur, colonne
             # jsonb non purgee de historique_conversations (voir
-            # persistance_echanges.py) -- persiste donc durablement, pas
+            # persistance_echanges.py), persiste donc durablement, pas
             # seulement injectee dans ce tour-ci, et reste disponible si
             # l'eleve reparle de cette image plus tard dans la conversation.
             for piece_jointe in meta_utilisateur["pieces_jointes"]:
@@ -1348,7 +1348,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             )
             messages_base[-1]["content"] = message_pour_modele
             # ETAPE 4 : meme piece jointe conservee, mais avec l'echec note
-            # au lieu d'une description -- jamais perdue silencieusement.
+            # au lieu d'une description, jamais perdue silencieusement.
             for piece_jointe in meta_utilisateur["pieces_jointes"]:
                 piece_jointe["description_echec"] = True
 
@@ -1376,17 +1376,17 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # est et on termine le travail restant, en streamant un evenement
     # statut PAR FICHIER de l'archive (voir core/zip_chat.py:
     # iterer_statuts) plutot qu'un seul global comme pour l'image
-    # ci-dessus -- ces evenements portent nom_outil/nom_lisible pour
+    # ci-dessus, ces evenements portent nom_outil/nom_lisible pour
     # beneficier de la fusion "xN" deja existante cote frontend
     # (OutilResultatBulle.tsx:cleFusion), exactement comme un outil
     # appele plusieurs fois de suite. Contrairement a un document seul
     # (uploader_document_chat, injection immediate du texte extrait),
-    # ici seul un SOMMAIRE est injecte -- au modele de choisir lui-meme
+    # ici seul un SOMMAIRE est injecte, au modele de choisir lui-meme
     # quel(s) fichier(s) lire via gerer_fichier_conversation (action
     # "lire"), demande explicite de Bourama.
     if zips_en_attente:
         # meta_utilisateur vaut None par defaut pour un message texte
-        # classique (voir plus haut) -- jamais initialise ici si aucune
+        # classique (voir plus haut), jamais initialise ici si aucune
         # image n'accompagnait le zip, contrairement au chemin image qui
         # le fait lui-meme plus haut.
         if meta_utilisateur is None:

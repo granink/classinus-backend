@@ -63,7 +63,7 @@ from api.skills_publics import router as skills_publics_router
 from api.skills_github import router as skills_github_router
 from api.profils_publics import router as profils_publics_router
 # Fonctionnalité "Programme" désactivée et isolée le 29/08/2026 (demande
-# Bourama) -- voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
+# Bourama), voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
 # Anciens imports (ne jamais réactiver) :
 #   from api.programmes import router_programmes, router_matieres, router_chapitres
 #   from api.audits_programme import router_audits_programme
@@ -143,7 +143,7 @@ from core.file_attente_vectorisation import (
     relancer_echecs_extraction_a_froid_publique,
 )
 # 04/09/2026, demande Bourama : vectorisation en masse des fichiers d'un
-# dossier désigné (téléphone) -- module DÉDIÉ, distinct de la file
+# dossier désigné (téléphone), module DÉDIÉ, distinct de la file
 # d'attente ci-dessus (bibliothèque perso/publique), voir docstring de
 # core/vectorisation_dossiers_designes.py. Alias _dossiers_designes pour
 # ne pas entrer en collision avec les imports équivalents juste au-dessus.
@@ -155,7 +155,7 @@ from core.vectorisation_dossiers_designes import (
     relancer_echecs_extraction_a_froid as relancer_echecs_extraction_a_froid_dossiers_designes,
 )
 # 04/09/2026, demande Bourama : description manquante des skills importés
-# (.md) générée en arrière-plan, sans bloquer l'upload -- voir docstring
+# (.md) générée en arrière-plan, sans bloquer l'upload, voir docstring
 # de core/file_attente_description_skills.py. Alias _description pour ne
 # pas entrer en collision avec les imports équivalents de la file
 # d'attente de vectorisation juste au-dessus.
@@ -165,10 +165,10 @@ from core.file_attente_description_skills import (
     relancer_echecs_a_froid as relancer_echecs_a_froid_description,
 )
 # Base de connaissance agent (table `documents`) : sections écrites
-# directement (nom + contenu), embedding calculé en arrière-plan -- voir
+# directement (nom + contenu), embedding calculé en arrière-plan, voir
 # docstring de core/vectorisation_documents_agent.py.
 from core.vectorisation_documents_agent import traiter_documents_a_vectoriser_une_fois
-# from core.audit_programme import executer_audits_hebdomadaires  -- désactivé, voir _desactive_programme/
+# from core.audit_programme import executer_audits_hebdomadaires, désactivé, voir _desactive_programme/
 from core.serveur_mcp_github import mcp_github
 from core.serveur_mcp_public import mcp_public
 from core.serveur_mcp_espace import mcp_espace
@@ -190,7 +190,7 @@ logging.basicConfig(level=logging.INFO)
 async def _boucle_planificateur_rappels():
     # Vérifie les rappels arrivés à échéance toutes les 60s (voir
     # core/notifications_push.py:traiter_rappels_echus). Tourne tant que
-    # le process vit -- pas de garantie de service externe (cron
+    # le process vit, pas de garantie de service externe (cron
     # Railway, etc.), donc si le process redémarre, au pire un rappel
     # est traité quelques secondes plus tard, jamais perdu (la ligne
     # reste "envoye=false" en base tant qu'elle n'a pas été traitée).
@@ -246,7 +246,7 @@ async def _boucle_planificateur_minuteurs():
 async def _boucle_planificateur_proactivite():
     # Contrairement aux rappels (demande explicite, échéance à la
     # minute), la proactivité se mesure en jours d'inactivité (voir
-    # core/proactivite.py) -- pas besoin d'un passage aussi fréquent.
+    # core/proactivite.py), pas besoin d'un passage aussi fréquent.
     # Intervalle volontairement plus long que COOLDOWN_VERIFICATION
     # (6h) pour ne jamais re-scanner une paire déjà vérifiée dans le
     # même cycle.
@@ -263,7 +263,7 @@ async def _boucle_planificateur_proactivite():
 async def _boucle_planificateur_audit_corrections():
     # Audit hebdomadaire (Partie 8, 06/09/2026) : cadence réelle portée
     # par audits_hebdomadaires_corrections (persistée), pas par cette
-    # boucle -- un passage toutes les 6h suffit largement à respecter un
+    # boucle, un passage toutes les 6h suffit largement à respecter un
     # délai de 7 jours sans dérive notable, même en cas de redémarrage.
     while True:
         try:
@@ -275,7 +275,7 @@ async def _boucle_planificateur_audit_corrections():
         await asyncio.sleep(6 * 60 * 60)
 
 
-# _boucle_planificateur_audits() supprimée du code actif le 29/08/2026 --
+# _boucle_planificateur_audits() supprimée du code actif le 29/08/2026,
 # dépendait de core/audit_programme.py, fonctionnalité "Programme"
 # désactivée et isolée, voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
 
@@ -496,13 +496,13 @@ async def _boucle_pause_sandboxes_execution_code():
 
 async def _lifespan(app: FastAPI):
     # Toutes les routes API sont en `def` sync (Supabase, Groq, Gemini :
-    # SDKs synchrones) -- FastAPI les exécute correctement dans le
+    # SDKs synchrones), FastAPI les exécute correctement dans le
     # threadpool par défaut d'AnyIO, mais celui-ci est limité à 40
     # workers. /api/chat (SSE) retient un worker pendant toute la
     # génération (plusieurs secondes en streaming) : au-delà de ~40
     # conversations simultanées, les nouvelles requêtes attendraient un
     # worker libre. Relevé ici en attendant une éventuelle migration vers
-    # des clients async (AsyncGroq, etc.) -- valeur à ajuster selon la
+    # des clients async (AsyncGroq, etc.), valeur à ajuster selon la
     # RAM disponible sur Railway (chaque thread a un coût mémoire).
     to_thread.current_default_thread_limiter().total_tokens = 100
 
@@ -523,7 +523,7 @@ async def _lifespan(app: FastAPI):
     # initialized" au premier appel d'outil.
     # File d'attente de vectorisation (29/08) : tout fichier resté
     # "en_cours" suite à un redémarrage/crash précédent repart tout seul
-    # -- voir docstring de remettre_en_attente_bloques.
+    # voir docstring de remettre_en_attente_bloques.
     try:
         await to_thread.run_sync(remettre_en_attente_bloques)
     except Exception as e:
@@ -679,7 +679,7 @@ app.add_middleware(PlafondTailleRequete, prefixes=("/api/chat",), taille_max_mo=
 from core.localisation import MiddlewareLangueErreurs
 app.add_middleware(MiddlewareLangueErreurs)
 
-# Limitation de débit (rate limiting) -- voir core/limitation_debit.py.
+# Limitation de débit (rate limiting), voir core/limitation_debit.py.
 # Empêche qu'un utilisateur (ou un spam anonyme) puisse envoyer un nombre
 # illimité de requêtes/minute sur les endpoints coûteux (chat, génération),
 # ce qui ferait exploser la facture des APIs externes ou saturerait le
@@ -694,7 +694,7 @@ app.add_middleware(SlowAPIMiddleware)
 # registre_outils.py pour son enregistrement côté agent (nom "generation").
 # CORRECTION (29/07) : mcp 2.0.0 a deplace stateless_http et
 # streamable_http_path du constructeur MCPServer(...) vers
-# streamable_http_app(...) -- voir les 2 fichiers serveur_mcp_*.py, qui ne
+# streamable_http_app(...), voir les 2 fichiers serveur_mcp_*.py, qui ne
 # les passent plus a la construction. streamable_http_path="/" fait que
 # le point d'entree final est bien /mcp/generation, sans /mcp en trop.
 app.mount("/mcp/generation", mcp_generation.streamable_http_app(stateless_http=True, streamable_http_path="/"))
@@ -713,7 +713,7 @@ app.mount("/mcp/netlify", mcp_netlify.streamable_http_app(stateless_http=True, s
 
 # Serveurs MCP PUBLICS (Clovis) : contrairement aux deux ci-dessus,
 # destines a etre ajoutes comme connecteur externe dans un client MCP
-# (Claude), pas consommes par l'agent Clovis lui-meme -- voir
+# (Claude), pas consommes par l'agent Clovis lui-meme, voir
 # core/serveur_mcp_public.py (bibliotheque RAG) et
 # core/serveur_mcp_espace.py (bibliotheque/memoire/comportements/
 # historique de "Mon espace"). Authentification OAuth (voir
@@ -721,7 +721,7 @@ app.mount("/mcp/netlify", mcp_netlify.streamable_http_app(stateless_http=True, s
 # etre communiques comme URL de connecteur des que les reglages Supabase
 # (Authentication > OAuth Server) sont actives cote tableau de bord.
 #
-# CORRECTIF (16/08) -- connexion Claude a "/mcp/public" (sans slash
+# CORRECTIF (16/08), connexion Claude a "/mcp/public" (sans slash
 # final) impossible : `app.mount("/mcp/public", ...)` ci-dessous (ancien
 # code) prefixait TOUJOURS le chemin en plus du prefixe deja porte par
 # le sous-serveur, donc une requete sans slash final arrivait comme
@@ -734,31 +734,31 @@ app.mount("/mcp/netlify", mcp_netlify.streamable_http_app(stateless_http=True, s
 # l'app du sous-serveur avec streamable_http_path deja egal au chemin
 # COMPLET souhaite, puis on ne republie que sa route MCP principale
 # (celle qui matche exactement ce chemin, sans slash final) directement
-# sur le routeur racine -- jamais de Mount, jamais de reprefixage.
+# sur le routeur racine, jamais de Mount, jamais de reprefixage.
 # Ces deux serveurs n'ont qu'un token_verifier (verification Supabase),
 # pas de auth_server_provider (pas de serveur d'autorisation local) :
 # streamable_http_app() ne cree donc bien qu'une seule Route MCP a
 # republier ici, les routes de decouverte RFC 9728 restant gerees a part
 # ci-dessous exactement comme avant.
 #
-# CORRECTIF (16/08, suite) -- premiere version de ce correctif buguee :
+# CORRECTIF (16/08, suite), premiere version de ce correctif buguee :
 # elle republiait la Route MCP seule, mais oubliait que
 # AuthenticationMiddleware (verifie le jeton Bearer via BearerAuthBackend)
-# et AuthContextMiddleware ne sont PAS attaches a la route elle-meme --
+# et AuthContextMiddleware ne sont PAS attaches a la route elle-meme,
 # streamable_http_app() les attache au niveau de l'app Starlette du
 # sous-serveur (parametre `middleware=` de Starlette(...)), qui disparait
 # completement quand on prend juste la Route et qu'on saute le Mount.
 # Consequence concrete : la route repondait TOUJOURS 401 "Authentication
 # required", meme avec un jeton Supabase valide, car
 # RequireAuthMiddleware (lui bien present, cote endpoint) lit
-# `scope["user"]` -- jamais rempli sans AuthenticationMiddleware en amont
-# -- Claude se connectait mais voyait "aucun outil disponible" (capture
+# `scope["user"]`, jamais rempli sans AuthenticationMiddleware en amont
+# Claude se connectait mais voyait "aucun outil disponible" (capture
 # d'ecran Bourama 16/08, apres deploiement du 1er correctif). Confirme
 # par test isole (TestClient) avant correctif ci-dessous.
 #
 # Fix : recreer la Route avec ce meme middleware, recupere directement
 # depuis `app_mcp_starlette.user_middleware` (liste construite par la
-# librairie elle-meme -- aucune valeur dupliquee/en dur), au lieu de
+# librairie elle-meme, aucune valeur dupliquee/en dur), au lieu de
 # republier la Route brute.
 from starlette.routing import Route
 
@@ -781,21 +781,21 @@ def _route_mcp_principale(app_mcp_starlette, chemin_complet):
     route_brute = routes_trouvees[0]
     endpoint = route_brute.endpoint
 
-    # CORRECTIF (22/09) -- 500 "AttributeError: ... has no attribute
+    # CORRECTIF (22/09), 500 "AttributeError: ... has no attribute
     # '__name__'" sur TOUTE requete vers /mcp/public et /mcp/espace,
     # systematiquement (logs Railway, signale par Bourama). Cause : quand
     # un token_verifier est configure (cas de ces 2 serveurs, auth
     # Supabase), la librairie mcp (streamable_http_app, mcp/server/
     # lowlevel/server.py) enveloppe directement l'endpoint de la route
-    # dans une instance de RequireAuthMiddleware -- ce n'est ni une
+    # dans une instance de RequireAuthMiddleware, ce n'est ni une
     # fonction ni une methode, juste un objet avec un `__call__`. Notre
     # middleware de limitation de debit (SlowAPIMiddleware, voir plus
     # haut) inspecte `route.endpoint.__name__` sur TOUTES les routes de
     # l'app pour decider s'il doit s'appliquer, et plante des qu'il tombe
-    # sur cet objet -- avant meme d'atteindre le code d'authentification.
+    # sur cet objet, avant meme d'atteindre le code d'authentification.
     # Fix : donner a cet objet un `__name__` (les instances Python
     # peuvent recevoir des attributs arbitraires, aucun `__slots__` ici),
-    # comme le ferait une fonction normale -- la limitation de debit
+    # comme le ferait une fonction normale, la limitation de debit
     # continue de fonctionner normalement sur ces routes ensuite.
     if not hasattr(endpoint, "__name__"):
         endpoint.__name__ = f"mcp_endpoint_{chemin_complet.strip('/').replace('/', '_')}"
@@ -807,7 +807,7 @@ def _route_mcp_principale(app_mcp_starlette, chemin_complet):
         middleware=app_mcp_starlette.user_middleware,
     )
 
-# CORRECTIF (16/08, encore un autre) -- 421 Misdirected Request,
+# CORRECTIF (16/08, encore un autre), 421 Misdirected Request,
 # "Invalid Host header: clovis-backend-production.up.railway.app", en
 # logs Railway (troisieme bug distinct des deux precedents, pas cause
 # par le passage app.mount -> route directe : celui-ci existait deja
@@ -816,11 +816,11 @@ def _route_mcp_principale(app_mcp_starlette, chemin_complet):
 # a un parametre `host` par defaut a "127.0.0.1", et quand il n'est PAS
 # fourni explicitement (jamais fait dans ce fichier), la librairie mcp
 # active automatiquement sa protection anti-DNS-rebinding en n'autorisant
-# QUE localhost -- donc tout Host header reel (le domaine Railway) est
+# QUE localhost, donc tout Host header reel (le domaine Railway) est
 # rejete. Fix : fournir explicitement `transport_security` avec le vrai
 # domaine public, lu depuis `RAILWAY_PUBLIC_DOMAIN` (variable fournie
 # automatiquement par Railway, deja visible dans les 29 variables du
-# service -- jamais code en dur ici). Si la variable est absente
+# service, jamais code en dur ici). Si la variable est absente
 # (execution hors Railway), protection desactivee plutot que de bloquer
 # tout le monde par defaut.
 import os
@@ -885,7 +885,7 @@ app.router.routes.append(
     )
 )
 
-# CORRECTIF (16/08, deja en place avant celui ci-dessus) -- decouverte
+# CORRECTIF (16/08, deja en place avant celui ci-dessus), decouverte
 # OAuth (RFC 9728) cassee pour les 2 serveurs MCP PUBLICS ci-dessus
 # (mcp_public, mcp_espace), jamais pour mcp_generation/mcp_github qui
 # restent internes, sans client OAuth externe.
@@ -900,7 +900,7 @@ app.router.routes.append(
 # qui ne touche que la route MCP principale elle-meme).
 #
 # Correctif : republier les memes routes de decouverte (generees par la
-# librairie elle-meme via construire_auth_settings -- aucune valeur
+# librairie elle-meme via construire_auth_settings, aucune valeur
 # dupliquee/en dur ici) directement a la racine de l'app FastAPI, la ou
 # Claude va reellement les chercher.
 from mcp.server.auth.routes import create_protected_resource_routes
@@ -932,7 +932,7 @@ for _chemin_public in ("/mcp/public", CHEMIN_AUTH_MCP_ESPACE):
     app.router.routes.extend(_routes_decouverte)
 
 # Domaines autorisés à appeler cette API. Service isolé pour Clovis
-# uniquement (séparé de djiguigne-backend le 12/08) -- seules les origines
+# uniquement (séparé de djiguigne-backend le 12/08), seules les origines
 # Clovis restent ici, les origines Djiguignè (djiguign-ai.vercel.app,
 # app.djiguigne.com) retirées puisque ce service ne les sert plus.
 ORIGINES_AUTORISEES = [
@@ -959,7 +959,7 @@ ORIGINES_AUTORISEES = [
     # backend (profils, historique, voix, chat) : seule la connexion anonyme a Supabase passerait.
     "https://maame.classinus.com",
     # Alias historique conserve comme domaine actif sur le projet Vercel
-    # apres son renommage clovis-ai -> classinus (27/09/2026) -- toujours
+    # apres son renommage clovis-ai -> classinus (27/09/2026), toujours
     # appelable, mais ne correspond plus au nouveau motif ci-dessous donc
     # garde ici explicitement.
     "https://clovis-ai.vercel.app",
@@ -982,7 +982,7 @@ ORIGINES_AUTORISEES = [
 # <equipe>.vercel.app), ce motif autorise automatiquement
 # toutes les URLs Vercel du projet, sans avoir a retoucher ce fichier a
 # chaque nouveau lien ou nouvelle branche.
-# 27/09/2026 : projet Vercel renomme clovis-ai -> classinus (Bourama) --
+# 27/09/2026 : projet Vercel renomme clovis-ai -> classinus (Bourama),
 # motif mis a jour en consequence (l'ancien motif "clovis-ai*" ne
 # correspond a aucune des nouvelles URLs de deploiement/branche).
 # 06/12/2026 : le motif couvre aussi les adresses Vercel du site de Maame (projet maame-frontend), pour que ses
@@ -1085,7 +1085,7 @@ app.include_router(higgsfield_router)
 app.include_router(bibliotheque_utilisateur_router)
 app.include_router(dossiers_bibliotheque_router)
 # roles_router (ancien systeme etablissement/enseignant/etudiant) retire
-# le 12/08 lors de l'isolation de ce service -- deja remplace cote Clovis
+# le 12/08 lors de l'isolation de ce service, deja remplace cote Clovis
 # depuis le 09/08 par contenu_matiere_enseignant_router/etudiant_router
 # ci-dessous (meme metier : generer/entrer un code, sans notion de role).
 # api/permissions_hierarchie.py reste sur disque et monte nulle part en
@@ -1095,7 +1095,7 @@ app.include_router(dossiers_bibliotheque_router)
 # deplaces vers _desactive_roles_hierarchie/api/ (voir LISEZ_MOI_NE_JAMAIS_
 # REUTILISER.md). resoudre_destinataire_autorise/_inserer_message, encore
 # utilisees par l'outil IA envoyer_message, extraites avant le deplacement
-# vers core/messagerie_directe.py -- aucun changement de comportement.
+# vers core/messagerie_directe.py, aucun changement de comportement.
 # Nouveau systeme etablissement (rattachements multiples/modifiables,
 # separe de l'ancien) : voir core/etablissements.py, router juste en dessous.
 app.include_router(router_etablissements, dependencies=_coupe("bureau"))
@@ -1109,7 +1109,7 @@ app.include_router(produits_publics_router)
 app.include_router(skills_publics_router)
 app.include_router(skills_github_router)
 app.include_router(profils_publics_router)
-# Routers "Programme" désactivés le 29/08/2026 (demande Bourama) -- voir
+# Routers "Programme" désactivés le 29/08/2026 (demande Bourama), voir
 # _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md :
 #   router_programmes, router_matieres, router_chapitres,
 #   router_audits_programme, contenu_programme_router,
@@ -1122,7 +1122,7 @@ app.include_router(comportements_publics_router)
 # catch-all GET /{entree_id} (un seul segment) qui, inclus en premier,
 # interceptait GET /api/bibliotheque-publique/dossiers avec
 # entree_id="dossiers" avant que le router dedie aux dossiers ne recoive
-# la requete -- Supabase rejetait alors "dossiers" comme UUID invalide
+# la requete, Supabase rejetait alors "dossiers" comme UUID invalide
 # (500). Bug remonte par Bourama le 12/09/2026 (onglet Dossiers vide).
 app.include_router(dossiers_catalogue_public_router)
 app.include_router(bibliotheque_publique_router)

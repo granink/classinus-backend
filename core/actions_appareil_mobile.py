@@ -232,7 +232,7 @@ def marquer_resultat(action_id: str, user_id: str, succes: bool, resultat: str =
 
     # Ajoute le 02/09/2026, Bourama : centre de notifications (bouton
     # cloche). Ne fait volontairement PAS echouer marquer_resultat si
-    # cette partie plante -- le vrai resultat de l'action est deja
+    # cette partie plante, le vrai resultat de l'action est deja
     # enregistre au-dessus, la notification est un bonus d'affichage.
     try:
         type_action = None

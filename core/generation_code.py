@@ -22,7 +22,7 @@ from core.securite_chemins import chemin_relatif_sur
 
 BUCKET = "generations"
 
-# mimetypes ne connaît pas tout (ex: .tsx, .jsx) -- complète pour les
+# mimetypes ne connaît pas tout (ex: .tsx, .jsx), complète pour les
 # extensions de code les plus courantes plutôt que de retomber sur
 # application/octet-stream, qui force un téléchargement au lieu d'un
 # affichage/aperçu dans le navigateur.

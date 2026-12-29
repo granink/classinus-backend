@@ -73,7 +73,7 @@ if modele_3d_disponible():
 # Enregistré conditionnellement, gate par FAL_KEY (voir
 # generation_video.py). IMPORTANT : la génération vidéo prend 1-3
 # minutes, donc en 2 outils separes (lancer + consulter), jamais un
-# seul outil bloquant -- l'agent doit dire a l'utilisateur de revenir
+# seul outil bloquant, l'agent doit dire a l'utilisateur de revenir
 # verifier un peu plus tard, pas rester bloque a attendre.
 if video_disponible():
     @mcp_generation.tool()
@@ -241,7 +241,7 @@ if modele_3d_disponible() or signature_disponible():
 
 # Toujours actif : Pollinations (gratuit, sans clé) par défaut, bascule
 # automatique vers Together AI (payant, meilleure qualité) si
-# TOGETHER_API_KEY est configurée -- voir generation_images.py. Plus de
+# TOGETHER_API_KEY est configurée, voir generation_images.py. Plus de
 # condition ici, contrairement à la signature/audio/vidéo/3D qui, eux,
 # n'ont pas d'équivalent gratuit connu.
 @mcp_generation.tool()
@@ -300,11 +300,11 @@ if sam_disponible():
 # Ajouté le 01/09/2026 (demande Bourama) : RECHERCHE d'image EXISTANTE
 # sur le web, à ne pas confondre avec generer_image ci-dessus (qui EN
 # CRÉE une nouvelle). Cascade Pixabay -> Pexels gérée dans
-# core/recherche_image.py -- gratuit, jamais de génération de coûts.
+# core/recherche_image.py, gratuit, jamais de génération de coûts.
 #
 # Différence volontaire avec generer_image : PAS de sauvegarde
 # automatique en bibliothèque (_sauvegarder_generation_bibliotheque)
-# -- une image trouvée par une recherche n'est pas un contenu créé par
+# une image trouvée par une recherche n'est pas un contenu créé par
 # l'utilisateur/pour lui comme une génération, l'enregistrer
 # systématiquement remplirait la bibliothèque d'images non voulues à
 # chaque recherche. À revoir avec Bourama si ce n'est pas le comportement

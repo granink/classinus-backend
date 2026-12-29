@@ -48,7 +48,7 @@ import uuid
 from extraction_documents import lire_fichier
 from import_zip import extraire_membres_zip
 
-TAILLE_MAX_ZIP_CHAT_OCTETS = 200 * 1024 * 1024  # 200 Mo -- relevé de 50 à 200 Mo le 27/09/2026 (bug réel : un dossier exporté depuis Google Drive dépassait 50 Mo, le job ne démarrait jamais, voir MESSAGES_FR dans core/erreurs.py)
+TAILLE_MAX_ZIP_CHAT_OCTETS = 200 * 1024 * 1024  # 200 Mo, relevé de 50 à 200 Mo le 27/09/2026 (bug réel : un dossier exporté depuis Google Drive dépassait 50 Mo, le job ne démarrait jamais, voir MESSAGES_FR dans core/erreurs.py)
 NOMBRE_MAX_FICHIERS_ZIP_CHAT = 20  # aligné sur la limite de fichiers par upload de Claude.ai (chat)
 
 TAILLE_MAX_ZIP_SKILLS_OCTETS = 25 * 1024 * 1024  # zips gardés en mémoire pour l'import de skills

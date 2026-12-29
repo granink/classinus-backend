@@ -45,7 +45,7 @@ except Exception:
     logging.getLogger(__name__).debug("Erreur ignorée au chargement du module", exc_info=True)
 
 # Cle = (user_id, appareil_id), meme convention que canal_temps_reel.py
-# ("" = session web / PC, sinon identifiant natif) -- gardee ici pour la
+# ("" = session web / PC, sinon identifiant natif), gardee ici pour la
 # poussee d'etat continue du chantier D (qui, elle, a besoin de savoir
 # QUELLE connexion precise a declenche quel changement), meme si
 # l'execution d'action (ce fichier) ne cible jamais un appareil precis.
@@ -59,7 +59,7 @@ _attentes: dict[str, "asyncio.Future[Any]"] = {}
 _attentes_utilisateur: dict[str, str] = {}
 
 # Chantier D : dernier etat des actions disponibles POUSSE par chaque
-# connexion (jamais interroge activement -- purement passif, mis a jour
+# connexion (jamais interroge activement, purement passif, mis a jour
 # uniquement quand le frontend envoie {"etat_actions": [...]}). Vide
 # tant qu'aucune poussee n'est encore arrivee pour cette connexion :
 # on ne devine jamais une liste, on attend la vraie donnee.
@@ -175,7 +175,7 @@ async def deconnecter(user_id: str, appareil_id: str, websocket: WebSocket) -> N
             _relais_systeme.discard(cle)
             _verrous_envoi.pop(cle, None)
             # Chantier D : une connexion fermee n'a plus rien de monte a
-            # l'ecran, son etat pousse serait perime -- le retirer plutot
+            # l'ecran, son etat pousse serait perime, le retirer plutot
             # que de risquer de le laisser trainer et d'etre lu comme
             # encore valable.
             _etat_actions.pop(cle, None)

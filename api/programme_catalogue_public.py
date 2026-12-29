@@ -97,7 +97,7 @@ def rechercher_programmes_catalogue_public(
         )
         lignes, total = resultat["programmes"], resultat["total"]
         # lister_programmes_catalogue_public n'inclut pas publie_par
-        # (pas nécessaire au chat) -- rechargé ici pour est_a_moi.
+        # (pas nécessaire au chat), rechargé ici pour est_a_moi.
     if lignes:
         complet = obtenir_programmes_publics_par_ids([l["id"] for l in lignes])
         lignes = [complet.get(l["id"], l) for l in lignes]
@@ -164,7 +164,7 @@ def modifier_mon_programme_public(entree_id: str, payload: ModifierProgrammePubl
     )
     # 404 générique (ENTREE_INTROUVABLE ou pas propriétaire) : ne
     # jamais confirmer à un tiers qu'une entrée existe et appartient à
-    # quelqu'un d'autre -- même principe que modifier_mon_skill_public.
+    # quelqu'un d'autre, même principe que modifier_mon_skill_public.
     if erreur in ("ENTREE_INTROUVABLE", "CETTE_ENTREE_NE_T_APPARTIENT_PAS"):
         raise erreur_api(404, "PROGRAMME_PUBLIC_INTROUVABLE")
     if erreur == "NOM_REQUIS":

@@ -172,7 +172,7 @@ def gerer_entree_catalogue_public(
         if not (entree_id or "").strip():
             return "Erreur : entree_id manquant."
         # Convention : un paramètre laissé vide ("") signifie "ne pas
-        # toucher ce champ", pas "l'effacer" -- même logique que tous
+        # toucher ce champ", pas "l'effacer", même logique que tous
         # les autres paramètres optionnels de ce fichier. Effacer un
         # filtre existant n'est pas possible via cet outil pour
         # l'instant.

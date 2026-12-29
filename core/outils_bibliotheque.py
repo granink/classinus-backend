@@ -68,7 +68,7 @@ from core.outils_generation_commun import (
 
 # Outil "chercher_fichier" retiré le 14/09/2026 (demande Bourama) : il
 # demandait agent_id/user_id en paramètre au modèle en lui disant de
-# reprendre "exactement ceux donnés dans tes instructions système" --
+# reprendre "exactement ceux donnés dans tes instructions système",
 # sauf que ces identifiants ne sont écrits NULLE PART dans le system
 # prompt (vérifié dans core/construction_system_prompt.py), donc
 # user_id valait toujours None en pratique : la recherche ne pouvait
@@ -433,17 +433,17 @@ def gerer_document_bibliotheque(
     if action == "chercher":
         # BUG corrigé le 14/08 (constaté en prod : "Rien de pertinent
         # trouvé" alors que la bibliothèque contenait bien des documents
-        # indexés) -- user_id vient de ctx (authentifié), jamais d'un
+        # indexés), user_id vient de ctx (authentifié), jamais d'un
         # paramètre que le modèle pourrait halluciner/inventer.
         #
         # Mode actif (08/09/2026, demande Bourama) : avant ce fix, cette
         # recherche mélangeait les documents perso ET ceux de TOUS les
         # profs rattachés, sans jamais regarder lequel est actif pour
-        # cette conversation -- voir
+        # cette conversation, voir
         # core/codes_partage.py::profs_autorises_recherche_bibliotheque.
         # conversation_id vient du query param ajouté par
         # registre_outils.py::_url_generation (absent si pas encore
-        # transmis à ce niveau -- voir mode inchangé plus bas).
+        # transmis à ce niveau, voir mode inchangé plus bas).
         conversation_id = ctx.request_context.request.query_params.get("conversation_id")
         rattachement_id_actif = None
         if conversation_id:
@@ -476,7 +476,7 @@ def gerer_document_bibliotheque(
 
     if action == "chercher_publique":
         # Fonctionnalité "Programme" (et ses plugins publics par niveau)
-        # désactivée le 29/08/2026 (demande Bourama) -- voir
+        # désactivée le 29/08/2026 (demande Bourama), voir
         # _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
         return "Erreur : la recherche dans les plugins publics n'est plus disponible."
 
@@ -497,7 +497,7 @@ def gerer_document_bibliotheque(
         # demande) : un document trouvé ici est une VRAIE correspondance
         # (recherche_catalogue_public_mots_cles cherche déjà dans
         # nom/description/texte_brut en secours de la recherche
-        # sémantique) -- s'il n'est pas encore "pret", on le vectorise
+        # sémantique), s'il n'est pas encore "pret", on le vectorise
         # MAINTENANT pour que la PROCHAINE recherche le retrouve
         # instantanément par le sens. N'affecte jamais cette réponse-ci
         # (déjà trouvée par nom/description, jamais par contenu ici) ;
@@ -535,7 +535,7 @@ def gerer_document_bibliotheque(
             # chantier extraction/vectorisation) : avant, une lecture
             # directe par ID sur un document jamais recherché via
             # "trouver_catalogue_public" renvoyait toujours "rien à
-            # lire", même si le document existe bel et bien -- il
+            # lire", même si le document existe bel et bien, il
             # n'avait simplement jamais été vectorisé. On déclenche
             # maintenant la vectorisation à la demande ICI aussi, avant
             # de conclure à un échec définitif.
@@ -743,12 +743,12 @@ def gerer_document_bibliotheque(
         # 18/09/2026 (demande Bourama) : délègue désormais à
         # core/extraction_contenu.py (module central, étapes 1+2 du
         # chantier) au lieu d'une dispatch locale limitée à
-        # pdf/image/audio -- couvre maintenant aussi Word/Excel/vidéo/
+        # pdf/image/audio, couvre maintenant aussi Word/Excel/vidéo/
         # texte quelconque (.md, code...) quand le modèle ajoute un
         # fichier directement en chat, comme pour l'upload via l'UI.
         # Reste SYNCHRONE comme avant (pas de passage par la file
         # d'attente "en_attente" ici) : un gros fichier vidéo peut donc
-        # rendre cette réponse plus lente qu'avant -- signalé à Bourama,
+        # rendre cette réponse plus lente qu'avant, signalé à Bourama,
         # pas encore arbitré.
         try:
             for segment in _extraire_segments(contenu_fichier, type_mime_val, nom_original):
@@ -830,7 +830,7 @@ def gerer_document_bibliotheque(
 
     if action == "classer":
         # Désactivé le 29/08/2026 (demande Bourama, fonctionnalité "Programme"
-        # isolée) -- voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
+        # isolée), voir _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md.
         return "Erreur : le classement dans le programme n'est plus disponible."
 
     if action == "declasser":

@@ -56,7 +56,7 @@ supabase = create_client(SUPABASE_URL, SUPABASE_SECRET)
 JOURS_SEMAINE = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 
 # Liste tenue à jour manuellement à partir du switch(langage) de
-# components/chat/BulleMessage.tsx -- seuls les blocs qui produisent un
+# components/chat/BulleMessage.tsx, seuls les blocs qui produisent un
 # VRAI visuel (pas ```html```/```widget```, regroupés ensemble, ni un
 # bloc de code générique, qui n'est pas un "affichage" au sens de cette
 # demande).
@@ -75,7 +75,7 @@ TYPES_VISUELS: dict[str, str] = {
 }
 
 # Mode pédagogique choisi par l'élève (20/09/2026, demande Bourama, voir
-# la barre de saisie -- SelecteurPersonaPedagogique.tsx côté frontend),
+# la barre de saisie, SelecteurPersonaPedagogique.tsx côté frontend),
 # mêmes clés que MODES_PEDAGOGIQUES (core/profils_agents.py) et
 # PERSONAS_VALIDES (core/persona_pedagogique_conversation.py).
 LABELS_PERSONAS: dict[str, str] = {
@@ -86,7 +86,7 @@ LABELS_PERSONAS: dict[str, str] = {
 }
 
 # Mode source choisi par l'élève (20/09/2026, demande Bourama : "ajouter
-# l'analytique des modes recherche et sur pièces" -- même panneau que le
+# l'analytique des modes recherche et sur pièces", même panneau que le
 # persona pédagogique dans la barre de saisie, groupe séparé). Mêmes clés
 # que MODES_SOURCE_VALIDES (core/mode_source_conversation.py). "Aucun"
 # (mode_source=None) n'est pas dans ce dict : pas de ligne comptée pour
@@ -106,7 +106,7 @@ LABELS_MODES_SOURCE: dict[str, str] = {
 #   core/outils_verification_code_actif.py)
 # - demander_outils : recherche interne dans le catalogue d'outils
 # - gerer_base_connaissance : recherche dans la base de connaissances
-#   de Classinus -- pas un mécanisme forcé, mais jugé par Bourama plus
+#   de Classinus, pas un mécanisme forcé, mais jugé par Bourama plus
 #   proche d'un mécanisme interne que d'un vrai choix d'outil ici
 # - consulter_skills_chapitres_matiere : étape câblée en dur dans
 #   core/main.py (nom_outil_niveau2), déclenchée automatiquement, sans
@@ -114,7 +114,7 @@ LABELS_MODES_SOURCE: dict[str, str] = {
 # gerer_document_bibliotheque n'est PAS exclu (retour en arrière,
 # 20/09/2026) : Bourama voulait une analytique séparée des modes source
 # Recherche/Sur pièces (voir LABELS_MODES_SOURCE ci-dessus), pas
-# l'exclusion de cet outil -- mauvaise interprétation corrigée.
+# l'exclusion de cet outil, mauvaise interprétation corrigée.
 OUTILS_EXCLUS_DU_TOP: frozenset[str] = frozenset({
     "verifier_consignes_code_actif",
     "demander_outils",
@@ -167,7 +167,7 @@ def _messages_des_conversations(conversation_ids: list[str]) -> list[dict]:
     if not conversation_ids:
         return []
     toutes_les_lignes: list = []
-    # in_() Supabase/PostgREST a une limite pratique de taille d'URL --
+    # in_() Supabase/PostgREST a une limite pratique de taille d'URL,
     # découpé en blocs de TAILLE_PAGE_SUPABASE id à la fois, chaque bloc
     # lui-même paginé par _recuperer_toutes_les_lignes.
     for debut in range(0, len(conversation_ids), TAILLE_PAGE_SUPABASE):

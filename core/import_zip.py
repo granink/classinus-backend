@@ -40,7 +40,7 @@ from dossiers_bibliotheque import creer_dossier, ranger_fichier
 from file_attente_vectorisation import necessite_vectorisation_fichier_privee
 
 # Entrées à ignorer systématiquement dans un zip : métadonnées macOS,
-# fichiers cachés du système -- jamais un vrai document de l'utilisateur.
+# fichiers cachés du système, jamais un vrai document de l'utilisateur.
 SEGMENTS_IGNORES = {"__MACOSX", ".DS_Store"}
 
 EXTENSIONS_ZIP = (".zip",)

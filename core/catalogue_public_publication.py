@@ -270,7 +270,7 @@ def supprimer_entree_publique(entree_id: str, utilisateur_id: str) -> bool:
     chemin_stockage = res.data.get("chemin_stockage")
     # 16/09/2026 (dedoublonnage, chantier quota Supabase) : ligne
     # supprimée AVANT le Storage + supprimer_stockage_si_dernier_usage
-    # au lieu d'un remove direct -- chemin_stockage peut être partagé
+    # au lieu d'un remove direct, chemin_stockage peut être partagé
     # avec une autre ligne (n'importe laquelle des 3 bibliothèques).
     supabase.table("bibliotheque_publique").delete().eq("id", entree_id).execute()
 

@@ -41,10 +41,10 @@ logging.basicConfig(level=logging.INFO)
 
 router = APIRouter(prefix="/api/agents", tags=["agents"])
 
-# Liste fixe des matières (Bourama, 2026-07-29) -- miroir exact de MATIERES
+# Liste fixe des matières (Bourama, 2026-07-29), miroir exact de MATIERES
 # dans djiguigne-frontend/lib/matieres.ts, à garder synchronisée à la main
 # si la liste change. Système INDÉPENDANT de categorie_id/table categories
-# (aucun lien, aucune migration entre les deux -- deux classifications
+# (aucun lien, aucune migration entre les deux, deux classifications
 # distinctes qui cohabitent). "Autre" n'en fait pas partie ici : c'est une
 # valeur à part entière de la colonne `matiere` (texte libre associé dans
 # `matiere_detail`), voir _valider_et_verifier_disponibilite_matiere.
@@ -100,7 +100,7 @@ def _indexer_notion_arriere_plan(agent_id: str, page_id: str) -> None:
         # Filet de sécurité : parcourir_et_indexer capture déjà ErreurNotion
         # en interne, mais une erreur totalement inattendue ici (bug,
         # quota embeddings épuisé, etc.) ne doit jamais rester invisible
-        # dans les seuls logs Railway -- le créateur doit voir que ça a
+        # dans les seuls logs Railway, le créateur doit voir que ça a
         # échoué, même sans savoir pourquoi techniquement.
         logging.error(f"ERREUR inattendue indexation Notion (agent_id={agent_id}) : {e}")
         erreurs.append(str(e))
@@ -175,8 +175,8 @@ def _valider_et_verifier_disponibilite_langue_africaine(
 
 
 # Ajouté le 2026-07-31 (Bourama : 4 champs texte libre à règle identique
-# -- langue_africaine ci-dessus, puis metier/filiere/domaine juste après
-# -- pour compléter les boutons de la page Produit du vitrine). Un seul
+# langue_africaine ci-dessus, puis metier/filiere/domaine juste après
+# pour compléter les boutons de la page Produit du vitrine). Un seul
 # helper générique plutôt que 4 copier-coller, chaque colonne ayant sa
 # contrainte UNIQUE en base (agents_<colonne>_unique) comme garde-fou
 # final.
@@ -216,7 +216,7 @@ def _valider_et_verifier_disponibilite_domaine(domaine: Optional[str], agent_id_
 
 
 # Ajouté le 2026-07-31 (6ème bouton "Exécution" de la page Produit du
-# vitrine, Bourama) -- même principe que metier/filiere/domaine
+# vitrine, Bourama), même principe que metier/filiere/domaine
 # ci-dessus : texte libre, une IA par valeur, contrainte UNIQUE en base
 # (agents_execution_unique) comme garde-fou final.
 def _valider_et_verifier_disponibilite_execution(execution: Optional[str], agent_id_a_exclure: Optional[str] = None) -> None:
@@ -540,7 +540,7 @@ def modifier_agent(
                 "titre_page": nom_final,
                 "icone_page": icone_finale,
                 # Nouveau système d'icône (2026-08-05) : voir CreerAgentPayload,
-                # même correction -- plus de préfixe emoji dans le titre.
+                # même correction, plus de préfixe emoji dans le titre.
                 "titre_accueil": nom_final,
                 "emoji_reponse": icone_finale,
             }
@@ -549,7 +549,7 @@ def modifier_agent(
 
     # sous_titre_accueil est indépendant de nom/icône, donc géré dans sa
     # propre condition plutôt que rattaché au bloc nom/icone_page
-    # ci-dessus (voir la fix d'origine de ce champ) -- sinon modifier
+    # ci-dessus (voir la fix d'origine de ce champ), sinon modifier
     # UNIQUEMENT le sous-titre (sans toucher nom ni icône) n'aurait
     # jamais été écrit en base. Peut aussi arriver via les champs
     # discrets (recomposition ci-dessous) : le bloc discret prend le
@@ -697,7 +697,7 @@ def modifier_agent(
             getattr(utilisateur, "email", None),
         ):
             # Le createur ne peut choisir QUE parmi les modeles reellement
-            # debloques pour son agent -- jamais de confiance aveugle
+            # debloques pour son agent, jamais de confiance aveugle
             # dans un modele_id envoye par le frontend (voir
             # core/fournisseurs_llm.py:modele_id_est_autorise).
             raise erreur_api(422, "CE_MODELE_N_EST_PAS_DEBLOQUE_POUR")
@@ -756,7 +756,7 @@ def modifier_agent(
 
     # Exclusivité entre les 6 catégories (08/08/2026, bouton "Changer de
     # catégorie/spécialité" du dashboard) : un agent n'appartient qu'à UNE
-    # catégorie à la fois, même règle qu'à la création -- mais rien ici ne
+    # catégorie à la fois, même règle qu'à la création, mais rien ici ne
     # l'imposait, un agent pouvait en théorie accumuler matiere ET metier
     # si les deux étaient un jour envoyés séparément. Dès que la requête
     # change l'une des 6, on vide les 5 autres (sauf celles que CETTE
@@ -787,7 +787,7 @@ def modifier_agent(
         raise erreur_api(500, "AGENT_MODIFICATION_ERREUR_TECHNIQUE")
 
     # Indexation Notion : jusqu'ici seul le cron quotidien (3h) indexait un
-    # lien Notion nouveau/modifié -- rien dans l'UI ne le signalait (voir
+    # lien Notion nouveau/modifié, rien dans l'UI ne le signalait (voir
     # _indexer_notion_arriere_plan). En tâche de fond pour ne pas retarder
     # la réponse de sauvegarde. Se relance même si le lien est identique à
     # l'ancien (sert aussi de "réindexer maintenant" manuel ; sans coût
@@ -811,7 +811,7 @@ def modifier_agent(
 
     # Réindexation du texte libre : best-effort, même choix que la
     # création (indexer_texte remplace toujours les anciens chunks pour
-    # ce nom_fichier, voir supprimer_chunks_existants — pas de doublons
+    # ce nom_fichier, voir supprimer_chunks_existants, pas de doublons
     # même si ce formulaire est réenregistré plusieurs fois).
     if payload.texte_libre is not None and payload.texte_libre.strip():
         try:
@@ -976,7 +976,7 @@ async def uploader_fichier_bibliotheque(
     if not (titre or "").strip() and not (description or "").strip():
         raise erreur_api(400, "DONNE_AU_MOINS_UNE_DESCRIPTION_OU")
 
-    # 17/08 (Bourama : "il faut qu'on puisse uploader tout") -- whitelist
+    # 17/08 (Bourama : "il faut qu'on puisse uploader tout"), whitelist
     # retirée, comme côté api/bibliotheque_utilisateur.py.
 
     try:
@@ -1244,7 +1244,7 @@ class Commentaire(BaseModel):
     user_id: str
     # Nom affiché du profil de l'auteur, résolu par jointure côté serveur
     # (voir lister_commentaires / creer_commentaire). None si l'auteur n'a
-    # jamais renseigné de profil (PATCH /api/profiles/me jamais appelé) —
+    # jamais renseigné de profil (PATCH /api/profiles/me jamais appelé),
     # le frontend décide de l'affichage de repli dans ce cas, pas ici.
     nom_affiche: Optional[str] = None
     contenu: str

@@ -20,10 +20,13 @@ Les règles (la version complète est en tête de CLAUDE.md) :
       listés dans PRINT_AUTORISE. On utilise `logging`.
   E4  Aucun tiret double (« -- » entouré d'espaces) ni tiret long ou demi cadratin dans un
       texte susceptible d'être vu par l'utilisateur (chaîne de caractères : message, libellé,
-      texte renvoyé). C'est un signe reconnaissable d'un texte écrit par une IA. Les commentaires
-      et les docstrings ne sont pas concernés, et un « -- » qui sert au fonctionnement (option de
-      ligne de commande, commentaire SQL dans une requête) reste permis, mais il est alors compté
-      dans scripts/regles_base.json. Le nombre par fichier ne peut jamais augmenter.
+      texte renvoyé), ni dans un commentaire (le compilateur Kotlin refuse le « -- » et le code
+      doit pouvoir y passer un jour). C'est aussi un signe reconnaissable d'un texte écrit par
+      une IA. Les docstrings ne sont pas concernées : certaines servent de description d'outil
+      aux modèles. Les consignes envoyées aux modèles ne sont jamais à réécrire pour cette
+      règle : elles restent comptées dans scripts/regles_base.json, comme un « -- » qui sert au
+      fonctionnement (option de ligne de commande, commentaire SQL dans une requête). Le nombre
+      par fichier ne peut jamais augmenter.
   E5  Aucun fichier de plus de LIMITE_LIGNES lignes. Un fichier déjà plus long
       ne peut jamais grossir, il ne fait que rétrécir (scripts/regles_base.json).
 
@@ -35,9 +38,11 @@ Code de sortie : 0 si tout est conforme, 1 sinon.
 """
 import argparse
 import ast
+import io
 import json
 import re
 import sys
+import tokenize
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -166,8 +171,9 @@ class Analyse(ast.NodeVisitor):
         self.generic_visit(noeud)
 
 
-def tirets_dans_les_textes(arbre):
-    """Compte les tirets doubles ou longs dans les chaînes de caractères, hors docstrings."""
+def tirets_dans_les_textes(arbre, texte):
+    """Compte les tirets doubles ou longs dans les chaînes de caractères (hors docstrings, dont
+    certaines servent de description d'outil aux modèles) et dans les commentaires."""
     docstrings = set()
     for noeud in ast.walk(arbre):
         if isinstance(noeud, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -178,6 +184,12 @@ def tirets_dans_les_textes(arbre):
     for noeud in ast.walk(arbre):
         if isinstance(noeud, ast.Constant) and isinstance(noeud.value, str) and id(noeud) not in docstrings:
             total += len(TIRET.findall(noeud.value))
+    try:
+        for jeton in tokenize.generate_tokens(io.StringIO(texte).readline):
+            if jeton.type == tokenize.COMMENT:
+                total += len(TIRET.findall(jeton.string + "\n"))
+    except (tokenize.TokenError, IndentationError):
+        pass
     return total
 
 
@@ -194,7 +206,7 @@ def analyser():
         except SyntaxError as erreur:
             violations["E1"].append((relatif, erreur.lineno or 0, "fichier illisible (erreur de syntaxe)"))
             continue
-        nb = tirets_dans_les_textes(arbre)
+        nb = tirets_dans_les_textes(arbre, texte)
         if nb:
             tirets[relatif] = nb
         a = Analyse(relatif, alias_d_imports(arbre))

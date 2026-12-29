@@ -263,7 +263,7 @@ def separer_partie_variable(system_prompt):
 def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longueur_reponse="neutre", fuseau_horaire=None, recherche_forcee=False, outil_force=None, sans_enseignant=False, mes_programmes=None, notions_pertinentes=None, signalements_pertinents=None, code_actif=False, persona_pedagogique=None, guide_actif=None, mode_source=None, actions_ecran=None, reponses_qcm_recentes=None, etat_editeur=None, configuration_etudiant=None, sommaire_memoire=None, client=None, libelles_client=None, origine=None, langue_interface="fr", skills_catalogue=None, bloc_connexions=None, recherche_approfondie=False):
     # Restauré le 14/08 (voir commentaire des constantes plus haut) : la
     # page Notion de l'agent (get_system_prompt) ne doit plus contenir QUE
-    # la personnalité/le comportement propre à l'agent -- les 3 blocs fixes
+    # la personnalité/le comportement propre à l'agent, les 3 blocs fixes
     # de plateforme sont préfixés ici, dans l'ordre stable -> volatil
     # (maximise le cache Groq, voir doc "Mon véritable système prompt"). Mise a jour du 07/11/2026 : la
     # coupure stable/variable est maintenant reelle, voir MARQUEUR_PARTIE_VARIABLE plus haut.
@@ -275,7 +275,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
     #   - skills_catalogue et configuration_etudiant : propres à CET utilisateur
     #     (voir juste en dessous)
     #   - bloc outils actifs / aucun outil actif : dépend de outil_force,
-    #     donc de ce qui est RÉELLEMENT envoyé au modèle ce tour-ci --
+    #     donc de ce qui est RÉELLEMENT envoyé au modèle ce tour-ci,
     #     jamais une liste figée qui prétendrait que des outils sont
     #     "toujours disponibles" (cause du bug halluciné du 14/08)
     #   - longueur_reponse : choisi par le sélecteur pour CE message
@@ -308,17 +308,17 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
     # Mécanisme "à la skill" (13/08/2026) : le texte long n'est plus
     # injecté d'office. Le petit routeur (choisir_comportements_pertinents)
     # réduit la liste complète de l'étudiant aux candidats plausibles pour
-    # CE message -- seuls id + description sont annoncés plus bas, jamais
+    # CE message, seuls id + description sont annoncés plus bas, jamais
     # le texte. C'est le grand modèle qui décide s'il appelle l'outil
     # consulter_comportement pour lire le texte complet d'un candidat
     # (voir core/serveur_mcp_generation.py).
     #
-    # Calculé une seule fois dans chat() (14/08), plus ici -- reçu en
+    # Calculé une seule fois dans chat() (14/08), plus ici, reçu en
     # paramètre. Ça évite un second appel LLM au petit routeur, et surtout
     # ça permet à chat() de forcer gerer_comportement/consulter_programme
     # dans la liste réellement envoyée à Groq dès qu'un candidat existe,
     # AVANT de construire ce prompt (voir outils_forces_contexte plus haut
-    # dans chat()) -- sinon ce bloc annonce un outil que le modèle ne peut
+    # dans chat()), sinon ce bloc annonce un outil que le modèle ne peut
     # en réalité pas appeler, même contradiction que le bug du 12/08.
     mes_programmes = mes_programmes or []
     notions_pertinentes = notions_pertinentes or []
@@ -329,7 +329,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
     # utiliser l'outil avant de répondre, c'est une obligation") : la
     # première version de ce bloc ne rendait l'appel obligatoire que "si
     # tu penses qu'une info manque", donc laissée à l'appréciation du
-    # modèle -- ce n'est plus le cas, l'appel est désormais SYSTÉMATIQUE
+    # modèle, ce n'est plus le cas, l'appel est désormais SYSTÉMATIQUE
     # dès que le mode cours est actif, quel que soit le message.
     # Volontairement PAS un tool_choice="required" côté API (retiré le
     # 05/09/2026 pour cette raison précise, voir core/boucle_agent.py) :
@@ -458,12 +458,12 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
     # ScholarFlow AI, volet étudiant, 14/09/2026, demande Bourama).
     # persona_pedagogique vient de obtenir_persona_pedagogique(conversation_id,
     # user_id) (core/persona_pedagogique_conversation.py), calculé dans
-    # chat() et reçu ici en paramètre -- même patron que rattachement_id_actif
+    # chat() et reçu ici en paramètre, même patron que rattachement_id_actif
     # pour mode_actif_conversation.py, jamais recalculé ici.
     #
     # Pas de mode par défaut : persona_pedagogique vaut None tant que
     # l'étudiant n'a rien choisi explicitement (obtenir_persona_pedagogique
-    # ne renvoie jamais de valeur implicite -- voir sa docstring), et dans
+    # ne renvoie jamais de valeur implicite, voir sa docstring), et dans
     # ce cas aucun texte de mode n'est injecté : le modèle garde son
     # comportement normal, ni Socratique ni Professeur ni rien d'autre.
     # Ne PAS confondre avec rattachement_id_actif / mode_actif_conversation.py
@@ -476,7 +476,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
     # specs-guide-decouverte.md dans clovis-frontend), 16/09/2026, demande
     # Bourama. guide_actif vient de obtenir_guide_actif(conversation_id,
     # user_id) (core/guide_conversation.py), calcule dans chat() et recu
-    # ici en parametre -- meme patron que persona_pedagogique juste
+    # ici en parametre, meme patron que persona_pedagogique juste
     # au-dessus, jamais recalcule ici. Pas de mode par defaut : actif=False
     # tant que l'utilisateur n'a rien active explicitement (bouton
     # flottant ou menu "+" du chat, etapes 4/5, pas encore poussees).
@@ -543,7 +543,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
     # Editeur de code (28/09/2026) : uniquement quand il est monte a
     # l'ecran chez l'etudiant. Independant de actions_ecran ci-dessus
     # (correctif du 28/09/2026 : imbrique dans le if precedent, ce bloc ne
-    # partait jamais si actions_ecran etait vide -- l'IA ne savait alors
+    # partait jamais si actions_ecran etait vide, l'IA ne savait alors
     # jamais que l'editeur existait et n'appelait jamais lire_editeur).
     # Meme source (canal en direct actif, lu dans chat()).
     # L'état transmis avec la requête HTTP est la source de vérité du tour.
@@ -564,7 +564,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
     # core/historique_reponses_qcm.py). reponses_qcm_recentes est calcule
     # dans chat() (core/main.py, reponses_qcm_a_injecter) : uniquement
     # rempli quand le dernier QCM donne par le modele se situe dans les 2
-    # derniers messages de l'etudiant (celui-ci compris) -- au-dela, voir
+    # derniers messages de l'etudiant (celui-ci compris), au-dela, voir
     # l'outil de secours lire_reponses_qcm (core/outils_reponses_qcm.py).
     # None ou liste vide : rien n'est injecte du tout, comportement inchange.
     if reponses_qcm_recentes and not client_thonny:
@@ -578,7 +578,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
         )
 
     # Injection de la structure "Programme" (classe/matière/chapitre) dans
-    # le system prompt retirée le 29/08/2026 (demande Bourama) -- la
+    # le system prompt retirée le 29/08/2026 (demande Bourama), la
     # fonctionnalité "Programme" est désactivée et isolée, voir
     # _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md. `mes_programmes`
     # reste un paramètre accepté (toujours vide désormais, voir chat()) pour
@@ -617,14 +617,14 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
 
     # Signalements pédagogiques pertinents (10/09/2026, refonte du
     # systeme de signalements, demande Bourama) : injection AUTOMATIQUE
-    # -- meme principe que le bloc "notions pertinentes" juste au-dessus,
+    # meme principe que le bloc "notions pertinentes" juste au-dessus,
     # calculee deterministiquement dans core/main.py (voir
     # signalements.py::signalements_pertinents_pour_injection), PAS une
     # consigne que le LLM pourrait choisir de ne pas suivre. Hybride avec
     # l'outil MCP consulter_signalement (core/outils_signalements.py),
     # que le modele peut appeler pour creuser un signalement precis
     # au-dela de ce qui est resume ici. Uniquement les signalements
-    # DEJA notes par le prof (correction_texte) -- jamais un signalement
+    # DEJA notes par le prof (correction_texte), jamais un signalement
     # encore en attente de traitement, qui n'a rien a apprendre au LLM.
     if signalements_pertinents:
         lignes_signalements = []
@@ -646,7 +646,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
     # Bloc outils actifs / aucun outil actif (restauré 14/08) : outil_force
     # ici est déjà la liste VÉRIFIÉE des noms d'outils réellement envoyés au
     # modèle ce tour-ci (outil_force_verifie, calculé juste avant l'appel à
-    # cette fonction dans chat()) -- jamais outil_force brut non vérifié.
+    # cette fonction dans chat()), jamais outil_force brut non vérifié.
     # Ne JAMAIS dire au modèle qu'un outil est disponible s'il ne l'est pas
     # vraiment dans ce tour d'appel API, sous peine de le voir écrire une
     # fausse narration d'appel en texte plutôt qu'un vrai appel de fonction.
@@ -667,7 +667,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
     else:
         # (10/09/2026, demande Bourama) : demander_outils est desormais
         # toujours propose (voir _preparer_demander_outils, main.py), donc
-        # ce bloc ne doit plus dire au modele qu'il n'a "aucun outil" --
+        # ce bloc ne doit plus dire au modele qu'il n'a "aucun outil",
         # il a toujours au moins demander_outils pour en chercher un.
         system_final += (
             "\n\n<outils>\n"
@@ -743,7 +743,7 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
     # (chiffres/nom de document fabriqués) plutôt que de rappeler l'outil.
     # Cause identifiée : ce modèle (format Harmony) n'est pas entraîné à
     # entrelacer réflexion/commentaire/outil comme Claude (pas de
-    # mécanisme "interleaved thinking" natif) -- soit il décide plusieurs
+    # mécanisme "interleaved thinking" natif), soit il décide plusieurs
     # outils d'un coup dans un seul tour, soit il répond directement.
     # Forcer ce comportement par le prompt allait donc contre son
     # fonctionnement naturel. Décision : revenir à ce qu'il sait bien
@@ -778,16 +778,16 @@ def _construire_system_prompt(message_utilisateur, agent_id, user_id=None, longu
     # modèle ne sait pas qu'on est en 2026 et peut situer les événements
     # récents n'importe où par rapport à sa coupure d'entraînement.
     #
-    # Fuseau horaire (corrigé 2026-07-20) : PAS figé sur Tunis -- Djiguignè
+    # Fuseau horaire (corrigé 2026-07-20) : PAS figé sur Tunis, Djiguignè
     # est un projet panafricain (voir Maame), rien ne dit que l'utilisateur
     # est à Tunis. `fuseau_horaire` vient du navigateur
     # (Intl.DateTimeFormat().resolvedOptions().timeZone, voir
     # ChatIA.tsx:envoyerMessage), pas d'une valeur choisie côté serveur.
     # Repli sur UTC si absent ou si le navigateur envoie un nom de fuseau
-    # invalide (ZoneInfo lève ZoneInfoNotFoundError) -- jamais une supposition
+    # invalide (ZoneInfo lève ZoneInfoNotFoundError), jamais une supposition
     # de pays. Ce bloc DOIT rester en tout dernier (voir commentaire
     # d'ordre en tête de fonction) : il change chaque minute, donc tout ce
-    # qui le suivrait perdrait le benefice du cache Groq -- ici rien ne le
+    # qui le suivrait perdrait le benefice du cache Groq, ici rien ne le
     # suit.
     try:
         fuseau = ZoneInfo(fuseau_horaire) if fuseau_horaire else ZoneInfo("UTC")
@@ -877,6 +877,6 @@ def _repli_si_reponse_partielle(reponse_accumulee, meta=None):
 # DELAI_MAX_PAR_APPEL et MAX_PASSAGES_CASCADE deplacees vers
 # constantes_agent.py le 05/09/2026 (correctif) : utilisees aussi dans
 # profils_agents.py, routage_outils.py, persistance_echanges.py et
-# boucle_agent.py -- rester ici aurait cree un import circulaire.
+# boucle_agent.py, rester ici aurait cree un import circulaire.
 
 

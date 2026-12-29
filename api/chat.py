@@ -74,7 +74,7 @@ class OutilHistorique(BaseModel):
 
     # Correctif 31/10/2026 (conversation bloquee apres la limite d'outils) :
     # un libelle trop long ou un resultat non textuel ne doit pas faire
-    # refuser TOUT l'envoi en 422 -- l'historique est renvoye a chaque
+    # refuser TOUT l'envoi en 422, l'historique est renvoye a chaque
     # message, la conversation restait donc bloquee pour toujours, avec
     # "modifie ton message" alors que le texte tape n'y etait pour rien.
     # On tronque/convertit au lieu de refuser, meme regle que le frontend
@@ -106,7 +106,7 @@ class MessageHistorique(BaseModel):
     content: str
     # Ajouté 15/09/2026 (demande Bourama) : résultats des outils exécutés
     # pendant CE message assistant (voir ChatIA.tsx:historiquePourApi),
-    # réinjectés au modèle au tour suivant -- voir
+    # réinjectés au modèle au tour suivant, voir
     # core/historique_outils.py. Absent/vide pour un message user ou un
     # message assistant sans outil, comportement inchangé dans ce cas.
     outils: Optional[List[OutilHistorique]] = Field(default=None, max_length=PLAFOND_OUTILS_PAR_MESSAGE)
@@ -199,7 +199,7 @@ def _contexte_video_depuis_message(user_id: str, conversation_id: str, message_i
 
 class EnvoyerMessagePayload(BaseModel):
     # message/agent_id optionnels : sur un appel de reprise (après
-    # confirmation_requise), seul `reprise` est fourni -- chat_generateur
+    # confirmation_requise), seul `reprise` est fourni, chat_generateur
     # les ignore dans ce cas (voir core/main.py:chat()).
     message: Optional[str] = None
     agent_id: Optional[str] = Field(default=None, max_length=200)
@@ -220,21 +220,21 @@ class EnvoyerMessagePayload(BaseModel):
     # (seul modèle multimodal de la cascade), puis injecte cette
     # description dans le message avant de continuer normalement vers le
     # grand modèle habituel (chantier "image -> grand modele", 11/09/2026)
-    # -- voir le commentaire au-dessus de la branche image_url dans chat().
+    # voir le commentaire au-dessus de la branche image_url dans chat().
     image_url: Optional[str] = Field(default=None, max_length=2048)
     # Correctif 12/09/2026 (Bourama) : plusieurs images jointes au MEME
     # message (ChatIA.tsx envoie ce champ depuis le support multi-fichiers
-    # du 17/08, mais il n'existait pas encore ici -- toute image finissait
+    # du 17/08, mais il n'existait pas encore ici, toute image finissait
     # donc silencieusement ignorée par Pydantic et jamais decrite par
     # Gemini). Combinee avec image_url (garde par compatibilite) dans
     # core/main.py:chat().
     image_urls: Optional[List[str]] = Field(default=None, max_length=PLAFOND_IMAGES_JOINTES)
     # Position GPS transmise explicitement par l'étudiant via un bouton
-    # dédié (jamais capturée automatiquement) -- voir core/main.py:chat(),
+    # dédié (jamais capturée automatiquement), voir core/main.py:chat(),
     # paramètre localisation, injecté en contexte de prompt système.
     localisation: Optional[Localisation] = None
     # Fuseau IANA du navigateur (Intl.DateTimeFormat().resolvedOptions().timeZone),
-    # PAS une valeur choisie côté serveur -- voir core/main.py:chat().
+    # PAS une valeur choisie côté serveur, voir core/main.py:chat().
     fuseau_horaire: Optional[str] = None
     # Frames JPEG en base64, extraites d'une vidéo uploadée (voir
     # api/uploads.py:uploader_video_chat). Combinable avec image_url mais
@@ -246,7 +246,7 @@ class EnvoyerMessagePayload(BaseModel):
     # Zip(s) joint(s) au message (26/09/2026, chantier "zip en
     # conversation") : job_id(s) renvoyé(s) par
     # POST /api/uploads/zip-chat/demarrer, appelé DÈS l'upload (avant
-    # l'envoi) -- voir core/zip_chat.py et core/main.py:chat().
+    # l'envoi), voir core/zip_chat.py et core/main.py:chat().
     zips_en_attente: Optional[List[str]] = Field(default=None, max_length=PLAFOND_ZIPS_JOINTS)
     # Bouton « Forcer une recherche web » : le serveur lance la recherche avant la réponse du
     # modèle pour CE message, voir core/recherche_imposee.py.
@@ -254,18 +254,18 @@ class EnvoyerMessagePayload(BaseModel):
     # Bouton « Recherche approfondie » du menu + (17/12/2026) : le modele est force de lancer tavily_research
     # une fois pour CE message. Compte dans le quota du mois, voir core/recherche_approfondie.py.
     recherche_approfondie: Optional[bool] = None
-    # Bouton "Outils" (2026-07-25, étendu à la MULTI-sélection le 26/07 --
+    # Bouton "Outils" (2026-07-25, étendu à la MULTI-sélection le 26/07,
     # voir core/mcp_tools.py:lister_tous_les_outils) : liste des outils
     # sélectionnés manuellement côté frontend (BarreDeSaisie.tsx), zéro,
     # un ou plusieurs à la fois.
     outil_force: Optional[List[str]] = Field(default=None, max_length=30)
     # Bouton "Aucun" à côté des suggestions du routeur (2026-07-31, demande
-    # Bourama : le routeur se trompe souvent) -- distinct de outil_force
+    # Bourama : le routeur se trompe souvent), distinct de outil_force
     # vide/absent : signale explicitement "réponds normalement, ne relance
     # pas le routeur", voir core/main.py:chat() pour le pourquoi (sinon
     # boucle silencieuse de suggestion).
     ignorer_suggestion_outils: Optional[bool] = False
-    # Ajouté (2026-07-20) pour exposer le chemin de reprise de chat() --
+    # Ajouté (2026-07-20) pour exposer le chemin de reprise de chat(),
     # jusqu'ici accessible seulement en appel Python interne (chat.py
     # Streamlit), jamais via cette route HTTP. Voir StatutOutil.tsx /
     # ChatIA.tsx côté djiguigne-frontend pour le flux de confirmation d'outil.
@@ -275,7 +275,7 @@ class EnvoyerMessagePayload(BaseModel):
     # pour CE message (ex: "claude-sonnet-5-5"). None = comportement
     # historique inchange (cascade Groq/Gemini par defaut). REVALIDE ici
     # contre les modeles reellement debloques de l'agent avant d'etre
-    # transmis a chat() -- jamais fait confiance a la valeur brute envoyee
+    # transmis a chat(), jamais fait confiance a la valeur brute envoyee
     # par le frontend (voir _resoudre_modele_force plus bas).
     modele: Optional[str] = None
     # Reglage "Effort" de la barre de saisie (04/10/2026) : none, low, high ou
@@ -286,7 +286,7 @@ class EnvoyerMessagePayload(BaseModel):
     # et ressources choisis pour CE message. Que des identifiants et des noms, rien n'est lu ici :
     # voir core/contexte_ajoute.py. Absent ou vide = comportement inchangé.
     contexte_ajoute: Optional[List[ElementContexte]] = Field(default=None, max_length=NOMBRE_MAX_ELEMENTS)
-    # Bouton "Sans enseignant" (06/08/2026, demande Bourama) -- uniquement
+    # Bouton "Sans enseignant" (06/08/2026, demande Bourama), uniquement
     # pertinent pour les agents à contenu dynamique par matière (Nitrux,
     # voir core/contenu_dynamique_matiere.py) : force le prompt
     # généraliste pour CE message précis, sans utiliser le contenu
@@ -298,7 +298,7 @@ class EnvoyerMessagePayload(BaseModel):
     # Détection appli installée (04/09/2026, demande Bourama) : envoyé par
     # clovis-frontend (ChatFlottant.tsx -> ChatIA.tsx, Capacitor.isNativePlatform()),
     # jamais deviné côté serveur. Sert à forcer explorer_dossier +
-    # gerer_dossier_telephone systématiquement quand l'app est installée --
+    # gerer_dossier_telephone systématiquement quand l'app est installée,
     # voir core/main.py:chat(), outils_forces_contexte.
     natif: Optional[bool] = False
     # Canal en direct (19/09/2026, demande Bourama : "dès que le canal
@@ -307,8 +307,8 @@ class EnvoyerMessagePayload(BaseModel):
     # direct est actif (voir lib/contexteCanalEnDirect.tsx), sur CHAQUE
     # message pendant ce temps, pas seulement ceux qui viennent du canal
     # lui-même. Force les outils de la catégorie agent_applicatif (clic)
-    # et dire_a_l_etudiant (bulle) dans outils_forces_contexte -- voir
-    # core/main.py:chat() -- sans dépendre de ce que le grand modèle
+    # et dire_a_l_etudiant (bulle) dans outils_forces_contexte, voir
+    # core/main.py:chat(), sans dépendre de ce que le grand modèle
     # pense de demander via demander_outils.
     canal_en_direct: Optional[bool] = False
     # État exact de l'éditeur capturé au moment de l'envoi HTTP. Il est

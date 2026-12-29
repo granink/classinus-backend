@@ -36,7 +36,7 @@ from api.auth import utilisateur_courant
 # (lien_type/lien_id) dépendait de core/bibliotheque_programme.py, retiré
 # du code actif. Stub volontaire ci-dessous : plus aucun type de lien
 # n'est autorisé (TYPES_LIEN_COMPORTEMENT vide), et les libellés/anciens
-# liens déjà en base sont résolus à None au lieu de planter -- le reste
+# liens déjà en base sont résolus à None au lieu de planter, le reste
 # de "Mes comportements" continue de fonctionner normalement.
 TYPES_LIEN_COMPORTEMENT: tuple[str, ...] = ()
 
@@ -82,12 +82,12 @@ class Comportement(BaseModel):
     actif: bool = True
     # 22/08/2026, demande Bourama : distinguer les 4 origines d'un skill
     # dans "Mes skills" (créé / téléchargé du public / attaché / audit).
-    # Peuvent être vrais en même temps qu'un lien_type/lien_id -- voir
+    # Peuvent être vrais en même temps qu'un lien_type/lien_id, voir
     # core/comportements_etudiants.py::lister_comportements.
     depuis_audit: bool = False
     depuis_public: bool = False
     # 22/08/2026, demande Bourama ("les audits regroupés par matière") :
-    # renseigné uniquement pour un skill lié à un chapitre -- permet au
+    # renseigné uniquement pour un skill lié à un chapitre, permet au
     # frontend de regrouper les skills d'audit par matière sans requête
     # supplémentaire. None pour tout le reste (lien matière/programme/
     # autre, ou pas de lien).
@@ -96,7 +96,7 @@ class Comportement(BaseModel):
     # 28/09/2026, demande Bourama, onglet "Configuration" de Bureau :
     # None = skill classique ("Mes skills"), inchangé. Sinon une des 4
     # catégories créées depuis leur propre onglet séparé (Procédure/
-    # Règle/Comportement/Style) -- voir CATEGORIES_CONFIGURATION,
+    # Règle/Comportement/Style), voir CATEGORIES_CONFIGURATION,
     # core/comportements_etudiants.py.
     categorie: str | None = None
     # 04/10/2026, demande Bourama : "deux" (propriétaire et receveurs du
@@ -112,20 +112,20 @@ class ComportementPayload(BaseModel):
     # 18/08/2026, demande Bourama : nom d'affichage choisi par l'étudiant.
     # Vide/absent -> mode "auto" (nom généré côté serveur avec le skill).
     # Sur une modification, le frontend doit renvoyer le nom manuel actuel
-    # s'il veut le préserver -- sinon il repasse en auto.
+    # s'il veut le préserver, sinon il repasse en auto.
     nom: str | None = None
     # 20/08/2026, demande Bourama : "les comportements peuvent être créés
-    # depuis le programme" -- rattachement optionnel dès la création.
+    # depuis le programme", rattachement optionnel dès la création.
     # Vérifié ci-dessous (proprietaire_lien_comportement) avant insertion,
     # jamais fait confiance au lien_id fourni tel quel.
     lien_type: str | None = None
     lien_id: str | None = None
     # 28/09/2026, demande Bourama : renseigné UNIQUEMENT par le bouton "+"
-    # propre à chacun des 4 onglets de Configuration -- jamais un choix
+    # propre à chacun des 4 onglets de Configuration, jamais un choix
     # proposé à l'utilisateur au moment de créer, le lieu de création la
     # détermine. Vide/absent -> skill classique, comportement inchangé.
     # Validé ci-dessous (_verifier_categorie) avant d'atteindre
-    # ajouter_comportement -- une valeur invalide est refusée avec 400,
+    # ajouter_comportement, une valeur invalide est refusée avec 400,
     # jamais silencieusement ignorée.
     categorie: str | None = None
     # 29/09/2026, demande Bourama : champ "quand l'utiliser", seulement

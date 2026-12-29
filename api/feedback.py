@@ -83,7 +83,7 @@ def envoyer_feedback(payload: EnvoyerFeedbackPayload, utilisateur=Depends(utilis
     return FeedbackCree(id=lignes[0]["id"])
 
 
-# Catégories de retour négatif (menu déroulant du popup -- "à définir selon le
+# Catégories de retour négatif (menu déroulant du popup, "à définir selon le
 # contexte Djiguignè AI"). Décision provisoire, à ajuster avec Bourama ;
 # exposée via une route dédiée pour que le frontend n'ait pas à les
 # dupliquer en dur.

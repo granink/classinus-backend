@@ -52,7 +52,7 @@ def generer_bundle(nom_projet: str, elements: list[dict]) -> str:
     with zipfile.ZipFile(tampon, "w", zipfile.ZIP_DEFLATED) as archive:
         for element in elements:
             # CORRECTIF 2026-07-30 (audit sécurité) : "chemin" vient du
-            # modèle, jamais vérifié auparavant -- un "../../../etc/x"
+            # modèle, jamais vérifié auparavant, un "../../../etc/x"
             # s'écrivait tel quel dans le zip (zip-slip à l'extraction).
             chemin = chemin_relatif_sur(element["chemin"])
             if "url" in element:

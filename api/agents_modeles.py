@@ -44,7 +44,7 @@ class UiConfig(BaseModel):
     icone_page: str = "🤖"
     # Ajouté le 2026-07-14 (Bourama : le formulaire n'avait aucune section
     # pour ce champ, alors que l'ancienne interface Streamlit le lit déjà depuis
-    # ui_config.placeholder_saisie -- voir UI_CONFIG_PAR_DEFAUT). Le
+    # ui_config.placeholder_saisie, voir UI_CONFIG_PAR_DEFAUT). Le
     # formulaire Streamlit (creer_agent.py) l'avait déjà, seul le flow
     # Next.js en manquait.
     placeholder_saisie: str = "Pose ta question..."
@@ -55,7 +55,7 @@ class AgentDetailPublic(BaseModel):
     nom: str
     icone_page: str = "🤖"
     # Ajoutés le 2026-07-16 (Bourama : reproduire visuellement l'accueil du
-    # chat Streamlit -- dans le
+    # chat Streamlit, dans le
     # chat Next.js, qui n'affichait jusqu'ici qu'un placeholder générique
     # "Pose ta question à {nomAgent}..." au lieu du titre/sous-titre propres
     # à chaque agent). Mêmes clés ui_config et mêmes valeurs de repli que
@@ -69,7 +69,7 @@ class AgentDetailPublic(BaseModel):
     owner_id: str
     # Ajoutés le 2026-08-01 (chantier SEO/AEO) : nécessaires au frontend
     # pour construire le JSON-LD SoftwareApplication de la page publique
-    # (agent/[id]/page.tsx) — c'est ce qui dit explicitement à Google/aux
+    # (agent/[id]/page.tsx), c'est ce qui dit explicitement à Google/aux
     # IA "cette IA est spécialisée dans TEL domaine précis". Mêmes champs
     # texte libre que /api/feed, voir _valider_et_verifier_disponibilite_*
     # plus haut dans ce fichier pour leur origine.
@@ -82,7 +82,7 @@ class AgentDetailPublic(BaseModel):
     # Ajoutés le 02/08/2026 (modèles premium Claude/GPT/Gemini/DeepSeek) :
     # publics volontairement, contrairement à distributeur_debloque/
     # palier_debloque (bruts) qui restent réservés au créateur dans
-    # AgentEditable -- un visiteur/étudiant a juste besoin de savoir QUELS
+    # AgentEditable, un visiteur/étudiant a juste besoin de savoir QUELS
     # modèles il peut choisir, pas la mécanique d'abonnement derrière.
     modeles_disponibles: List[dict] = Field(default_factory=list)
     # Ajouté le 14/10/2026 : modèles montrés grisés avec un verrou dans le sélecteur du chat (réservés aux
@@ -104,14 +104,14 @@ class AgentDetailPublic(BaseModel):
     # Ajouté 08/08/2026 : ce champ existait déjà dans ui_config (voir
     # ModifierAgentPayload.placeholder_saisie, écrit et sauvegardé
     # correctement depuis le 2026-07-14) mais n'était jamais exposé par ce
-    # modèle public -- la valeur configurée par le créateur était donc
+    # modèle public, la valeur configurée par le créateur était donc
     # enregistrée en base mais jamais lue par le chat, qui retombait
     # systématiquement sur un texte générique côté frontend (voir
     # BarreDeSaisie.tsx). Corrigé ici.
     placeholder_saisie: str = "Pose ta question..."
     # Ajouté 06/08/2026 (demande Bourama) : affichage du bouton "Sans
     # enseignant" dans la barre de saisie, piloté nous-mêmes en base
-    # (indépendant de contenu_dynamique_par_matiere) -- pas encore
+    # (indépendant de contenu_dynamique_par_matiere), pas encore
     # automatique (dépendra plus tard d'un lien vers une IA "parents" +
     # du niveau d'étude), pour l'instant un simple interrupteur manuel.
     # Défaut TRUE pour tous les agents.
@@ -192,20 +192,20 @@ class AgentEditable(BaseModel):
     profil_utilisateur_schema: List[ChampProfilUtilisateur] = Field(default_factory=list)
     # Proactivité (25/07) : le créateur décide QUAND (délai d'inactivité),
     # à quelle fréquence max, et POURQUOI/COMMENT (instructions libres,
-    # même logique que system_prompt) -- voir core/proactivite.py.
+    # même logique que system_prompt), voir core/proactivite.py.
     proactivite_active: bool = False
     proactivite_delai_jours: int = 4
     proactivite_cooldown_jours: int = 7
     proactivite_instructions: str = ""
     # Modeles premium (02/08/2026, Bourama : "on va ajouter Claude, GPT et
-    # DeepSeek", voir page Notion "Pricing -- Agent Maths"). Champs en
-    # LECTURE SEULE ici -- distributeur_debloque/palier_debloque ne sont
+    # DeepSeek", voir page Notion "Pricing, Agent Maths"). Champs en
+    # LECTURE SEULE ici, distributeur_debloque/palier_debloque ne sont
     # PAS dans ModifierAgentPayload plus bas : pas de systeme de paiement
     # pour l'instant (v1), donc uniquement modifiable par Bourama a la
     # main dans Supabase, jamais par le createur lui-meme via ce PATCH
     # (sinon n'importe quel createur se debloquerait Claude gratuitement).
     # `modeles_disponibles` est calcule (pas stocke), voir
-    # core/fournisseurs_llm.py:modeles_disponibles_pour_agent -- vide si
+    # core/fournisseurs_llm.py:modeles_disponibles_pour_agent, vide si
     # rien n'est debloque, le frontend n'affiche alors aucun selecteur.
     distributeur_debloque: Optional[str] = None
     palier_debloque: Optional[str] = None
@@ -215,7 +215,7 @@ class AgentEditable(BaseModel):
 
 class ModifierAgentPayload(BaseModel):
     # Tous optionnels : PATCH partiel, un champ omis (None) n'est pas
-    # touché — même convention que MettreAJourVitrinePayload.
+    # touché, même convention que MettreAJourVitrinePayload.
     nom: Optional[str] = None
     icone_page: Optional[str] = None
     # Champs discrets (formulaire structuré, voir ConfigCreation) : si
@@ -258,7 +258,7 @@ class ModifierAgentPayload(BaseModel):
     proactivite_cooldown_jours: Optional[int] = None
     proactivite_instructions: Optional[str] = None
     # Modele par defaut parmi ceux DEJA debloques pour cet agent (voir
-    # AgentEditable.modeles_disponibles) -- distributeur_debloque/
+    # AgentEditable.modeles_disponibles), distributeur_debloque/
     # palier_debloque eux-memes ne sont PAS dans ce payload, voir le
     # commentaire sur AgentEditable plus haut. None accepte = pas de
     # preference explicite, l'agent retombe alors sur la cascade Groq

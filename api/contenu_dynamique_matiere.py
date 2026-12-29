@@ -67,7 +67,7 @@ def lister_agents_contenu_dynamique():
         raise erreur_api(500, "ERREUR_INCONNUE")
     return [AgentContenuDynamique(**ligne) for ligne in (res.data or [])]
 
-# Alphabet sans caractères ambigus (0/O, 1/I/L) -- code pensé pour être
+# Alphabet sans caractères ambigus (0/O, 1/I/L), code pensé pour être
 # recopié à la main par un étudiant depuis un tableau/une feuille.
 _ALPHABET_CODE = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 _LONGUEUR_CODE = 6
@@ -280,7 +280,7 @@ def entrer_code(agent_id: str, payload: RattachementPayload, utilisateur=Depends
 
     # Actif par défaut UNIQUEMENT si l'étudiant n'a encore aucun
     # rattachement actif pour cette matière (voir index unique partiel
-    # côté base) -- sinon ce nouveau rattachement reste inactif, l'ancien
+    # côté base), sinon ce nouveau rattachement reste inactif, l'ancien
     # gardant la main tant que l'étudiant ne bascule pas explicitement.
     try:
         actif_existant = (

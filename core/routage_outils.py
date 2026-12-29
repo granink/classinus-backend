@@ -58,7 +58,7 @@ def _lire_outils_retenus_en_base(conversation_id):
     )
     # maybe_single().execute() peut renvoyer None directement (pas un
     # objet avec .data) quand 0 ligne correspond, selon la version de
-    # postgrest-py -- d'ou le crash 'NoneType' object has no attribute
+    # postgrest-py, d'ou le crash 'NoneType' object has no attribute
     # 'data' observe en logs. On tolere les deux comportements.
     return ((res.data if res else None) or {}).get("outils") or []
 
@@ -861,18 +861,18 @@ def _router_outils(message_utilisateur, outils_disponibles, historique=None):
         # CORRECTIF 2026-07-31 (signalé par Bourama, test réel : le
         # routeur suggérait une recherche web pour "1+1") : un petit
         # modèle rapide (voir MODELE_ROUTEUR_OUTILS) a besoin d'exemples
-        # concrets, pas seulement d'une règle abstraite -- "évite les
+        # concrets, pas seulement d'une règle abstraite, "évite les
         # outils inutiles" ne suffit pas à empêcher un réflexe "au cas
         # où" sur une question triviale. Les exemples ci-dessous couvrent
         # explicitement calcul simple, connaissance générale stable et
         # salutation/conversation normale.
         # UNIFICATION 2026-08-29 (signalé par Bourama : "il mélange le
-        # privé et le public avec la base de connaissance de Clovis" --
+        # privé et le public avec la base de connaissance de Clovis",
         # même si chaque monde de documents avait déjà reçu sa propre
         # règle au fil des bugs (15/08 bibliothèque perso, 18/08 base de
         # connaissance, 28/08 catalogue public/plugins publics), ces
         # règles étaient ajoutées une par une, séparément, jamais les
-        # unes à côté des autres -- le petit modèle 8B/20B n'avait donc
+        # unes à côté des autres, le petit modèle 8B/20B n'avait donc
         # jamais vu les 5 mondes (web compris, qui n'avait AUCUNE règle
         # jusqu'ici) posés côte à côte avec une seule frontière claire
         # entre chaque paire. Bloc réécrit en un seul morceau, structuré
@@ -1003,7 +1003,7 @@ def _router_outils(message_utilisateur, outils_disponibles, historique=None):
         "(\"qu'est-ce que je sais bien faire ?\") -- aucun rapport, ne "
         "suggère rien dans ce cas.\n\n"
         # AJOUT 09/09/2026 (demande Bourama : "pareil avec les skills
-        # publique" -- avant cet ajout, le catalogue public de skills
+        # publique", avant cet ajout, le catalogue public de skills
         # ("Catalogue" de l'interface) était invisible du LLM). NE PAS
         # confondre avec gerer_skill ci-dessus (skills PERSONNELS, jamais
         # publiés) : même piège que le monde bibliothèque
@@ -1023,7 +1023,7 @@ def _router_outils(message_utilisateur, outils_disponibles, historique=None):
         # catalogue, un piège classique pour un petit modèle qui ne
         # regarde que le mot-clé. Même logique que le bloc "quatre
         # mondes" plus haut : en cas de doute, élargir plutôt que
-        # choisir au hasard OU ne rien suggérer -- l'erreur qui coûte le
+        # choisir au hasard OU ne rien suggérer, l'erreur qui coûte le
         # plus cher ici est de rester silencieux, pas de suggérer un
         # outil de trop.
         "IMPORTANT : ne confonds JAMAIS un dossier de la BIBLIOTHÈQUE "
@@ -1057,14 +1057,14 @@ def _router_outils(message_utilisateur, outils_disponibles, historique=None):
         "SI TU HÉSITES entre bibliothèque personnelle, catalogue public "
         "et téléphone, suggère les outils des mondes en doute.\n\n"
         # AJOUT 2026-09-04 (bug remonté par Bourama : le nouveau
-        # comportement "donner le fichier en pièce jointe" -- actions
+        # comportement "donner le fichier en pièce jointe", actions
         # "donner"/"donner_catalogue_public" de gerer_document_bibliotheque,
-        # voir [[clovis-fichiers-pieces-jointes]] -- ne se déclenchait
+        # voir [[clovis-fichiers-pieces-jointes]], ne se déclenchait
         # jamais). Cause trouvée : AUCUN exemple ci-dessus ne ressemble à
         # une demande de fichier lui-même (tous parlent d'expliquer/
         # résumer/localiser un contenu), donc le petit routeur ne
         # suggérait gerer_document_bibliotheque pour aucune de ces
-        # formulations -- outil absent du tour, donc littéralement
+        # formulations, outil absent du tour, donc littéralement
         # impossible à appeler pour le grand modèle, quelle que soit sa
         # docstring (le routeur ne voit qu'un résumé de 200 caractères
         # par outil, jamais la liste de ses actions).
@@ -1119,14 +1119,14 @@ def _router_outils(message_utilisateur, outils_disponibles, historique=None):
         )
         if avec_reasoning_effort:
             # 18/08 : MODELE_ROUTEUR_OUTILS (openai/gpt-oss-20b) est un
-            # modele de raisonnement -- sans reasoning_effort explicite, il
+            # modele de raisonnement, sans reasoning_effort explicite, il
             # tourne par defaut en "medium" (doc Groq), et ce raisonnement
             # est compte DANS max_completion_tokens. Avec l'ancienne valeur
             # (200), le modele epuisait son budget en raisonnement avant
             # meme d'ecrire le JSON final -> erreur "max completion tokens
             # reached before generating a valid document", quelle que soit
             # la taille du catalogue envoye (c'est un budget de SORTIE, pas
-            # d'entree -- reduire le catalogue n'y changeait donc rien).
+            # d'entree, reduire le catalogue n'y changeait donc rien).
             # reasoning_effort="low" limite ce raisonnement, et 500 (au
             # lieu de 200) laisse une marge de securite pour le JSON final.
             kwargs["reasoning_effort"] = "low"

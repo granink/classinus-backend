@@ -10,10 +10,10 @@ Libellés d'affichage des outils (REGISTRE_AFFICHAGE_OUTILS). Données seules, d
 # nouvel outil, on ne touche pas au frontend" + "beaucoup d'outils
 # affichent leur nom brut / une icône générique").
 #
-# AVANT : deux listes tenues à la main en parallèle -- NOMS_OUTILS_LISIBLES
+# AVANT : deux listes tenues à la main en parallèle, NOMS_OUTILS_LISIBLES
 # dans core/main.py (12 entrées sur 83 outils réels) côté backend, et
 # OUTILS_DISPONIBLES dans classgpt-frontend/lib/outils.ts (~24/83) côté
-# frontend -- d'où le nom brut ("generer_document_word") ou l'icône
+# frontend, d'où le nom brut ("generer_document_word") ou l'icône
 # générique (Wrench) pour tout le reste.
 #
 # MAINTENANT : ce dict est la SEULE source de vérité pour les deux, sur
@@ -22,7 +22,7 @@ Libellés d'affichage des outils (REGISTRE_AFFICHAGE_OUTILS). Données seules, d
 # - Backend (core/main.py, _nom_lisible) : lit ce dict directement.
 # - Frontend (classgpt-frontend/lib/outils.ts) : va chercher ce dict via
 #   GET /api/outils/registre (voir api/outils_registre.py) au chargement
-#   du chat -- aucune modification du frontend nécessaire, aucun rebuild
+#   du chat, aucune modification du frontend nécessaire, aucun rebuild
 #   ni redéploiement du dépôt frontend.
 #
 # `icone` est une chaîne = un nom d'export de lucide-react (vérifié
@@ -38,7 +38,7 @@ Libellés d'affichage des outils (REGISTRE_AFFICHAGE_OUTILS). Données seules, d
 # `onglet` correspond aux catégories du menu "Outils" du frontend :
 # "generer" / "rechercher" / "action_app" / "utilitaires".
 # `appli` (optionnel) : regroupe sous un connecteur externe ("github" ou
-# "notion") dans l'onglet "action_app" -- absent pour tout le reste.
+# "notion") dans l'onglet "action_app", absent pour tout le reste.
 # 05/10/2026 (demande Bourama) : libellés des 12 outils à actions raccourcis, car le chat
 # affiche "Verbe (libellé)" et passait à la ligne sur téléphone. Garder ces libellés courts
 # (environ 18 caractères maximum) pour tout nouvel outil à actions.
@@ -116,7 +116,7 @@ REGISTRE_AFFICHAGE_OUTILS = {
     # ici, donc aucun libellé français pour la recherche interne d'outils
     # (voir core/boucle_agent.py). "WolframLanguageEvaluator" est le nom
     # confirmé (mention explicite dans profils_agents.py + documentation
-    # publique de Wolfram Cloud MCP, agenttools.wolfram.com/mcp) -- pas une
+    # publique de Wolfram Cloud MCP, agenttools.wolfram.com/mcp), pas une
     # supposition. Ce serveur peut exposer d'autres outils non vérifiés ici
     # (WolframLanguageContext, TestReport...) : à ajouter au besoin si l'un
     # d'eux s'avère utilisé.
@@ -129,13 +129,13 @@ REGISTRE_AFFICHAGE_OUTILS = {
     "tavily_map": {"label": "Cartographie d'un site", "icone": "Map", "onglet": "rechercher"},
     "tavily_research": {"label": "Recherche approfondie", "icone": "recherche-approfondie-logo", "onglet": "rechercher"},
     # "chercher_fichier" retiré le 14/09/2026 (outil cassé, jamais de
-    # user_id réel, voir core/outils_bibliotheque.py) -- remplacé par
+    # user_id réel, voir core/outils_bibliotheque.py), remplacé par
     # gerer_fichier_conversation, onglet=None comme les autres outils
     # consolidés par action (voir plus bas).
-    # Ajouté 01/09 -- recherche d'IMAGE existante sur le web (galerie),
+    # Ajouté 01/09, recherche d'IMAGE existante sur le web (galerie),
     # à ne pas confondre avec generer_image ci-dessus (qui en crée une
     # nouvelle). Icône "ImageSearch" NON VÉRIFIÉE dans cette version de
-    # lucide-react (0.383.0) -- repli automatique sur Wrench sinon, voir
+    # lucide-react (0.383.0), repli automatique sur Wrench sinon, voir
     # resoudreIcone (clovis-frontend/lib/outils.ts).
     "rechercher_image": {"label": "Recherche d'image", "icone": "Images", "onglet": "rechercher"},
     # Ajouté 06/10 : recherche de vidéos YouTube (cartes de vidéos dans le chat).
@@ -155,12 +155,12 @@ REGISTRE_AFFICHAGE_OUTILS = {
     # Ajouté 10/10 : lecteur unique d'un fichier externe à partir de son lien direct.
     "lire_document_externe": {"label": "Lecture d'un fichier externe", "icone": "ScanText", "onglet": "rechercher"},
     # gerer_document_bibliotheque (consolidé le 26/08, ex 12 outils
-    # séparés -- consulter_bibliotheque, consulter_bibliotheque_publique,
+    # séparés, consulter_bibliotheque, consulter_bibliotheque_publique,
     # lister/ajouter/supprimer/classer/déclasser/ranger/retirer/lire_entier,
     # voir serveur_mcp_generation.py) : une seule entrée d'affichage
     # désormais, même onglet "rechercher" que l'ancien consulter_bibliotheque
     # (seule action manuellement cliquable, les autres restent onglet=None
-    # en pratique côté modèle -- pas besoin de doublon d'entrée pour ça).
+    # en pratique côté modèle, pas besoin de doublon d'entrée pour ça).
     "gerer_document_bibliotheque": {"label": "Ma bibliothèque", "icone": "Library", "onglet": "rechercher"},
     # Ajouté 14/09/2026 (demande Bourama) : outil séparé pour les
     # pièces jointes de conversation (origine="chat"), pas cliquable
@@ -176,13 +176,13 @@ REGISTRE_AFFICHAGE_OUTILS = {
     # Composites "nom_outil:action" (28/08, bug remonté par Bourama :
     # l'entrée générique ci-dessus s'affichait pour TOUTES les actions
     # de cet outil, y compris chercher_publique/trouver_catalogue_public/
-    # lire_catalogue_public/lister_catalogue_public -- qui ne concernent
+    # lire_catalogue_public/lister_catalogue_public, qui ne concernent
     # PAS la bibliothèque personnelle mais le catalogue public ou les
     # plugins publics. Même format composite que OUTILS_SENSIBLES
     # ci-dessus, lu ici par _nom_lisible (core/main.py) au lieu de
     # _est_outil_sensible. `onglet: None` volontaire : ne doivent jamais
     # apparaître comme bouton cliquable séparé dans le menu Outils (voir
-    # docstring de la route /api/outils/registre) -- seul le libellé
+    # docstring de la route /api/outils/registre), seul le libellé
     # affiché PENDANT/APRÈS l'exécution change, pas la liste des outils
     # sélectionnables.
     "gerer_document_bibliotheque:trouver_catalogue_public": {"label": "Catalogue public", "icone": "Library", "onglet": None},
@@ -224,7 +224,7 @@ REGISTRE_AFFICHAGE_OUTILS = {
     # rechercher_outils_pertinents, voir core/boucle_agent.py) et non
     # couverts par OUTILS_SENSIBLES. Tous les libellés incluent explicitement
     # le mot "Notion" (demande Bourama : sans ça, une recherche en français
-    # matche mal -- même problème déjà rencontré avec Tavily).
+    # matche mal, même problème déjà rencontré avec Tavily).
     # Icônes vérifiées une à une dans lucide-react 0.383.0 installé
     # (classgpt-frontend/package.json), pas de repli Wrench attendu.
     "notion-ai-search": {"label": "Recherche IA dans Notion", "icone": "Sparkles", "onglet": "action_app", "appli": "notion"},
@@ -257,7 +257,7 @@ REGISTRE_AFFICHAGE_OUTILS = {
     # --- Action dans l'app : Google Drive ---
     # Noms d'outils NON VÉRIFIÉS en conditions réelles, voir le
     # commentaire "outils_autorises" du serveur google_drive plus haut
-    # dans ce fichier -- si un nom ne correspond pas, seul son libellé
+    # dans ce fichier, si un nom ne correspond pas, seul son libellé
     # reste invisible, rien d'autre ne casse.
     "search_files": {"label": "Recherche d'un fichier Drive", "icone": "FolderSearch", "onglet": "action_app", "appli": "google_drive"},
     "read_file_content": {"label": "Lecture d'un fichier Drive", "icone": "FileText", "onglet": "action_app", "appli": "google_drive"},
@@ -277,7 +277,7 @@ REGISTRE_AFFICHAGE_OUTILS = {
     # 6), et un simple crash de prod ailleurs dans le backend a suffi à le
     # faire disparaître entièrement. Consigne : NE JAMAIS ajouter un
     # outil ici (nouveau ou existant) juste parce qu'il EXISTE ou qu'il
-    # semble "logique" de l'y mettre -- onglet="utilitaires" est une
+    # semble "logique" de l'y mettre, onglet="utilitaires" est une
     # décision consciente à chaque fois, prise avec Bourama, jamais un
     # défaut. Un nouvel outil backend (programme, bibliothèque, mémoire,
     # profil, etc.) doit être onglet=None SAUF instruction explicite du
@@ -288,7 +288,7 @@ REGISTRE_AFFICHAGE_OUTILS = {
     #
     # Mémoire/profil/message RETIRES d'ici le 18/08 (demande Bourama :
     # "enlève tout ce qui a lien avec mémoire ou profil et envoi d'un
-    # message aussi") -- onglet=None comme les blocs Programme/
+    # message aussi"), onglet=None comme les blocs Programme/
     # Bibliothèque plus bas : gardent leur icône pour la bulle "résultat
     # d'outil", mais ne sont plus des boutons cliquables ici. planifier_
     # rappel, lui, avait déjà été retiré le 17/08 (voir plus bas dans
@@ -310,9 +310,9 @@ REGISTRE_AFFICHAGE_OUTILS = {
     # existaient avant le 15/08 dans le bouton Utilitaires (venaient alors
     # de l'ancienne liste statique OUTILS_DISPONIBLES côté frontend), mais
     # ont disparu quand ce bouton est passé à ce registre backend comme
-    # source vivante -- elles n'y avaient jamais été migrées. PAS de vrais
+    # source vivante, elles n'y avaient jamais été migrées. PAS de vrais
     # outils MCP (interceptées par le préfixe "ui_" dans BarreDeSaisie.tsx,
-    # estOutilActif/executerActionOutil -- jamais envoyées au routeur ni au
+    # estOutilActif/executerActionOutil, jamais envoyées au routeur ni au
     # modèle), donc aucun risque à les lister ici : ce registre est de
     # l'affichage pur (label/icône/onglet), pas la liste réelle des outils
     # exécutables. Autorisation par agent déjà en base (agents_actions_
@@ -338,7 +338,7 @@ REGISTRE_AFFICHAGE_OUTILS = {
     # --- Bibliothèque (gestion) --- toutes les actions de gestion
     # (lister/ajouter/supprimer/classer/déclasser/ranger/retirer/lire_entier)
     # sont désormais dans gerer_document_bibliotheque ci-dessus (fusion du
-    # 26/08) -- plus d'entrées séparées ici, onglet=None n'avait de toute
+    # 26/08), plus d'entrées séparées ici, onglet=None n'avait de toute
     # façon aucun effet visuel puisque ces actions n'étaient jamais des
     # boutons cliquables (autonomie du modèle).
 
@@ -371,7 +371,7 @@ REGISTRE_AFFICHAGE_OUTILS = {
     # Routage en deux niveaux (22/08/2026, demande Bourama) : jamais un
     # outil que le grand LLM appelle lui-même (pas de tool MCP réel), c'est
     # le petit routeur "à la skill" (core/main.py) qui déclenche ça en
-    # coulisse -- mais on veut quand même que ça s'affiche comme un
+    # coulisse, mais on veut quand même que ça s'affiche comme un
     # résultat d'outil normal dans le fil de conversation (voir
     # OutilResultatBulle.tsx), d'où cette entrée dans ce registre bien qu'il
     # n'existe aucun outil MCP de ce nom.
@@ -391,11 +391,11 @@ REGISTRE_AFFICHAGE_OUTILS = {
     # de nouveaux appels).
     "verifier_consignes_code_actif": {"label": "Vérification du code actif", "icone": "ShieldCheck", "onglet": None},
     # Changement de mode par Clovis lui-même (25/09/2026, demande Bourama)
-    # -- onglet=None, même logique que verifier_consignes_code_actif :
+    # onglet=None, même logique que verifier_consignes_code_actif :
     # jamais un bouton cliquable, l'élève ne choisit pas cet outil.
     "changer_mode_conversation": {"label": "Changement de mode", "icone": "SlidersHorizontal", "onglet": None},
     # Filet de secours (23/09/2026, demande Bourama) au-delà de la fenêtre
-    # des 2 messages auto-injectés après un QCM -- voir
+    # des 2 messages auto-injectés après un QCM, voir
     # core/outils_reponses_qcm.py. onglet: None, même logique que
     # verifier_consignes_code_actif : jamais un bouton cliquable.
     "lire_reponses_qcm": {"label": "Lecture des réponses QCM", "icone": "ListChecks", "onglet": None},
@@ -421,10 +421,10 @@ REGISTRE_AFFICHAGE_OUTILS = {
     # Contrairement a garder_outils (totalement invisible, aucune entree
     # ici), demander_outils EST affiche : Bourama a choisi de montrer a
     # l'utilisateur le moment ou le modele realise en direct qu'il lui
-    # manque un outil et va en chercher un -- voir le bloc d'evenements
+    # manque un outil et va en chercher un, voir le bloc d'evenements
     # statut/statut_termine/outil_resultat dans _agent_groq (core/boucle_agent.py).
     # Icone "PackageSearch" NON VERIFIEE dans cette version de lucide-react
-    # (0.383.0, meme situation que "ImageSearch" plus haut) -- repli
+    # (0.383.0, meme situation que "ImageSearch" plus haut), repli
     # automatique sur Wrench sinon, rien d'autre ne casse.
     "demander_outils": {"label": "Recherche d'un outil", "icone": "PackageSearch", "onglet": None},
 

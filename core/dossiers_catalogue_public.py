@@ -83,7 +83,7 @@ def creer_dossier(
     classe: list[str] | None = None, specialite: list[str] | None = None, description: str = "",
     # 13/09/2026, demande Bourama : pour chaque filtre, quelles valeurs
     # (parmi celles ci-dessus) descendent automatiquement aux
-    # sous-dossiers et/ou aux fichiers, à n'importe quelle profondeur --
+    # sous-dossiers et/ou aux fichiers, à n'importe quelle profondeur,
     # voir dossiers_heritant_valeur() plus bas. Chaque liste DOIT être
     # un sous-ensemble de la liste de base correspondante (vérifié par
     # l'appelant, voir api/dossiers_catalogue_public.py).
@@ -97,7 +97,7 @@ def creer_dossier(
         "cree_par": user_id,
         "nom": nom,
         # 08/09/2026, demande Bourama : les dossiers suivent la même
-        # logique que les fichiers -- description optionnelle, y compris
+        # logique que les fichiers, description optionnelle, y compris
         # pour un sous-dossier (même formulaire, voir api/dossiers_
         # catalogue_public.py).
         "description": description or "",
@@ -107,7 +107,7 @@ def creer_dossier(
         # aussi à la publication d'un DOSSIER (pas seulement un fichier),
         # voir core/listes_bibliotheque_publique.py.
         # 13/09/2026, demande Bourama : chaque filtre accepte désormais
-        # PLUSIEURS valeurs pour un dossier (uniquement -- un fichier
+        # PLUSIEURS valeurs pour un dossier (uniquement, un fichier
         # garde une seule valeur, inchangé). Colonnes text[] côté
         # Supabase, voir migrations/2026_09_13_filtres_dossiers_
         # catalogue_public_multi.sql.
@@ -140,7 +140,7 @@ def renommer_dossier(dossier_id: str, nouveau_nom: str) -> None:
 # 20/09/2026, demande Bourama ("beaucoup de paramètres ne sont pas
 # éditables aujourd'hui") : la description existe en base depuis le
 # 08/09 (migration 2026_09_08_description_dossiers_catalogue_public.sql)
-# mais n'était modifiable nulle part -- fonction séparée plutôt
+# mais n'était modifiable nulle part, fonction séparée plutôt
 # qu'étendre renommer_dossier ci-dessus, qui est déjà appelée à
 # plusieurs endroits (MCP, serveur_mcp_espace.py) avec la seule
 # signature (dossier_id, nouveau_nom) : les toucher tous pour un champ
@@ -209,7 +209,7 @@ def lister_dossiers(pays_prioritaire: str | None = None) -> list:
     )
     if pays_prioritaire:
         # 13/09/2026 : "pays" est désormais une liste (plusieurs valeurs
-        # possibles par dossier) -- on regarde si le pays prioritaire en
+        # possibles par dossier), on regarde si le pays prioritaire en
         # fait partie, au lieu d'une égalité stricte.
         dossiers.sort(key=lambda d: 0 if pays_prioritaire in (d.get("pays") or []) else 1)
     return dossiers
@@ -456,7 +456,7 @@ def deplacer_dossier(dossier_id: str, nouveau_parent_id: str | None) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Confirmation contributeurs (09/09/2026, demande Bourama) -- voir docstring
+# Confirmation contributeurs (09/09/2026, demande Bourama), voir docstring
 # du module et migrations/2026_09_09_demandes_dossiers_catalogue_public.sql.
 # ---------------------------------------------------------------------------
 
@@ -549,7 +549,7 @@ def confirmer_demande(demande_id: str, acteur_id: str) -> dict:
         # Même règle que api/dossiers_catalogue_public.py::ranger : toute
         # arrivée d'un fichier dans un dossier du catalogue public doit
         # se propager chez qui a attaché ce dossier (ou un de ses
-        # ancêtres) à sa bibliothèque perso -- oublié dans la 1ère version
+        # ancêtres) à sa bibliothèque perso, oublié dans la 1ère version
         # de cette fonction, corrigé le 09/09/2026 en vérifiant tout avant
         # de dire "c'est fait" à Bourama.
         propager_fichier_public_range_dossier(demande["fichier_id"], demande["dossier_destination_id"])

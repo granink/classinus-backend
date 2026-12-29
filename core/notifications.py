@@ -43,13 +43,13 @@ from core.canal_temps_reel import notifier_utilisateur
 TYPES_VALIDES = {
     "rappel_echu", "action_ia_terminee", "document_recu_code", "message_systeme",
     "audit_hebdomadaire_corrections", "signalement_demande_visibilite",
-    # Système établissement (06/09/2026, Partie 9) -- voir core/etablissements.py
+    # Système établissement (06/09/2026, Partie 9), voir core/etablissements.py
     "etablissement_publication", "etablissement_demande_connexion", "etablissement_demande_acceptee",
     # Nouvelle version app mobile disponible (09/09/2026, demande Bourama) :
     # voir core/notifications_push.py::notifier_nouvelle_version_disponible,
     # déclenché par le webhook GitHub (api/webhooks_github.py). "lien"
     # porte l'URL de téléchargement directe de l'APK (pas une route interne
-    # de l'app) -- BoutonNotifications.tsx sait le traiter différemment.
+    # de l'app), BoutonNotifications.tsx sait le traiter différemment.
     "nouvelle_version_disponible",
     # Confirmation contributeurs (09/09/2026) : voir core/dossiers_catalogue_public.py
     "demande_confirmation_dossier_public", "demande_dossier_public_traitee",
@@ -132,7 +132,7 @@ def creer_notification(
             asyncio.create_task(notifier_utilisateur(user_id, {**ligne, **(champs_diffusion or {})}))
         except RuntimeError:
             # Pas de boucle asyncio en cours (ex: script/tache synchrone
-            # hors du serveur FastAPI) -- la notification reste en base,
+            # hors du serveur FastAPI), la notification reste en base,
             # le panneau la recuperera au prochain chargement, juste pas
             # en direct. Jamais bloquant.
             logging.warning(f"AVERTISSEMENT creer_notification : pas de boucle asyncio pour diffuser en direct (user={user_id})")

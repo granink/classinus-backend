@@ -36,14 +36,14 @@ import unicodedata
 
 from core.listes_bibliotheque_publique import lister_valeurs
 
-# IPs locales/privées fréquentes en dev/tests -- jamais résolvables par
+# IPs locales/privées fréquentes en dev/tests, jamais résolvables par
 # un service de géolocalisation externe, pas la peine d'essayer.
 PREFIXES_IP_NON_RESOLVABLES = ("127.", "10.", "192.168.", "::1")
 
 # Table de correspondance code ISO -> nom français, volontairement
 # centrée sur les pays francophones (public visé par Djiguignè/Clovis)
 # + quelques pays fréquents. Conservée pour une reprise ultérieure de la
-# détection (voir docstring ci-dessus) -- inutilisée tant que
+# détection (voir docstring ci-dessus), inutilisée tant que
 # _detecter_sans_cache ne fait aucun appel réseau.
 NOMS_PAYS_PAR_CODE = {
     "TN": "Tunisie", "FR": "France", "DZ": "Algérie", "MA": "Maroc",
@@ -75,7 +75,7 @@ def _nom_deja_utilise(nom_mappe: str) -> str | None:
 
 
 def _detecter_sans_cache(ip: str) -> str | None:
-    # 08/09/2026, INCIDENT -- désactivé, voir docstring en tête de
+    # 08/09/2026, INCIDENT, désactivé, voir docstring en tête de
     # fichier. Ne JAMAIS remettre un appel réseau direct ici sans un
     # timeout infranchissable (thread dédié + .result(timeout=...)).
     return None

@@ -44,7 +44,7 @@ class ProfilPublic(BaseModel):
     nom_affiche: str = ""
     bio: str = ""
     avatar_url: Optional[str] = None
-    # Proactivité (25/07) : préférence PRIVÉE -- ne vaut la vraie valeur
+    # Proactivité (25/07) : préférence PRIVÉE, ne vaut la vraie valeur
     # que pour le propriétaire du profil (voir est_le_proprietaire dans
     # obtenir_profil_public), reste à False par défaut pour un visiteur
     # qui regarde le profil de quelqu'un d'autre (rien de personnel à
@@ -55,11 +55,11 @@ class ProfilPublic(BaseModel):
     # SectionsProduit-like côté frontend). Une fois choisi, `/` redirige
     # directement vers son chat au lieu de réafficher les 5 boutons.
     # Même convention "privée" que notifications_proactives_actives
-    # ci-dessus -- ne vaut la vraie valeur que pour le propriétaire.
+    # ci-dessus, ne vaut la vraie valeur que pour le propriétaire.
     premier_agent_id: Optional[str] = None
     # Ajouté le 2026-08-05 (Bourama : "n'importe qui peut plus être
     # créateur") : gate réelle côté backend (voir creer_agent), pas
-    # juste un affichage -- exposé ici pour que le frontend sache s'il
+    # juste un affichage, exposé ici pour que le frontend sache s'il
     # doit montrer l'onglet "Mes IA" / le bouton "Créer une IA". Même
     # convention "privée" que les deux champs au-dessus : False par
     # défaut pour un visiteur qui regarde le profil de quelqu'un d'autre.
@@ -70,7 +70,7 @@ class ProfilPublic(BaseModel):
     # ChatFlottant.tsx côté frontend). None = jamais personnalisé, le
     # frontend retombe alors sur la taille/position par défaut
     # (centrée). Même convention "privée" que les champs juste au-dessus
-    # -- ne vaut la vraie valeur que pour le propriétaire.
+    # ne vaut la vraie valeur que pour le propriétaire.
     popup_chat_x: Optional[int] = None
     popup_chat_y: Optional[int] = None
     popup_chat_largeur: Optional[int] = None
@@ -82,7 +82,7 @@ class ProfilPublic(BaseModel):
     # "privée" que popup_chat_* : la vraie valeur n'est donnée qu'au
     # propriétaire.
     volet_chat_largeur: Optional[int] = None
-    # 18/09/2026, chantier "profil contributeur bibliotheque publique" --
+    # 18/09/2026, chantier "profil contributeur bibliotheque publique",
     # contrairement aux champs "prives" ci-dessus, celui-ci est TOUJOURS
     # renvoye avec sa vraie valeur, y compris a un visiteur externe : il
     # sert justement a savoir si le reste (bio/nom_affiche/avatar_url)
@@ -124,7 +124,7 @@ class ProfilDetailPublic(ProfilPublic):
     # Ajouté le 2026-08-05 (BUG remonté par Bourama : l'onglet "Administrer"
     # de "Mon espace" n'apparaissait jamais, même pour un vrai administrateur).
     # Ce champ manquait ici alors que le frontend le lit sur CET endpoint
-    # (`GET /api/profiles/{user_id}`, un seul appel pour tout "Mon espace") --
+    # (`GET /api/profiles/{user_id}`, un seul appel pour tout "Mon espace"),
     # il n'existait que sur `MonStatutReponse` (`GET /api/profiles/moi/statut`),
     # jamais appelé par le frontend. Toujours vide pour un visiteur externe
     # (rempli uniquement pour le propriétaire, voir obtenir_profil_public),
@@ -206,21 +206,21 @@ class MonStatutReponse(BaseModel):
     agents_administres: List[AgentDuCreateur] = Field(default_factory=list)
     # Partie 7 (06/09/2026) : None = jamais renseigné (traité comme
     # majeur, voir core/restriction_mineur.py), pas de valeur par
-    # défaut à False ici -- distinct de "a explicitement dit non".
+    # défaut à False ici, distinct de "a explicitement dit non".
     est_majeur: Optional[bool] = None
     # 26/09/2026, demande Bourama : bouton "je suis prof / je ne suis
     # pas prof". Redesigné le même jour après retour de Bourama (le
     # premier jet, un interrupteur permanent en haut de Bureau, prenait
-    # trop de place) -- devient une question posée UNE SEULE FOIS à la
+    # trop de place), devient une question posée UNE SEULE FOIS à la
     # première entrée dans Bureau, modifiable ensuite dans Paramètres >
     # Préférences (voir ParametresPreferences.tsx). None = jamais
-    # répondu (même convention que est_majeur ci-dessus) -- traité comme
+    # répondu (même convention que est_majeur ci-dessus), traité comme
     # "oui" côté affichage (liste Bureau complète) tant que la question
     # n'a pas de réponse, voir BureauAccueil.tsx. Jamais exposé sur le
     # profil public, uniquement via cet endpoint.
     est_professeur: Optional[bool] = None
     # 27/09/2026, demande Bourama (chantier "traduction erreurs
-    # execution") : même convention que est_professeur ci-dessus -- None
+    # execution") : même convention que est_professeur ci-dessus, None
     # = jamais répondu (question posée au premier clic sur "Traduire",
     # voir SortieExecutionCode.tsx), modifiable ensuite dans Paramètres >
     # Préférences (voir ParametresPreferences.tsx).
@@ -398,7 +398,7 @@ def obtenir_profil_public(user_id: str, utilisateur=Depends(utilisateur_optionne
     profil_public = bool(ligne.get("profil_public"))
     # 18/09/2026, chantier "profil contributeur bibliotheque publique" :
     # un visiteur externe ne voit bio/nom_affiche/avatar_url QUE si le
-    # proprietaire a active profil_public -- sert notamment au bouton
+    # proprietaire a active profil_public, sert notamment au bouton
     # "details" de la bibliotheque publique (voir docstring plus haut).
     # Le proprietaire voit toujours ses propres infos, publiees ou non.
     montrer_infos = est_le_proprietaire or profil_public
@@ -439,18 +439,18 @@ class MettreAJourProfilPayload(BaseModel):
     notifications_proactives_actives: Optional[bool] = None
     # Choix d'accueil (31/07) : voir docstring de ProfilPublic.
     # Transmettre explicitement "" (chaîne vide) permet de RÉINITIALISER
-    # le choix (redevenir None) -- None seul veut dire "champ omis, ne
+    # le choix (redevenir None), None seul veut dire "champ omis, ne
     # rien changer", donc il fallait un moyen distinct de forcer le vide.
     premier_agent_id: Optional[str] = None
     # Partie 7 (06/09/2026, demande Bourama, plan confiance pédagogique,
     # Point 3) : question posée dans Paramètres (voir EspaceParametres.tsx),
     # jamais à l'inscription (09/08 : "tu es normal tant que tu n'entres
-    # pas un code" -- forcer cette question pour tout le monde à la
+    # pas un code", forcer cette question pour tout le monde à la
     # création du compte contredirait cette décision). None = champ omis,
-    # ne rien changer -- reste NULL tant que jamais répondu.
+    # ne rien changer, reste NULL tant que jamais répondu.
     est_majeur: Optional[bool] = None
     # 07/09/2026, voir docstring de ProfilPublic. Chaque champ omis (None)
-    # laisse la valeur actuelle inchangée -- un déplacement/redimensionnement
+    # laisse la valeur actuelle inchangée, un déplacement/redimensionnement
     # renvoie toujours les 4 ensemble (voir ChatFlottant.tsx), mais rien
     # n'empêche un appel partiel côté client.
     popup_chat_x: Optional[int] = None
@@ -459,7 +459,7 @@ class MettreAJourProfilPayload(BaseModel):
     popup_chat_hauteur: Optional[int] = None
     # 28/11/2026, voir ProfilPublic. None = champ omis, ne rien changer.
     volet_chat_largeur: Optional[int] = None
-    # 18/09/2026, chantier "profil contributeur bibliotheque publique" --
+    # 18/09/2026, chantier "profil contributeur bibliotheque publique",
     # voir docstring de ProfilPublic. None = champ omis, ne rien changer.
     profil_public: Optional[bool] = None
     # 26/09/2026, voir docstring de MonStatutReponse. None = champ omis,
@@ -600,13 +600,13 @@ def mettre_a_jour_mon_profil(
         # Bug quater trouvé le 2026-07-12 (le debug v4 l'a prouvé dans les
         # faits, pas par déduction) : `upsert(ligne, on_conflict="user_id")`
         # tentait quand même une vraie INSERT (pas une UPDATE) même quand
-        # `slug_existant` valait bien 'moi' -- donc même quand la ligne
+        # `slug_existant` valait bien 'moi', donc même quand la ligne
         # existait déjà. Cause exacte non identifiée avec certitude (client
         # Supabase/PostgREST ne respectant pas `on_conflict` comme attendu
         # dans ce contexte), mais le contournement est imparable : on
         # abandonne `upsert()` pour ce cas, remplacé par un `update()`
         # explicite, ciblé par `.eq("user_id", ...)`. Un update() ne peut
-        # pas se retrouver à tenter une insertion -- pas d'ambiguïté
+        # pas se retrouver à tenter une insertion, pas d'ambiguïté
         # possible sur le mécanisme.
         try:
             supabase.table("profiles").update(ligne).eq("user_id", utilisateur.id).execute()

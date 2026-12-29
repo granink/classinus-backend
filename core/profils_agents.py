@@ -365,7 +365,7 @@ def _mettre_a_jour_profil_utilisateur_si_besoin(user_id, agent_id):
 
 
 # Blocs fixes de plateforme, identiques pour tous les agents (restaurés le
-# 14/08 -- supprimés par erreur le 12/08 lors du passage de Clovis au
+# 14/08, supprimés par erreur le 12/08 lors du passage de Clovis au
 # prompt système "tout en un" sur Notion, voir _construire_system_prompt
 # plus bas pour l'assemblage. Ne JAMAIS dupliquer ce texte dans la page
 # Notion d'un agent : ces 3 blocs + le bloc outils actifs juste après sont
@@ -592,13 +592,13 @@ INSTRUCTIONS_LONGUEUR_REPONSE = {
 # Ajouté 2026-07-20 après un test réel de Bourama : demander "montre-moi
 # une image d'un ordinateur portable" ou "une carte de Tunis" faisait
 # INVENTER un lien markdown ![](url) vers une fausse source ("Wikimedia
-# Commons", "OpenStreetMap") -- URL cassée, citation fabriquée, aucun
+# Commons", "OpenStreetMap"), URL cassée, citation fabriquée, aucun
 # outil réel derrière. Deux causes distinctes, une seule règle :
 #   1. La génération d'image réelle (Together AI/Flux, voir
 #      core/generation_images.py) existe mais TOGETHER_API_KEY n'est pas
 #      encore configurée -> l'outil n'est pas dans outils_mcp, donc
 #      injoignable. Pas de solution ici tant que la clé n'est pas ajoutée.
-#   2. Carte/graphique/widget interactif N'ONT JAMAIS eu d'outil dédié --
+#   2. Carte/graphique/widget interactif N'ONT JAMAIS eu d'outil dédié,
 #      le frontend (djiguigne-frontend) sait déjà rendre ces trois blocs
 #      nativement (voir CarteMessage.tsx, GraphiqueDonnees.tsx,
 #      WidgetSandbox.tsx), il manquait juste la convention ici.
@@ -606,9 +606,9 @@ INSTRUCTIONS_LONGUEUR_REPONSE = {
 
 # Ajouté 2026-09-12 (demande Bourama, volet étudiant ScholarFlow AI) :
 # texte de comportement des 4 modes pédagogiques qu'un étudiant peut
-# activer sur une conversation (bouton + raccourci "/" côté frontend --
+# activer sur une conversation (bouton + raccourci "/" côté frontend,
 # chantier séparé, non fait ici). Le changement de mode reste TOUJOURS
-# une action explicite -- de l'étudiant OU, depuis le 25/09/2026, de
+# une action explicite, de l'étudiant OU, depuis le 25/09/2026, de
 # Clovis lui-même dans deux cas précis seulement (voir
 # core/outils_changement_mode.py) : ces textes ne doivent jamais pousser
 # le modèle à changer de mode en interprétant implicitement la
@@ -621,13 +621,13 @@ INSTRUCTIONS_LONGUEUR_REPONSE = {
 #
 # ATTENTION NOM : ne jamais confondre avec conversation_mode_actif /
 # core/mode_actif_conversation.py, qui désigne le rattachement
-# enseignant/code de classe actif sur une conversation -- un concept
+# enseignant/code de classe actif sur une conversation, un concept
 # totalement différent. La future table de stockage du mode pédagogique
 # doit porter un nom distinct (ex. conversation_persona_pedagogique).
 #
 # PAS DE MODE PAR DÉFAUT (branché ainsi le 14/09/2026) :
 # obtenir_persona_pedagogique renvoie None tant que l'étudiant n'a rien
-# choisi, et aucun mode n'est alors injecté dans le prompt -- comportement
+# choisi, et aucun mode n'est alors injecté dans le prompt, comportement
 # volontairement conservateur, à revoir avec Bourama si un défaut s'avère
 # souhaitable plus tard.
 MODES_PEDAGOGIQUES = {
@@ -671,17 +671,17 @@ Le mode pédagogique actif (Socratique, Professeur, Tuteur, ou Examinateur) rest
 # dans _construire_system_prompt (core/construction_system_prompt.py) via
 # construire_instruction_guide, quand obtenir_guide_actif(...)
 # (core/guide_conversation.py) renvoie True. La liste des sections, elle,
-# est dynamique (table guide_sections, etape 1) -- jamais figee ici en
+# est dynamique (table guide_sections, etape 1), jamais figee ici en
 # dur, reconstruite a chaque appel par construire_instruction_guide.
 #
 # ATTENTION NOM : ne pas confondre avec MODES_PEDAGOGIQUES ci-dessus
 # (Socratique/Professeur/Tuteur/Examinateur), un mecanisme totalement
-# different -- le guide de decouverte explique l'application elle-meme,
+# different, le guide de decouverte explique l'application elle-meme,
 # ce n'est pas un style pedagogique pour reviser une matiere.
 #
 # Reutilise le mecanisme deja existant du bloc ```question``` (convention
 # documentee dans INSTRUCTIONS_FORMATS_AFFICHAGE plus haut dans ce
-# fichier) pour TOUTE interaction du guide -- jamais de nouveau mecanisme
+# fichier) pour TOUTE interaction du guide, jamais de nouveau mecanisme
 # de boutons.
 INSTRUCTION_GUIDE_INTRODUCTION = """
 
@@ -729,8 +729,8 @@ def construire_instruction_guide(sections: list[dict]) -> str:
 # dans l'application via le canal en direct (core/canal_agent_applicatif.py,
 # core/outils_action_agent.py) plutot qu'en l'expliquant par texte. Tourne
 # TOUJOURS sur la conversation dediee au canal en direct (voir
-# lib/contexteCanalEnDirect.tsx cote frontend) -- jamais sur une
-# conversation de chat normale -- donc canal_en_direct=True et les outils
+# lib/contexteCanalEnDirect.tsx cote frontend), jamais sur une
+# conversation de chat normale, donc canal_en_direct=True et les outils
 # agent_applicatif sont deja forces independamment de ce bloc (voir
 # core/main.py, condition `if canal_en_direct:`).
 # (Cela ne concerne que le GUIDE VISUEL. La Demo, elle, demarre dans le
@@ -740,7 +740,7 @@ def construire_instruction_guide(sections: list[dict]) -> str:
 # ATTENTION rythme (demande explicite Bourama, 20/09/2026 : "il bouge trop
 # vite, on n'a pas le temps de lire, souvent il ne fait que cliquer sans
 # rien expliquer") : cette regle de lenteur/explication ne s'applique QUE
-# dans ce mode et en mode demo ci-dessous -- jamais au canal en direct
+# dans ce mode et en mode demo ci-dessous, jamais au canal en direct
 # "assistant autonome" utilise en dehors du guide/de la demo (dont
 # l'instruction generale reste _texte_actions_application dans
 # core/construction_system_prompt.py, non modifiee).
@@ -789,7 +789,7 @@ def construire_instruction_guide_visuel(sections: list[dict]) -> str:
 #   chart, carte, widget/html, animation, geometrie, svg, qcm, fiche, question,
 #   meteo, produits, etapes).
 # - "outils" : les categories du menu Outils du frontend, memes
-#   categories que REGISTRE_AFFICHAGE_OUTILS (core/registre_outils.py) --
+#   categories que REGISTRE_AFFICHAGE_OUTILS (core/registre_outils.py),
 #   "generer", "rechercher", "action_app", "utilitaires".
 # - "canal en direct" : la capacite de cliquer/montrer reellement dans
 #   l'application (les memes outils qu'en guide visuel ci-dessus).
@@ -803,7 +803,7 @@ def construire_instruction_guide_visuel(sections: list[dict]) -> str:
 # - Pour canal en direct uniquement : quelques exemples cibles suffisent
 #   (pas d'exhaustivite demandee ici).
 # - Ordre : toujours commencer par la categorie la plus impressionnante
-#   ("effet waouh") et finir par la plus banale -- laisse au jugement du
+#   ("effet waouh") et finir par la plus banale, laisse au jugement du
 #   modele (demande Bourama : "le LLM juge"), aucun ordre fige en dur ici.
 # - A la toute fin de la demo (les trois familles couvertes) : preciser
 #   aussi tout ce que Classinus accepte EN ENTREE (types de fichiers,
@@ -855,7 +855,7 @@ def construire_instruction_demo() -> str:
 # d'utiliser pour repondre pendant une conversation (Aucun, Recherche, ou
 # Sur pieces). Un eleve choisit ce mode explicitement (meme bouton que le
 # persona pedagogique, groupe separe, voir SelecteurPersonaPedagogique.tsx
-# cote frontend) -- depuis le 25/09/2026, Clovis peut aussi le changer
+# cote frontend), depuis le 25/09/2026, Clovis peut aussi le changer
 # lui-meme, mais seulement dans les deux cas precis de
 # core/outils_changement_mode.py (jamais en reinterpretant implicitement
 # la conversation).

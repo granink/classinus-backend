@@ -60,12 +60,12 @@ from core.fonctions_desactivees import est_desactivee
 # Cache court (11/09/2026, demande explicite Bourama) : les skills reçus
 # par code (prof -> élève) étaient volontairement lus EN DIRECT à chaque
 # message (voir le commentaire "jamais figée" plus bas sur
-# lister_comportements_recus, décision antérieure) -- mémorisés
+# lister_comportements_recus, décision antérieure), mémorisés
 # maintenant 2 minutes, comme le reste du contexte de chat, sur demande
 # explicite de Bourama qui revient sur cette décision. Invalidé
 # immédiatement côté élève (entrer_code/retirer_rattachement) et côté
 # prof pour les changements les plus courants (comportements attachés à
-# un code, code désactivé ou supprimé -- voir
+# un code, code désactivé ou supprimé, voir
 # _invalider_cache_recus_pour_code). Reste un TTL de secours de 2 minutes
 # pour les cas plus rares non couverts explicitement (ex: le prof modifie
 # le TEXTE d'un skill déjà partagé sans toucher au code lui-même).
@@ -138,7 +138,7 @@ supabase = create_client(SUPABASE_URL, SUPABASE_SECRET, options=ClientOptions(ht
 logging.basicConfig(level=logging.INFO)
 
 # Même alphabet/longueur que l'ancien système matière (voir
-# api/contenu_dynamique_matiere.py::_generer_code_unique) -- pas de
+# api/contenu_dynamique_matiere.py::_generer_code_unique), pas de
 # raison de changer une convention qui marche déjà bien à l'usage.
 _ALPHABET_CODE = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 _LONGUEUR_CODE = 6
@@ -183,7 +183,7 @@ def _comportements_par_code(code_ids: list[str]) -> dict[str, list[dict]]:
     for l in (liaisons.data or []):
         comportement = l.get("comportements_etudiants")
         if not comportement:
-            continue  # comportement supprimé entre-temps -- liaison orpheline ignorée à l'affichage
+            continue  # comportement supprimé entre-temps, liaison orpheline ignorée à l'affichage
         resultat.setdefault(l["code_id"], []).append({"id": comportement["id"], "nom": comportement.get("nom") or ""})
     return resultat
 
@@ -208,7 +208,7 @@ def _dossiers_par_code(code_ids: list[str]) -> dict[str, list[dict]]:
     for l in (liaisons.data or []):
         dossier = l.get("dossiers_bibliotheque")
         if not dossier:
-            continue  # dossier supprimé entre-temps -- liaison orpheline ignorée à l'affichage
+            continue  # dossier supprimé entre-temps, liaison orpheline ignorée à l'affichage
         resultat.setdefault(l["code_id"], []).append({"id": dossier["id"], "nom": dossier.get("nom") or ""})
     return resultat
 
@@ -407,7 +407,7 @@ def _copier_fichier_pour_receveur(fichier_id: str, receveur_id: str, proprietair
                 description=f.get("description"),
                 # CORRECTIF 07/09/2026 (bug remonte par Bourama) : oublie ici
                 # alors que la branche fichier juste en dessous le fait deja
-                # -- le lien copie retombait sur l'origine par defaut
+                # le lien copie retombait sur l'origine par defaut
                 # "bibliotheque", donc mal range dans l'onglet "Depuis un
                 # code" de la bibliotheque (voir EspaceBibliotheque.tsx::origineDe).
                 origine="code_partage",
@@ -515,7 +515,7 @@ def propager_fichier_range_dossier(fichier_id: str, dossier_id: str, proprietair
     if est_desactivee("codes", proprietaire_id):
         return
     # Ajoute le 02/09/2026, Bourama : centre de notifications (bouton
-    # cloche) -- nom du fichier pour un texte lisible, une seule lecture
+    # cloche), nom du fichier pour un texte lisible, une seule lecture
     # pour tous les receveurs plutot qu'une par receveur.
     nom_fichier = None
     try:
@@ -629,7 +629,7 @@ def creer_code(
     }
     # 25/09/2026, demande Bourama : réglage "l'élève peut choisir lui-même
     # son mode source et son mode pédagogique", coché par défaut (colonne
-    # DB déjà à true par défaut, voir migration) -- on ne l'inclut dans
+    # DB déjà à true par défaut, voir migration), on ne l'inclut dans
     # l'insert que si explicitement fourni, jamais None écrasant le défaut.
     if eleve_choisit_mode is not None:
         ligne["eleve_choisit_mode"] = eleve_choisit_mode
@@ -764,7 +764,7 @@ def entrer_code(code: str, receveur_id: str) -> dict | None:
 
     # Rétroactif (02/09/2026, demande Bourama) : à l'entrée du code,
     # synchroniser tout de suite le contenu déjà présent des dossiers
-    # que ce code partage -- pas seulement les ajouts futurs.
+    # que ce code partage, pas seulement les ajouts futurs.
     try:
         dossiers_code = supabase.table("codes_partage_dossiers").select("dossier_id").eq("code_id", code_id).execute()
         for d in (dossiers_code.data or []):
@@ -773,7 +773,7 @@ def entrer_code(code: str, receveur_id: str) -> dict | None:
         logging.error(f"ERREUR propagation rétroactive dossiers à l'entrée du code {code_id} pour {receveur_id} : {e}")
 
     # Ajoute le 02/09/2026, Bourama : centre de notifications (bouton
-    # cloche). Best effort, ne fait jamais echouer entrer_code -- le
+    # cloche). Best effort, ne fait jamais echouer entrer_code, le
     # rattachement est deja effectif au-dessus.
     try:
         from core.notifications import creer_notification
@@ -852,7 +852,7 @@ def lister_mes_rattachements(receveur_id: str) -> list[dict]:
             "proprietaire_id": cp["proprietaire_id"],
             "proprietaire_nom": noms_proprietaires.get(cp["proprietaire_id"], "un autre utilisateur"),
             "a_comportement": bool(comportements),
-            "comportements": comportements,  # [{id, nom}, ...] -- référence vivante, jamais figée
+            "comportements": comportements,  # [{id, nom}, ...], référence vivante, jamais figée
             "a_dossier": bool(dossiers),
             "dossiers": dossiers,  # [{id, nom}, ...]
             "texte_libre": cp.get("texte_libre"),
@@ -1016,7 +1016,7 @@ def lister_comportements_recus(receveur_id: str, rattachement_id: str | None = N
 
     if rattachement_id is None or rattachement_id == MODE_DESACTIVE:
         # Mode pas encore choisi OU explicitement désactivé (13/09/2026,
-        # demande Bourama) : les deux traités pareil désormais -- aucun
+        # demande Bourama) : les deux traités pareil désormais, aucun
         # comportement reçu, jamais de repli automatique sur l'unique
         # rattachement, qu'il y en ait un seul ou plusieurs.
         return []
