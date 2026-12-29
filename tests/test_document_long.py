@@ -245,7 +245,7 @@ class RedactionTest(unittest.TestCase):
         self.assertEqual(etat["phase"], "termine")
         self.assertGreaterEqual(len(appels), 3)
         self.assertGreaterEqual(dl._mots(etat["chapitres"][0]["texte"]), 3 * 450 * 0.95)
-        self.assertIn("CHAPITRE EN COURS", appels[0])
+        self.assertIn("CHAPITRE À ÉCRIRE : A", appels[0])
 
     def test_une_reponse_qui_dit_fin_trop_tot_ne_clot_pas_le_chapitre(self):
         etat = dl.creer_etat("L", "markdown", [{"titre": "A", "pages": 4}], "", {}, "fr", "u")

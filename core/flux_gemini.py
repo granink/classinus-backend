@@ -16,6 +16,7 @@ def _stream_gemini(modele_id, system_prompt, messages, effort=None):
         from usage_llm import journaliser_usage
     except ImportError:
         from core.usage_llm import journaliser_usage
+    from core import document_long_sortie as sortie
     from google import genai
     from google.genai import types
     client = genai.Client(api_key=get_secret("GOOGLE_API_KEY"))
@@ -41,6 +42,9 @@ def _stream_gemini(modele_id, system_prompt, messages, effort=None):
     usage = None
     for morceau in flux:
         usage = getattr(morceau, "usage_metadata", None) or usage
+        candidats = getattr(morceau, "candidates", None)
+        if candidats:
+            sortie.noter_fin(getattr(candidats[0], "finish_reason", None))
         if morceau.text:
             yield morceau.text
     journaliser_usage(modele_id, usage, chemin="texte")

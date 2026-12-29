@@ -195,17 +195,24 @@ def ouvrir_flux_mesure(modele, creer, arguments):
 
 
 def _mesurer(modele, flux):
+    from core import document_long_sortie as sortie
     usage = None
     for morceau in flux:
         usage = _lire(morceau, "usage") or usage
+        choix = _lire(morceau, "choices")
+        if isinstance(choix, list) and choix:
+            sortie.noter_fin(_lire(choix[0], "finish_reason"))
         yield morceau
     journaliser_usage(modele, usage, chemin="texte")
 
 
 def journaliser_fin_claude(modele, flux):
     """Ligne [USAGE] d'un flux Anthropic terminé (chemin texte seul). Ne lève jamais."""
+    from core import document_long_sortie as sortie
     try:
-        usage = flux.get_final_message().usage
+        message = flux.get_final_message()
+        usage = message.usage
+        sortie.noter_fin(getattr(message, "stop_reason", None))
     except Exception as erreur:
         logging.warning(f"[USAGE] mesure impossible ({modele}) : {erreur}")
         return

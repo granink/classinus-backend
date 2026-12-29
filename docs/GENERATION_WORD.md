@@ -76,7 +76,7 @@ The Classinus viewer (`docx-preview`) displays neither `<m:limUpp>` nor `<m:acc>
 
 ### `generer_document_long` (core/document_long.py)
 For documents of 20 to 300 pages (Word, PDF or Markdown), and for long presentations of 30 to 300 slides (`format: "powerpoint"`: a chapter is a section, `pages` is its number of slides, a section title slide is added automatically, the slides are written as `## Title` plus short bullets, and the real slide count of the .pptx file is read back). The chat AI only supplies the plan (chapters with target pages and a short instruction). The server then:
-1. writes each chapter with a writing model, in replies of at most about 1300 words, until the chapter reaches its target length (a premature end marker does not close a chapter that is under 75% of its target);
+1. writes each chapter with a writing model, one chapter per reply when the model's output limit allows it, until the chapter reaches its target length (a premature end marker does not close a chapter that is under 75% of its target);
 2. assembles the file (a page break between chapters) and **counts the real pages** (LibreOffice conversion for Word, the renderer for PDF);
 3. if the file has fewer than 92% of the pages wanted, reopens every chapter with extra words and starts again (at most 2 times), then delivers and states the real page count.
 
@@ -84,7 +84,7 @@ Writing happens in the background (`core/document_long_fil.py`): the tool return
 
 ### Structured memory of a long document
 
-Besides `pages` and `consigne`, each chapter of the plan can carry a `miniature` (role, summary, key points, what it covers, what belongs to another chapter, terms it defines, wanted blocks). The tool also takes `feuille_de_style` (one style sheet for the whole document) and `reference_style` (a short sample). The code is in `core/document_long_miniature.py`. Invalid values are refused with a message for the model; missing ones never fail. What the model did not provide is written by a server planning pass before the first chapter. A failure of that pass never blocks the document. Chapter writing does not use these fields yet. Saved states are included in the data export and deleted with the account (`core/document_long_comptes.py`).
+Besides `pages` and `consigne`, each chapter of the plan can carry a `miniature` (role, summary, key points, what it covers, what belongs to another chapter, terms it defines, wanted blocks). The tool also takes `feuille_de_style` (one style sheet for the whole document) and `reference_style` (a short sample). The code is in `core/document_long_miniature.py`. Invalid values are refused with a message for the model; missing ones never fail. What the model did not provide is written by a server planning pass before the first chapter. A failure of that pass never blocks the document. Chapter writing receives these fields (see "What the writing model receives"). Saved states are included in the data export and deleted with the account (`core/document_long_comptes.py`).
 
 | Environment variable | Default | Meaning |
 |---|---|---|
@@ -119,6 +119,23 @@ The model can be changed without redeploying: column `valeur_texte` of row `docu
 | `DOCUMENT_LONG_RESUMES_DETAILLES` | `3` | latest summaries kept whole when read |
 | `DOCUMENT_LONG_RESUME_COURT_CARACTERES` | `160` | length of an older summary |
 | `DOCUMENT_LONG_RESUMES_TOTAL_MAX` | `6000` | target size for all summaries |
+
+### What the writing model receives
+
+When the document has a memory (chapter outlines, style sheet, fact sheet or summaries), the prompt has a stable part followed by a chapter part (`core/document_long_consigne.py`). Stable: brief, files, style sheet, style reference (by default the start of the first chapter), plan with the role of each chapter. Chapter part: outline of the current chapter and its neighbours, fact sheet, summaries of what is written, end of the previous chapter. Above the maximum size, distant items are shortened; the fact sheet never is. A document without memory keeps the former prompt. The stable part is marked for caching with Claude; other providers cache it on their own.
+
+A reply cut off by the provider is detected: the unfinished last line is asked again in full, then joined back. If the final file is too short, only the chapters that are too short are reopened.
+
+| Variable | Default | Role |
+| --- | --- | --- |
+| `DOCUMENT_LONG_CONSIGNE_MAX` | `60000` | prompt characters, the person's files excluded |
+| `DOCUMENT_LONG_VOISINS` | `1` | neighbouring chapters detailed on each side |
+| `DOCUMENT_LONG_REFERENCE_AUTO` | `2000` | characters of the first chapter used as style reference |
+| `DOCUMENT_LONG_SORTIE_MAX` | `32000` | maximum output tokens per reply |
+| `DOCUMENT_LONG_MOTS_PAR_REPONSE` | output / 4 | maximum words asked per reply |
+| `DOCUMENT_LONG_LIMITES_MODELES` | - | per-model setting, JSON: `{"model": {"tokens": 4096, "mots": 1000}}` |
+
+Text chat with Claude now uses the same output limit as the tool loop (64,000 tokens by default) instead of 4,096.
 
 ### Page count in the normal tools
 `generer_document_word` and `generer_document` accept `pages_demandees`: on the final call the server counts the real pages and tells the AI how many are missing.

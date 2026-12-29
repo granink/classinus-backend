@@ -76,7 +76,7 @@ Le lecteur de Classinus (`docx-preview`) n'affiche ni `<m:limUpp>` ni `<m:acc>`.
 
 ### `generer_document_long` (core/document_long.py)
 Pour des documents de 20 à 300 pages (Word, PDF ou Markdown), et pour de longues présentations de 30 à 300 diapositives (`format: "powerpoint"` : un chapitre est une section, `pages` est son nombre de diapositives, une page de titre de section est ajoutée automatiquement, les diapositives s'écrivent `## Titre` puis des puces courtes, et le nombre réel de diapositives du fichier .pptx est relu). L'IA du chat ne fournit que le plan (chapitres avec pages visées et courte consigne). Le serveur ensuite :
-1. fait rédiger chaque chapitre par un modèle d'écriture, par réponses d'environ 1300 mots au plus, jusqu'à la longueur visée (une fin annoncée trop tôt ne clôt pas un chapitre qui n'a pas 75 % de sa cible) ;
+1. fait rédiger chaque chapitre par un modèle d'écriture, un chapitre par réponse quand le plafond du modèle le permet, jusqu'à la longueur visée (une fin annoncée trop tôt ne clôt pas un chapitre qui n'a pas 75 % de sa cible) ;
 2. assemble le fichier (saut de page entre les chapitres) et **compte les pages réelles** (conversion LibreOffice pour Word, le moteur de rendu pour le PDF) ;
 3. si le fichier a moins de 92 % des pages voulues, rouvre chaque chapitre avec des mots en plus et recommence (2 fois au plus), puis livre en indiquant le nombre de pages réel.
 
@@ -84,7 +84,7 @@ L’écriture se fait en arrière-plan (`core/document_long_fil.py`) : l’outil
 
 ### Mémoire structurée d’un long document
 
-En plus de `pages` et `consigne`, chaque chapitre du plan peut porter une `miniature` (rôle, résumé, points clés, ce qu’il couvre, ce qui appartient à un autre chapitre, termes qu’il définit, blocs voulus). L’outil accepte aussi `feuille_de_style` (commune à tout le document) et `reference_style` (un court extrait). Le code est dans `core/document_long_miniature.py`. Une valeur invalide est refusée avec un message pour le modèle ; une valeur absente ne fait jamais échouer. Ce que le modèle n’a pas fourni est écrit par une planification côté serveur avant le premier chapitre. Un échec de cette planification ne bloque jamais le document. La rédaction des chapitres n’utilise pas encore ces champs. Les états enregistrés font partie de l’export des données et sont supprimés avec le compte (`core/document_long_comptes.py`).
+En plus de `pages` et `consigne`, chaque chapitre du plan peut porter une `miniature` (rôle, résumé, points clés, ce qu’il couvre, ce qui appartient à un autre chapitre, termes qu’il définit, blocs voulus). L’outil accepte aussi `feuille_de_style` (commune à tout le document) et `reference_style` (un court extrait). Le code est dans `core/document_long_miniature.py`. Une valeur invalide est refusée avec un message pour le modèle ; une valeur absente ne fait jamais échouer. Ce que le modèle n’a pas fourni est écrit par une planification côté serveur avant le premier chapitre. Un échec de cette planification ne bloque jamais le document. La rédaction de chaque chapitre reçoit ces champs (voir « Ce que reçoit le modèle d’écriture »). Les états enregistrés font partie de l’export des données et sont supprimés avec le compte (`core/document_long_comptes.py`).
 
 | Variable d’environnement | Défaut | Rôle |
 |---|---|---|
@@ -119,6 +119,23 @@ Le modèle se change sans redéploiement : colonne `valeur_texte` de la ligne `d
 | `DOCUMENT_LONG_RESUMES_DETAILLES` | `3` | derniers résumés gardés en entier à la lecture |
 | `DOCUMENT_LONG_RESUME_COURT_CARACTERES` | `160` | longueur d’un résumé ancien |
 | `DOCUMENT_LONG_RESUMES_TOTAL_MAX` | `6000` | taille visée pour tous les résumés |
+
+### Ce que reçoit le modèle d’écriture
+
+Quand le document a une mémoire (miniature, feuille de style, fiche de faits ou résumés), la consigne a une partie stable puis une partie propre au chapitre (`core/document_long_consigne.py`). Stable : brief, fichiers, feuille de style, référence de style (à défaut, le début du premier chapitre), plan avec le rôle de chaque chapitre. Propre au chapitre : miniature du chapitre en cours et de ses voisins, fiche de faits, résumés de ce qui est écrit, fin du chapitre précédent. Au-dessus de la taille maximale, les éléments lointains sont raccourcis ; la fiche de faits ne l’est jamais. Un document sans mémoire garde l’ancienne consigne. La partie stable est marquée pour le cache chez Claude ; les autres fournisseurs la mettent en cache d’eux-mêmes.
+
+Une réponse coupée par le fournisseur est détectée : la dernière ligne inachevée est redemandée en entier, puis recollée. Si le fichier final est trop court, seuls les chapitres trop courts sont rouverts.
+
+| Variable | Défaut | Rôle |
+| --- | --- | --- |
+| `DOCUMENT_LONG_CONSIGNE_MAX` | `60000` | caractères de la consigne, hors fichiers de la personne |
+| `DOCUMENT_LONG_VOISINS` | `1` | chapitres voisins détaillés de chaque côté |
+| `DOCUMENT_LONG_REFERENCE_AUTO` | `2000` | caractères du premier chapitre pris comme référence de style |
+| `DOCUMENT_LONG_SORTIE_MAX` | `32000` | tokens de sortie au plus par réponse |
+| `DOCUMENT_LONG_MOTS_PAR_REPONSE` | sortie / 4 | mots demandés au plus par réponse |
+| `DOCUMENT_LONG_LIMITES_MODELES` | - | réglage par modèle, en JSON : `{"modele": {"tokens": 4096, "mots": 1000}}` |
+
+Le chat texte avec Claude utilise désormais le même plafond de sortie que la boucle avec outils (64 000 tokens par défaut) au lieu de 4 096.
 
 ### Comptage des pages dans les outils normaux
 `generer_document_word` et `generer_document` acceptent `pages_demandees` : au dernier appel le serveur compte les pages réelles et dit à l'IA combien il en manque.

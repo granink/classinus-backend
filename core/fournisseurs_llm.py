@@ -1114,12 +1114,14 @@ def distributeur_pour_modele_id(modele_id):
 
 def _stream_claude(modele_id, system_prompt, messages, effort=None):
     from anthropic import Anthropic
+    from core import document_long_sortie as sortie
+    from core.adaptateur_claude import MAX_TOKENS_SORTIE_CLAUDE, _controle_cache
     client = Anthropic(api_key=get_secret("ANTHROPIC_API_KEY"))
     arguments = {
         "model": modele_id,
-        "max_tokens": 4096,
+        "max_tokens": sortie.sortie_max(MAX_TOKENS_SORTIE_CLAUDE),
         "system": system_prompt or "",
-        "messages": messages,
+        "messages": sortie.messages_avec_cache(messages, _controle_cache()),
     }
     # Effort choisi (22/11/2026) : meme champ que core/adaptateur_claude.py (output_config.effort,
     # par extra_body pour fonctionner quelle que soit la version du SDK installee).
@@ -1338,6 +1340,9 @@ def _stream_openrouter(modele_id, system_prompt, messages, distributeur=None, ef
         raise RuntimeError(f"{modele_id} : cle OpenRouter absente")
     messages_openai = ([{"role": "system", "content": system_prompt}] if system_prompt else []) + messages
     effort_envoye = effort_a_envoyer(modele_id, effort, distributeur or "openrouter")
+    if distributeur == "claude":
+        from core import document_long_sortie as sortie
+        messages_openai = messages_openai[:-len(messages) or None] + sortie.messages_avec_cache(messages, {"type": "ephemeral"})
     try:
         flux = ouvrir_flux_mesure(modele_id, client.chat.completions.create, dict(
             model=modele_id,
