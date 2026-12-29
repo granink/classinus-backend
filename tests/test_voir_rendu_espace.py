@@ -1,4 +1,4 @@
-"""Outil externe clovis_voir_rendu_document et phrase de relecture selon l'origine de l'appel."""
+"""Outil externe voir_rendu_document et phrase de relecture selon l'origine de l'appel."""
 
 import asyncio
 import io
@@ -20,7 +20,7 @@ def _pdf_deux_pages() -> bytes:
 
 def test_outil_present_en_externe():
     noms = [t.name for t in asyncio.run(mcp_espace.list_tools())]
-    assert "clovis_voir_rendu_document" in noms
+    assert "voir_rendu_document" in noms
 
 
 def test_rendu_de_la_page_demandee(monkeypatch):
@@ -37,5 +37,5 @@ def test_phrase_de_relecture_selon_l_origine():
         phrase = _regarder_le_rendu("u", "word")
     finally:
         origine_appel.appel_externe.reset(jeton)
-    assert "clovis_voir_rendu_document" in phrase
+    assert "voir_rendu_document" in phrase
     assert "gerer_execution_code" not in phrase

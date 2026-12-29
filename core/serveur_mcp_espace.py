@@ -71,11 +71,12 @@ import tempfile
 
 import requests
 
-from mcp.server.mcpserver import MCPServer as FastMCP, Context
+from mcp.server.mcpserver import Icon, MCPServer as FastMCP, Context
 from mcp.types import ToolAnnotations
 from supabase import create_client, ClientOptions
 from client_http_supabase import nouveau_client_http_supabase
 
+from core import identite_connecteur as _identite
 from core.mcp_auth_public import (
     CHEMIN_AUTH_MCP_ESPACE,
     VerificateurJetonSupabase,
@@ -129,7 +130,7 @@ def _libelle_emplacement(lien_type, lien_id):
 
 # _proprietaire_lien_comportement retirée le 29/08/2026 (demande Bourama) :
 # plus aucun appelant depuis le retrait de clovis_attacher_comportement_espace
-# et le nettoyage de clovis_ajouter_comportement_espace (les deux seuls
+# et le nettoyage de ajouter_comportement_espace (les deux seuls
 # endroits qui vérifiaient la propriété d'un emplacement du programme).
 
 
@@ -160,7 +161,12 @@ AGENT_ID_ESPACE = "clovis"
 # phase si ça change là-bas). Seule la taille reste contrôlée.
 
 mcp_espace = FastMCP(
-    name="espace",
+    name=_identite.NOM_SERVEUR,
+    title=_identite.TITRE_SERVEUR,
+    description=_identite.DESCRIPTION_SERVEUR,
+    instructions=_identite.INSTRUCTIONS,
+    website_url=_identite.SITE_SERVEUR,
+    icons=[Icon(src=_identite.ICONE_SERVEUR, mime_type="image/png", sizes=["512x512"])],
     token_verifier=VerificateurJetonSupabase(),
     auth=construire_auth_settings(CHEMIN_AUTH_MCP_ESPACE),
 )
@@ -194,7 +200,7 @@ def _user_id_authentifie(ctx: Context) -> str | None:
 # bibliothèque, pas seulement lister/gérer ses entrées.
 
 @mcp_espace.tool(
-    name="clovis_consulter_bibliotheque",
+    name="consulter_bibliotheque",
     title="Consulter la bibliothèque",
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True),
 )
@@ -232,7 +238,7 @@ def consulter_bibliotheque(question: str, ctx: Context) -> str:
 
 
 @mcp_espace.tool(
-    name="clovis_lire_document_bibliotheque_en_entier",
+    name="lire_document_bibliotheque_en_entier",
     title="Lire un document en entier",
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True),
 )
@@ -258,7 +264,7 @@ def lire_document_bibliotheque_en_entier(fichier_id: str, ctx: Context) -> str:
 
 
 @mcp_espace.tool(
-    name="clovis_lister_bibliotheque",
+    name="lister_bibliotheque",
     title="Lister la bibliothèque",
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True),
 )
@@ -310,7 +316,7 @@ def lister_bibliotheque(ctx: Context, limit: int = 20, offset: int = 0) -> str:
 
 
 @mcp_espace.tool(
-    name="clovis_ajouter_lien_bibliotheque",
+    name="ajouter_lien_bibliotheque",
     title="Ajouter un lien à la bibliothèque",
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=True),
 )
@@ -343,7 +349,7 @@ def ajouter_lien_bibliotheque(url: str, titre: str, ctx: Context) -> str:
 
 
 @mcp_espace.tool(
-    name="clovis_ajouter_texte_bibliotheque",
+    name="ajouter_texte_bibliotheque",
     title="Ajouter une note à la bibliothèque",
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=True),
 )
@@ -383,7 +389,7 @@ def ajouter_texte_bibliotheque(contenu: str, titre: str, ctx: Context) -> str:
 
 
 @mcp_espace.tool(
-    name="clovis_ajouter_document_bibliotheque",
+    name="ajouter_document_bibliotheque",
     title="Ajouter un fichier à la bibliothèque",
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=True),
 )
@@ -536,7 +542,7 @@ def ajouter_document_bibliotheque(
 
 
 @mcp_espace.tool(
-    name="clovis_supprimer_document_bibliotheque",
+    name="supprimer_document_bibliotheque",
     title="Supprimer un document de la bibliothèque",
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=True),
 )
@@ -588,7 +594,7 @@ def supprimer_document_bibliotheque(fichier_id: str, ctx: Context) -> str:
 # dossier est supprimé avec le dossier, confirmé par Bourama).
 
 @mcp_espace.tool(
-    name="clovis_lister_dossiers_bibliotheque",
+    name="lister_dossiers_bibliotheque",
     title="Lister les dossiers de la bibliothèque",
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True),
 )
@@ -621,7 +627,7 @@ def lister_dossiers_bibliotheque(ctx: Context) -> str:
 
 
 @mcp_espace.tool(
-    name="clovis_consulter_dossier_bibliotheque",
+    name="consulter_dossier_bibliotheque",
     title="Consulter un dossier de la bibliothèque",
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True),
 )
@@ -667,7 +673,7 @@ def consulter_dossier_bibliotheque(dossier_id: str, ctx: Context) -> str:
 
 
 @mcp_espace.tool(
-    name="clovis_ajouter_dossier_bibliotheque",
+    name="ajouter_dossier_bibliotheque",
     title="Créer un dossier dans la bibliothèque",
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=True),
 )
@@ -699,7 +705,7 @@ def ajouter_dossier_bibliotheque(nom: str, dossier_parent_id: str = "", ctx: Con
 
 
 @mcp_espace.tool(
-    name="clovis_renommer_dossier_bibliotheque",
+    name="renommer_dossier_bibliotheque",
     title="Renommer un dossier de la bibliothèque",
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True),
 )
@@ -725,7 +731,7 @@ def renommer_dossier_bibliotheque(dossier_id: str, nouveau_nom: str, ctx: Contex
 
 
 @mcp_espace.tool(
-    name="clovis_ranger_fichier_dans_dossier",
+    name="ranger_fichier_dans_dossier",
     title="Ranger un fichier dans un dossier",
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True),
 )
@@ -769,7 +775,7 @@ def ranger_fichier_dans_dossier(fichier_id: str, dossier_id: str, ctx: Context) 
 
 
 @mcp_espace.tool(
-    name="clovis_retirer_fichier_du_dossier",
+    name="retirer_fichier_du_dossier",
     title="Retirer un fichier d'un dossier",
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True),
 )
@@ -796,7 +802,7 @@ def retirer_fichier_du_dossier(fichier_id: str, dossier_id: str, ctx: Context) -
 
 
 @mcp_espace.tool(
-    name="clovis_supprimer_dossier_bibliotheque",
+    name="supprimer_dossier_bibliotheque",
     title="Supprimer un dossier de la bibliothèque",
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=True),
 )
@@ -916,35 +922,8 @@ def supprimer_dossier_bibliotheque(dossier_id: str, ctx: Context) -> str:
 # _desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md. NE JAMAIS
 # réintroduire ces outils sans redemander la spécification à Bourama.
 
-# --- Discuter avec Clovis ------------------------------------------------
-# Ajouté le 17/08/2026 (demande Bourama) : jusqu'ici ce fichier ne gérait
-# que les données annexes de Clovis (bibliothèque/mémoire/comportements/
-# historique/programme), rien ne permettait à Claude d'envoyer un
-# message dans une conversation et de voir la réponse réelle de Clovis,
-# comme le ferait l'utilisateur depuis l'app. C'est ce que couvrent
-# discuter_avec_clovis et confirmer_action_clovis ci-dessous, en
-# réutilisant tel quel core.main.chat() (même fonction que api/chat.py,
-# aucune logique dupliquée).
-#
-# Point d'attention traité ici (voir migrations/2026_08_17_confirmations_mcp_espace.sql
-# et core/confirmations_mcp.py) : quand Clovis veut utiliser un outil
-# sensible en répondant, chat() s'arrête et renvoie un evenement
-# "confirmation_requise" contenant etat_reprise, qui embarque
-# table_routage, donc des secrets en clair (clé API Tavily, jetons
-# Notion/GitHub). Cet état ne sort JAMAIS de ce fichier : il est stocké
-# côté serveur (confirmations_mcp_espace), et seul un id + un résumé
-# lisible sont renvoyés à Claude.
-#
-# LIMITE CONNUE (héritée de core/main.py, pas propre à ce fichier) : le
-# chemin de reprise après confirmation ne persiste PAS l'échange dans
-# historique_conversations/conversations (voir docstring de chat(),
-# paramètre reprise), une conversation qui passe par une confirmation
-# n'apparaîtra donc pas complètement dans lister_conversations_historique/
-# lire_conversation_historique pour son dernier échange.
-
-
 # Signalements pédagogiques (refonte du 10/09/2026) : outils
-# clovis_lister_signalements_prof / clovis_enregistrer_note_signalement,
+# lister_signalements_prof / enregistrer_note_signalement,
 # déclarés dans un fichier séparé (core/outils_signalements_espace.py,
 # ce fichier-ci dépasse déjà 1600 lignes, voir règle transversale du
 # plan de travail sur la taille des fichiers) plutôt qu'ajoutés ici,
@@ -953,10 +932,6 @@ def supprimer_dossier_bibliotheque(dossier_id: str, ctx: Context) -> str:
 # bas de core/serveur_mcp_generation.py).
 import core.outils_signalements_espace  # noqa: F401,E402
 
-import core.outils_catalogue_public_espace  # noqa: F401,E402
-
-import core.outils_comportements_memoire_espace  # noqa: F401,E402
-
 import core.outils_historique_connaissance_espace  # noqa: F401,E402
 
 import core.outils_pont_connecteurs_espace  # noqa: F401,E402
@@ -964,3 +939,4 @@ import core.outils_pont_connecteurs_espace  # noqa: F401,E402
 # Parties masquées (28/11/2026) : leurs outils sont retirés une fois tous les outils déclarés,
 # y compris ceux du fichier importé juste au-dessus. Voir core/fonctions_desactivees.py.
 retirer_du_serveur_mcp(mcp_espace)
+_identite.declarer_skills_en_ressources(mcp_espace)

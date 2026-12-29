@@ -46,7 +46,7 @@ def _rendu(url_fichier: str, user_id: str, page: int) -> tuple[bytes, str]:
 
 
 @mcp_espace.tool(
-    name="clovis_voir_rendu_document",
+    name="voir_rendu_document",
     title="Voir le rendu d'un document",
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False),
     structured_output=False,

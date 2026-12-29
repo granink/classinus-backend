@@ -15,7 +15,7 @@ from core.serveur_mcp_espace import _user_id_authentifie, mcp_espace
 
 
 @mcp_espace.tool(
-    name="clovis_demander_outils",
+    name="demander_outils",
     title="Demander les outils des applications connectées",
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True),
 )
@@ -31,10 +31,10 @@ def demander_outils(ctx: Context, application: str = "", outil: str = "", recher
     - outil : le détail et les paramètres d'un outil précis.
 
     Un outil refusé ne s'utilise pas : dis à la personne qu'il est refusé et qu'elle doit
-    l'autoriser dans Classinus. Un outil autorisé s'exécute avec clovis_utiliser_outil, un outil sur
-    demander avec clovis_utiliser_outil_avec_accord. (A blocked tool must not be used: tell the user it
+    l'autoriser dans Classinus. Un outil autorisé s'exécute avec utiliser_outil, un outil sur
+    demander avec utiliser_outil_avec_accord. (A blocked tool must not be used: tell the user it
     is blocked and that they need to allow it in Classinus. Run an allowed tool with
-    clovis_utiliser_outil and an "ask first" tool with clovis_utiliser_outil_avec_accord.)
+    utiliser_outil and an "ask first" tool with utiliser_outil_avec_accord.)
     """
     user_id = _user_id_authentifie(ctx)
     if not user_id:
@@ -52,7 +52,7 @@ def demander_outils(ctx: Context, application: str = "", outil: str = "", recher
 
 
 @mcp_espace.tool(
-    name="clovis_utiliser_outil",
+    name="utiliser_outil",
     title="Utiliser un outil d'une application connectée",
     # Cet outil peut écrire ou supprimer chez un service : Claude doit le savoir.
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=True),
@@ -60,15 +60,15 @@ def demander_outils(ctx: Context, application: str = "", outil: str = "", recher
 def utiliser_outil(ctx: Context, outil: str, arguments: dict | None = None) -> str:
     """
     Exécute un outil d'une application connectée dans Classinus, seulement s'il y est réglé sur
-    « autorisé ». Trouve d'abord son nom exact et ses paramètres avec clovis_demander_outils.
+    « autorisé ». Trouve d'abord son nom exact et ses paramètres avec demander_outils.
 
     - outil : le nom exact de l'outil ;
     - arguments : ses paramètres, sous forme d'objet.
 
-    Un outil réglé sur « demander » passe par clovis_utiliser_outil_avec_accord. Si l'outil est refusé,
+    Un outil réglé sur « demander » passe par utiliser_outil_avec_accord. Si l'outil est refusé,
     dis à la personne qu'elle doit l'autoriser dans Classinus, et n'essaie pas de contourner.
     (Runs a connected app tool only when it is set to allowed in Classinus. Use
-    clovis_utiliser_outil_avec_accord for "ask first" tools. If it is blocked, tell the user to allow
+    utiliser_outil_avec_accord for "ask first" tools. If it is blocked, tell the user to allow
     it in Classinus and do not work around it.)
     """
     user_id = _user_id_authentifie(ctx)
@@ -78,7 +78,7 @@ def utiliser_outil(ctx: Context, outil: str, arguments: dict | None = None) -> s
 
 
 @mcp_espace.tool(
-    name="clovis_utiliser_outil_avec_accord",
+    name="utiliser_outil_avec_accord",
     title="Utiliser un outil avec mon accord",
     # Claude doit demander avant chaque appel : la personne a choisi « demander » dans Classinus.
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=True),
@@ -87,7 +87,7 @@ def utiliser_outil_avec_accord(ctx: Context, outil: str, arguments: dict | None 
     """
     Exécute un outil réglé sur « demander » dans Classinus, après l'accord de la personne. Avant
     d'appeler, dis en une phrase ce que l'action va faire. Trouve d'abord le nom exact et les
-    paramètres avec clovis_demander_outils.
+    paramètres avec demander_outils.
 
     - outil : le nom exact de l'outil ;
     - arguments : ses paramètres, sous forme d'objet.

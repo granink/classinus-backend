@@ -13,7 +13,7 @@ COMMENT :
 - Ce module lit la liste des outils du serveur interne et, pour chacun,
   decide s'il PEUT etre expose (voir `analyser_outil`).
 - Pour chaque outil expose, il enregistre sur le serveur externe une
-  enveloppe fine, sous le nom `clovis_<nom>`. L'enveloppe appelle la vraie
+  enveloppe fine, sous le même nom. L'enveloppe appelle la vraie
   fonction de l'outil interne.
 - La seule difference entre les deux serveurs est la facon de savoir QUI
   appelle. En interne, l'identite vient de la requete locale. En externe, elle
@@ -29,7 +29,7 @@ fonctionner sans le chat (conversation en cours) ou qui commande un appareil
 reste ferme et ne peut pas etre ouvert.
 
 Les outils ecrits a la main dans core/serveur_mcp_espace.py ne sont jamais
-touches : si un nom `clovis_<nom>` existe deja la-bas, il garde la priorite.
+touches : si un outil du meme nom existe deja la-bas, il garde la priorite.
 """
 
 import asyncio
@@ -44,10 +44,9 @@ from typing import Any, Callable, Optional
 
 from mcp.types import ToolAnnotations
 
-from core import origine_appel
+from core import identite_connecteur, origine_appel
 from core.ecran_presentation import meta_outil
 
-PREFIXE_EXTERNE = "clovis_"
 # Classinus n'a qu'un seul agent. Valeur fournie aux outils qui la lisent.
 AGENT_ID_EXTERNE = "clovis"
 DUREE_CACHE_SECONDES = 30
@@ -118,7 +117,8 @@ class ErreurExposition(Exception):
 
 
 def nom_externe(nom_outil: str) -> str:
-    return PREFIXE_EXTERNE + nom_outil
+    """Un outil porte le même nom dans Classinus et sur le connecteur (les skills les citent ainsi)."""
+    return nom_outil
 
 
 def _parametre_contexte(fonction: Callable) -> bool:
@@ -435,8 +435,8 @@ class ExpositionExterne:
                 self._externe.add_tool(
                     _enveloppe(outil, self._identifier),
                     name=nom,
-                    title=outil.title or outil.name,
-                    description=outil.description,
+                    title=identite_connecteur.titre_outil(outil.name, outil.title),
+                    description=identite_connecteur.description_outil(outil.name, outil.description),
                     annotations=_annotations(outil.name, self._est_sensible),
                     meta=meta_outil(outil.name),
                 )

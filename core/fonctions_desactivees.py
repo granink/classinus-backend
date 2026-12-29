@@ -76,17 +76,10 @@ ORIGINE_RECUE_PAR_CODE = "code_partage"
 # Outils du serveur MCP public (core/serveur_mcp_espace.py) qui appartiennent à une partie masquable.
 OUTILS_MCP_PUBLIC_PAR_FONCTION: dict[str, tuple[str, ...]] = {
     "bureau": (
-        "clovis_publier_programme_catalogue_public",
-        "clovis_modifier_programme_catalogue_public",
-        "clovis_supprimer_programme_catalogue_public",
-        "clovis_lire_programme_catalogue_public",
-        "clovis_lister_programmes_catalogue_public",
-        "clovis_chercher_programmes_catalogue_public",
-        "clovis_copier_programme_catalogue_public_vers_perso",
-        "clovis_lister_signalements_prof",
-        "clovis_enregistrer_note_signalement",
+        "lister_signalements_prof",
+        "enregistrer_note_signalement",
     ),
-    "codes": ("clovis_consulter_matiere_active",),
+    "codes": ("consulter_matiere_active",),
 }
 
 

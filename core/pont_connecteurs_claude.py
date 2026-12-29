@@ -334,8 +334,8 @@ def utiliser(user_id, get_secret, nom, arguments=None, avec_accord=False):
     _appli, trouve = _trouver_outil(applications, nom)
     if not trouve:
         return (
-            f"Outil inconnu, non connecté ou injoignable : {nom}. Vérifie avec clovis_demander_outils.\n"
-            f"Unknown, not connected or unreachable tool: {nom}. Check with clovis_demander_outils."
+            f"Outil inconnu, non connecté ou injoignable : {nom}. Vérifie avec demander_outils.\n"
+            f"Unknown, not connected or unreachable tool: {nom}. Check with demander_outils."
         )
 
     etat = reglage_outil(nom, permissions, arguments.get("action"))
@@ -349,8 +349,8 @@ def utiliser(user_id, get_secret, nom, arguments=None, avec_accord=False):
     if etat != AUTORISER and not avec_accord:
         return (
             f"« {nom} » est réglé sur « demander » dans Classinus, rien n'a été exécuté. Relance le avec "
-            "clovis_utiliser_outil_avec_accord, pour que la personne donne son accord.\n"
+            "utiliser_outil_avec_accord, pour que la personne donne son accord.\n"
             f"\"{nom}\" is set to \"ask first\" in Classinus, nothing was run. Run it again with "
-            "clovis_utiliser_outil_avec_accord so that the user can approve it."
+            "utiliser_outil_avec_accord so that the user can approve it."
         )
     return _couper(mcp_tools.appeler_outil(nom, arguments, {nom: trouve["route"]}) or "")

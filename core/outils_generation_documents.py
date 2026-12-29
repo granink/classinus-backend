@@ -315,7 +315,7 @@ def _regarder_le_rendu(url: str, genre: str) -> str:
     rendu (action voir_image), aucun autre modèle n'est choisi à sa place."""
     unite = "diapositive" if genre == "powerpoint" else "page"
     appel = (
-        f"clovis_voir_rendu_document avec url_fichier=\"{url}\"" if _origine_appel.appel_externe.get()
+        f"voir_rendu_document avec url_fichier=\"{url}\"" if _origine_appel.appel_externe.get()
         else f"gerer_execution_code avec action=\"voir_image\", url_fichier=\"{url}\""
     )
     return (

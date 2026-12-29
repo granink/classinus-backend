@@ -20,9 +20,18 @@ Mounts are configured in `api/main.py`. Current paths include:
 
 Verify paths, transports, and security settings in `api/main.py` and the `core/serveur_mcp_*.py` modules.
 
+## The Claude connector
+
+Address: `https://mcp.classinus.com/mcp` (routed internally to `/mcp/espace`, `core/aiguillage_hote_mcp.py`). The server announces itself as Classinus, with its icon and instructions asking to read the matching skill before acting (`core/identite_connecteur.py`).
+
+- **Tool names**: the same as inside Classinus, with no prefix. Every tool has a readable title in French and English.
+- **Skills**: `gerer_skill` gives official skills, personal skills and their files. Document tools say which skill to read. Official skills are also declared as MCP resources (`skill://classinus/...`).
+- **Public catalog**: the grouped tools `gerer_entree_catalogue_public`, `gerer_dossier_catalogue_public`, `gerer_comportement_public`, stars and comments.
+- **Not on the connector**: memory, chatting with Classinus, and `generer_document_long` (tied to a conversation and to the model picked inside Classinus).
+
 ## Documents from an external client
 
-A client connected to `/mcp/espace` can create a Word or PowerPoint file and edit it, with the same tools as Classinus. Image search, PDF files, Excel workbooks, LaTeX files and work on existing PDFs (merge, split, rotate, fill) are opened the same way. Those tools are opened one by one through the `outils_exposition_externe` table (`core/exposition_externe.py`). The `clovis_voir_rendu_document` tool (`core/outils_voir_rendu_espace.py`), always present, shows it a page or slide of the file as an image so it can check the result. It uses neither a code execution workspace nor another model.
+A client connected to `/mcp/espace` can create a Word or PowerPoint file and edit it, with the same tools as Classinus. Image search, PDF files, Excel workbooks, LaTeX files and work on existing PDFs (merge, split, rotate, fill) are opened the same way. Those tools are opened one by one through the `outils_exposition_externe` table (`core/exposition_externe.py`). The `voir_rendu_document` tool (`core/outils_voir_rendu_espace.py`), always present, shows it a page or slide of the file as an image so it can check the result. It uses neither a code execution workspace nor another model.
 
 ## Public MCP and authentication
 
@@ -32,9 +41,9 @@ Public configuration uses, among other values, `URL_RESOURCE_SERVER_PUBLIC` and 
 
 ## App connectors seen from Claude
 
-The `clovis_demander_outils` tool of `/mcp/espace` shows the apps the person connected in Classinus (accounts and custom servers), their tools and the permission chosen in Classinus (allowed, ask first, blocked). The permission is computed with the same function as the Classinus conversation. The rule is generic: every server of the registry that is not an internal Classinus tool is a connector (`core/pont_connecteurs_claude.py::SERVEURS_INTERNES`). This tool only reads. The `clovis_utiliser_outil` tool runs a tool only when it is set to allowed: a blocked tool is rejected with the advice to allow it in Classinus, and nothing runs if the permissions cannot be read. The `clovis_utiliser_outil_avec_accord` tool runs the tools set to "ask first": it is declared as sensitive, so Claude asks the person for approval before the call and shows the targeted tool and its parameters. A blocked tool runs through neither of the two.
+The `demander_outils` tool of `/mcp/espace` shows the apps the person connected in Classinus (accounts and custom servers), their tools and the permission chosen in Classinus (allowed, ask first, blocked). The permission is computed with the same function as the Classinus conversation. The rule is generic: every server of the registry that is not an internal Classinus tool is a connector (`core/pont_connecteurs_claude.py::SERVEURS_INTERNES`). This tool only reads. The `utiliser_outil` tool runs a tool only when it is set to allowed: a blocked tool is rejected with the advice to allow it in Classinus, and nothing runs if the permissions cannot be read. The `utiliser_outil_avec_accord` tool runs the tools set to "ask first": it is declared as sensitive, so Claude asks the person for approval before the call and shows the targeted tool and its parameters. A blocked tool runs through neither of the two.
 
-The confirmation is shown by Claude, not by Classinus. In the connector settings on Claude, `clovis_utiliser_outil` can be set to always allow (Classinus only runs allowed tools through it), while `clovis_utiliser_outil_avec_accord` must stay on ask: otherwise the Classinus "ask first" setting no longer triggers any question.
+The confirmation is shown by Claude, not by Classinus. In the connector settings on Claude, `utiliser_outil` can be set to always allow (Classinus only runs allowed tools through it), while `utiliser_outil_avec_accord` must stay on ask: otherwise the Classinus "ask first" setting no longer triggers any question.
 
 **Read or write.** One rule applies to every connector: a tool is a write until it is recognised as a read, from the first word of its name (`core/registre_outils.py::est_outil_sensible_serveur_personnel`). The conversation, the permissions page and the bridge follow the same rule, so blocking the read or write category covers exactly the same tools everywhere. Tools of a custom server ask by default. Every connector in the registry must have its permission settings (`core/permissions_outils.py`), which `tests/test_classement_connecteurs.py` checks.
 
@@ -85,9 +94,9 @@ Every tool of a server added by the user (`custommcp_` prefix) asks for confirma
 When a presentation is created or edited through `/mcp/espace`, Claude can show it inside the conversation instead of a bare link (MCP Apps): slide, previous, next, download, full screen. In full screen: thumbnails, Present, Share.
 
 - Page: `ecrans_mcp/presentation.html`, built from `ecrans_mcp/presentation/` with `npm install && npm run build`. It draws with the same engine as the frontend preview (pptx-preview 1.0.7 and its patches, copied from the classinus-frontend repository: copy them again when they change there). File animations are not replayed.
-- Server side: `core/ecran_presentation.py`. The file is sent to the card in chunks through the `clovis_ecran_presentation` tool, reserved for the card.
+- Server side: `core/ecran_presentation.py`. The file is sent to the card in chunks through the `ecran_presentation` tool, reserved for the card.
 - Displayed words: `textes_ecrans` table (migration `2026_12_29_textes_ecrans.sql`), French and English. Without the table, only icons are shown.
-- Tools concerned: `clovis_generer_document_powerpoint` and `clovis_modifier_document_conversation`, only when opened in `outils_exposition_externe`.
+- Tools concerned: `generer_document_powerpoint` and `modifier_document_conversation`, only when opened in `outils_exposition_externe`.
 
 ## Interactive widgets (MCP-UI and MCP Apps)
 

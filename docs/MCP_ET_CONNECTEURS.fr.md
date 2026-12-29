@@ -20,9 +20,18 @@ Les montages sont configurés dans `api/main.py`. Les chemins actuels comprennen
 
 Les chemins, transports et paramètres de sécurité doivent être vérifiés dans `api/main.py` et les modules `core/serveur_mcp_*.py`.
 
+## Le connecteur Claude
+
+Adresse : `https://mcp.classinus.com/mcp` (renvoyée en interne sur `/mcp/espace`, `core/aiguillage_hote_mcp.py`). Le serveur s'annonce sous le nom Classinus, avec son icône et des instructions qui demandent de lire le skill adapté avant d'agir (`core/identite_connecteur.py`).
+
+- **Noms des outils** : les mêmes que dans Classinus, sans préfixe. Chaque outil a un titre lisible en français et en anglais.
+- **Skills** : `gerer_skill` donne les skills officiels, les skills personnels et leurs fichiers. Les outils de documents rappellent quel skill lire. Les skills officiels sont aussi déclarés en ressources MCP (`skill://classinus/...`).
+- **Catalogue public** : les outils groupés `gerer_entree_catalogue_public`, `gerer_dossier_catalogue_public`, `gerer_comportement_public`, l'étoile et les commentaires.
+- **Pas sur le connecteur** : la mémoire, la discussion avec Classinus, et `generer_document_long` (lié à une conversation et au modèle choisi dans Classinus).
+
 ## Documents depuis un client externe
 
-Un client connecté à `/mcp/espace` peut créer un Word ou un PowerPoint et le modifier, avec les mêmes outils que Classinus. La recherche d’images, les PDF, les classeurs Excel, les fichiers LaTeX et le travail sur des PDF existants (fusionner, découper, tourner, remplir) sont ouverts de la même façon. Ces outils sont ouverts un par un par la table `outils_exposition_externe` (`core/exposition_externe.py`). L’outil `clovis_voir_rendu_document` (`core/outils_voir_rendu_espace.py`), toujours présent, lui montre en image une page ou une diapositive du fichier pour qu’il contrôle le résultat. Il ne passe ni par un espace d’exécution de code ni par un autre modèle.
+Un client connecté à `/mcp/espace` peut créer un Word ou un PowerPoint et le modifier, avec les mêmes outils que Classinus. La recherche d’images, les PDF, les classeurs Excel, les fichiers LaTeX et le travail sur des PDF existants (fusionner, découper, tourner, remplir) sont ouverts de la même façon. Ces outils sont ouverts un par un par la table `outils_exposition_externe` (`core/exposition_externe.py`). L’outil `voir_rendu_document` (`core/outils_voir_rendu_espace.py`), toujours présent, lui montre en image une page ou une diapositive du fichier pour qu’il contrôle le résultat. Il ne passe ni par un espace d’exécution de code ni par un autre modèle.
 
 ## MCP publics et authentification
 
@@ -32,9 +41,9 @@ La configuration publique utilise notamment `URL_RESOURCE_SERVER_PUBLIC` et l’
 
 ## Les connecteurs vus depuis Claude
 
-L’outil `clovis_demander_outils` de `/mcp/espace` montre les applications connectées par la personne dans Classinus (comptes et serveurs personnalisés), leurs outils et le réglage choisi dans Classinus (autorisé, demander, refusé). Le réglage est calculé avec la même fonction que la conversation dans Classinus. La règle est généraliste : tout serveur du registre qui n’est pas un outil interne de Classinus est un connecteur (`core/pont_connecteurs_claude.py::SERVEURS_INTERNES`). Cet outil ne fait que consulter. L’outil `clovis_utiliser_outil` exécute un outil seulement s’il est réglé sur « autorisé » : un outil refusé est rejeté avec l’indication de l’autoriser dans Classinus, et rien n’est exécuté si les réglages sont illisibles. L’outil `clovis_utiliser_outil_avec_accord` exécute les outils réglés sur « demander » : il est annoncé comme sensible, donc Claude demande l’accord de la personne avant l’appel, en montrant l’outil visé et ses paramètres. Un outil refusé ne s’exécute par aucun des deux.
+L’outil `demander_outils` de `/mcp/espace` montre les applications connectées par la personne dans Classinus (comptes et serveurs personnalisés), leurs outils et le réglage choisi dans Classinus (autorisé, demander, refusé). Le réglage est calculé avec la même fonction que la conversation dans Classinus. La règle est généraliste : tout serveur du registre qui n’est pas un outil interne de Classinus est un connecteur (`core/pont_connecteurs_claude.py::SERVEURS_INTERNES`). Cet outil ne fait que consulter. L’outil `utiliser_outil` exécute un outil seulement s’il est réglé sur « autorisé » : un outil refusé est rejeté avec l’indication de l’autoriser dans Classinus, et rien n’est exécuté si les réglages sont illisibles. L’outil `utiliser_outil_avec_accord` exécute les outils réglés sur « demander » : il est annoncé comme sensible, donc Claude demande l’accord de la personne avant l’appel, en montrant l’outil visé et ses paramètres. Un outil refusé ne s’exécute par aucun des deux.
 
-La confirmation est affichée par Claude, pas par Classinus. Dans les réglages du connecteur sur Claude, `clovis_utiliser_outil` peut être mis sur « toujours autoriser » (Classinus n’exécute par lui que les outils autorisés), tandis que `clovis_utiliser_outil_avec_accord` doit rester sur « demander » : sinon le réglage « demander » de Classinus ne provoque plus aucune question.
+La confirmation est affichée par Claude, pas par Classinus. Dans les réglages du connecteur sur Claude, `utiliser_outil` peut être mis sur « toujours autoriser » (Classinus n’exécute par lui que les outils autorisés), tandis que `utiliser_outil_avec_accord` doit rester sur « demander » : sinon le réglage « demander » de Classinus ne provoque plus aucune question.
 
 **Lecture ou écriture.** Une seule règle vaut pour tous les connecteurs : un outil est une écriture tant qu'il n'est pas reconnu comme une lecture, d'après le premier mot de son nom (`core/registre_outils.py::est_outil_sensible_serveur_personnel`). La conversation, la page des permissions et le pont suivent la même règle, donc bloquer la catégorie « lecture » ou « écriture » porte exactement sur les mêmes outils partout. Les outils d'un serveur personnalisé demandent toujours par défaut. Chaque connecteur du registre doit avoir ses réglages de permissions (`core/permissions_outils.py`), ce que vérifie `tests/test_classement_connecteurs.py`.
 
@@ -85,9 +94,9 @@ Tous les outils d’un serveur ajouté par l’utilisateur (préfixe `custommcp_
 Quand une présentation est créée ou modifiée depuis `/mcp/espace`, Claude peut l'afficher dans la conversation au lieu d'un simple lien (MCP Apps) : diapositive, précédente, suivante, téléchargement, plein écran. En plein écran : miniatures, Présenter, Partager.
 
 - Page : `ecrans_mcp/presentation.html`, fabriquée depuis `ecrans_mcp/presentation/` avec `npm install && npm run build`. Elle dessine avec le même moteur que le lecteur du frontend (pptx-preview 1.0.7 et ses correctifs, recopiés du dépôt classinus-frontend : à recopier quand ils y changent). Les animations du fichier ne sont pas rejouées.
-- Côté serveur : `core/ecran_presentation.py`. Le fichier est envoyé à la carte par morceaux avec l'outil `clovis_ecran_presentation`, réservé à la carte.
+- Côté serveur : `core/ecran_presentation.py`. Le fichier est envoyé à la carte par morceaux avec l'outil `ecran_presentation`, réservé à la carte.
 - Mots affichés : table `textes_ecrans` (migration `2026_12_29_textes_ecrans.sql`), en français et en anglais. Sans la table, seules les icônes s'affichent.
-- Outils concernés : `clovis_generer_document_powerpoint` et `clovis_modifier_document_conversation`, seulement s'ils sont ouverts dans `outils_exposition_externe`.
+- Outils concernés : `generer_document_powerpoint` et `modifier_document_conversation`, seulement s'ils sont ouverts dans `outils_exposition_externe`.
 
 ## Widgets interactifs (MCP-UI et MCP Apps)
 

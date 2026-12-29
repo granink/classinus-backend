@@ -41,7 +41,7 @@ def construire(actifs=None, identifier=None, sensibles=(), ecritures=None, lire_
     interne = MCPServer(name="interne")
     externe = MCPServer(name="externe")
 
-    @externe.tool(name="clovis_ecrit_a_la_main")
+    @externe.tool(name="ecrit_a_la_main")
     def ecrit_a_la_main() -> str:
         """Outil externe ecrit a la main."""
         return "main"
@@ -93,7 +93,7 @@ def construire(actifs=None, identifier=None, sensibles=(), ecritures=None, lire_
         return str(ctx.request_context.session)
 
     @interne.tool()
-    def clovis_ecrit_a_la_main_doublon() -> str:
+    def ecrit_a_la_main_doublon() -> str:
         """Pas de collision : nom different."""
         return "x"
 
@@ -146,7 +146,7 @@ def appeler(c, nom, arguments, params=None):
 class TestFermeParDefaut(unittest.TestCase):
     def test_rien_n_est_expose_sans_interrupteur(self):
         c = construire()
-        self.assertEqual(noms_externes(c), {"clovis_ecrit_a_la_main"})
+        self.assertEqual(noms_externes(c), {"ecrit_a_la_main"})
 
     def test_interrupteur_illisible_garde_tout_ferme_puis_reprend(self):
         etat = {"panne": True}
@@ -157,10 +157,10 @@ class TestFermeParDefaut(unittest.TestCase):
             return {"lire_note"}
 
         c = construire(lire_actifs=lire)
-        self.assertEqual(noms_externes(c), {"clovis_ecrit_a_la_main"})
+        self.assertEqual(noms_externes(c), {"ecrit_a_la_main"})
         etat["panne"] = False
         c.pont.invalider()
-        self.assertIn("clovis_lire_note", noms_externes(c))
+        self.assertIn("lire_note", noms_externes(c))
 
     def test_la_lecture_est_gardee_en_memoire(self):
         c = construire(actifs={"lire_note"})
@@ -175,29 +175,29 @@ class TestOuvertureEtFermeture(unittest.TestCase):
         c = construire(actifs={"lire_note"})
         externes = {t.name: t for t in asyncio.run(c.externe.list_tools())}
         interne = {t.name: t for t in asyncio.run(c.interne.list_tools())}
-        self.assertIn("clovis_lire_note", externes)
-        self.assertEqual(externes["clovis_lire_note"].input_schema, interne["lire_note"].input_schema)
-        self.assertEqual(externes["clovis_lire_note"].description, interne["lire_note"].description)
-        self.assertNotIn("ctx", externes["clovis_lire_note"].input_schema.get("properties", {}))
+        self.assertIn("lire_note", externes)
+        self.assertEqual(externes["lire_note"].input_schema, interne["lire_note"].input_schema)
+        self.assertEqual(externes["lire_note"].description, interne["lire_note"].description)
+        self.assertNotIn("ctx", externes["lire_note"].input_schema.get("properties", {}))
 
     def test_fermer_retire_l_outil_apres_relecture(self):
         c = construire(actifs={"lire_note", "ajouter_note"})
-        self.assertIn("clovis_ajouter_note", noms_externes(c))
+        self.assertIn("ajouter_note", noms_externes(c))
         c.etat["actifs"].discard("ajouter_note")
         c.pont.invalider()
-        self.assertNotIn("clovis_ajouter_note", noms_externes(c))
-        self.assertIn("clovis_lire_note", noms_externes(c))
+        self.assertNotIn("ajouter_note", noms_externes(c))
+        self.assertIn("lire_note", noms_externes(c))
 
     def test_outil_asynchrone_et_outil_sans_contexte(self):
         c = construire(actifs={"ajouter_note", "calculer"})
-        self.assertEqual(appeler(c, "clovis_ajouter_note", {"texte": "a"}), ("ajoutee:personne-verifiee", False))
-        texte, erreur = appeler(c, "clovis_calculer", {"a": 2, "b": 3})
+        self.assertEqual(appeler(c, "ajouter_note", {"texte": "a"}), ("ajoutee:personne-verifiee", False))
+        texte, erreur = appeler(c, "calculer", {"a": 2, "b": 3})
         self.assertFalse(erreur)
         self.assertIn("5", texte)
 
     def test_l_outil_ecrit_a_la_main_garde_la_priorite(self):
         c = construire(actifs={"ecrit_a_la_main"})
-        self.assertEqual(appeler(c, "clovis_ecrit_a_la_main", {}), ("main", False))
+        self.assertEqual(appeler(c, "ecrit_a_la_main", {}), ("main", False))
         fiches = {f["nom_outil"]: f for f in c.pont.catalogue()}
         self.assertEqual(fiches["ecrit_a_la_main"]["raison"], "NOM_DEJA_PRIS")
         self.assertFalse(fiches["ecrit_a_la_main"]["expose"])
@@ -207,13 +207,13 @@ class TestIdentite(unittest.TestCase):
     def test_l_identite_vient_du_jeton_pas_de_l_appelant(self):
         c = construire(actifs={"lire_note"}, identifier=lambda ctx: "jeton-verifie")
         triche = {"user_id": "pirate", "agent_id": "autre", "conversation_id": "volee"}
-        texte, erreur = appeler(c, "clovis_lire_note", {"titre": "t"}, params=triche)
+        texte, erreur = appeler(c, "lire_note", {"titre": "t"}, params=triche)
         self.assertFalse(erreur)
         self.assertEqual(texte, "jeton-verifie|clovis|None|t")
 
     def test_sans_jeton_valide_l_appel_est_refuse(self):
         c = construire(actifs={"lire_note"}, identifier=lambda ctx: None)
-        texte, erreur = appeler(c, "clovis_lire_note", {"titre": "t"}, params={"user_id": "pirate"})
+        texte, erreur = appeler(c, "lire_note", {"titre": "t"}, params={"user_id": "pirate"})
         self.assertTrue(erreur)
         self.assertIn("non authentifié", texte)
 
@@ -278,11 +278,11 @@ class TestDefinir(unittest.TestCase):
         c = construire()
         self.assertEqual(
             c.pont.definir("lire_note", True, "admin-1"),
-            {"nom_outil": "lire_note", "nom_externe": "clovis_lire_note", "expose": True},
+            {"nom_outil": "lire_note", "nom_externe": "lire_note", "expose": True},
         )
-        self.assertIn("clovis_lire_note", noms_externes(c))
+        self.assertIn("lire_note", noms_externes(c))
         c.pont.definir("lire_note", False, "admin-1")
-        self.assertNotIn("clovis_lire_note", noms_externes(c))
+        self.assertNotIn("lire_note", noms_externes(c))
         self.assertEqual(c.etat["ecritures"], [("lire_note", True, "admin-1"), ("lire_note", False, "admin-1")])
 
     def test_outil_inconnu(self):
@@ -300,7 +300,7 @@ class TestDefinir(unittest.TestCase):
 
     def test_ligne_obsolete_en_base_pour_un_outil_non_exposable_est_ignoree(self):
         c = construire(actifs={"minuteur_du_chat"})
-        self.assertNotIn("clovis_minuteur_du_chat", noms_externes(c))
+        self.assertNotIn("minuteur_du_chat", noms_externes(c))
 
     def test_echec_d_ecriture(self):
         c = construire()
@@ -318,12 +318,12 @@ class TestAnnotations(unittest.TestCase):
     def test_sensible_lecture_et_ecriture(self):
         c = construire(actifs={"lire_note", "ajouter_note", "supprimer_note"}, sensibles={"supprimer_note"})
         par_nom = {t.name: t.annotations for t in asyncio.run(c.externe.list_tools())}
-        self.assertTrue(par_nom["clovis_supprimer_note"].destructive_hint)
-        self.assertFalse(par_nom["clovis_supprimer_note"].read_only_hint)
-        self.assertTrue(par_nom["clovis_lire_note"].read_only_hint)
-        self.assertFalse(par_nom["clovis_ajouter_note"].read_only_hint)
+        self.assertTrue(par_nom["supprimer_note"].destructive_hint)
+        self.assertFalse(par_nom["supprimer_note"].read_only_hint)
+        self.assertTrue(par_nom["lire_note"].read_only_hint)
+        self.assertFalse(par_nom["ajouter_note"].read_only_hint)
         # Jamais "sans danger" affirme pour une ecriture non declaree sensible : le client suppose le pire.
-        self.assertIsNone(par_nom["clovis_ajouter_note"].destructive_hint)
+        self.assertIsNone(par_nom["ajouter_note"].destructive_hint)
 
 
 class TestRoutesAdmin(unittest.TestCase):

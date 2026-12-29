@@ -10,7 +10,7 @@ Même convention que core/serveur_mcp_espace.py : logique importée
 depuis core/signalements.py, identité de l'appelant exclusivement via
 le jeton OAuth déjà vérifié (_user_id_authentifie), jamais un paramètre
 fourni en clair par le modèle. `signalement_id` reste ici un paramètre
-EXPLICITE (obtenu via clovis_lister_signalements_prof), comme côté
+EXPLICITE (obtenu via lister_signalements_prof), comme côté
 interne.
 """
 
@@ -25,14 +25,14 @@ from core.serveur_mcp_espace import mcp_espace, Context, ToolAnnotations, _user_
 
 
 @mcp_espace.tool(
-    name="clovis_lister_signalements_prof",
+    name="lister_signalements_prof",
     title="Lister mes signalements pédagogiques",
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True),
 )
 def lister_signalements_prof_espace(ctx: Context, statut: str = "nouveau") -> str:
     """
     Liste les signalements pédagogiques reçus par ce prof, avec leur id
-    (nécessaire pour clovis_enregistrer_note_signalement).
+    (nécessaire pour enregistrer_note_signalement).
     `statut` : "nouveau" (défaut) ou "discute".
     """
     prof_id = _user_id_authentifie(ctx)
@@ -41,7 +41,7 @@ def lister_signalements_prof_espace(ctx: Context, statut: str = "nouveau") -> st
     try:
         signalements = _lister_signalements_prof(prof_id, statut=statut)
     except Exception as e:
-        logging.error(f"ERREUR outil clovis_lister_signalements_prof : {e}")
+        logging.error(f"ERREUR outil lister_signalements_prof : {e}")
         return "Erreur : impossible de lister les signalements, réessaie."
     if not signalements:
         return f"Aucun signalement au statut '{statut}'."
@@ -54,14 +54,14 @@ def lister_signalements_prof_espace(ctx: Context, statut: str = "nouveau") -> st
 
 
 @mcp_espace.tool(
-    name="clovis_enregistrer_note_signalement",
+    name="enregistrer_note_signalement",
     title="Enregistrer une note sur un signalement",
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=True),
 )
 def enregistrer_note_signalement_espace(signalement_id: str, note: str, ctx: Context) -> str:
     """
     Enregistre ou met à jour la note de synthèse sur un signalement
-    précis (voir clovis_lister_signalements_prof pour obtenir son id).
+    précis (voir lister_signalements_prof pour obtenir son id).
     Appelable à tout moment, jamais une fin de discussion forcée.
     """
     prof_id = _user_id_authentifie(ctx)
@@ -78,7 +78,7 @@ def enregistrer_note_signalement_espace(signalement_id: str, note: str, ctx: Con
     try:
         resultat = _enregistrer_note(signalement_id, prof_id, note)
     except Exception as e:
-        logging.error(f"ERREUR outil clovis_enregistrer_note_signalement ({signalement_id}) : {e}")
+        logging.error(f"ERREUR outil enregistrer_note_signalement ({signalement_id}) : {e}")
         return "Erreur : impossible d'enregistrer cette note, réessaie."
 
     if resultat is None:

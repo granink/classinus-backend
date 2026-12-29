@@ -5,7 +5,7 @@ Carte PowerPoint affichee dans un client externe comme Claude (MCP Apps, 29/12/2
 
 Le serveur "mon espace" declare une page (ecrans_mcp/presentation.html, fabriquee depuis
 ecrans_mcp/presentation/) et la rattache aux outils qui rendent une presentation. La page demande
-ensuite le fichier par morceaux avec l'outil clovis_ecran_presentation, reserve a la carte (le modele
+ensuite le fichier par morceaux avec l'outil ecran_presentation, reserve a la carte (le modele
 ne le voit pas). Rien ne passe par une adresse exterieure : ni reglage de securite ni CORS.
 Les mots affiches viennent de la table textes_ecrans (francais et anglais), jamais du code.
 """
@@ -24,7 +24,7 @@ from mcp.types import ToolAnnotations
 ADRESSE_CARTE = "ui://classinus/presentation.html"
 TYPE_CARTE = "text/html;profile=mcp-app"
 FICHIER_CARTE = Path(__file__).resolve().parents[1] / "ecrans_mcp" / "presentation.html"
-NOM_OUTIL_LECTURE = "clovis_ecran_presentation"
+NOM_OUTIL_LECTURE = "ecran_presentation"
 # Outils internes dont le resultat peut contenir une presentation : la carte reste vide sinon.
 OUTILS_AVEC_CARTE = ("generer_document_powerpoint", "modifier_document_conversation")
 TAILLE_MORCEAU = 600_000

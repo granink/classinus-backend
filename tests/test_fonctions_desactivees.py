@@ -47,12 +47,10 @@ class Catalogue(unittest.TestCase):
             for nom in (
                 "serveur_mcp_espace.py",
                 "outils_signalements_espace.py",
-                "outils_catalogue_public_espace.py",
-                "outils_comportements_memoire_espace.py",
                 "outils_historique_connaissance_espace.py",
             )
         )
-        declares = set(re.findall(r'name="(clovis_[a-z_]+)"', source))
+        declares = set(re.findall(r'name="([a-z_]+)"', source))
         for noms in f.OUTILS_MCP_PUBLIC_PAR_FONCTION.values():
             self.assertTrue(set(noms) <= declares, set(noms) - declares)
 
@@ -141,7 +139,7 @@ class ModePedagogique(unittest.TestCase):
         with self._avec_mode(True):
             f.retirer_du_serveur_mcp(serveur)
         retires = {appel.args[0] for appel in serveur.remove_tool.call_args_list}
-        self.assertIn("clovis_lister_signalements_prof", retires)
+        self.assertIn("lister_signalements_prof", retires)
 
     def test_la_lecture_est_gardee_quelques_secondes_puis_effacee_au_changement(self):
         res = mock.Mock()

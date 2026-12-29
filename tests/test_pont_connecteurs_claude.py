@@ -150,7 +150,7 @@ def test_un_outil_refuse_ou_sur_demander_n_est_jamais_execute():
     for nom in ("vercel_delete_project", OUTIL_PERSO):
         texte, appels = _executer(nom)
         assert appels == [] and "demander" in texte
-        assert "clovis_utiliser_outil_avec_accord" in texte
+        assert "utiliser_outil_avec_accord" in texte
 
 
 def test_avec_accord_les_outils_sur_demander_sont_executes():
@@ -175,8 +175,8 @@ def test_les_trois_outils_sont_declares_avec_la_bonne_confirmation():
     from core.serveur_mcp_espace import mcp_espace
 
     outils = {o.name: o.annotations for o in asyncio.run(mcp_espace.list_tools())}
-    assert outils["clovis_demander_outils"].read_only_hint is True
-    for nom in ("clovis_utiliser_outil", "clovis_utiliser_outil_avec_accord"):
+    assert outils["demander_outils"].read_only_hint is True
+    for nom in ("utiliser_outil", "utiliser_outil_avec_accord"):
         assert outils[nom].read_only_hint is False and outils[nom].destructive_hint is True
 
 

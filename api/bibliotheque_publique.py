@@ -368,7 +368,7 @@ def modifier_filtres_fichier(entree_id: str, payload: ModifierFiltresFichierPayl
     """
     15/09/2026, demande Bourama : les filtres d'un fichier/lien/texte
     déjà publié n'étaient modifiables nulle part côté API humaine
-    (seul l'outil MCP clovis_modifier_entree_catalogue_public le
+    (seul l'outil MCP modifier_entree_catalogue_public le
     pouvait, voir core/catalogue_public_publication.py::
     modifier_entree_publique, réutilisé ici), réservé au
     contributeur d'origine, même règle que supprimer ci-dessous.
