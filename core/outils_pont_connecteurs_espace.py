@@ -31,8 +31,10 @@ def demander_outils(ctx: Context, application: str = "", outil: str = "", recher
     - outil : le détail et les paramètres d'un outil précis.
 
     Un outil refusé ne s'utilise pas : dis à la personne qu'il est refusé et qu'elle doit
-    l'autoriser dans Classinus. Un outil autorisé s'exécute avec clovis_utiliser_outil. (A blocked tool must not be used: tell the user it is blocked
-    and that they need to allow it in Classinus. Run an allowed tool with clovis_utiliser_outil.)
+    l'autoriser dans Classinus. Un outil autorisé s'exécute avec clovis_utiliser_outil, un outil sur
+    demander avec clovis_utiliser_outil_avec_accord. (A blocked tool must not be used: tell the user it
+    is blocked and that they need to allow it in Classinus. Run an allowed tool with
+    clovis_utiliser_outil and an "ask first" tool with clovis_utiliser_outil_avec_accord.)
     """
     user_id = _user_id_authentifie(ctx)
     if not user_id:
@@ -63,11 +65,38 @@ def utiliser_outil(ctx: Context, outil: str, arguments: dict | None = None) -> s
     - outil : le nom exact de l'outil ;
     - arguments : ses paramètres, sous forme d'objet.
 
-    Si l'outil est refusé, dis à la personne qu'elle doit l'autoriser dans Classinus, et n'essaie
-    pas de contourner. (Runs a connected app tool only when it is set to allowed in Classinus.
-    If it is blocked, tell the user to allow it in Classinus and do not work around it.)
+    Un outil réglé sur « demander » passe par clovis_utiliser_outil_avec_accord. Si l'outil est refusé,
+    dis à la personne qu'elle doit l'autoriser dans Classinus, et n'essaie pas de contourner.
+    (Runs a connected app tool only when it is set to allowed in Classinus. Use
+    clovis_utiliser_outil_avec_accord for "ask first" tools. If it is blocked, tell the user to allow
+    it in Classinus and do not work around it.)
     """
     user_id = _user_id_authentifie(ctx)
     if not user_id:
         return "Erreur : utilisateur non authentifié. (Error: user not authenticated.)"
     return utiliser(user_id, mcp_tools._get_secret_local, outil, arguments)
+
+
+@mcp_espace.tool(
+    name="clovis_utiliser_outil_avec_accord",
+    title="Utiliser un outil avec mon accord",
+    # Claude doit demander avant chaque appel : la personne a choisi « demander » dans Classinus.
+    annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=True),
+)
+def utiliser_outil_avec_accord(ctx: Context, outil: str, arguments: dict | None = None) -> str:
+    """
+    Exécute un outil réglé sur « demander » dans Classinus, après l'accord de la personne. Avant
+    d'appeler, dis en une phrase ce que l'action va faire. Trouve d'abord le nom exact et les
+    paramètres avec clovis_demander_outils.
+
+    - outil : le nom exact de l'outil ;
+    - arguments : ses paramètres, sous forme d'objet.
+
+    Si la personne refuse, n'essaie pas par un autre outil. Un outil refusé dans Classinus ne
+    s'exécute pas non plus ici. (Runs an "ask first" connected app tool once the user approves. Say
+    what the action will do before calling. If the user declines, do not try another way.)
+    """
+    user_id = _user_id_authentifie(ctx)
+    if not user_id:
+        return "Erreur : utilisateur non authentifié. (Error: user not authenticated.)"
+    return utiliser(user_id, mcp_tools._get_secret_local, outil, arguments, avec_accord=True)

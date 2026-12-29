@@ -28,7 +28,9 @@ Public configuration uses, among other values, `URL_RESOURCE_SERVER_PUBLIC` and 
 
 ## App connectors seen from Claude
 
-The `clovis_demander_outils` tool of `/mcp/espace` shows the apps the person connected in Classinus (accounts and custom servers), their tools and the permission chosen in Classinus (allowed, ask first, blocked). The permission is computed with the same function as the Classinus conversation. The rule is generic: every server of the registry that is not an internal Classinus tool is a connector (`core/pont_connecteurs_claude.py::SERVEURS_INTERNES`). This tool only reads. The `clovis_utiliser_outil` tool runs a tool only when it is set to allowed: a blocked tool is rejected with the advice to allow it in Classinus, and nothing runs if the permissions cannot be read. Tools set to "ask first" cannot be run from Claude yet.
+The `clovis_demander_outils` tool of `/mcp/espace` shows the apps the person connected in Classinus (accounts and custom servers), their tools and the permission chosen in Classinus (allowed, ask first, blocked). The permission is computed with the same function as the Classinus conversation. The rule is generic: every server of the registry that is not an internal Classinus tool is a connector (`core/pont_connecteurs_claude.py::SERVEURS_INTERNES`). This tool only reads. The `clovis_utiliser_outil` tool runs a tool only when it is set to allowed: a blocked tool is rejected with the advice to allow it in Classinus, and nothing runs if the permissions cannot be read. The `clovis_utiliser_outil_avec_accord` tool runs the tools set to "ask first": it is declared as sensitive, so Claude asks the person for approval before the call and shows the targeted tool and its parameters. A blocked tool runs through neither of the two.
+
+The confirmation is shown by Claude, not by Classinus. In the connector settings on Claude, `clovis_utiliser_outil` can be set to always allow (Classinus only runs allowed tools through it), while `clovis_utiliser_outil_avec_accord` must stay on ask: otherwise the Classinus "ask first" setting no longer triggers any question.
 
 ## Account connectors
 

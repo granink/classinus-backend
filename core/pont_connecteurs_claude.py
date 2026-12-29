@@ -8,8 +8,8 @@ Classinus, plus chaque serveur MCP personnalisé de la personne. Un nouveau conn
 rien changer ici. Le réglage de chaque outil (autoriser, demander, bloquer) est calculé avec la même
 fonction que la conversation dans Classinus (core/execution_outils.py::etat_permission_appel).
 
-Lot 1 : consultation. Lot 2 : exécution des outils « autorisés ». Un outil refusé est rejeté, un outil sur
-« demander » n'est pas exécuté ici : il faudra un outil MCP à part, que Claude fait confirmer (lot 3).
+Lot 1 : consultation. Lot 2 : exécution des outils « autorisés ». Lot 3 : les outils sur « demander » passent
+par un outil MCP à part, que Claude fait confirmer. Un outil refusé est rejeté par les deux.
 """
 
 import json
@@ -307,8 +307,11 @@ def _couper(texte):
     )
 
 
-def utiliser(user_id, get_secret, nom, arguments=None):
-    """Exécute l'outil `nom` seulement si son réglage dans Classinus est « autoriser »."""
+def utiliser(user_id, get_secret, nom, arguments=None, avec_accord=False):
+    """Exécute l'outil `nom` selon son réglage dans Classinus.
+
+    `avec_accord` : l'appel vient de l'outil MCP que Claude fait confirmer par la personne. Sans cet
+    accord, seul un outil réglé sur « autoriser » s'exécute. Un outil refusé ne s'exécute jamais."""
     nom = (nom or "").strip()
     arguments = dict(arguments or {})
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -343,12 +346,11 @@ def utiliser(user_id, get_secret, nom, arguments=None):
             f"Blocked tool: \"{nom}\" is blocked in Classinus, nothing was run. To use it, allow it in "
             "Classinus, in Connections, by opening the app."
         )
-    if etat != AUTORISER:
+    if etat != AUTORISER and not avec_accord:
         return (
-            f"« {nom} » est réglé sur « demander » dans Classinus, rien n'a été exécuté. L'exécution avec "
-            "accord depuis Claude n'est pas encore disponible : passe le sur « autoriser » dans Classinus "
-            "pour l'utiliser ici.\n"
-            f"\"{nom}\" is set to \"ask first\" in Classinus, nothing was run. Running it with your approval "
-            "from Claude is not available yet: set it to \"allow\" in Classinus to use it here."
+            f"« {nom} » est réglé sur « demander » dans Classinus, rien n'a été exécuté. Relance le avec "
+            "clovis_utiliser_outil_avec_accord, pour que la personne donne son accord.\n"
+            f"\"{nom}\" is set to \"ask first\" in Classinus, nothing was run. Run it again with "
+            "clovis_utiliser_outil_avec_accord so that the user can approve it."
         )
     return _couper(mcp_tools.appeler_outil(nom, arguments, {nom: trouve["route"]}) or "")

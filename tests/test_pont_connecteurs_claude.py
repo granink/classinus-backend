@@ -110,7 +110,7 @@ def test_decouverte_reelle_prefixe_et_applications_non_connectees():
     assert applications[0]["outils"][0]["nom"] == "alpha_list_items"
 
 
-def _executer(nom, etats=None, arguments=None, lignes_en_panne=False):
+def _executer(nom, etats=None, arguments=None, lignes_en_panne=False, avec_accord=False):
     """Appelle pont.utiliser avec de faux réglages et renvoie (texte, appels réellement exécutés)."""
     appels = []
     applications = _applications()
@@ -130,7 +130,7 @@ def _executer(nom, etats=None, arguments=None, lignes_en_panne=False):
     with patch.object(pont, "lire_lignes", lignes), \
          patch.object(pont, "_applications_candidates", lambda *a: applications), \
          patch.object(mcp_tools, "appeler_outil", appeler):
-        return pont.utiliser("u1", None, nom, arguments), appels
+        return pont.utiliser("u1", None, nom, arguments, avec_accord=avec_accord), appels
 
 
 def test_un_outil_autorise_est_execute_avec_ses_arguments():
@@ -150,6 +150,34 @@ def test_un_outil_refuse_ou_sur_demander_n_est_jamais_execute():
     for nom in ("vercel_delete_project", OUTIL_PERSO):
         texte, appels = _executer(nom)
         assert appels == [] and "demander" in texte
+        assert "clovis_utiliser_outil_avec_accord" in texte
+
+
+def test_avec_accord_les_outils_sur_demander_sont_executes():
+    for nom in ("vercel_delete_project", OUTIL_PERSO, "vercel_list_projects"):
+        texte, appels = _executer(nom, avec_accord=True)
+        assert texte == "resultat" and [a[0] for a in appels] == [nom]
+
+
+def test_avec_accord_un_outil_refuse_n_est_jamais_execute():
+    for etats in ({"vercel_delete_project": "bloquer"}, {cle_categorie("vercel_mcp", "ecriture"): "bloquer"}):
+        texte, appels = _executer("vercel_delete_project", etats, avec_accord=True)
+        assert appels == [] and "refusé" in texte
+
+
+def test_avec_accord_reglages_illisibles_rien_n_est_execute():
+    _texte, appels = _executer("vercel_delete_project", lignes_en_panne=True, avec_accord=True)
+    assert appels == []
+
+
+def test_les_trois_outils_sont_declares_avec_la_bonne_confirmation():
+    import asyncio
+    from core.serveur_mcp_espace import mcp_espace
+
+    outils = {o.name: o.annotations for o in asyncio.run(mcp_espace.list_tools())}
+    assert outils["clovis_demander_outils"].read_only_hint is True
+    for nom in ("clovis_utiliser_outil", "clovis_utiliser_outil_avec_accord"):
+        assert outils[nom].read_only_hint is False and outils[nom].destructive_hint is True
 
 
 def test_reglages_illisibles_rien_n_est_execute():

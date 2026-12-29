@@ -7,7 +7,7 @@ Les réglages se gèrent dans Classinus : autorisé, demander, refusé.
 
 1. Voir (`clovis_demander_outils`) : fait sur la branche, à tester.
 2. Utiliser les outils autorisés, refuser les outils bloqués (`clovis_utiliser_outil`) : fait sur la branche, à tester.
-3. Outils "demander" : second outil, avec confirmation de Claude.
+3. Outils "demander" (`clovis_utiliser_outil_avec_accord`), avec confirmation de Claude : fait sur la branche, à tester.
 4. Vérification générale : chaque connecteur dans la page des permissions, documentation, base de connaissances.
 
 ## Constaté pendant le lot 1, à traiter au lot 4
