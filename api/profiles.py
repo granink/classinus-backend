@@ -778,6 +778,18 @@ def exporter_mes_donnees(request: Request, utilisateur=Depends(utilisateur_coura
         logging.error(f"ERREUR SUPABASE (export skill_files pour {user_id}) : {e}")
         export["fichiers_skills_independants"] = {"erreur": "recuperation impossible, reessayer plus tard"}
 
+    # Longs documents : leur état ne vit que dans R2.
+    try:
+        from core.document_long_comptes import etats_du_compte
+
+        etats, illisibles = etats_du_compte(user_id)
+        export["documents_longs"] = [etat for _, etat in etats]
+        if illisibles:
+            logging.error(f"ERREUR R2 (export longs documents pour {user_id}) : {illisibles} objets illisibles")
+    except Exception as e:
+        logging.error(f"ERREUR R2 (export longs documents pour {user_id}) : {e}")
+        export["documents_longs"] = {"erreur": "recuperation impossible, reessayer plus tard"}
+
     # Exécution de code : exporter des métadonnées, jamais l'ID E2B ni le contenu du workspace.
     try:
         res = (

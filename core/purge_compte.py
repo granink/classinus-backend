@@ -274,6 +274,18 @@ def _purger_videos(user_id: str) -> None:
         logging.error(f"ERREUR purge compte (vidéos pour {user_id}) : {e}")
 
 
+def _purger_etats_documents_longs(user_id: str) -> None:
+    """Supprime les états R2 des longs documents du compte (plan, texte, extraits de fichiers). Ne lève jamais."""
+    try:
+        from core.document_long_comptes import supprimer_etats_du_compte
+
+        restants = supprimer_etats_du_compte(user_id)
+        if restants:
+            logging.error(f"ERREUR purge compte (longs documents : {restants} objets non traités pour {user_id})")
+    except Exception as e:
+        logging.error(f"ERREUR purge compte (longs documents pour {user_id}) : {e}")
+
+
 def _purger_images_produits(user_id: str) -> None:
     """Supprime les images R2 des produits publiés par le compte."""
     try:
@@ -337,6 +349,7 @@ def supprimer_compte_atomique(supabase, user_id: str, email: str | None) -> dict
     _purger_videos(user_id)
     _purger_images_produits(user_id)
     _purger_captures_du_chat(user_id)
+    _purger_etats_documents_longs(user_id)
     images_sites.effacer_images_du_compte(supabase, user_id)
 
     reponse = supabase.rpc(

@@ -82,6 +82,23 @@ For documents of 20 to 300 pages (Word, PDF or Markdown), and for long presentat
 
 One call works about 200 seconds (`duree_appel_secondes`, at least one step) and returns the progress. State (plan, text written) is saved in storage under `documents-longs/<id>.json`, only readable with the right `user_id`; the AI calls the tool again with `reprise_id`. The writing model is the one the person chose in the model picker, with the chosen effort (`core/modele_du_tour.py` notes it in memory per conversation when a message arrives; the tool copies it into the saved state, so every call of the same document uses it). When no model was chosen, the `CLASSINUS_MODELE_DOCUMENT_LONG` environment variable is the fallback (a model identifier from the catalogue), then the main Groq model. Limits: 40 chapters, 25 pages per chapter, 300 pages. After each call, the chat timeline shows the progress (for example "Long document: chapter 4 of 12").
 
+### Structured memory of a long document
+
+Besides `pages` and `consigne`, each chapter of the plan can carry a `miniature` (role, summary, key points, what it covers, what belongs to another chapter, terms it defines, wanted blocks). The tool also takes `feuille_de_style` (one style sheet for the whole document) and `reference_style` (a short sample). The code is in `core/document_long_miniature.py`. Invalid values are refused with a message for the model; missing ones never fail. What the model did not provide is written by a server planning pass before the first chapter. A failure of that pass never blocks the document. Chapter writing does not use these fields yet. Saved states are included in the data export and deleted with the account (`core/document_long_comptes.py`).
+
+| Environment variable | Default | Meaning |
+|---|---|---|
+| `DOCUMENT_LONG_MINIATURE_CHAMP_MAX` | `600` | characters per text field of a chapter outline |
+| `DOCUMENT_LONG_MINIATURE_POINTS_MAX` | `12` | items per list |
+| `DOCUMENT_LONG_MINIATURE_TOTAL_MAX` | `60000` | characters for all chapter outlines together |
+| `DOCUMENT_LONG_STYLE_CHAMP_MAX` | `600` | characters per style sheet field |
+| `DOCUMENT_LONG_STYLE_GLOSSAIRE_MAX` | `60` | glossary entries |
+| `DOCUMENT_LONG_REFERENCE_MAX` | `4000` | characters of the style reference |
+| `DOCUMENT_LONG_PLANIFICATION` | `1` | `0` turns the server planning pass off |
+| `DOCUMENT_LONG_PLANIFICATION_CHAPITRES_PAR_APPEL` | `6` | chapters planned per call |
+| `DOCUMENT_LONG_PLANIFICATION_ESSAIS` | `2` | failed attempts before a batch is skipped |
+| `DOCUMENT_LONG_MODELE_PLANIFICATION` | - | model of the planning pass; empty: the writing model of the document |
+
 ### Page count in the normal tools
 `generer_document_word` and `generer_document` accept `pages_demandees`: on the final call the server counts the real pages and tells the AI how many are missing.
 
