@@ -676,10 +676,11 @@ def _texte_en_cours(etat: dict, situation: str) -> str:
     attente = " Il attend une place : le serveur écrit déjà d'autres documents." if situation == "attente" else ""
     return (
         f"{_document_long.resume_avancement(etat)}\n"
+        f"Suivi : reprise_id=\"{etat['id']}\".\n"
         f"Le document s'écrit en arrière-plan sur le serveur, même si la conversation est fermée.{attente} "
         "Ne rappelle pas l'outil maintenant : dis-le à la personne en une ou deux phrases. Le fichier sera rangé "
         "dans sa bibliothèque et la carte de suivi l'affiche dès qu'il est prêt. Seulement quand elle demande où ça "
-        f"en est, rappelle generer_document_long avec reprise_id=\"{etat['id']}\" (arreter=true pour arrêter)."
+        f"en est, rappelle generer_document_long avec ce reprise_id (arreter=true pour arrêter)."
     )
 
 
