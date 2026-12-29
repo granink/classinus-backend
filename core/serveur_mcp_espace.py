@@ -959,6 +959,8 @@ import core.outils_comportements_memoire_espace  # noqa: F401,E402
 
 import core.outils_historique_connaissance_espace  # noqa: F401,E402
 
+import core.outils_pont_connecteurs_espace  # noqa: F401,E402
+
 # Parties masquées (28/11/2026) : leurs outils sont retirés une fois tous les outils déclarés,
 # y compris ceux du fichier importé juste au-dessus. Voir core/fonctions_desactivees.py.
 retirer_du_serveur_mcp(mcp_espace)

@@ -74,6 +74,8 @@ from core.registre_outils_serveurs import (  # noqa: F401,E402
 )
 
 
+from core.permissions_outils import NOMS_GOOGLE_DRIVE  # noqa: E402
+
 # Serveurs MCP personnels dont les outils portent un prefixe (voir
 # "prefixe_outils" dans SERVEURS_MCP). Leur catalogue est trop grand et change
 # trop souvent pour une liste a la main : un outil de ces serveurs est
@@ -81,6 +83,11 @@ from core.registre_outils_serveurs import (  # noqa: F401,E402
 PREFIXES_SERVEURS_PERSONNELS = tuple(
     s["prefixe_outils"] for s in SERVEURS_MCP if s.get("prefixe_outils")
 ) + ("custommcp_",)
+
+# Connecteurs sans "prefixe_outils" au registre (Notion, et les outils de
+# ressources de Notion, GitHub et Drive) : même règle de lecture que les autres.
+# GitHub garde ses actions listées dans OUTILS_SENSIBLES (un seul outil à actions).
+PREFIXES_CONNECTEURS_PAR_NOM = ("notion-", "notion_", "google_drive_", "github_")
 
 # Premier mot du nom reel (tirets lus comme "_") d'un outil de lecture seule.
 VERBES_LECTURE_SERVEURS_PERSONNELS = {
@@ -97,6 +104,9 @@ LECTURES_EXPLICITES_SERVEURS_PERSONNELS = {
     "generate_typescript_types", "generate_route",
     # Lecture seule du MCP Microsoft Graph Enterprise en préversion.
     "microsoft_graph_get", "microsoft_graph_suggest_queries", "microsoft_graph_list_properties",
+    # Lectures de Notion et de Drive dont le premier mot n'est pas un verbe de lecture.
+    "ai_search", "download_attachment", "download_skill", "download_file_content",
+    "check_mcp_next_steps", "show_advanced_analysis_next_steps", "view_version",
 }
 
 # Outils en apparence de lecture mais qui exposent un secret (valeur de
@@ -108,25 +118,36 @@ LECTURES_A_CONFIRMER_SERVEURS_PERSONNELS = {
 }
 
 
+def _nom_reel_connecteur(nom_outil):
+    """(préfixe, nom réel lu avec des "_") d'un outil de connecteur classé par son verbe, ou None."""
+    for prefixe in PREFIXES_SERVEURS_PERSONNELS + PREFIXES_CONNECTEURS_PAR_NOM:
+        if nom_outil.startswith(prefixe):
+            return prefixe, nom_outil[len(prefixe):].replace("-", "_")
+    if nom_outil in NOMS_GOOGLE_DRIVE:
+        return "", nom_outil
+    return None
+
+
 def est_outil_sensible_serveur_personnel(nom_outil):
     """
     True si `nom_outil` (nom expose au LLM, prefixe compris) vient d'un
-    serveur personnel prefixe et n'est pas reconnu en lecture seule.
-    False pour tout autre outil (les autres suivent OUTILS_SENSIBLES).
+    connecteur et n'est pas reconnu en lecture seule. Une seule règle pour
+    tous les connecteurs : ce qui n'est pas reconnu comme une lecture est une
+    écriture. False pour tout autre outil (les autres suivent OUTILS_SENSIBLES).
     """
-    for prefixe in PREFIXES_SERVEURS_PERSONNELS:
-        if nom_outil.startswith(prefixe):
-            # Un outil externe arbitraire n'a pas de convention de lecture fiable :
-            # même un nom qui commence par get/list doit être confirmé par l'utilisateur.
-            if prefixe == "custommcp_":
-                return True
-            reel = nom_outil[len(prefixe):].replace("-", "_")
-            if reel in LECTURES_A_CONFIRMER_SERVEURS_PERSONNELS:
-                return True
-            if reel in LECTURES_EXPLICITES_SERVEURS_PERSONNELS:
-                return False
-            return reel.split("_")[0] not in VERBES_LECTURE_SERVEURS_PERSONNELS
-    return False
+    trouve = _nom_reel_connecteur(nom_outil)
+    if trouve is None:
+        return False
+    prefixe, reel = trouve
+    # Un outil externe arbitraire n'a pas de convention de lecture fiable :
+    # même un nom qui commence par get/list doit être confirmé par l'utilisateur.
+    if prefixe == "custommcp_":
+        return True
+    if reel in LECTURES_A_CONFIRMER_SERVEURS_PERSONNELS:
+        return True
+    if reel in LECTURES_EXPLICITES_SERVEURS_PERSONNELS:
+        return False
+    return reel.split("_")[0] not in VERBES_LECTURE_SERVEURS_PERSONNELS
 
 
 NOMS_PLATEFORMES_PAR_PREFIXE = {

@@ -30,6 +30,14 @@ The public `/mcp/public` and `/mcp/espace` servers rely on Supabase OAuth as des
 
 Public configuration uses, among other values, `URL_RESOURCE_SERVER_PUBLIC` and the OAuth callback URL. Enabling OAuth 2.1 / Dynamic Client Registration in Supabase is an operational prerequisite separate from the code. Check [`RAILWAY_DEPLOY.md`](./deployment/RAILWAY_DEPLOY.md) and the Supabase dashboard before activating a new instance.
 
+## App connectors seen from Claude
+
+The `clovis_demander_outils` tool of `/mcp/espace` shows the apps the person connected in Classinus (accounts and custom servers), their tools and the permission chosen in Classinus (allowed, ask first, blocked). The permission is computed with the same function as the Classinus conversation. The rule is generic: every server of the registry that is not an internal Classinus tool is a connector (`core/pont_connecteurs_claude.py::SERVEURS_INTERNES`). This tool only reads. The `clovis_utiliser_outil` tool runs a tool only when it is set to allowed: a blocked tool is rejected with the advice to allow it in Classinus, and nothing runs if the permissions cannot be read. The `clovis_utiliser_outil_avec_accord` tool runs the tools set to "ask first": it is declared as sensitive, so Claude asks the person for approval before the call and shows the targeted tool and its parameters. A blocked tool runs through neither of the two.
+
+The confirmation is shown by Claude, not by Classinus. In the connector settings on Claude, `clovis_utiliser_outil` can be set to always allow (Classinus only runs allowed tools through it), while `clovis_utiliser_outil_avec_accord` must stay on ask: otherwise the Classinus "ask first" setting no longer triggers any question.
+
+**Read or write.** One rule applies to every connector: a tool is a write until it is recognised as a read, from the first word of its name (`core/registre_outils.py::est_outil_sensible_serveur_personnel`). The conversation, the permissions page and the bridge follow the same rule, so blocking the read or write category covers exactly the same tools everywhere. Tools of a custom server ask by default. Every connector in the registry must have its permission settings (`core/permissions_outils.py`), which `tests/test_classement_connecteurs.py` checks.
+
 ## Account connectors
 
 Connection routes are organized in `connexions/` and `api/connexions*`. The backend manages OAuth start, status, and completion flows. Account tokens must remain server-side and be stored separately by user and provider.

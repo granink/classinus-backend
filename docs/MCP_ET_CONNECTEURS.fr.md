@@ -30,6 +30,14 @@ Les serveurs publics `/mcp/public` et `/mcp/espace` s’appuient sur le mécanis
 
 La configuration publique utilise notamment `URL_RESOURCE_SERVER_PUBLIC` et l’URL de retour OAuth. Les réglages OAuth 2.1 / Dynamic Client Registration dans Supabase sont des prérequis opérationnels distincts du code. Vérifier [RAILWAY_DEPLOY.md](./deployment/RAILWAY_DEPLOY.md) et le tableau de bord Supabase avant d’activer une nouvelle instance.
 
+## Les connecteurs vus depuis Claude
+
+L’outil `clovis_demander_outils` de `/mcp/espace` montre les applications connectées par la personne dans Classinus (comptes et serveurs personnalisés), leurs outils et le réglage choisi dans Classinus (autorisé, demander, refusé). Le réglage est calculé avec la même fonction que la conversation dans Classinus. La règle est généraliste : tout serveur du registre qui n’est pas un outil interne de Classinus est un connecteur (`core/pont_connecteurs_claude.py::SERVEURS_INTERNES`). Cet outil ne fait que consulter. L’outil `clovis_utiliser_outil` exécute un outil seulement s’il est réglé sur « autorisé » : un outil refusé est rejeté avec l’indication de l’autoriser dans Classinus, et rien n’est exécuté si les réglages sont illisibles. L’outil `clovis_utiliser_outil_avec_accord` exécute les outils réglés sur « demander » : il est annoncé comme sensible, donc Claude demande l’accord de la personne avant l’appel, en montrant l’outil visé et ses paramètres. Un outil refusé ne s’exécute par aucun des deux.
+
+La confirmation est affichée par Claude, pas par Classinus. Dans les réglages du connecteur sur Claude, `clovis_utiliser_outil` peut être mis sur « toujours autoriser » (Classinus n’exécute par lui que les outils autorisés), tandis que `clovis_utiliser_outil_avec_accord` doit rester sur « demander » : sinon le réglage « demander » de Classinus ne provoque plus aucune question.
+
+**Lecture ou écriture.** Une seule règle vaut pour tous les connecteurs : un outil est une écriture tant qu'il n'est pas reconnu comme une lecture, d'après le premier mot de son nom (`core/registre_outils.py::est_outil_sensible_serveur_personnel`). La conversation, la page des permissions et le pont suivent la même règle, donc bloquer la catégorie « lecture » ou « écriture » porte exactement sur les mêmes outils partout. Les outils d'un serveur personnalisé demandent toujours par défaut. Chaque connecteur du registre doit avoir ses réglages de permissions (`core/permissions_outils.py`), ce que vérifie `tests/test_classement_connecteurs.py`.
+
 ## Connecteurs de comptes
 
 Les routes de connexion sont organisées dans `connexions/` et `api/connexions*`. Les flux de démarrage, d’état et de finalisation OAuth sont gérés par le backend. Les jetons liés aux comptes doivent rester côté serveur et être séparés par utilisateur et fournisseur.

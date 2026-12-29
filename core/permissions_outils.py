@@ -74,11 +74,27 @@ _APPLI_PAR_PREFIXE = (
     ("custommcp_", "mcp_personnalise"),
 )
 
-GROUPES_APPLICATIONS = frozenset(appli for _prefixe, appli in _APPLI_PAR_PREFIXE if appli != "mcp_personnalise")
+# Connecteurs sans "prefixe_outils" au registre : leurs outils gardent le nom du service, seuls leurs
+# outils de ressources reçoivent le nom de l'application (notion_, google_drive_, github_). Sans ces
+# préfixes, ils n'avaient aucun réglage.
+_APPLI_PAR_PREFIXE += (("notion_", "notion"), ("google_drive_", "google_drive"), ("github_", "github"))
+
+# Google Drive expose des noms sans préfixe : ils sont donc listés (mêmes noms que "outils_autorises"
+# dans core/registre_outils_serveurs.py, l'égalité est vérifiée par un test).
+NOMS_GOOGLE_DRIVE = frozenset({
+    "search_files", "read_file_content", "download_file_content", "list_recent_files",
+    "get_file_metadata", "create_file", "copy_file",
+})
+
+GROUPES_APPLICATIONS = frozenset(
+    [appli for _prefixe, appli in _APPLI_PAR_PREFIXE if appli != "mcp_personnalise"] + ["google_drive"]
+)
 
 
 def appli_de_cle(cle):
     """Nom de l'application concernée, ou None si elle n'est dans aucune."""
+    if cle.split(":", 1)[0] in NOMS_GOOGLE_DRIVE:
+        return "google_drive"
     for prefixe, appli in _APPLI_PAR_PREFIXE:
         if cle.startswith(prefixe):
             return appli
