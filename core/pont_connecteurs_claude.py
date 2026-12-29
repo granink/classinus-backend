@@ -8,7 +8,8 @@ Classinus, plus chaque serveur MCP personnalisé de la personne. Un nouveau conn
 rien changer ici. Le réglage de chaque outil (autoriser, demander, bloquer) est calculé avec la même
 fonction que la conversation dans Classinus (core/execution_outils.py::etat_permission_appel).
 
-Lot 1 : consultation seulement. Rien n'est exécuté ici.
+Lot 1 : consultation. Lot 2 : exécution des outils « autorisés ». Un outil refusé est rejeté, un outil sur
+« demander » n'est pas exécuté ici : il faudra un outil MCP à part, que Claude fait confirmer (lot 3).
 """
 
 import json
@@ -17,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from core import mcp_tools
 from core.execution_outils import cle_autorisation_appel, etat_permission_appel
-from core.permissions_outils import AUTORISER, BLOQUER, DEMANDER
+from core.permissions_outils import AUTORISER, BLOQUER, DEMANDER, Permissions, lire_lignes
 from core.registre_outils import SERVICES_CONNECTABLES
 
 # Serveurs du registre qui font partie de Classinus lui-même : ils ne sont pas des connecteurs.
@@ -29,6 +30,9 @@ SERVEURS_INTERNES = frozenset({
 ATTENTE_DECOUVERTE_SECONDES = 8.0
 TAILLE_PAGE = 50
 LONGUEUR_RESUME = 160
+# Au delà, le résultat est coupé : un très gros texte noierait la conversation de Claude.
+LONGUEUR_MAX_RESULTAT = 100_000
+PREFIXE_PERSO = "custommcp_"
 
 LIBELLES_ETAT = {
     AUTORISER: "autorisé (allowed)",
@@ -72,12 +76,20 @@ def _serveurs_connecteurs(user_id):
     return retenus
 
 
-def _outil(nom, description, schema):
-    return {"nom": nom, "description": description or "", "schema": schema or {}}
+def _outil(nom, description, schema, route):
+    """`route` sert seulement à l'exécution : elle porte des jetons et n'est jamais montrée à Claude."""
+    return {"nom": nom, "description": description or "", "schema": schema or {}, "route": route}
 
 
-def _applications_integrees(user_id, get_secret):
-    serveurs = _serveurs_connecteurs(user_id)
+def _route_integree(serveur, url, headers, outil):
+    route = {"url": url, "headers": headers, "nom_reel": outil.name}
+    url_reveil = mcp_tools._url_reveil(serveur, url)
+    if url_reveil:
+        route["reveil_url"] = url_reveil
+    return route
+
+
+def _applications_integrees(user_id, get_secret, serveurs):
     decouvertes = mcp_tools._decouvrir_serveurs_en_parallele(serveurs, get_secret, user_id, None, None)
     applications = []
     for serveur, decouverte, erreur in decouvertes:
@@ -93,11 +105,14 @@ def _applications_integrees(user_id, get_secret):
         if autorises is not None:
             outils = [o for o in outils if o.name in autorises]
         prefixe = serveur.get("prefixe_outils") or ""
-        liste = [_outil(f"{prefixe}{o.name}", o.description, o.input_schema) for o in outils]
+        liste = [
+            _outil(f"{prefixe}{o.name}", o.description, o.input_schema, _route_integree(serveur, url, headers, o))
+            for o in outils
+        ]
         # Lecture des ressources et des modèles de consigne, comme dans Classinus.
-        for outil, nom_expose, _route in mcp_tools._outils_ressources_application(nom, url, headers, prefixe, {}):
+        for outil, nom_expose, route in mcp_tools._outils_ressources_application(nom, url, headers, prefixe, {}):
             fonction = outil["function"]
-            liste.append(_outil(nom_expose, fonction["description"], fonction["parameters"]))
+            liste.append(_outil(nom_expose, fonction["description"], fonction["parameters"], route))
         applications.append({"id": nom, "nom": _nom_affiche(nom), "outils": liste})
     return applications
 
@@ -113,7 +128,9 @@ def _applications_personnalisees(user_id):
     for outil in lister_outils_pour_utilisateur(user_id, attente_max=ATTENTE_DECOUVERTE_SECONDES):
         serveur_id = outil["route"].get("serveur_id")
         if serveur_id in par_serveur:
-            par_serveur[serveur_id].append(_outil(outil["nom"], outil.get("description"), outil.get("parameters")))
+            par_serveur[serveur_id].append(
+                _outil(outil["nom"], outil.get("description"), outil.get("parameters"), outil["route"])
+            )
     return [
         {"id": groupe_serveur_perso(ligne["id"]), "nom": ligne.get("nom") or "serveur", "outils": par_serveur[ligne["id"]]}
         for ligne in serveurs
@@ -127,7 +144,7 @@ def lister_applications(user_id, get_secret):
     elle est signalée dans la liste des erreurs renvoyée en second."""
     with ThreadPoolExecutor(max_workers=2) as pool:
         futurs = [
-            ("integrees", pool.submit(_applications_integrees, user_id, get_secret)),
+            ("integrees", pool.submit(lambda: _applications_integrees(user_id, get_secret, _serveurs_connecteurs(user_id)))),
             ("personnalisees", pool.submit(_applications_personnalisees, user_id)),
         ]
     applications, erreurs = [], []
@@ -260,3 +277,78 @@ def repondre(applications, permissions, application="", outil="", recherche="", 
             )
         lignes.append(f"• {appli['nom']} (application=\"{appli['id']}\") : {detail}")
     return _page(lignes, page)
+
+
+def _applications_candidates(user_id, get_secret, nom):
+    """Les seules applications à interroger pour trouver cet outil : un appel n'attend pas les autres."""
+    if nom.startswith(PREFIXE_PERSO):
+        return _applications_personnalisees(user_id)
+    serveurs = _serveurs_connecteurs(user_id)
+    prefixes = [s for s in serveurs if s.get("prefixe_outils") and nom.startswith(s["prefixe_outils"])]
+    return _applications_integrees(user_id, get_secret, prefixes or [s for s in serveurs if not s.get("prefixe_outils")])
+
+
+def _permissions_strictes(user_id):
+    """Réglages de la personne, ou None s'ils sont illisibles. Contrairement au chat, le pont n'exécute
+    rien dans ce cas : un outil refusé ne doit pas repasser parce que la base ne répond pas."""
+    try:
+        return Permissions({ligne["cle"]: ligne["etat"] for ligne in lire_lignes(user_id)})
+    except Exception as e:
+        logging.error(f"ERREUR pont connecteurs (réglages) : {type(e).__name__}")
+        return None
+
+
+def _couper(texte):
+    if len(texte) <= LONGUEUR_MAX_RESULTAT:
+        return texte
+    return (
+        texte[:LONGUEUR_MAX_RESULTAT]
+        + "\n[Résultat coupé, demande moins d'éléments. Result truncated, ask for fewer items.]"
+    )
+
+
+def utiliser(user_id, get_secret, nom, arguments=None):
+    """Exécute l'outil `nom` seulement si son réglage dans Classinus est « autoriser »."""
+    nom = (nom or "").strip()
+    arguments = dict(arguments or {})
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futur_reglages = pool.submit(_permissions_strictes, user_id)
+        futur_applications = pool.submit(_applications_candidates, user_id, get_secret, nom)
+    permissions = futur_reglages.result()
+    if permissions is None:
+        return (
+            "Impossible de lire tes réglages pour le moment, rien n'a été exécuté. Réessaie.\n"
+            "Your settings cannot be read right now, nothing was run. Try again."
+        )
+    try:
+        applications = futur_applications.result()
+    except Exception as e:
+        logging.error(f"ERREUR pont connecteurs (recherche de l'outil) : {type(e).__name__}")
+        return (
+            "L'application est injoignable pour le moment, rien n'a été exécuté.\n"
+            "The app is unreachable right now, nothing was run."
+        )
+    _appli, trouve = _trouver_outil(applications, nom)
+    if not trouve:
+        return (
+            f"Outil inconnu, non connecté ou injoignable : {nom}. Vérifie avec clovis_demander_outils.\n"
+            f"Unknown, not connected or unreachable tool: {nom}. Check with clovis_demander_outils."
+        )
+
+    etat = reglage_outil(nom, permissions, arguments.get("action"))
+    if etat == BLOQUER:
+        return (
+            f"Outil refusé : « {nom} » est bloqué dans Classinus, rien n'a été exécuté. Pour l'utiliser, "
+            "autorise le dans Classinus, dans Connexions, en ouvrant l'application concernée.\n"
+            f"Blocked tool: \"{nom}\" is blocked in Classinus, nothing was run. To use it, allow it in "
+            "Classinus, in Connections, by opening the app."
+        )
+    if etat != AUTORISER:
+        return (
+            f"« {nom} » est réglé sur « demander » dans Classinus, rien n'a été exécuté. L'exécution avec "
+            "accord depuis Claude n'est pas encore disponible : passe le sur « autoriser » dans Classinus "
+            "pour l'utiliser ici.\n"
+            f"\"{nom}\" is set to \"ask first\" in Classinus, nothing was run. Running it with your approval "
+            "from Claude is not available yet: set it to \"allow\" in Classinus to use it here."
+        )
+    return _couper(mcp_tools.appeler_outil(nom, arguments, {nom: trouve["route"]}) or "")

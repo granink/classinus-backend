@@ -10,7 +10,7 @@ from mcp.types import ToolAnnotations
 
 from core import mcp_tools
 from core.autorisations_outils import AutorisationsDuTour
-from core.pont_connecteurs_claude import lister_applications, repondre
+from core.pont_connecteurs_claude import lister_applications, repondre, utiliser
 from core.serveur_mcp_espace import _user_id_authentifie, mcp_espace
 
 
@@ -31,8 +31,8 @@ def demander_outils(ctx: Context, application: str = "", outil: str = "", recher
     - outil : le détail et les paramètres d'un outil précis.
 
     Un outil refusé ne s'utilise pas : dis à la personne qu'il est refusé et qu'elle doit
-    l'autoriser dans Classinus. (A blocked tool must not be used: tell the user it is blocked
-    and that they need to allow it in Classinus.)
+    l'autoriser dans Classinus. Un outil autorisé s'exécute avec clovis_utiliser_outil. (A blocked tool must not be used: tell the user it is blocked
+    and that they need to allow it in Classinus. Run an allowed tool with clovis_utiliser_outil.)
     """
     user_id = _user_id_authentifie(ctx)
     if not user_id:
@@ -47,3 +47,27 @@ def demander_outils(ctx: Context, application: str = "", outil: str = "", recher
             "Some apps could not be read, please try again."
         )
     return texte
+
+
+@mcp_espace.tool(
+    name="clovis_utiliser_outil",
+    title="Utiliser un outil d'une application connectée",
+    # Cet outil peut écrire ou supprimer chez un service : Claude doit le savoir.
+    annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=True),
+)
+def utiliser_outil(ctx: Context, outil: str, arguments: dict | None = None) -> str:
+    """
+    Exécute un outil d'une application connectée dans Classinus, seulement s'il y est réglé sur
+    « autorisé ». Trouve d'abord son nom exact et ses paramètres avec clovis_demander_outils.
+
+    - outil : le nom exact de l'outil ;
+    - arguments : ses paramètres, sous forme d'objet.
+
+    Si l'outil est refusé, dis à la personne qu'elle doit l'autoriser dans Classinus, et n'essaie
+    pas de contourner. (Runs a connected app tool only when it is set to allowed in Classinus.
+    If it is blocked, tell the user to allow it in Classinus and do not work around it.)
+    """
+    user_id = _user_id_authentifie(ctx)
+    if not user_id:
+        return "Erreur : utilisateur non authentifié. (Error: user not authenticated.)"
+    return utiliser(user_id, mcp_tools._get_secret_local, outil, arguments)

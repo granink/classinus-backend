@@ -83,6 +83,7 @@ def test_les_outils_internes_ne_sont_jamais_des_connecteurs():
 
 def test_une_panne_des_serveurs_personnalises_ne_cache_pas_les_autres():
     with patch.object(pont, "_applications_integrees", lambda *a: _applications()[:1]), \
+         patch.object(pont, "_serveurs_connecteurs", lambda user_id: []), \
          patch.object(pont, "_applications_personnalisees", side_effect=RuntimeError("panne")):
         applications, erreurs = pont.lister_applications("u1", None)
     assert [a["id"] for a in applications] == ["vercel_mcp"] and erreurs == ["personnalisees"]
@@ -104,6 +105,73 @@ def test_decouverte_reelle_prefixe_et_applications_non_connectees():
          patch.object(mcp_tools, "_serveurs_disponibles", lambda: ["alpha", "beta"]), \
          patch.object(mcp_tools, "_lister_outils_serveur_avec_cache", lambda *a, **k: catalogue), \
          patch.object(mcp_tools, "_outils_ressources_application", lambda *a: []):
-        applications = pont._applications_integrees("u1", None)
+        applications = pont._applications_integrees("u1", None, pont._serveurs_connecteurs("u1"))
     assert [a["id"] for a in applications] == ["alpha"]
     assert applications[0]["outils"][0]["nom"] == "alpha_list_items"
+
+
+def _executer(nom, etats=None, arguments=None, lignes_en_panne=False):
+    """Appelle pont.utiliser avec de faux réglages et renvoie (texte, appels réellement exécutés)."""
+    appels = []
+    applications = _applications()
+    for application in applications:
+        for outil in application["outils"]:
+            outil["route"] = {"url": "http://service.test/mcp", "headers": {"Authorization": "secret"}}
+
+    def lignes(user_id):
+        if lignes_en_panne:
+            raise RuntimeError("panne")
+        return [{"cle": cle, "etat": etat} for cle, etat in (etats or {}).items()]
+
+    def appeler(nom_outil, args, routage, arret=None):
+        appels.append((nom_outil, args, list(routage)))
+        return "resultat"
+
+    with patch.object(pont, "lire_lignes", lignes), \
+         patch.object(pont, "_applications_candidates", lambda *a: applications), \
+         patch.object(mcp_tools, "appeler_outil", appeler):
+        return pont.utiliser("u1", None, nom, arguments), appels
+
+
+def test_un_outil_autorise_est_execute_avec_ses_arguments():
+    texte, appels = _executer("vercel_list_projects", arguments={"limit": 2})
+    assert texte == "resultat"
+    assert appels == [("vercel_list_projects", {"limit": 2}, ["vercel_list_projects"])]
+
+
+def test_une_ecriture_autorisee_par_la_personne_est_executee():
+    _texte, appels = _executer("vercel_delete_project", {"vercel_delete_project": "autoriser"})
+    assert len(appels) == 1
+
+
+def test_un_outil_refuse_ou_sur_demander_n_est_jamais_execute():
+    refuse, appels = _executer("vercel_list_projects", {"vercel_list_projects": "bloquer"})
+    assert appels == [] and "refusé" in refuse and "Classinus" in refuse
+    for nom in ("vercel_delete_project", OUTIL_PERSO):
+        texte, appels = _executer(nom)
+        assert appels == [] and "demander" in texte
+
+
+def test_reglages_illisibles_rien_n_est_execute():
+    texte, appels = _executer("vercel_list_projects", lignes_en_panne=True)
+    assert appels == [] and "rien n'a été exécuté" in texte
+
+
+def test_outil_inconnu_et_messages_bilingues():
+    texte, appels = _executer("vercel_inconnu")
+    assert appels == [] and "\n" in texte and "--" not in texte
+
+
+def test_gros_resultat_coupe():
+    assert len(pont._couper("a" * (pont.LONGUEUR_MAX_RESULTAT + 50))) < pont.LONGUEUR_MAX_RESULTAT + 200
+
+
+def test_seule_l_application_de_l_outil_est_interrogee():
+    registre = [{"nom": "alpha", "prefixe_outils": "alpha_"}, {"nom": "beta", "prefixe_outils": "beta_"}, {"nom": "sans"}]
+    demandes = []
+    with patch.object(pont, "_serveurs_connecteurs", lambda user_id: registre), \
+         patch.object(pont, "_applications_integrees", lambda u, g, s: demandes.append([x["nom"] for x in s]) or []), \
+         patch.object(pont, "_applications_personnalisees", lambda user_id: demandes.append("perso") or []):
+        for nom in ("beta_list", "outil_libre", "custommcp_x"):
+            pont._applications_candidates("u1", None, nom)
+    assert demandes == [["beta"], ["sans"], "perso"]

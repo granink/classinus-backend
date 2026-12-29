@@ -28,7 +28,7 @@ La configuration publique utilise notamment `URL_RESOURCE_SERVER_PUBLIC` et l’
 
 ## Les connecteurs vus depuis Claude
 
-L’outil `clovis_demander_outils` de `/mcp/espace` montre les applications connectées par la personne dans Classinus (comptes et serveurs personnalisés), leurs outils et le réglage choisi dans Classinus (autorisé, demander, refusé). Le réglage est calculé avec la même fonction que la conversation dans Classinus. La règle est généraliste : tout serveur du registre qui n’est pas un outil interne de Classinus est un connecteur (`core/pont_connecteurs_claude.py::SERVEURS_INTERNES`). Cet outil ne fait que consulter ; exécuter un outil depuis Claude n’est pas encore possible.
+L’outil `clovis_demander_outils` de `/mcp/espace` montre les applications connectées par la personne dans Classinus (comptes et serveurs personnalisés), leurs outils et le réglage choisi dans Classinus (autorisé, demander, refusé). Le réglage est calculé avec la même fonction que la conversation dans Classinus. La règle est généraliste : tout serveur du registre qui n’est pas un outil interne de Classinus est un connecteur (`core/pont_connecteurs_claude.py::SERVEURS_INTERNES`). Cet outil ne fait que consulter. L’outil `clovis_utiliser_outil` exécute un outil seulement s’il est réglé sur « autorisé » : un outil refusé est rejeté avec l’indication de l’autoriser dans Classinus, et rien n’est exécuté si les réglages sont illisibles. Les outils réglés sur « demander » ne sont pas encore exécutables depuis Claude.
 
 ## Connecteurs de comptes
 
