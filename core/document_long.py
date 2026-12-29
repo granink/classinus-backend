@@ -7,20 +7,22 @@ et personne ne comptait les pages. Un document de 100 pages ne passait pas. Ici 
 PLAN (chapitres, pages visées, consignes). C'est ce module, côté serveur, qui fait rédiger les chapitres un par
 un par un modèle d'écriture, compte les pages du fichier réel, complète ce qui manque, puis assemble le fichier.
 
-Fonctionnement en reprises : un appel travaille environ `duree_appel_secondes` (au moins une étape) puis rend la main avec
-l'avancement ("chapitre 4 sur 12"). L'état (plan, texte déjà écrit) est gardé dans le stockage sous
-documents-longs/<id>.json : l'IA rappelle l'outil avec reprise_id jusqu'à la livraison. Rien ne se perd si un
-appel est interrompu, et le contexte de l'IA du chat ne grossit pas (elle ne voit que l'avancement).
+L'écriture se fait en arrière-plan (core/document_long_fil.py) : l'outil rend la main tout de suite. L'état (plan,
+texte déjà écrit) est gardé dans le stockage sous documents-longs/<id>.json et enregistré après chaque étape : un
+redémarrage reprend au même endroit. Le contexte de l'IA du chat ne grossit pas (elle ne voit que l'avancement).
 
 Modèle d'écriture : celui que la personne a choisi dans le sélecteur du chat (noté par conversation dans
 core/modele_du_tour.py) et gardé dans l'état du document, avec son effort. À défaut (aucun modèle choisi) :
 la variable d'environnement CLASSINUS_MODELE_DOCUMENT_LONG, puis le modèle Groq principal (GROQ_PRIMARY).
 """
+import contextvars
 import json
 import logging
 import math
 import os
+import queue
 import re
+import threading
 import time
 import uuid
 
@@ -73,7 +75,7 @@ def ecrire_texte(systeme: str, consigne: str, modele: str = "", effort: str = No
             modele, systeme, [{"role": "user", "content": consigne}],
             effort=effort_valide_pour_modele(modele, effort),
         )
-        return "".join(m for m in morceaux if isinstance(m, str)).strip()
+        return "".join(m for m in _sans_long_silence(morceaux) if isinstance(m, str)).strip()
     from groq import Groq
 
     from constantes_agent import GROQ_PRIMARY, get_secret
@@ -87,6 +89,36 @@ def ecrire_texte(systeme: str, consigne: str, modele: str = "", effort: str = No
     )
     journaliser_usage(GROQ_PRIMARY, reponse.usage, chemin="texte")
     return (reponse.choices[0].message.content or "").strip()
+
+
+def _sans_long_silence(flux):
+    """Relit le flux d'un modèle et lève TimeoutError s'il ne dit plus rien (ni texte ni réflexion) pendant
+    DOCUMENT_LONG_SILENCE_MAX_S secondes. Tant que quelque chose arrive, aucune durée totale n'est imposée."""
+    try:
+        silence_max = float(os.environ.get("DOCUMENT_LONG_SILENCE_MAX_S", 900))
+    except ValueError:
+        silence_max = 900.0
+    recu = queue.Queue()
+
+    def lire():
+        try:
+            for element in flux:
+                recu.put(("element", element))
+            recu.put(("fin", None))
+        except BaseException as e:
+            recu.put(("erreur", e))
+
+    threading.Thread(target=contextvars.copy_context().run, args=(lire,), daemon=True).start()
+    while True:
+        try:
+            genre, valeur = recu.get(timeout=silence_max)
+        except queue.Empty:
+            raise TimeoutError(f"Le modèle d'écriture n'a rien envoyé depuis {int(silence_max)} secondes.")
+        if genre == "fin":
+            return
+        if genre == "erreur":
+            raise valeur
+        yield valeur
 
 
 def _systeme_diapositives(langue: str) -> str:
@@ -447,12 +479,29 @@ def _completer_si_court(etat: dict) -> bool:
     return True
 
 
-def avancer(etat: dict, duree_secondes: float = None) -> dict:
-    """Travaille jusqu'à la fin du temps imparti ou de la livraison. L'état est sauvegardé après chaque étape."""
+_TYPES = {
+    "word": ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+    "pdf": ("pdf", "application/pdf"),
+    "markdown": ("md", "text/markdown"),
+    "powerpoint": ("pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+}
+
+
+def nom_et_type(etat: dict) -> tuple:
+    extension, mime = _TYPES[etat["format"]]
+    return f"{etat['titre']}.{extension}", mime
+
+
+def avancer(etat: dict, duree_secondes: float = None, avant_etape=None, sauver=None) -> dict:
+    """Travaille jusqu'à la fin du temps imparti ou de la livraison. L'état est sauvegardé après chaque étape.
+    `avant_etape()` renvoyant False arrête le travail entre deux étapes ; `sauver` remplace l'enregistrement."""
+    sauver = sauver or _sauver
     limite = time.monotonic() + (PARAMETRES["duree_appel_secondes"] if duree_secondes is None else duree_secondes)
     etapes = 0
-    _sauver(etat)
+    sauver(etat)
     while etat["phase"] != "termine":
+        if avant_etape and not avant_etape():
+            break
         if etat["phase"] == "redaction":
             a_retenir = _memoire.chapitre_a_retenir(etat)
             if a_retenir is not None:
@@ -460,12 +509,12 @@ def avancer(etat: dict, duree_secondes: float = None) -> dict:
                     break
                 _memoire.retenir(etat, a_retenir)
                 etapes += 1
-                _sauver(etat)
+                sauver(etat)
                 continue
             suivant = next((i for i, c in enumerate(etat["chapitres"]) if not c["fini"]), None)
             if suivant is None:
                 etat["phase"] = "assemblage"
-                _sauver(etat)
+                sauver(etat)
                 continue
             if etapes and time.monotonic() >= limite:
                 break
@@ -476,11 +525,11 @@ def avancer(etat: dict, duree_secondes: float = None) -> dict:
                 finally:
                     contexte_usage.reset(jeton)
                 etapes += 1
-                _sauver(etat)
+                sauver(etat)
                 continue
             _avancer_chapitre(etat, suivant)
             etapes += 1
-            _sauver(etat)
+            sauver(etat)
         elif etat["phase"] == "assemblage":
             if etapes and time.monotonic() >= limite and etat["format"] != "markdown":
                 break
@@ -488,7 +537,7 @@ def avancer(etat: dict, duree_secondes: float = None) -> dict:
             etapes += 1
             if not _completer_si_court(etat):
                 etat["phase"] = "termine"
-            _sauver(etat)
+            sauver(etat)
     return etat
 
 

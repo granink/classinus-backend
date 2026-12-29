@@ -40,6 +40,7 @@ from core.generation_donnees import exporter_donnees as _exporter_donnees
 from core.calcul_symbolique import calculer_symbolique as _calculer_symbolique, ErreurCalculSymbolique
 
 from core import document_long as _document_long
+from core import document_long_fil as _fil_document
 from core import cartes_styles as _cartes_styles
 from core import versions_documents as _versions_documents
 from core.cartes_versions import creer_cartes as _creer_cartes
@@ -577,11 +578,11 @@ _DOC_LONG = (
     "(true par défaut), langue (fr ou en), orientation, marges_cm, taille_police_pt, interligne. En PowerPoint : "
     "couleurs ({\"fond\", \"texte\", \"principale\", \"accent\", \"couverture\"}), decor (bande, cercles, filet, angle, "
     "pastilles ou double), sous_titre, sommaire.\n\n"
-    "Un appel travaille environ 3 minutes puis rend la main avec l'avancement (par exemple « 4 chapitres sur 12 »). "
-    "Tant que la réponse dit de continuer, rappelle IMMÉDIATEMENT generer_document_long avec reprise_id (la valeur "
-    "donnée) et rien d'autre ; ne réponds pas à l'utilisateur avant la livraison, sauf une courte phrase "
-    "d'avancement. Le dernier appel renvoie le lien du fichier et le nombre de pages réel. Un long document prend "
-    "plusieurs minutes et coûte plus qu'une réponse normale : préviens l'utilisateur en une phrase au premier appel."
+    "La rédaction se fait en arrière-plan : le premier appel rend la main tout de suite. Ne rappelle pas l'outil en "
+    "boucle. Dis à la personne que le document s'écrit, qu'elle peut continuer à discuter ou fermer la page, et "
+    "qu'un long document prend plusieurs minutes et coûte plus qu'une réponse normale. Quand elle demande où ça en "
+    "est, ou le fichier, appelle avec reprise_id seul : tu reçois l'avancement, ou le lien et le nombre de pages "
+    "réel. Cet appel reprend aussi un document arrêté ou en échec. arreter=true avec reprise_id l'arrête."
 )
 
 
@@ -610,6 +611,7 @@ def generer_document_long(
     fichiers_source: list = None,
     feuille_de_style: dict = None,
     reference_style: str = "",
+    arreter: bool = False,
     ctx: Context = None,
 ) -> str:
     try:
@@ -621,6 +623,19 @@ def generer_document_long(
         try:
             if (reprise_id or "").strip():
                 etat = _document_long.charger_etat(reprise_id, user_id)
+                if arreter:
+                    _fil_document.demander_arret(etat)
+                    return (
+                        f"Arrêt demandé : la rédaction s'arrête après l'étape en cours, le texte écrit est gardé. "
+                        f"Pour reprendre plus tard : reprise_id=\"{etat['id']}\"."
+                    )
+                situation = _fil_document.statut(etat)
+                if situation == "termine":
+                    return _texte_livraison(etat)
+                if situation not in _fil_document.EN_COURS:
+                    _fil_document.lancer(etat)
+                    situation = "attente"
+                return _texte_en_cours(etat, situation)
             else:
                 if format in ("word", "pdf", "powerpoint"):
                     refus = _cartes_styles.refus_sans_langage(format, langage)
@@ -646,40 +661,43 @@ def generer_document_long(
                     feuille_de_style=feuille_de_style, reference_style=reference_style,
                 )
                 etat["source"] = _document_long.lire_sources(fichiers_source or [], user_id)
+                etat["conversation_id"] = conversation_id
         except ValueError as e:
             return f"Erreur : {e}"
-        etat = _document_long.avancer(etat)
-        if etat["phase"] != "termine":
-            return (
-                f"{_document_long.resume_avancement(etat)}\n"
-                f"Rappelle generer_document_long avec reprise_id=\"{etat['id']}\" (rien d'autre) pour continuer."
-            )
-        nom, mime = {
-            "word": (f"{etat['titre']}.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
-            "pdf": (f"{etat['titre']}.pdf", "application/pdf"),
-            "markdown": (f"{etat['titre']}.md", "text/markdown"),
-            "powerpoint": (
-                f"{etat['titre']}.pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            ),
-        }[etat["format"]]
-        _sauvegarder_generation_bibliotheque(ctx, etat["url"], nom, mime)
-        texte = f"Document généré : {etat['url']}"
-        if etat.get("url_apercu"):
-            texte += f" (aperçu visuel : {etat['url_apercu']})"
-        for avertissement in etat.get("avertissements") or []:
-            texte += f"\nAttention : {avertissement}"
-        voulues = etat["pages_cible"]
-        unite = _document_long.PARAMETRES["unite"][etat["format"]]
-        if etat["pages"]:
-            texte += f"\nComptées dans le fichier : {etat['pages']} {unite}(s) (visé : {voulues})."
-            if etat["pages"] < voulues * _document_long.PARAMETRES["part_pages_acceptee"]:
-                texte += " Le nombre visé n'est pas atteint : dis-le à l'utilisateur plutôt que d'annoncer le contraire."
-        else:
-            texte += f"\nNombre de {unite}s estimé : {_document_long._pages_estimees(etat)} (visé : {voulues}), non compté dans le fichier."
-        return texte
+        _document_long._sauver(etat)
+        _fil_document.lancer(etat)
+        return _texte_en_cours(etat, "attente")
     except Exception as e:
         logging.error(f"ERREUR outil generation (document long) : {e}")
         return "Erreur : la génération du long document a échoué, réessaie avec reprise_id pour reprendre là où c'était."
+
+
+def _texte_en_cours(etat: dict, situation: str) -> str:
+    attente = " Il attend une place : le serveur écrit déjà d'autres documents." if situation == "attente" else ""
+    return (
+        f"{_document_long.resume_avancement(etat)}\n"
+        f"Le document s'écrit en arrière-plan sur le serveur, même si la conversation est fermée.{attente} "
+        "Ne rappelle pas l'outil maintenant : dis-le à la personne en une ou deux phrases. Le fichier sera rangé "
+        "dans sa bibliothèque et la carte de suivi l'affiche dès qu'il est prêt. Seulement quand elle demande où ça "
+        f"en est, rappelle generer_document_long avec reprise_id=\"{etat['id']}\" (arreter=true pour arrêter)."
+    )
+
+
+def _texte_livraison(etat: dict) -> str:
+    texte = f"Document généré : {etat['url']}"
+    if etat.get("url_apercu"):
+        texte += f" (aperçu visuel : {etat['url_apercu']})"
+    for avertissement in etat.get("avertissements") or []:
+        texte += f"\nAttention : {avertissement}"
+    voulues = etat["pages_cible"]
+    unite = _document_long.PARAMETRES["unite"][etat["format"]]
+    if etat["pages"]:
+        texte += f"\nComptées dans le fichier : {etat['pages']} {unite}(s) (visé : {voulues})."
+        if etat["pages"] < voulues * _document_long.PARAMETRES["part_pages_acceptee"]:
+            texte += " Le nombre visé n'est pas atteint : dis-le à l'utilisateur plutôt que d'annoncer le contraire."
+    else:
+        texte += f"\nNombre de {unite}s estimé : {_document_long._pages_estimees(etat)} (visé : {voulues}), non compté dans le fichier."
+    return texte
 
 
 generer_document_long.__doc__ = _DOC_LONG.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"])) + (

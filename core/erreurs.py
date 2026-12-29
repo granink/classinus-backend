@@ -432,6 +432,7 @@ MESSAGES_FR: dict[str, str] = {
     # garder synchronise avec lib/erreurs.ts cote clovis-frontend.
     "MINUTEUR_DUREE_INVALIDE": "Cette durée de minuteur n'est pas valide.",
     "MINUTEUR_INTROUVABLE": "Ce minuteur est introuvable.",
+    "DOCUMENT_LONG_INTROUVABLE": "Ce long document est introuvable.",
     "MINUTEUR_DEJA_TERMINE": "Ce minuteur est déjà terminé ou arrêté.",
     "MINUTEUR_ECHEC": "Impossible de mettre à jour ce minuteur pour le moment.",
     "LISTE_ATTENTE_PALIER_INVALIDE": "Choisis un des paliers proposés.",
@@ -996,6 +997,7 @@ MESSAGES_EN: dict[str, str] = {
     "DOSSIER_DESTINATION_INTROUVABLE": "Destination folder not found.",
     "MINUTEUR_DUREE_INVALIDE": "This timer duration is invalid.",
     "MINUTEUR_INTROUVABLE": "Timer not found.",
+    "DOCUMENT_LONG_INTROUVABLE": "Long document not found.",
     "MINUTEUR_DEJA_TERMINE": "This timer has already ended or been stopped.",
     "MINUTEUR_ECHEC": "Unable to update this timer right now.",
     "LISTE_ATTENTE_PALIER_INVALIDE": "Choose one of the plans shown.",
