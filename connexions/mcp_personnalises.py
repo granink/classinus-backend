@@ -38,6 +38,11 @@ from connexions.mcp_reseau_securise import (
     verifier_ip_publique,
 )
 from connexions.mcp_site_officiel import adresse_du_site_officiel, hote_de
+from connexions.mcp_application import (
+    MESSAGE_NON_APPROUVEE,
+    application_configuree,
+    noms_variables_application,
+)
 from core.chiffrement_jetons import chiffrer_jeton, dechiffrer_jeton, dechiffrer_ligne
 from core.suivi_progression_outil import options_progression
 from connexions import mcp_personnalises_jeton as _jeton
@@ -1324,7 +1329,7 @@ def demarrer_oauth(serveur_id: str, user_id: str) -> str:
             raise ValueError("Aucun serveur d’autorisation OAuth n’est annoncé.")
         metadata = _metadata_serveur_autorisation(issuers[0])
         registration_endpoint = metadata.get("registration_endpoint")
-        application = None if registration_endpoint else application_configuree(url_mcp)
+        application = application_configuree(url_mcp)
         if not registration_endpoint and not application:
             raise ValueError("Ce serveur OAuth n’accepte pas l’enregistrement dynamique. Si possible, choisis l’authentification Bearer.")
         methods = metadata.get("token_endpoint_auth_methods_supported") or []
@@ -1333,13 +1338,22 @@ def demarrer_oauth(serveur_id: str, user_id: str) -> str:
             secret = application[1]
             seulement_basic = "client_secret_basic" in methods and "client_secret_post" not in methods
             methode = ("client_secret_basic" if seulement_basic else "client_secret_post") if secret else "none"
-        client = {"client_id": application[0], "client_secret": application[1] or None} if application else _poster_json_securise(registration_endpoint, {
-            "client_name": "Classinus",
-            "redirect_uris": [URL_RETOUR],
-            "grant_types": ["authorization_code", "refresh_token"],
-            "response_types": ["code"],
-            "token_endpoint_auth_method": methode,
-        })
+        if application:
+            client = {"client_id": application[0], "client_secret": application[1] or None}
+        else:
+            try:
+                client = _poster_json_securise(registration_endpoint, {
+                    "client_name": "Classinus",
+                    "redirect_uris": [URL_RETOUR],
+                    "grant_types": ["authorization_code", "refresh_token"],
+                    "response_types": ["code"],
+                    "token_endpoint_auth_method": methode,
+                })
+            except Exception as exc:
+                if getattr(getattr(exc, "response", None), "status_code", None) not in (401, 403):
+                    raise
+                logging.info("Enregistrement refusé par le fournisseur : application non approuvée.")
+                _erreur("MCP_APPLICATION_NON_APPROUVEE", MESSAGE_NON_APPROUVEE, 400)
         client_id = client.get("client_id")
         if not client_id:
             raise ValueError("Le fournisseur OAuth n’a pas renvoyé de client_id.")
@@ -1462,18 +1476,6 @@ def _statut_sans_authentification(url: str) -> int | None:
     except Exception as exc:
         logging.info("Sondage MCP sans réponse (hôte %s, type %s).", hote_de(url), type(exc).__name__)
         return None
-
-
-def noms_variables_application(url: str) -> tuple[str, str]:
-    """Variables du serveur (Coolify) pour une application créée chez le fournisseur, nommées d'après l'adresse."""
-    base = "MCP_APP_" + re.sub(r"[^A-Z0-9]+", "_", (hote_de(url) or "").upper()).strip("_")
-    return f"{base}_ID", f"{base}_SECRET"
-
-
-def application_configuree(url: str) -> tuple[str, str] | None:
-    nom_id, nom_secret = noms_variables_application(url)
-    identifiant = os.environ.get(nom_id, "").strip()
-    return (identifiant, os.environ.get(nom_secret, "").strip()) if identifiant else None
 
 
 def _autorisation_en_un_clic_possible(url: str) -> bool:

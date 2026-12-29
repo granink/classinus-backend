@@ -69,6 +69,26 @@ def _demande_une_application(url: str) -> bool:
         return False
 
 
+def _liste_fermee(url: str) -> bool:
+    """Essaie l'enregistrement automatique avant de proposer le connecteur à tous."""
+    if mcp.application_configuree(url) or not mcp.URL_RETOUR:
+        return False
+    try:
+        emetteur = mcp._metadata_resource(url)["authorization_servers"][0]
+        adresse = mcp._metadata_serveur_autorisation(emetteur).get("registration_endpoint")
+        if not adresse:
+            return False
+        mcp._poster_json_securise(adresse, {
+            "client_name": "Classinus", "redirect_uris": [mcp.URL_RETOUR],
+            "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"],
+            "token_endpoint_auth_method": "none",
+        })
+    except Exception as exc:
+        logging.info("Essai d'enregistrement du connecteur sans succès (%s).", type(exc).__name__)
+        return getattr(getattr(exc, "response", None), "status_code", None) in (401, 403)
+    return False
+
+
 def connecteurs_actifs() -> list[dict]:
     lignes = (
         mcp._SUPABASE.table("connecteurs_plateforme").select("id,url,nom")
@@ -113,6 +133,13 @@ def ajouter(payload: AdressePayload, utilisateur=Depends(utilisateur_courant)):
     mode = _mode(url)
     if mode == "injoignable":
         mcp._erreur("MCP_URL_INVALIDE", "Cette adresse ne répond pas comme un serveur MCP.")
+    if mode == "oauth" and _liste_fermee(url):
+        identifiant, secret = mcp.noms_variables_application(url)
+        mcp._erreur(
+            "MCP_APPLICATION_NON_APPROUVEE",
+            f"{mcp.MESSAGE_NON_APPROUVEE} Fais inscrire Classinus chez ce fournisseur, "
+            f"puis ajoute {identifiant} et {secret} sur le serveur.",
+        )
     mcp._SUPABASE.table("connecteurs_plateforme").upsert(
         {"url": url, "nom": (payload.nom or "").strip() or None, "actif": True}, on_conflict="url"
     ).execute()
