@@ -111,3 +111,11 @@ def test_sans_palettes_le_lien_reste_intact(stockage):
     resultat = {"url": url}
     couleurs.marquer(resultat)
     assert resultat["url"] == url
+
+
+def test_nouvelles_palettes_redonnent_un_lien_marque(stockage):
+    url = _generer()["url"]
+    avant = couleurs.lien_a_redonner(url)
+    couleurs.ajouter_palettes(url, [{**PALETTES[0], "principale": "6A4C93"}])
+    apres = couleurs.lien_a_redonner(url)
+    assert apres.startswith(f"{url}#couleurs-lot-") and apres != avant
