@@ -194,6 +194,8 @@ def _ecrivain(mots_par_reponse=300, fin_apres=None):
     appels = []
 
     def ecrire(systeme, consigne, **_k):
+        if "objet JSON" in systeme:  # planification avant le premier chapitre, à part des appels de rédaction
+            return '{"feuille_de_style": {"ton": "clair"}, "chapitres": [{"numero": 1, "miniature": {"role": "a"}}, {"numero": 2, "miniature": {"role": "b"}}]}'
         appels.append(consigne)
         texte = "## Section\n\n" + " ".join(["mot"] * mots_par_reponse) + " $E=mc^2$."
         if fin_apres and len(appels) % fin_apres == 0:
@@ -252,6 +254,8 @@ class RedactionTest(unittest.TestCase):
         etat = dl.creer_etat("L", "markdown", PLAN, "", {}, "fr", "u1")
         ecrire, _ = _ecrivain(mots_par_reponse=700)
         with patch.object(dl, "ecrire_texte", ecrire):
+            dl.avancer(etat, duree_secondes=0)
+            self.assertEqual(etat["planification"], "faite")
             dl.avancer(etat, duree_secondes=0)
             self.assertEqual(etat["phase"], "redaction")
             self.assertEqual(etat["chapitres"][0]["reponses"], 1)

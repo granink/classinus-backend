@@ -24,6 +24,7 @@ import re
 import time
 import uuid
 
+from core import document_long_miniature as _miniature
 from core import stockage_r2
 from core.generation_documents import BUCKET
 
@@ -287,7 +288,8 @@ def lire_sources(liens: list, user_id: str) -> str:
 
 
 def creer_etat(titre: str, format_: str, plan: list, brief: str, options: dict, langue: str, user_id: str, pages_cible: int = 0,
-                modele: str = "", effort: str = None) -> dict:
+                modele: str = "", effort: str = None,
+                feuille_de_style: dict = None, reference_style: str = "") -> dict:
     """Valide le plan et crée l'état. ValueError (message pour l'IA) si le plan est inutilisable."""
     format_ = {"docx": "word", "md": "markdown", "txt": "markdown", "pptx": "powerpoint", "presentation": "powerpoint", "diaporama": "powerpoint"}.get(str(format_).strip().lower(), str(format_).strip().lower())
     if format_ not in PARAMETRES["formats"]:
@@ -316,12 +318,14 @@ def creer_etat(titre: str, format_: str, plan: list, brief: str, options: dict, 
     total = sum(c["pages"] for c in chapitres)
     if total > PARAMETRES["pages_total_max"]:
         raise ValueError(f"Au plus {PARAMETRES['pages_total_max']} pages au total (le plan en demande {total}).")
-    return {
+    etat = {
         "id": str(uuid.uuid4()), "user_id": user_id or "", "titre": str(titre).strip(), "format": format_,
         "brief": str(brief or "").strip(), "options": options, "langue": langue or "fr", "chapitres": chapitres,
         "pages_cible": int(pages_cible or 0) or total, "phase": "redaction", "extensions": 0, "url": "", "pages": None,
         "avertissements": [], "modele": str(modele or ""), "effort": effort or None,
     }
+    _miniature.preparer(etat, plan, feuille_de_style, reference_style)
+    return etat
 
 
 # --- Assemblage ------------------------------------------------------------------------------------------
@@ -450,6 +454,11 @@ def avancer(etat: dict, duree_secondes: float = None) -> dict:
                 continue
             if etapes and time.monotonic() >= limite:
                 break
+            if _miniature.a_planifier(etat):
+                _miniature.planifier_lot(etat, ecrire_texte)
+                etapes += 1
+                _sauver(etat)
+                continue
             _avancer_chapitre(etat, suivant)
             etapes += 1
             _sauver(etat)

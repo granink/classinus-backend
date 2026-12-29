@@ -560,6 +560,15 @@ _DOC_LONG = (
     "nombre de diapositives (un titre de section est ajouté automatiquement ; 100 diapositives = par exemple "
     "10 sections de 9 à 10 diapositives). Pas de chapitre « Sommaire » ni « Page de garde » : ils sont "
     "ajoutés par les options.\n"
+    "Plan détaillé, recommandé : ajoute à chaque chapitre \"miniature\" : {\"role\" (place dans l'ensemble), \"resume\" "
+    "(trois lignes au plus), \"points_cles\" [{\"titre\", \"detail\"}], \"couvre\" [sujets traités ici], \"ailleurs\" "
+    "[{\"chapitre\" (numéro d'un autre chapitre), \"sujet\"}], \"termes\" [termes définis ici], \"blocs\" [parmi "
+    "tableaux, encadres, exemples, formules, exercices]}.\n"
+    "feuille_de_style, recommandée, commune à tout le document : {\"ton\", \"personne\", \"vocabulaire\", "
+    "\"notations\", \"encadres\" (leur usage), \"profondeur_titres\" (1 à 3), \"glossaire\" [{\"terme\", "
+    "\"definition\"}], \"squelette\" [parties habituelles d'un chapitre]}.\n"
+    "reference_style : facultatif, un extrait d'environ une demi-page qui montre le ton et la forme voulus.\n"
+    "Ce que tu ne fournis pas est préparé par le serveur.\n"
     "brief : les consignes générales pour tout le document (public, niveau, ton, vocabulaire, contraintes).\n"
     "pages_totales : seulement si le nombre de pages demandé diffère de la somme du plan.\n"
     "Options de mise en forme (Word et PDF) : couleurs ({\"principale\", \"accent\", \"texte\"} en hexadécimal ; Word et PDF "
@@ -599,6 +608,8 @@ def generer_document_long(
     decor: str = "",
     langage: str = "",
     fichiers_source: list = None,
+    feuille_de_style: dict = None,
+    reference_style: str = "",
     ctx: Context = None,
 ) -> str:
     try:
@@ -632,6 +643,7 @@ def generer_document_long(
                 etat = _document_long.creer_etat(
                     titre, format, plan, brief, options, langue, user_id, pages_cible=pages_totales,
                     modele=modele or "", effort=effort,
+                    feuille_de_style=feuille_de_style, reference_style=reference_style,
                 )
                 etat["source"] = _document_long.lire_sources(fichiers_source or [], user_id)
         except ValueError as e:

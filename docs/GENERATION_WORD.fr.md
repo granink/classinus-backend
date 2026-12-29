@@ -82,6 +82,23 @@ Pour des documents de 20 à 300 pages (Word, PDF ou Markdown), et pour de longue
 
 Un appel travaille environ 200 secondes (`duree_appel_secondes`, au moins une étape) et rend l'avancement. L'état (plan, texte écrit) est gardé dans le stockage sous `documents-longs/<id>.json`, lisible seulement avec le bon `user_id` ; l'IA rappelle l'outil avec `reprise_id`. Le modèle d'écriture est celui que la personne a choisi dans le sélecteur, avec l'effort choisi (`core/modele_du_tour.py` le note en mémoire par conversation à l'arrivée d'un message ; l'outil le recopie dans l'état sauvegardé, donc tous les appels d'un même document l'utilisent). Si aucun modèle n'a été choisi, la variable d'environnement `CLASSINUS_MODELE_DOCUMENT_LONG` sert de secours (identifiant d'un modèle du catalogue), puis le modèle Groq principal. Limites : 40 chapitres, 25 pages par chapitre, 300 pages. Après chaque appel, la timeline du chat affiche l'avancement (par exemple « Long document : chapitre 4 sur 12 »).
 
+### Mémoire structurée d’un long document
+
+En plus de `pages` et `consigne`, chaque chapitre du plan peut porter une `miniature` (rôle, résumé, points clés, ce qu’il couvre, ce qui appartient à un autre chapitre, termes qu’il définit, blocs voulus). L’outil accepte aussi `feuille_de_style` (commune à tout le document) et `reference_style` (un court extrait). Le code est dans `core/document_long_miniature.py`. Une valeur invalide est refusée avec un message pour le modèle ; une valeur absente ne fait jamais échouer. Ce que le modèle n’a pas fourni est écrit par une planification côté serveur avant le premier chapitre. Un échec de cette planification ne bloque jamais le document. La rédaction des chapitres n’utilise pas encore ces champs. Les états enregistrés font partie de l’export des données et sont supprimés avec le compte (`core/document_long_comptes.py`).
+
+| Variable d’environnement | Défaut | Rôle |
+|---|---|---|
+| `DOCUMENT_LONG_MINIATURE_CHAMP_MAX` | `600` | caractères par champ texte de la miniature d’un chapitre |
+| `DOCUMENT_LONG_MINIATURE_POINTS_MAX` | `12` | éléments par liste |
+| `DOCUMENT_LONG_MINIATURE_TOTAL_MAX` | `60000` | caractères pour toutes les miniatures réunies |
+| `DOCUMENT_LONG_STYLE_CHAMP_MAX` | `600` | caractères par champ de la feuille de style |
+| `DOCUMENT_LONG_STYLE_GLOSSAIRE_MAX` | `60` | entrées du glossaire |
+| `DOCUMENT_LONG_REFERENCE_MAX` | `4000` | caractères de la référence de style |
+| `DOCUMENT_LONG_PLANIFICATION` | `1` | `0` désactive la planification par le serveur |
+| `DOCUMENT_LONG_PLANIFICATION_CHAPITRES_PAR_APPEL` | `6` | chapitres planifiés par appel |
+| `DOCUMENT_LONG_PLANIFICATION_ESSAIS` | `2` | essais ratés avant de sauter un lot |
+| `DOCUMENT_LONG_MODELE_PLANIFICATION` | - | modèle de la planification ; vide : le modèle d’écriture du document |
+
 ### Comptage des pages dans les outils normaux
 `generer_document_word` et `generer_document` acceptent `pages_demandees` : au dernier appel le serveur compte les pages réelles et dit à l'IA combien il en manque.
 
