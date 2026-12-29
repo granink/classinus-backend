@@ -41,7 +41,11 @@ def _lire(chemin: str) -> dict:
 
 def _completer(url: str, chemin: str, carte: dict) -> dict:
     """Ajoute l'image à la carte et la range. Sans première page lisible, pas d'image."""
-    fichier = {"url": url.split("#")[0], "extension": chemin.rsplit(".", 1)[-1].lower()}
+    # Adresse reconstruite à partir du rangement : un document enregistré avec une très ancienne adresse
+    # (Supabase, ancien serveur) se lit ainsi au même endroit que les autres.
+    from core.generation_documents import BUCKET
+
+    fichier = {"url": f"/fichiers/r2/{BUCKET}/{chemin}", "extension": chemin.rsplit(".", 1)[-1].lower()}
     page = premiere_page(fichier)
     seau = _seau()
     if page is not None:
@@ -54,11 +58,10 @@ def _completer(url: str, chemin: str, carte: dict) -> dict:
     return carte
 
 
-def creer_cartes(resultat: dict, genre: str, description, autres_versions) -> None:
-    """Une carte par version du lot, préparée dès la génération."""
+def creer_cartes(resultat: dict, genre: str, description, autres_versions, titre: str = "") -> None:
+    """Une carte par document : son titre et sa description écrite par le modèle. Pour un lot de versions, l'image est
+    préparée dès la génération ; pour un fichier seul, à la première demande, pour ne pas retarder la réponse."""
     versions = resultat.get("versions") or []
-    if not versions:
-        return
     propositions = [style for style in (autres_versions or []) if isinstance(style, dict)]
     descriptions = [description if isinstance(description, dict) else {}]
     for rang, version in enumerate(versions):
@@ -70,9 +73,14 @@ def creer_cartes(resultat: dict, genre: str, description, autres_versions) -> No
             chemin = chemin_du_fichier(element["url"])
             if chemin:
                 carte = {langue: str(texte.get(langue) or "").strip()[:200] for langue in LANGUES}
-                _completer(element["url"], chemin, carte)
+                carte["titre"] = str(titre or "").strip()[:120]
+                if versions:
+                    _completer(element["url"], chemin, carte)
+                elif any(carte.values()):
+                    _seau().upload(chemin.rsplit(".", 1)[0] + SUFFIXE_CARTE, json.dumps(carte).encode("utf-8"),
+                                   {"content-type": "application/json"})
         except Exception as e:
-            logging.error(f"ERREUR carte de version ({genre}) : {e}")
+            logging.error(f"ERREUR carte de document ({genre}) : {e}")
 
 
 def lire_carte(url: str) -> dict:

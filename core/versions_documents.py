@@ -102,6 +102,15 @@ def refus_sans_propositions(autres_versions, genre: str):
     )
 
 
+def _champ_description() -> dict:
+    textes = {langue: {"type": "string"} for langue in ("description_fr", "description_en")}
+    return {
+        "type": "object", "properties": textes, "required": list(textes),
+        "description": "Toujours : une phrase qui décrit ce document (son contenu et son style), en français et en "
+                       "anglais. Elle s'affiche sur la carte du fichier dans la conversation.",
+    }
+
+
 def schema_versions_exigees(schema):
     """Schéma d'outil où `autres_versions` est obligatoire et décrit style par style (copie).
 
@@ -109,8 +118,15 @@ def schema_versions_exigees(schema):
     le schéma, pas le découvrir par l'erreur. Une suite de document passe une liste vide. Sans effet sur les
     outils qui n'ont pas ce champ."""
     proprietes = schema.get("properties") if isinstance(schema, dict) else None
-    if not isinstance(proprietes, dict) or "autres_versions" not in proprietes:
+    if not isinstance(proprietes, dict):
         return schema
+    if "autres_versions" not in proprietes:
+        # Classeur Excel : pas de versions, mais la carte du fichier a besoin de sa description.
+        if "description_version" not in proprietes:
+            return schema
+        requis = [nom for nom in schema.get("required") or [] if nom != "description_version"]
+        return {**schema, "properties": {**proprietes, "description_version": _champ_description()},
+                "required": [*requis, "description_version"]}
     attendus = max(versions_max() - 1, 0)
     if not attendus:
         return schema
@@ -132,11 +148,7 @@ def schema_versions_exigees(schema):
     }
     ajoutes = {"autres_versions": champ}
     if "description_version" in proprietes:
-        ajoutes["description_version"] = {
-            "type": "object", "properties": textes, "required": list(textes),
-            "description": "Obligatoire pour un nouveau document : une ligne qui décrit le style de la première "
-                           "version, en français et en anglais. Objet vide pour la suite d'un document.",
-        }
+        ajoutes["description_version"] = _champ_description()
     # Le modèle choisit le style de la première version d'après le contenu (27/12/2026).
     if "langage" in proprietes:
         format_ = genre if genre == "powerpoint" else ("word" if "filigrane" in proprietes else "pdf")

@@ -275,7 +275,7 @@ def generer_document(
         avertissements = "".join(f"\nAttention : {a}" for a in resultat.get("avertissements") or [])
         if suite_a_venir and not suite:
             if resultat.get("versions"):
-                _creer_cartes(resultat, "pdf", description_version, autres_versions)
+                _creer_cartes(resultat, "pdf", description_version, autres_versions, titre)
                 _versions_documents.marquer_versions(resultat)
                 return (
                     f"Début, version 1 : {resultat['url']}" + avertissements
@@ -293,7 +293,7 @@ def generer_document(
         nom_principal = _ranger_versions(ctx, resultat, titre_final, "pdf", "application/pdf")
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, "application/pdf")
         url_propre = resultat["url"]
-        _creer_cartes(resultat, "pdf", description_version, autres_versions)
+        _creer_cartes(resultat, "pdf", description_version, autres_versions, titre)
         _versions_documents.marquer_versions(resultat, fini=True)
         texte = (
             f"Document généré : {resultat['url']}" + avertissements
@@ -502,7 +502,7 @@ def generer_document_word(
             url_precedente=suite, formats=formats,
         )
         if suite_a_venir and resultat.get("versions"):
-            _creer_cartes(resultat, "word", description_version, autres_versions)
+            _creer_cartes(resultat, "word", description_version, autres_versions, titre)
             _versions_documents.marquer_versions(resultat)
             texte = (
                 f"Début, version 1 : {resultat['url']}"
@@ -524,7 +524,7 @@ def generer_document_word(
         nom_principal = _ranger_versions(ctx, resultat, titre, "docx", mime_docx)
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, mime_docx)
         url_propre = resultat["url"]
-        _creer_cartes(resultat, "word", description_version, autres_versions)
+        _creer_cartes(resultat, "word", description_version, autres_versions, titre)
         _versions_documents.marquer_versions(resultat, fini=True)
         texte = _formater_resultat_document(resultat)
         if resultat.get("url_pdf"):
@@ -788,6 +788,7 @@ def generer_document_excel(
     mise_en_forme_conditionnelle: list = None,
     listes_deroulantes: list = None,
     tableau: bool = False,
+    description_version: dict | None = None,
 ) -> str:
     try:
         classeur_precedent = None
@@ -827,6 +828,7 @@ def generer_document_excel(
             ctx, resultat["url"], f"{resultat['titre']}.xlsx",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
+        _creer_cartes(resultat, "excel", description_version, None, resultat["titre"])
         texte = _formater_resultat_document(resultat)
         if resultat.get("valeurs"):
             texte += "\nValeurs calculées : " + " ; ".join(resultat["valeurs"])
@@ -1066,7 +1068,7 @@ def generer_document_powerpoint(
             )
         mime_pptx = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
         if partie_intermediaire and resultat.get("versions"):
-            _creer_cartes(resultat, "powerpoint", description_version, autres_versions)
+            _creer_cartes(resultat, "powerpoint", description_version, autres_versions, titre)
             _versions_documents.marquer_versions(resultat, a_continuer=True)
             return (
                 _formater_resultat_document(resultat)
@@ -1082,7 +1084,7 @@ def generer_document_powerpoint(
         nom_principal = _ranger_versions(ctx, resultat, titre, "pptx", mime_pptx)
         _sauvegarder_generation_bibliotheque(ctx, resultat["url"], nom_principal, mime_pptx)
         url_propre = resultat["url"]
-        _creer_cartes(resultat, "powerpoint", description_version, autres_versions)
+        _creer_cartes(resultat, "powerpoint", description_version, autres_versions, titre)
         _versions_documents.marquer_versions(resultat, fini=True)
         if url_presentation:
             _couleurs_presentation.marquer(resultat)

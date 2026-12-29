@@ -32,6 +32,11 @@ class SchemaVersionsExigees(unittest.TestCase):
             self.assertEqual(champ["items"]["required"], ["couleurs", "description_fr", "description_en"], nom)
             self.assertIn("description_version", schema["required"], nom)
 
+    def test_excel_exige_la_description_de_sa_carte(self):
+        declares = {t.name: t.input_schema for t in asyncio.run(mcp_generation.list_tools())}
+        schema = vd.schema_versions_exigees(declares["generer_document_excel"])
+        self.assertIn("description_version", schema["required"])
+
     def test_les_reglages_suivent_le_genre(self):
         schemas = _schemas()
         for nom, genre in zip(OUTILS, ("pdf", "word", "powerpoint")):
