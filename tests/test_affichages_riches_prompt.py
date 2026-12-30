@@ -127,3 +127,7 @@ def test_le_bloc_skills_n_est_jamais_ecrit_de_sa_propre_initiative():
     assert "JAMAIS ce bloc de ta propre initiative" in ligne
     assert "ajoute lui-même" in ligne
     assert "jamais inventés" in ligne
+
+
+def test_formules_entre_dollars_dans_les_blocs():
+    assert "écris chaque formule entre des $" in INSTRUCTIONS_FORMATS_AFFICHAGE
