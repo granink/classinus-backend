@@ -35,6 +35,15 @@ class TestFournisseurKilo(unittest.TestCase):
             {"type": "modele_reel", "modele": "nvidia/nemotron:free"},
         )
 
+    def test_texte_seul_effort_et_modele_reel(self):
+        morceau = mock.Mock(model="nvidia/nemotron:free", choices=[])
+        client = mock.Mock()
+        client.chat.completions.create.return_value = [morceau]
+        with mock.patch.object(fournisseur_kilo, "creer_client", return_value=client):
+            sortie = list(fournisseur_kilo._flux("kilo-auto/free", "", [], effort="high"))
+        self.assertEqual(client.chat.completions.create.call_args.kwargs["reasoning_effort"], "high")
+        self.assertIn({"type": "modele_reel", "modele": "nvidia/nemotron:free"}, sortie)
+
 
 if __name__ == "__main__":
     unittest.main()

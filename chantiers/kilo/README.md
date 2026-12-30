@@ -19,3 +19,6 @@ https://ai-gateway.kilo.ai/api/v1. Reste à voir : les jetons comptés à 0, et 
 30/12 : le vrai modèle choisi par kilo-auto/free est signalé sous la réponse (même mécanisme que
 openrouter/free) et noté dans les journaux (« Modèle réel derrière »). À vérifier sur staging : Kilo
 renvoie-t-il bien le nom du modèle dans le champ « model » ?
+
+30/12 : choix de l'effort de réflexion ajouté (low, medium, high). Corrigé aussi : le chemin texte
+seul ne transmettait pas l'effort et cachait le vrai modèle. Effet réel de l'effort non vérifié.
