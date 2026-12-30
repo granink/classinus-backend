@@ -8,7 +8,6 @@ core/pont_connecteurs_claude.py). Importé en toute fin de core/serveur_mcp_espa
 from mcp.server.mcpserver import Context
 from mcp.types import ToolAnnotations
 
-from core import mcp_tools
 from core.autorisations_outils import AutorisationsDuTour
 from core.pont_connecteurs_claude import lister_applications, repondre, utiliser
 from core.serveur_mcp_espace import _user_id_authentifie, mcp_espace
@@ -21,8 +20,8 @@ from core.serveur_mcp_espace import _user_id_authentifie, mcp_espace
 )
 def demander_outils(ctx: Context, application: str = "", outil: str = "", recherche: str = "", page: int = 1) -> str:
     """
-    Montre les applications connectées par la personne dans Classinus (comptes et serveurs
-    personnalisés) et leurs outils, avec le réglage choisi dans Classinus : autorisé, demander
+    Montre les connecteurs personnalisés que la personne a ouverts à Claude dans Classinus et
+    leurs outils, avec le réglage choisi dans Classinus : autorisé, demander
     ou refusé. Cet outil ne fait que consulter, il n'exécute rien.
 
     - sans paramètre : la liste des applications ;
@@ -41,9 +40,9 @@ def demander_outils(ctx: Context, application: str = "", outil: str = "", recher
         return "Erreur : utilisateur non authentifié. (Error: user not authenticated.)"
     # Les réglages sont lus en même temps que les applications.
     permissions = AutorisationsDuTour(user_id)
-    applications, erreurs = lister_applications(user_id, mcp_tools._get_secret_local)
+    applications, erreur = lister_applications(user_id)
     texte = repondre(applications, permissions, application, outil, recherche, page)
-    if erreurs:
+    if erreur:
         texte += (
             "\nUne partie des applications n'a pas pu être lue, réessaie.\n"
             "Some apps could not be read, please try again."
@@ -74,7 +73,7 @@ def utiliser_outil(ctx: Context, outil: str, arguments: dict | None = None) -> s
     user_id = _user_id_authentifie(ctx)
     if not user_id:
         return "Erreur : utilisateur non authentifié. (Error: user not authenticated.)"
-    return utiliser(user_id, mcp_tools._get_secret_local, outil, arguments)
+    return utiliser(user_id, outil, arguments)
 
 
 @mcp_espace.tool(
@@ -99,4 +98,4 @@ def utiliser_outil_avec_accord(ctx: Context, outil: str, arguments: dict | None 
     user_id = _user_id_authentifie(ctx)
     if not user_id:
         return "Erreur : utilisateur non authentifié. (Error: user not authenticated.)"
-    return utiliser(user_id, mcp_tools._get_secret_local, outil, arguments, avec_accord=True)
+    return utiliser(user_id, outil, arguments, avec_accord=True)
