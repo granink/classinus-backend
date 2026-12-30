@@ -1437,15 +1437,15 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
 def _evenement_modele_reel(chunk, modele, deja_signale):
     """
     Evenement {"type": "modele_reel", "modele": identifiant} quand le modele du selecteur est un routeur
-    OpenRouter (openrouter/free) et que ce morceau du flux nomme le modele qui a vraiment repondu
-    (12/12/2026, demande de Bourama : l'ecran montre ce modele, jamais OpenRouter). None sinon, et None
-    des que l'evenement a deja ete emis pour ce flux.
+    (openrouter/free, kilo-auto/free) et que ce morceau du flux nomme le modele qui a vraiment repondu
+    (12/12/2026, demande de Bourama : l'ecran montre ce modele). None sinon ou des que l'evenement a deja ete emis pour ce flux.
     """
-    if deja_signale or not str(modele).startswith("openrouter/"):
+    if deja_signale or not str(modele).startswith(("openrouter/", "kilo-auto/")):
         return None
     reel = getattr(chunk, "model", None)
     if not isinstance(reel, str) or not reel or reel == modele:
         return None
+    logging.info(f"Modèle réel derrière {modele} : {reel}")
     return {"type": "modele_reel", "modele": reel}
 
 

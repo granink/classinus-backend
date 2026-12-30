@@ -15,3 +15,7 @@ Pas pour les vrais utilisateurs.
 Essai réussi sur staging : Kilo a répondu (journal « [ROUTE KILO] kilo a repondu »).
 `KILO_API_KEY` est posée sur staging. Le premier refus (422) venait de l'adresse : la bonne est
 https://ai-gateway.kilo.ai/api/v1. Reste à voir : les jetons comptés à 0, et la mise en production (non demandée).
+
+30/12 : le vrai modèle choisi par kilo-auto/free est signalé sous la réponse (même mécanisme que
+openrouter/free) et noté dans les journaux (« Modèle réel derrière »). À vérifier sur staging : Kilo
+renvoie-t-il bien le nom du modèle dans le champ « model » ?

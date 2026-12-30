@@ -6,7 +6,7 @@ import os
 import unittest
 from unittest import mock
 
-from core import fournisseurs_llm, fournisseur_kilo
+from core import boucle_agent, fournisseurs_llm, fournisseur_kilo
 
 
 def _vide():
@@ -27,6 +27,13 @@ class TestFournisseurKilo(unittest.TestCase):
         self.assertEqual(config["modeles"]["kilo"][5]["id"], "kilo-auto/free")
         self.assertEqual(config["groupes"], [5])
         self.assertIsNotNone(client)
+
+    def test_modele_reel_signale(self):
+        morceau = mock.Mock(model="nvidia/nemotron:free")
+        self.assertEqual(
+            boucle_agent._evenement_modele_reel(morceau, "kilo-auto/free", False),
+            {"type": "modele_reel", "modele": "nvidia/nemotron:free"},
+        )
 
 
 if __name__ == "__main__":
