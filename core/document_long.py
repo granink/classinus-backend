@@ -29,6 +29,7 @@ import uuid
 from core import document_long_consigne as _consignes
 from core import document_long_memoire as _memoire
 from core import document_long_miniature as _miniature
+from core import document_long_propositions as _propositions
 from core import document_long_relecture as _relecture
 from core import document_long_sortie as _sortie
 from core import stockage_r2
@@ -593,10 +594,16 @@ def avancer(etat: dict, duree_secondes: float = None, avant_etape=None, sauver=N
     limite = time.monotonic() + (PARAMETRES["duree_appel_secondes"] if duree_secondes is None else duree_secondes)
     etapes = 0
     sauver(etat)
-    while etat["phase"] != "termine":
+    while etat["phase"] not in ("termine", "choix"):
         if avant_etape and not avant_etape():
             break
-        if etat["phase"] == "redaction":
+        if etat["phase"] == "propositions":
+            if etapes and time.monotonic() >= limite:
+                break
+            _propositions.generer(etat, ecrire_texte)
+            etapes += 1
+            sauver(etat)
+        elif etat["phase"] == "redaction":
             a_retenir = _memoire.chapitre_a_retenir(etat)
             if a_retenir is not None:
                 if etapes and time.monotonic() >= limite:
@@ -672,6 +679,10 @@ def texte_statut(resultat: str):
 
 
 def resume_avancement(etat: dict) -> str:
+    if etat.get("phase") == "propositions":
+        return "Préparation de plusieurs propositions de plan."
+    if etat.get("phase") == "choix":
+        return "Propositions prêtes : la personne doit en choisir une."
     chapitres = etat["chapitres"]
     finis = sum(1 for c in chapitres if c["fini"])
     mots = _mots_total(etat)

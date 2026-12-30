@@ -343,6 +343,15 @@ class OutilTest(unittest.TestCase):
         patcher = patch.object(dl, "stockage_r2", self.faux)
         patcher.start()
         self.addCleanup(patcher.stop)
+        # La mémoire a ses propres tests : ici elle ne doit appeler aucun vrai modèle.
+        memoire = patch.dict("os.environ", {"DOCUMENT_LONG_MEMOIRE": "0"})
+        memoire.start()
+        self.addCleanup(memoire.stop)
+        # La livraison a ses propres tests : ici elle ne doit pas tenter de joindre la base.
+        for nom in ("attendre_fin_du_tour", "publier_message", "notifier"):
+            correctif = patch(f"core.document_long_livraison.{nom}")
+            correctif.start()
+            self.addCleanup(correctif.stop)
 
     def _outil(self):
         outil = self.o.generer_document_long

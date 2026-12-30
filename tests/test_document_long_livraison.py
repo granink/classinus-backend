@@ -91,7 +91,7 @@ class Livraison(unittest.TestCase):
         self.assertEqual((message["parent_id"], message["role"], message["agent_id"]), (1, "assistant", "a"))
         self.assertIn("[Mon cours.docx](https://r2.test/f.docx)", message["content"])
         self.assertEqual(message["meta"]["livraison_document_long"]["titre"], "Mon cours")
-        self.assertEqual(self.notifs[0][3:], ("« Mon cours » est enregistrée dans ta bibliothèque.",
+        self.assertEqual(self.notifs[0][3:], ("« Mon cours » est enregistré dans ta bibliothèque.",
                                               livraison.ROUTE_DOCUMENTS))
         self.assertIn("Your document is ready", self.pushs[0][1])
 

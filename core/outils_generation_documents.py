@@ -42,6 +42,7 @@ from core.calcul_symbolique import calculer_symbolique as _calculer_symbolique, 
 from core import document_long as _document_long
 from core import document_long_relecture as _relecture_longue
 from core import document_long_fil as _fil_document
+from core import document_long_propositions as _propositions
 from core import cartes_styles as _cartes_styles
 from core import versions_documents as _versions_documents
 from core.cartes_versions import creer_cartes as _creer_cartes
@@ -579,6 +580,11 @@ _DOC_LONG = (
     "(true par défaut), langue (fr ou en), orientation, marges_cm, taille_police_pt, interligne. En PowerPoint : "
     "couleurs ({\"fond\", \"texte\", \"principale\", \"accent\", \"couverture\"}), decor (bande, cercles, filet, angle, "
     "pastilles ou double), sous_titre, sommaire.\n\n"
+    "Propositions : pour un grand document, le serveur prépare d'abord plusieurs propositions (plan court et début) "
+    "que la personne voit sur la carte du chat. Dis-lui d'en choisir une sur la carte, ou de te répondre son numéro : "
+    "appelle alors avec choix_proposition (1, 2, 3, ou 0 pour ton plan d'origine) et reprise_id. "
+    "autres_propositions=true en redemande ; pour repartir de zéro, fais un nouvel appel avec un nouveau plan. "
+    "ecrire_directement=true au premier appel seulement si la personne demande d'écrire sans propositions.\n\n"
     "La rédaction se fait en arrière-plan : le premier appel rend la main tout de suite. Ne rappelle pas l'outil en "
     "boucle. Dis à la personne que le document s'écrit, qu'elle peut continuer à discuter ou fermer la page, et "
     "qu'un long document prend plusieurs minutes et coûte plus qu'une réponse normale. Quand elle demande où ça en "
@@ -613,6 +619,9 @@ def generer_document_long(
     feuille_de_style: dict = None,
     reference_style: str = "",
     arreter: bool = False,
+    choix_proposition: int = None,
+    autres_propositions: bool = False,
+    ecrire_directement: bool = False,
     ctx: Context = None,
 ) -> str:
     try:
@@ -622,6 +631,16 @@ def generer_document_long(
             logging.getLogger(__name__).warning("generer_document_long : erreur ignorée", exc_info=True)
             user_id = ""
         try:
+            repond = choix_proposition is not None or autres_propositions
+            if repond and not (reprise_id or "").strip():
+                try:
+                    conversation = ctx.request_context.request.query_params.get("conversation_id") or ""
+                except Exception:
+                    logging.getLogger(__name__).warning("generer_document_long : erreur ignorée", exc_info=True)
+                    conversation = ""
+                reprise_id = _propositions.document_en_choix(user_id, conversation)
+                if not reprise_id:
+                    return "Erreur : aucune proposition en attente dans cette conversation, redonne le reprise_id."
             if (reprise_id or "").strip():
                 etat = _document_long.charger_etat(reprise_id, user_id)
                 if arreter:
@@ -630,7 +649,15 @@ def generer_document_long(
                         f"Arrêt demandé : la rédaction s'arrête après l'étape en cours, le texte écrit est gardé. "
                         f"Pour reprendre plus tard : reprise_id=\"{etat['id']}\"."
                     )
+                if repond:
+                    if autres_propositions:
+                        _fil_document.autres_propositions(etat["id"], user_id)
+                    else:
+                        _fil_document.choisir(etat["id"], user_id, choix_proposition)
+                    return _texte_en_cours(_document_long.charger_etat(etat["id"], user_id), "attente")
                 situation = _fil_document.statut(etat)
+                if situation == "choix":
+                    return _texte_choix(etat)
                 if situation == "termine":
                     return _texte_livraison(etat)
                 if situation not in _fil_document.EN_COURS:
@@ -663,9 +690,13 @@ def generer_document_long(
                 )
                 etat["source"] = _document_long.lire_sources(fichiers_source or [], user_id)
                 etat["conversation_id"] = conversation_id
+                if _propositions.a_proposer(etat, ecrire_directement):
+                    etat["phase"] = "propositions"
         except ValueError as e:
             return f"Erreur : {e}"
         _document_long._sauver(etat)
+        if etat["phase"] == "propositions":
+            _propositions.noter_repere(etat)
         _fil_document.lancer(etat)
         return _texte_en_cours(etat, "attente")
     except Exception as e:
@@ -673,8 +704,25 @@ def generer_document_long(
         return "Erreur : la génération du long document a échoué, réessaie avec reprise_id pour reprendre là où c'était."
 
 
+def _texte_choix(etat: dict) -> str:
+    return (
+        f"{_document_long.resume_avancement(etat)}\n"
+        f"Suivi : reprise_id=\"{etat['id']}\".\n\n{_propositions.en_texte(etat)}\n\n"
+        "Présente-les en quelques lignes et laisse la personne choisir. Puis appelle generer_document_long avec ce "
+        "reprise_id et choix_proposition (le numéro, 0 pour ton plan d'origine), ou autres_propositions=true."
+    )
+
+
 def _texte_en_cours(etat: dict, situation: str) -> str:
     attente = " Il attend une place : le serveur écrit déjà d'autres documents." if situation == "attente" else ""
+    if etat.get("phase") == "propositions":
+        return (
+            f"{_document_long.resume_avancement(etat)}\n"
+            f"Suivi : reprise_id=\"{etat['id']}\".\n"
+            f"Rien n'est encore rédigé. Les propositions vont apparaître sur la carte, avec une notification.{attente} "
+            "Dis à la personne d'en choisir une sur la carte, ou de te répondre son numéro. Ne rappelle pas l'outil "
+            "maintenant."
+        )
     return (
         f"{_document_long.resume_avancement(etat)}\n"
         f"Suivi : reprise_id=\"{etat['id']}\".\n"
@@ -687,6 +735,8 @@ def _texte_en_cours(etat: dict, situation: str) -> str:
 
 def _texte_livraison(etat: dict) -> str:
     texte = f"Document généré : {etat['url']}"
+    if etat.get("propositions_echec"):
+        texte += "\nAttention : les propositions n'ont pas pu être préparées, le plan d'origine a été rédigé."
     if etat.get("url_apercu"):
         texte += f" (aperçu visuel : {etat['url_apercu']})"
     for avertissement in etat.get("avertissements") or []:

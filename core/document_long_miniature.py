@@ -267,6 +267,8 @@ def _consigne(etat: dict, numeros: list) -> str:
         f"{n}. {c['titre']} (~{c['pages']} p.)" + (f" : {c['consigne']}" if c.get("consigne") else "")
         for n, c in enumerate(etat["chapitres"], 1)
     ))
+    if etat.get("angle") and etat.get("reference_style"):
+        morceaux.append("DÉBUT CHOISI PAR LA PERSONNE (la feuille de style en suit la manière) :\n" + etat["reference_style"])
     if etat.get("feuille_de_style"):
         morceaux.append(
             "FEUILLE DE STYLE DÉJÀ FIXÉE (ne la renvoie pas) :\n"

@@ -25,6 +25,7 @@ import uuid
 
 from core import document_long as _dl
 from core import document_long_livraison as _livraison
+from core import document_long_propositions as _propositions
 from core.generation_documents import BUCKET
 
 DOSSIER_ACTIFS = "documents-longs-actifs"
@@ -162,6 +163,24 @@ class _Ecrivain:
         except Exception as e:
             logging.error(f"ERREUR notification d'échec (long document {self.identifiant}) : {e}")
 
+    def attendre_le_choix(self, etat: dict) -> None:
+        """Rend le document (plus d'écrivain) avant de prévenir : le choix peut arriver tout de suite."""
+        annoncer = not etat.get("choix_annonce")
+        etat["choix_annonce"] = True
+        self.terminer(etat, "choix")
+        self.liberer_place()
+        self.detacher()
+        if annoncer:
+            try:
+                _livraison.notifier_choix(etat)
+            except Exception as e:
+                logging.error(f"ERREUR notification des propositions (long document {self.identifiant}) : {e}")
+
+    def detacher(self) -> None:
+        with _verrou:
+            if _ecrivains.get(self.identifiant) is threading.current_thread():
+                del _ecrivains[self.identifiant]
+
     def ecrire(self) -> None:
         while True:
             try:
@@ -170,6 +189,9 @@ class _Ecrivain:
                     etat, duree_secondes=float("inf"),
                     avant_etape=lambda: not _arret_demande(self.identifiant), sauver=self.sauver,
                 )
+                if etat["phase"] == "choix":
+                    self.attendre_le_choix(etat)
+                    return
                 if etat["phase"] != "termine":
                     self.terminer(etat, "arrete")
                     return
@@ -205,8 +227,7 @@ class _Ecrivain:
         finally:
             self.fini.set()
             self.liberer_place()
-            with _verrou:
-                _ecrivains.pop(self.identifiant, None)
+            self.detacher()
 
 
 def _demarrer(identifiant: str, user_id: str, essais: int):
@@ -240,13 +261,15 @@ def lancer(etat: dict) -> bool:
 
 
 def statut(etat: dict) -> str:
-    """attente, ecriture, termine, arrete, echec ou interrompu."""
+    """attente, ecriture, choix, termine, arrete, echec ou interrompu."""
     if etat.get("phase") == "termine":
         return "termine"  # même si la livraison (message, notification) est encore en cours
     marque = _lire_marque(etat["id"])
     if marque is not None:
         return marque.get("statut") or "attente"
-    return etat.get("statut") if etat.get("statut") in ("arrete", "echec") else "interrompu"
+    if etat.get("statut") in ("arrete", "echec"):
+        return etat["statut"]
+    return "choix" if etat.get("phase") == "choix" else "interrompu"
 
 
 def demander_arret(etat: dict) -> None:
@@ -259,6 +282,26 @@ def demander_arret(etat: dict) -> None:
             _dl._sauver(etat)
             return
         _seau().upload(f"{DOSSIER_ARRETS}/{etat['id']}", b"1", {"content-type": "text/plain"})
+
+
+def _modifier_en_attente(identifiant: str, user_id: str, action) -> None:
+    """Change un document qui attend un choix (double clic : un seul passe), puis relance l'écrivain."""
+    with _verrou:
+        if identifiant in _ecrivains or _lire_marque(identifiant) is not None:
+            raise ValueError("Ce document est en cours de traitement, réessaie dans un instant.")
+        etat = _dl.charger_etat(identifiant, user_id)
+        action(etat)
+        etat["statut"], etat["erreur"] = "", ""
+        _dl._sauver(etat)
+    lancer(etat)
+
+
+def choisir(identifiant: str, user_id: str, numero: int) -> None:
+    _modifier_en_attente(identifiant, user_id, lambda etat: _propositions.appliquer(etat, numero))
+
+
+def autres_propositions(identifiant: str, user_id: str) -> None:
+    _modifier_en_attente(identifiant, user_id, _propositions.redemander)
 
 
 def reprendre_orphelins() -> int:
