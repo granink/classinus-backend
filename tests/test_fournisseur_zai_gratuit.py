@@ -23,16 +23,16 @@ class TestFournisseurZaiGratuit(unittest.TestCase):
             config = zai.ajouter(_vide())
             client = zai.creer_client()
         self.assertEqual(config["distributeurs"], ["zai_gratuit"])
-        self.assertEqual(config["modeles"]["zai_gratuit"][5]["id"], "glm-4.7-flash")
+        self.assertEqual(config["modeles"]["zai_gratuit"][5]["id"], "glm-4.5-flash")
         self.assertEqual(config["groupes"], [5])
         self.assertIsNotNone(client)
 
     def test_aucun_effort_envoye(self):
-        self.assertEqual(efforts_modeles.efforts_pour_modele("glm-4.7-flash", "zai_gratuit"), [])
+        self.assertEqual(efforts_modeles.efforts_pour_modele("glm-4.5-flash", "zai_gratuit"), [])
         client = mock.Mock()
-        client.chat.completions.create.return_value = [mock.Mock(model="glm-4.7-flash", choices=[])]
+        client.chat.completions.create.return_value = [mock.Mock(model="glm-4.5-flash", choices=[])]
         with mock.patch.object(zai, "creer_client", return_value=client):
-            sortie = list(zai._flux("glm-4.7-flash", "", [], effort="high"))
+            sortie = list(zai._flux("glm-4.5-flash", "", [], effort="high"))
         self.assertNotIn("reasoning_effort", client.chat.completions.create.call_args.kwargs)
         self.assertEqual(sortie, [])
 

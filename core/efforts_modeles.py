@@ -63,8 +63,8 @@ EFFORTS_PAR_FOURNISSEUR = {
     "mistral": ("low", "medium", "high"),
     # Kilo (30/12/2026) : kilo-auto/free ne publie pas de niveaux, liste prudente.
     "kilo": ("low", "medium", "high"),
-    # Z.ai gratuit, glm-4.7-flash (doc Z.ai consultee le 30/12/2026, pages Deep Thinking et Chat Completion) :
-    # reasoning_effort n'existe qu'a partir de GLM-5.2, et GLM-4.7 reflechit toujours. Aucun reglage.
+    # Z.ai gratuit, glm-4.5-flash (doc Z.ai consultee le 30/12/2026, page Deep Thinking) : la reflexion ne se
+    # regle qu'a partir de GLM-4.6 et reasoning_effort qu'a partir de GLM-5.2. Aucun reglage.
     "zai_gratuit": (),
 }
 
