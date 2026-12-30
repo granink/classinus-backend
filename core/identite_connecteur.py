@@ -25,31 +25,42 @@ ICONE_SERVEUR = "https://classinus.com/icone-512.png"
 
 INSTRUCTIONS = (
     "Classinus met à disposition des skills : des méthodes écrites pour bien utiliser ses outils. "
-    "Avant de créer ou de modifier un document, de lire un PDF ou un fichier, ou de concevoir une page, "
+    "Avant de créer ou de modifier un document ou un skill, "
     "appelle gerer_skill avec action=\"lister\", puis action=\"consulter\" sur le skill qui correspond, "
     "et suis-le. Les skills personnels de l'utilisateur passent avant les skills officiels du même "
     "domaine. Les parties d'un skill qui décrivent l'affichage dans une conversation Classinus ne "
-    "s'appliquent pas ici.\n"
+    "s'appliquent pas ici. Ignore aussi un skill cité mais absent de la liste.\n"
     "(Classinus provides skills: written methods for using its tools well. Before creating or editing a "
-    "document, reading a PDF or a file, or designing a page, call gerer_skill with action=\"lister\", "
+    "document or a skill, call gerer_skill with action=\"lister\", "
     "then action=\"consulter\" on the matching skill, and follow it. The user's own skills win over "
-    "official ones. Parts of a skill about on screen blocks inside Classinus do not apply here.)"
+    "official ones. Parts of a skill about on screen blocks inside Classinus do not apply here. Ignore any skill cited but not listed.)"
 )
 
-# Outil interne ouvert au connecteur -> skills officiels à lire avant (noms de la table skills).
+# Seuls skills officiels montrés au connecteur (30/12/2026), par dossier, avec le nom que Claude voit.
+# Les autres restent dans Classinus : Claude n'en a pas besoin.
+SKILLS_CONNECTEUR: dict[str, str] = {
+    "documents-word": "Créer un document Word (Create a Word document)",
+    "documents-excel": "Créer un classeur Excel (Create an Excel workbook)",
+    "documents-powerpoint": "Créer une présentation PowerPoint (Create a PowerPoint presentation)",
+    "documents-pdf": "Créer et modifier un PDF (Create and edit a PDF)",
+    "creation-skills": "Créer un skill Classinus (Create a Classinus skill)",
+}
+
+_WORD, _EXCEL, _POWERPOINT, _PDF = (
+    SKILLS_CONNECTEUR[s] for s in ("documents-word", "documents-excel", "documents-powerpoint", "documents-pdf")
+)
+
+# Outil interne ouvert au connecteur -> skills à lire avant.
 SKILLS_PAR_OUTIL: dict[str, tuple[str, ...]] = {
-    "generer_document": ("PDF Documents",),
-    "generer_document_word": ("Word Documents",),
-    "generer_document_excel": ("Excel Documents",),
-    "generer_document_powerpoint": ("PowerPoint Presentations",),
-    "modifier_document_conversation": ("Word Documents", "Excel Documents", "PowerPoint Presentations"),
-    "fusionner_pdf": ("PDF Documents",),
-    "decouper_pdf": ("PDF Documents",),
-    "tourner_pages_pdf": ("PDF Documents",),
-    "remplir_formulaire_pdf": ("PDF Documents",),
-    "lire_document_conversation": ("PDF Reading", "Attached Files"),
-    "lire_document_externe": ("PDF Reading", "Attached Files"),
-    "generer_site_zip": ("Interface Design",),
+    "generer_document": (_PDF,),
+    "generer_document_word": (_WORD,),
+    "generer_document_excel": (_EXCEL,),
+    "generer_document_powerpoint": (_POWERPOINT,),
+    "modifier_document_conversation": (_WORD, _EXCEL, _POWERPOINT),
+    "fusionner_pdf": (_PDF,),
+    "decouper_pdf": (_PDF,),
+    "tourner_pages_pdf": (_PDF,),
+    "remplir_formulaire_pdf": (_PDF,),
 }
 
 # Titres anglais des outils écrits directement pour le connecteur (leur titre français est sur l'outil).
@@ -99,7 +110,7 @@ def description_outil(nom_outil: str, description: str | None) -> str | None:
     noms = ", ".join(f"« {s} »" for s in skills)
     consigne = (
         f"Avant d'appeler cet outil, lis avec gerer_skill le skill qui correspond : {noms}.\n"
-        f"(Before calling this tool, read the matching skill with gerer_skill: {', '.join(skills)}.)"
+        f"(Before calling this tool, read the matching skill with gerer_skill: {noms}.)"
     )
     return f"{description or ''}\n\n{consigne}".strip()
 
@@ -113,26 +124,28 @@ def titrer_outils_du_connecteur(serveur) -> None:
 
 
 def declarer_skills_en_ressources(serveur, racine: Path | None = None) -> int:
-    """Déclare chaque fichier des skills officiels comme ressource MCP. Renvoie le nombre déclaré."""
+    """Déclare les fichiers des skills montrés au connecteur comme ressources MCP. Renvoie le nombre."""
     racine = racine or Path(__file__).resolve().parents[1] / "skills_plateforme"
     nombre = 0
-    for fichier in sorted(racine.rglob("*.md")):
-        if fichier.name.endswith(".fr.md"):
-            continue
-        chemin = fichier.relative_to(racine).as_posix()
-        try:
-            texte = fichier.read_text(encoding="utf-8")
-        except OSError as e:
-            logging.error("ERREUR skill en ressource (%s) : %s", chemin, e)
-            continue
-        serveur.add_resource(
-            TextResource(
-                uri=f"skill://classinus/{chemin}",
-                name=chemin,
-                title=f"Skill Classinus : {chemin}",
-                mime_type="text/markdown",
-                text=texte,
+    for dossier, nom in SKILLS_CONNECTEUR.items():
+        for fichier in sorted((racine / dossier).rglob("*.md")):
+            if fichier.name.endswith(".fr.md"):
+                continue
+            chemin = fichier.relative_to(racine).as_posix()
+            try:
+                texte = fichier.read_text(encoding="utf-8")
+            except OSError as e:
+                logging.error("ERREUR skill en ressource (%s) : %s", chemin, e)
+                continue
+            titre = nom if fichier.name == "SKILL.md" else f"{nom} : {fichier.stem}"
+            serveur.add_resource(
+                TextResource(
+                    uri=f"skill://classinus/{chemin}",
+                    name=titre,
+                    title=titre,
+                    mime_type="text/markdown",
+                    text=texte,
+                )
             )
-        )
-        nombre += 1
+            nombre += 1
     return nombre

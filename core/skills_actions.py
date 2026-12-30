@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 from api import skills as _api
-from core import config_skills
+from core import config_skills, identite_connecteur, origine_appel
 from core.cache_skills_personne import oublier
 from core.skills_entete import lire_entete
 
@@ -110,18 +110,28 @@ def _skill_officiel(skill_id: str, seulement_actif: bool = False) -> dict | None
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (lecture skill officiel {skill_id}) : {e}")
         return None
-    return res.data if res and res.data else None
+    ligne = res.data if res and res.data else None
+    return _vu_par_l_appelant(ligne) if ligne else None
+
+
+def _vu_par_l_appelant(ligne: dict) -> dict | None:
+    """Depuis le connecteur, seuls certains skills officiels existent, sous leur nom bilingue."""
+    if not origine_appel.appel_externe.get():
+        return ligne
+    nom = identite_connecteur.SKILLS_CONNECTEUR.get(ligne.get("slug"))
+    return {**ligne, "nom": nom} if nom else None
 
 
 def _officiels_actifs() -> list[dict]:
     try:
-        return (
-            _api.supabase.table("skills").select("id,nom,description")
+        lignes = (
+            _api.supabase.table("skills").select("id,nom,description,slug")
             .eq("portee", "plateforme").eq("actif", True).order("nom").execute().data or []
         )
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (liste skills officiels) : {e}")
         return []
+    return [vu for vu in map(_vu_par_l_appelant, lignes) if vu]
 
 
 def _lister(user_id: str) -> str:

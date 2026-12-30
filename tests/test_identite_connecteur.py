@@ -1,8 +1,8 @@
 """Ce que le connecteur montre à Claude : nom, instructions, titres, skills (29/12/2026)."""
 
 import asyncio
-import re
 import unittest
+from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
 
@@ -36,26 +36,40 @@ class Titres(unittest.TestCase):
 
 class Skills(unittest.TestCase):
     def test_la_consigne_est_ajoutee_seulement_aux_outils_concernes(self):
-        self.assertIn("Word Documents", ident.description_outil("generer_document_word", "Fait un Word."))
+        self.assertIn("Créer un document Word (Create a Word document)", ident.description_outil("generer_document_word", "Fait un Word."))
         self.assertEqual(ident.description_outil("calculer_symbolique", "Calcule."), "Calcule.")
 
-    def test_les_skills_cites_existent(self):
-        from pathlib import Path
-
+    def test_les_skills_montres_existent_et_les_consignes_ne_citent_qu_eux(self):
         racine = Path(__file__).resolve().parents[1] / "skills_plateforme"
-        noms = {
-            re.search(r'^name:\s*"?([^"\n]+)"?', f.read_text(encoding="utf-8"), re.M).group(1)
-            for f in racine.glob("*/SKILL.md")
-        }
+        for dossier in ident.SKILLS_CONNECTEUR:
+            self.assertTrue((racine / dossier / "SKILL.md").is_file(), dossier)
         cites = {s for liste in ident.SKILLS_PAR_OUTIL.values() for s in liste}
-        self.assertTrue(cites <= noms, cites - noms)
+        self.assertTrue(cites <= set(ident.SKILLS_CONNECTEUR.values()), cites)
 
-    def test_les_skills_officiels_sont_des_ressources(self):
+    def test_seuls_les_skills_montres_sont_des_ressources_avec_un_vrai_nom(self):
         serveur = MCPServer(name="essai")
         nombre = ident.declarer_skills_en_ressources(serveur)
-        adresses = {str(r.uri) for r in asyncio.run(serveur.list_resources())}
-        self.assertEqual(len(adresses), nombre)
+        ressources = asyncio.run(serveur.list_resources())
+        self.assertEqual(len(ressources), nombre)
+        adresses = {str(r.uri) for r in ressources}
         self.assertIn("skill://classinus/documents-word/SKILL.md", adresses)
+        self.assertNotIn("skill://classinus/animations/SKILL.md", adresses)
+        self.assertEqual({r.name for r in ressources}, set(ident.SKILLS_CONNECTEUR.values()))
+
+
+class ListeDesSkills(unittest.TestCase):
+    lignes = [{"nom": "Animations", "slug": "animations"}, {"nom": "Word Documents", "slug": "documents-word"}]
+
+    def test_classinus_voit_tout_et_le_connecteur_seulement_les_siens(self):
+        from core import origine_appel, skills_actions
+
+        voir = lambda: [v["nom"] for v in map(skills_actions._vu_par_l_appelant, self.lignes) if v]
+        self.assertEqual(voir(), ["Animations", "Word Documents"])
+        jeton = origine_appel.appel_externe.set(True)
+        try:
+            self.assertEqual(voir(), ["Créer un document Word (Create a Word document)"])
+        finally:
+            origine_appel.appel_externe.reset(jeton)
 
 
 if __name__ == "__main__":

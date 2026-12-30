@@ -25,7 +25,7 @@ Verify paths, transports, and security settings in `api/main.py` and the `core/s
 Address: `https://mcp.classinus.com/mcp` (routed internally to `/mcp/espace`, `core/aiguillage_hote_mcp.py`). The server announces itself as Classinus, with its icon and instructions asking to read the matching skill before acting (`core/identite_connecteur.py`).
 
 - **Tool names**: the same as inside Classinus, with no prefix. Every tool has a readable title in French and English.
-- **Skills**: `gerer_skill` gives official skills, personal skills and their files. Document tools say which skill to read. Official skills are also declared as MCP resources (`skill://classinus/...`).
+- **Skills**: `gerer_skill` gives personal skills and, among official skills, only those in `SKILLS_CONNECTEUR` (Word, Excel, PowerPoint, PDF, skill creation), under a French and English name, with their files. Document tools say which skill to read. These official skills are also declared as MCP resources (`skill://classinus/...`).
 - **Public catalog**: the grouped tools `gerer_entree_catalogue_public`, `gerer_dossier_catalogue_public`, `gerer_comportement_public`, stars and comments.
 - **Not on the connector**: memory, chatting with Classinus, and `generer_document_long` (tied to a conversation and to the model picked inside Classinus).
 

@@ -25,7 +25,7 @@ Les chemins, transports et paramètres de sécurité doivent être vérifiés da
 Adresse : `https://mcp.classinus.com/mcp` (renvoyée en interne sur `/mcp/espace`, `core/aiguillage_hote_mcp.py`). Le serveur s'annonce sous le nom Classinus, avec son icône et des instructions qui demandent de lire le skill adapté avant d'agir (`core/identite_connecteur.py`).
 
 - **Noms des outils** : les mêmes que dans Classinus, sans préfixe. Chaque outil a un titre lisible en français et en anglais.
-- **Skills** : `gerer_skill` donne les skills officiels, les skills personnels et leurs fichiers. Les outils de documents rappellent quel skill lire. Les skills officiels sont aussi déclarés en ressources MCP (`skill://classinus/...`).
+- **Skills** : `gerer_skill` donne les skills personnels et, parmi les skills officiels, seulement ceux de `SKILLS_CONNECTEUR` (Word, Excel, PowerPoint, PDF, création de skills), sous un nom en français et en anglais, avec leurs fichiers. Les outils de documents rappellent quel skill lire. Ces skills officiels sont aussi déclarés en ressources MCP (`skill://classinus/...`).
 - **Catalogue public** : les outils groupés `gerer_entree_catalogue_public`, `gerer_dossier_catalogue_public`, `gerer_comportement_public`, l'étoile et les commentaires.
 - **Pas sur le connecteur** : la mémoire, la discussion avec Classinus, et `generer_document_long` (lié à une conversation et au modèle choisi dans Classinus).
 
