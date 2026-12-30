@@ -60,4 +60,10 @@ COPY . .
 
 EXPOSE 8000
 
+# 30/12/2026 : l'image n'a ni curl ni wget, le test passe donc par Python. Un déploiement dont le serveur ne
+# répond pas sur /health ne remplace plus la version qui fonctionne. Le délai de démarrage laisse le temps
+# au serveur de charger tous ses modules avant le premier contrôle.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
+  CMD python -c "import os,urllib.request;urllib.request.urlopen('http://127.0.0.1:%s/health' % os.environ.get('PORT','8000'),timeout=4)"
+
 CMD ["sh", "-c", "uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
