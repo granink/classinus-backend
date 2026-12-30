@@ -45,7 +45,7 @@ from typing import Any, Callable, Optional
 from mcp.types import ToolAnnotations
 
 from core import identite_connecteur, origine_appel
-from core.ecran_presentation import meta_outil
+from core.ecran_presentation import avec_consigne
 
 # Classinus n'a qu'un seul agent. Valeur fournie aux outils qui la lisent.
 AGENT_ID_EXTERNE = "clovis"
@@ -302,7 +302,7 @@ def _enveloppe(outil: Any, identifier: Callable[[Any], Optional[str]]) -> Callab
         async def enveloppe(*args, **kwargs):
             jeton = origine_appel.appel_externe.set(True)
             try:
-                return await fonction(*args, **_preparer(kwargs))
+                return avec_consigne(outil.name, await fonction(*args, **_preparer(kwargs)))
             finally:
                 origine_appel.appel_externe.reset(jeton)
 
@@ -312,7 +312,7 @@ def _enveloppe(outil: Any, identifier: Callable[[Any], Optional[str]]) -> Callab
         def enveloppe(*args, **kwargs):
             jeton = origine_appel.appel_externe.set(True)
             try:
-                return fonction(*args, **_preparer(kwargs))
+                return avec_consigne(outil.name, fonction(*args, **_preparer(kwargs)))
             finally:
                 origine_appel.appel_externe.reset(jeton)
 
@@ -438,7 +438,6 @@ class ExpositionExterne:
                     title=identite_connecteur.titre_outil(outil.name, outil.title),
                     description=identite_connecteur.description_outil(outil.name, outil.description),
                     annotations=_annotations(outil.name, self._est_sensible),
-                    meta=meta_outil(outil.name),
                 )
                 self._enregistres.add(nom)
             except Exception as e:

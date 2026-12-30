@@ -139,10 +139,16 @@ def _phrase_versions(versions, avertissements_principaux=None) -> str:
         for avertissement in version.get("avertissements") or []:
             if avertissement not in deja:
                 texte += f"\nAttention (version {numero}) : {avertissement}"
+    texte += (
+        "\nLe premier lien est la version 1. Présente les versions à la personne et demande-lui laquelle elle "
+        "préfère, sans en imposer une."
+    )
+    if _origine_appel.appel_externe.get():
+        # Claude et les autres clients externes montrent les cartes avec montrer_documents (core/ecran_presentation).
+        return texte
     return texte + (
-        "\nLe premier lien est la version 1. Présente les versions à la personne, chacune avec son lien, et "
-        "demande-lui laquelle elle préfère, sans en imposer une. La carte de chaque fichier affiche déjà sa "
-        "description : écris les liens sans redécrire les versions à côté, et sans lien d'aperçu PDF."
+        " La carte de chaque fichier affiche déjà sa description : écris les liens sans redécrire les versions à "
+        "côté, et sans lien d'aperçu PDF. Chacune avec son lien."
     )
 
 

@@ -65,6 +65,7 @@ SKILLS_PAR_OUTIL: dict[str, tuple[str, ...]] = {
 
 # Titres anglais des outils écrits directement pour le connecteur (leur titre français est sur l'outil).
 TITRES_ANGLAIS_CONNECTEUR: dict[str, str] = {
+    "montrer_documents": "Show documents",
     "consulter_bibliotheque": "Search the library",
     "lire_document_bibliotheque_en_entier": "Read a full library document",
     "lister_bibliotheque": "List the library",

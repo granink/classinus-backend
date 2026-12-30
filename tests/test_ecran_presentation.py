@@ -26,22 +26,35 @@ class TestCartePresentation(unittest.TestCase):
         ecran.installer_ecran_presentation(serveur, lambda ctx: "u1")
         return serveur
 
-    def test_page_et_outil_reserve_a_la_carte(self):
+    def test_une_seule_carte_sur_un_seul_outil(self):
         serveur = self._serveur()
         ressource = asyncio.run(serveur.list_resources())[0]
         self.assertEqual((str(ressource.uri), ressource.mime_type), (ecran.ADRESSE_CARTE, ecran.TYPE_CARTE))
-        outil = asyncio.run(serveur.list_tools())[0]
-        self.assertEqual(outil.name, ecran.NOM_OUTIL_LECTURE)
-        self.assertEqual(outil.meta["ui"]["visibility"], ["app"])
+        outils = {o.name: o for o in asyncio.run(serveur.list_tools())}
+        cartes = outils[ecran.NOM_OUTIL_CARTES]
+        self.assertEqual(cartes.meta["ui"], {"resourceUri": ecran.ADRESSE_CARTE})
+        for nom in (ecran.NOM_OUTIL_LECTURE, "ecran_carte", "ecran_couleurs"):
+            self.assertEqual(outils[nom].meta["ui"]["visibility"], ["app"])
 
     def test_la_page_est_autonome(self):
         page = ecran.FICHIER_CARTE.read_text(encoding="utf-8")
-        self.assertIn(ecran.NOM_OUTIL_LECTURE, page)
+        for nom in (ecran.NOM_OUTIL_LECTURE, "ecran_carte", "ecran_couleurs", "Choisir celle-ci"):
+            self.assertIn(nom, page)
         self.assertNotIn('<script src', page)
 
-    def test_carte_seulement_sur_les_bons_outils(self):
-        self.assertEqual(ecran.meta_outil("generer_document_powerpoint")["ui"]["resourceUri"], ecran.ADRESSE_CARTE)
-        self.assertIsNone(ecran.meta_outil("generer_document_word"))
+    def test_trois_versions_trois_cartes(self):
+        base = "https://api.classinus.com/fichiers/r2/generations/documents/"
+        liens = [base + f"{n}.pptx#version-{n}-lot-a" for n in (1, 2, 3)]
+        r = ecran.montrer(liens + [liens[0], "https://ailleurs.example/x.pptx"])
+        self.assertEqual([d["url"] for d in r["documents"]], liens)
+        self.assertEqual(r["documents"][0]["extension"], "pptx")
+        self.assertTrue(ecran.montrer(["bonjour"])["erreur"])
+
+    def test_consigne_ajoutee_aux_seuls_documents(self):
+        texte = "Document généré : https://x/fichiers/r2/generations/documents/a.pptx"
+        self.assertIn(ecran.NOM_OUTIL_CARTES, ecran.avec_consigne("generer_document_powerpoint", texte))
+        self.assertEqual(ecran.avec_consigne("chercher_images", texte), texte)
+        self.assertEqual(ecran.avec_consigne("generer_document", "Erreur : réessaie."), "Erreur : réessaie.")
 
     def test_fichier_envoye_par_morceaux(self):
         contenu = b"PK" + bytes(range(256)) * 10

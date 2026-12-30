@@ -1,0 +1,8 @@
+{
+  "name": "classinus-ecran-documents",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node construire.mjs" },
+  "dependencies": { "@modelcontextprotocol/ext-apps": "2.2.0" },
+  "devDependencies": { "esbuild": "^0.25.0" }
+}

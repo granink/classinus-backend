@@ -89,14 +89,14 @@ Every tool of a server added by the user (`custommcp_` prefix) asks for confirma
 - **Failure mode.** If the setting cannot be read (outage, column missing), confirmation is asked as before.
 - Tests: `tests/test_mcp_perso_autorisation_non_sensibles.py`.
 
-## PowerPoint card in an external client
+## Document cards in an external client
 
-When a presentation is created or edited through `/mcp/espace`, Claude can show it inside the conversation instead of a bare link (MCP Apps): slide, previous, next, download, full screen. In full screen: thumbnails, Present, Share.
+When a document created from `/mcp/espace` is finished, Claude calls `montrer_documents` with the final links: the person sees one card per file (the same as in Classinus: preview, title, description, “Choose this one”) instead of links. A presentation opens in the Classinus reader: thumbnails, zoom, present, download, then colors once a version is chosen. Other formats open through their link. No card appears while the model is still building and fixing the file.
 
-- Page: `ecrans_mcp/presentation.html`, built from `ecrans_mcp/presentation/` with `npm install && npm run build`. It draws with the same engine as the frontend preview (pptx-preview 1.0.7 and its patches, copied from the classinus-frontend repository: copy them again when they change there). File animations are not replayed.
-- Server side: `core/ecran_presentation.py`. The file is sent to the card in chunks through the `ecran_presentation` tool, reserved for the card.
-- Displayed words: `textes_ecrans` table (migration `2026_12_29_textes_ecrans.sql`), French and English. Without the table, only icons are shown.
-- Tools concerned: `generer_document_powerpoint` and `modifier_document_conversation`, only when opened in `outils_exposition_externe`.
+- Page: `ecrans_mcp/documents.html`, built from `ecrans_mcp/documents/` with the real frontend components: `npm install` then `FRONTEND=/path/to/classinus-frontend npm run build` (the frontend needs its dependencies installed). Rebuild it when the card or the reader change in the frontend. `remplacements.tsx` plugs these components into the connector tools.
+- Server side: `core/ecran_presentation.py`. Tools reserved for the page: `ecran_presentation` (file in chunks), `ecran_carte` (image and text), `ecran_couleurs`.
+- Words added by the page: `textes_ecrans` table (French and English).
+- The instruction to call `montrer_documents` is appended to the results of the document generation and edit tools, for external clients only.
 
 ## Interactive widgets (MCP-UI and MCP Apps)
 

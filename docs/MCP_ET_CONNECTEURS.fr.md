@@ -89,14 +89,14 @@ Tous les outils d’un serveur ajouté par l’utilisateur (préfixe `custommcp_
 - **En cas de panne.** Si le réglage ne peut pas être lu (panne, colonne absente), la confirmation est demandée comme avant.
 - Tests : `tests/test_mcp_perso_autorisation_non_sensibles.py`.
 
-## Carte PowerPoint dans un client externe
+## Cartes de documents dans un client externe
 
-Quand une présentation est créée ou modifiée depuis `/mcp/espace`, Claude peut l'afficher dans la conversation au lieu d'un simple lien (MCP Apps) : diapositive, précédente, suivante, téléchargement, plein écran. En plein écran : miniatures, Présenter, Partager.
+Quand un document créé depuis `/mcp/espace` est terminé, Claude appelle `montrer_documents` avec les liens finaux : la personne voit une carte par fichier (la même que dans Classinus : aperçu, titre, description, « Choisir celle-ci ») au lieu de liens. Une présentation s'ouvre dans le lecteur de Classinus : miniatures, zoom, présenter, téléchargement, puis les couleurs une fois la version choisie. Les autres formats s'ouvrent par leur lien. Aucune carte n'apparaît pendant que le modèle fabrique et corrige.
 
-- Page : `ecrans_mcp/presentation.html`, fabriquée depuis `ecrans_mcp/presentation/` avec `npm install && npm run build`. Elle dessine avec le même moteur que le lecteur du frontend (pptx-preview 1.0.7 et ses correctifs, recopiés du dépôt classinus-frontend : à recopier quand ils y changent). Les animations du fichier ne sont pas rejouées.
-- Côté serveur : `core/ecran_presentation.py`. Le fichier est envoyé à la carte par morceaux avec l'outil `ecran_presentation`, réservé à la carte.
-- Mots affichés : table `textes_ecrans` (migration `2026_12_29_textes_ecrans.sql`), en français et en anglais. Sans la table, seules les icônes s'affichent.
-- Outils concernés : `generer_document_powerpoint` et `modifier_document_conversation`, seulement s'ils sont ouverts dans `outils_exposition_externe`.
+- Page : `ecrans_mcp/documents.html`, fabriquée depuis `ecrans_mcp/documents/` avec les vrais composants du frontend : `npm install` puis `FRONTEND=/chemin/vers/classinus-frontend npm run build` (le frontend doit avoir ses dépendances installées). À refabriquer quand la carte ou le lecteur changent dans le frontend. `remplacements.tsx` branche ces composants sur les outils du connecteur.
+- Côté serveur : `core/ecran_presentation.py`. Outils réservés à la page : `ecran_presentation` (fichier par morceaux), `ecran_carte` (image et texte), `ecran_couleurs`.
+- Mots ajoutés par la page : table `textes_ecrans` (français et anglais).
+- La consigne d'appeler `montrer_documents` est ajoutée au résultat des outils de génération et de modification de documents, pour les clients externes seulement.
 
 ## Widgets interactifs (MCP-UI et MCP Apps)
 
