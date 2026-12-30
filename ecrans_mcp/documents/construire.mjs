@@ -49,6 +49,7 @@ const r = await build({
   bundle: true,
   minify: true,
   format: "iife",
+  loader: { ".woff2": "base64" },
   write: false,
   metafile: true,
   outdir: ICI,

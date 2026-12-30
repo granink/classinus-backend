@@ -11,6 +11,7 @@ import { BoutonChoisirVersion } from "@/components/chat/BoutonChoisirVersion";
 import { CarteDocument } from "@/components/chat/CarteDocument";
 import { IconeExcelCarte, IconePowerPointCarte, IconeWordCarte } from "@/components/icons/IconesOffice";
 import { Skeleton } from "@/components/Skeleton";
+import "./polices";
 import { app, changer, fermerLecteur, lireFichier, lireResultat, mot, useEtat, type Contenu } from "./remplacements";
 
 const TYPES: Record<string, { icone: any; libelle: string }> = {
