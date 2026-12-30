@@ -10,6 +10,29 @@ from taches_fond import lancer_avec_resultat
 from profils_agents import _mettre_a_jour_profil_utilisateur_si_besoin
 from modele_reel_openrouter import completer_modele_reel
 
+def _apres_les_livraisons(dans_le_fil, parent_id):
+    """Un long document livré après coup (lot 5 des documents longs) n'est pas encore connu de l'écran :
+    la question suit ce message au lieu d'en devenir la soeur. En cas d'échec de lecture, le parent reçu
+    est gardé et la réparation habituelle continue."""
+    try:
+        for _ in range(5):  # plusieurs documents peuvent arriver à la suite
+            res = (
+                dans_le_fil(supabase.table("historique_conversations").select("id, meta"))
+                .eq("parent_id", parent_id)
+                .not_.is_("meta->livraison_document_long", "null")
+                .order("id", desc=True)
+                .limit(1)
+                .execute()
+            )
+            livres = res.data or []
+            if not livres or not (livres[0].get("meta") or {}).get("livraison_document_long"):
+                break
+            parent_id = livres[0]["id"]
+    except Exception as e:
+        logging.warning(f"Historique : messages livrés illisibles : {e}")
+    return parent_id
+
+
 def _parent_effectif(user_id, agent_id, conversation_id, parent_id, version_de=None):
     """
     Parent reel de la prochaine ligne "user" d'un fil (31/10/2026, bug
@@ -60,6 +83,7 @@ def _parent_effectif(user_id, agent_id, conversation_id, parent_id, version_de=N
             if modifiees and modifiees[0].get("role") == "user":
                 return modifiees[0].get("parent_id")
         if parent_id is not None:
+            parent_id = _apres_les_livraisons(_dans_le_fil, parent_id)
             res_parent = (
                 _dans_le_fil(supabase.table("historique_conversations").select("id, role"))
                 .eq("id", parent_id)

@@ -590,6 +590,8 @@ async def _lifespan(app: FastAPI):
         tache_pause_sandboxes_execution_code = asyncio.create_task(_boucle_pause_sandboxes_execution_code())
         tache_suivi_higgsfield = asyncio.create_task(_boucle_suivi_higgsfield())
         tache_synchro_skills = asyncio.create_task(synchroniser_au_demarrage())
+        from core.notifications import definir_boucle_principale
+        definir_boucle_principale(asyncio.get_running_loop())
         tache_reprise_documents_longs = asyncio.create_task(_boucle_reprise_documents_longs())
         # Noms des agents charges des le demarrage (01/12/2026) : aucun message ne les attend.
         # Import par le nom court, comme le fait core/main.py : un import par "core." creerait une
