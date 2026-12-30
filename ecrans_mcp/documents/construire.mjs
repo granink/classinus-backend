@@ -67,7 +67,9 @@ const postcss = duSite("postcss");
 const tailwind = duSite("tailwindcss");
 const globales = postcss.parse(fs.readFileSync(path.join(SITE, "app/globals.css"), "utf8"));
 const reprises = globales.nodes
-  .filter((n) => n.type === "rule" && (n.selector === ":root" || n.selector === '[data-theme="dark"]' || n.selector.includes(".apercu-pptx")))
+  .filter((n) => n.type === "rule" && (n.selector === ":root" || n.selector === '[data-theme="dark"]' || n.selector.includes(".apercu-pptx") || n.selector.includes("scrollbar")) ||
+    // Les barres de défilement fines du site (bloc @supports).
+    (n.type === "atrule" && n.name === "supports" && n.params.includes("scrollbar")))
   .map((n) => n.toString())
   .join("\n");
 const configuration = duSite("jiti")(SITE)(path.join(SITE, "tailwind.config.ts")).default;

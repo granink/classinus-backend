@@ -1211,6 +1211,80 @@ video {
   --dj-barre-couleur: color-mix(in srgb, var(--dj-texte-muet) 55%, transparent);
   --dj-barre-couleur-survol: color-mix(in srgb, var(--dj-texte-muet) 85%, transparent);
   --dj-barre-fleche-survol: color-mix(in srgb, var(--dj-texte-muet) 14%, transparent);
+}
+@supports selector(::-webkit-scrollbar) {
+  *::-webkit-scrollbar {
+    width: var(--dj-barre-e);
+    height: var(--dj-barre-e);
+    background-color: transparent;
+  }
+  *::-webkit-scrollbar-track,
+  *::-webkit-scrollbar-corner {
+    background-color: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    min-width: 28px;
+    min-height: 28px;
+    border: var(--dj-barre-marge) solid transparent;
+    border-radius: 999px;
+    background-color: var(--dj-barre-couleur);
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-thumb:hover,
+  *::-webkit-scrollbar-thumb:active {
+    background-color: var(--dj-barre-couleur-survol);
+  }
+  /* Une seule flèche à chaque bout : les deux autres boutons sont masqués. */
+  *::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  *::-webkit-scrollbar-button:start:decrement,
+  *::-webkit-scrollbar-button:end:increment {
+    display: block;
+    width: var(--dj-barre-e);
+    height: var(--dj-barre-e);
+    border-radius: 2px;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: var(--dj-barre-fleche) var(--dj-barre-fleche);
+  }
+  *::-webkit-scrollbar-button:start:decrement:hover,
+  *::-webkit-scrollbar-button:end:increment:hover {
+    background-color: var(--dj-barre-fleche-survol);
+  }
+  *::-webkit-scrollbar-button:vertical:start:decrement {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1 7h8L5 2.5z' fill='%238c867a'/%3E%3C/svg%3E");
+  }
+  *::-webkit-scrollbar-button:vertical:end:increment {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath transform='rotate(180 5 5)' d='M1 7h8L5 2.5z' fill='%238c867a'/%3E%3C/svg%3E");
+  }
+  *::-webkit-scrollbar-button:horizontal:start:decrement {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath transform='rotate(270 5 5)' d='M1 7h8L5 2.5z' fill='%238c867a'/%3E%3C/svg%3E");
+  }
+  *::-webkit-scrollbar-button:horizontal:end:increment {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath transform='rotate(90 5 5)' d='M1 7h8L5 2.5z' fill='%238c867a'/%3E%3C/svg%3E");
+  }
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--dj-barre-couleur) transparent;
+  }
+}
+html[data-superposition]::-webkit-scrollbar,
+html[data-superposition] *::-webkit-scrollbar {
+  display: none;
+}
+.dj-scrollbar-cachee {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.dj-scrollbar-cachee::-webkit-scrollbar {
+  display: none;
+}
+:root {
   --dj-mat-1: var(--dj-accent-2);
   --dj-mat-1-conteneur: var(--dj-accent-1-conteneur);
   --dj-mat-2: #15803d;
@@ -1236,6 +1310,9 @@ video {
 :root {
   --dj-flou-texte: 0.25px;
   interpolate-size: allow-keywords;
+}
+.dj-table-piste[data-defile="1"]::-webkit-scrollbar {
+  display: none;
 }
 .apercu-pptx .pptx-preview-wrapper > div {
   position: absolute !important;
