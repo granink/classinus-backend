@@ -13,6 +13,7 @@ import logging
 
 from core import brouillons_documents as _brouillons
 from core.texte_genere import libelles_etrangers
+from core import conformite_formats as _conformite_formats
 from core.generation_documents import (
     generer_docx as _generer_docx,
     charger_document_word_precedent as _charger_document_word_precedent,
@@ -238,6 +239,7 @@ def generer_document(
     autres_versions: list | None = None,
     description_version: dict | None = None,
     langage: str = "",
+    exigences: list | None = None,
 ) -> str:
     try:
         source_precedente = None
@@ -269,7 +271,7 @@ def generer_document(
         try:
             resultat = _generer_pdf_riche(
                 titre, contenu_markdown, options, source_precedente, controler=not suite_a_venir,
-                autres_versions=autres_versions,
+                autres_versions=autres_versions, exigences=exigences,
             )
         except ValueError as e:
             return f"Erreur : {e}"
@@ -313,7 +315,7 @@ def generer_document(
         return "Erreur : la génération du document a échoué, réessaie."
 
 
-generer_document.__doc__ = _DOC_PDF.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"])) + _bloc_langage_document() + _blocs_qualite("pdf")
+generer_document.__doc__ = _DOC_PDF.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"])) + _bloc_langage_document() + _blocs_qualite("pdf") + _conformite_formats.description("pdf")
 generer_document = mcp_generation.tool()(generer_document)
 
 
@@ -788,6 +790,7 @@ def generer_document_excel(
     listes_deroulantes: list = None,
     tableau: bool = False,
     description_version: dict | None = None,
+    exigences: list | None = None,
 ) -> str:
     try:
         classeur_precedent = None
@@ -803,6 +806,7 @@ def generer_document_excel(
                 formats=formats, graphiques=graphiques, classeur_precedent=classeur_precedent,
                 garder_source=suite_a_venir, mise_en_forme_conditionnelle=mise_en_forme_conditionnelle,
                 listes_deroulantes=listes_deroulantes, tableau=tableau, controler=not suite_a_venir,
+                exigences=exigences,
             )
         except ValueError as e:
             return f"Erreur : {e}"
@@ -837,7 +841,7 @@ def generer_document_excel(
         return "Erreur : la génération du classeur Excel a échoué, réessaie."
 
 
-generer_document_excel.__doc__ = _description_excel()
+generer_document_excel.__doc__ = _description_excel() + _conformite_formats.description("excel")
 generer_document_excel = mcp_generation.tool()(generer_document_excel)
 
 
@@ -888,6 +892,7 @@ def generer_document_powerpoint(
     description_version: dict | None = None,
     url_modele: str = "", transition: str = "", langage: str = "", autres_couleurs: list | None = None,
     couverture_dessin: dict | None = None,
+    exigences: list | None = None,
 ) -> str:
     """
     Pour MODIFIER une présentation existante, ne la recrée pas : modifier_document_conversation (voir_brouillon
@@ -1059,6 +1064,7 @@ def generer_document_powerpoint(
             police_corps=police_corps, partie_intermediaire=partie_intermediaire, controler=True, modele=modele,
             autres_versions=autres_versions, autres_couleurs=autres_couleurs,
             transition=transition, langage=langage, couverture_dessin=couverture_dessin,
+            exigences=exigences,
         )
         if not (url_modele or "").strip():
             _brouillons.garder_presentation(
@@ -1108,7 +1114,7 @@ def generer_document_powerpoint(
 
 generer_document_powerpoint.__doc__ = generer_document_powerpoint.__doc__.replace(
     "{LANGAGES_PPTX}", " ; ".join(f'"{nom}" ({r["resume"]})' for nom, r in _langages_pptx.LANGAGES.items())
-) + _blocs_qualite("powerpoint")
+) + _blocs_qualite("powerpoint") + _conformite_formats.description("powerpoint")
 generer_document_powerpoint = mcp_generation.tool()(generer_document_powerpoint)
 
 

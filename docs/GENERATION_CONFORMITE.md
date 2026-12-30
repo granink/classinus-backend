@@ -41,6 +41,18 @@ No model is called: it is counting on the file, fast, free and identical from on
 
 Setting: the `DOCUMENTS_CONFORMITE` environment variable set to `0` turns the check off (read at each call, like `DOCUMENTS_CONTROLE_VISUEL`).
 
+## PowerPoint, Excel and PDF
+
+Since 30 December 2026, `generer_document_powerpoint`, `generer_document_excel` and `generer_document` also take `exigences` (`core/conformite_formats.py`), checked on the finished file of the last call:
+
+| Tool | Forms |
+|---|---|
+| PowerPoint | `diapositives:N` (N, or up to 2 more for cover and contents), `graphique[:N]`, `tableau`, `images`, `notes`, `interdit:<phrase>` |
+| Excel | `feuilles:N`, `feuille:<name>`, `colonne:<header>`, `totaux`, `graphique[:N]`, `liste_deroulante`, `interdit:<phrase>` |
+| PDF | `pages:N` (10 % tolerance, at least 1 page), `sommaire`, `paysage`, `interdit:<phrase>` |
+
+Unlike Word, these requirements are not stored in the file: the model gives them on the last call. Documents built by hand in the code workspace are not checked.
+
 ## Known limits
 
 - The PDF tool `generer_document` also converts `\tag`: formula centred, number on the right (20/12/2026).

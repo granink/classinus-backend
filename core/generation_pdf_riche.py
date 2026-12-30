@@ -27,7 +27,7 @@ import uuid
 import markdown as md_lib
 from weasyprint import HTML, URLFetcher
 
-from core import cartes_styles, controle_visuel, langages_documents, styles_composes_word, styles_pdf, versions_documents
+from core import cartes_styles, conformite_formats, controle_visuel, langages_documents, styles_composes_word, styles_pdf, versions_documents
 from core import generation_word_riche as _word
 from core.normalisation_document import normaliser_markdown
 from core import stockage_r2
@@ -449,7 +449,7 @@ def charger_source_precedente(url: str) -> dict:
         raise ValueError("Le document précédent est introuvable : recommence le document depuis le début.")
 
 
-def _rendre_et_stocker(titre: str, markdown: str, options: dict, controler: bool) -> dict:
+def _rendre_et_stocker(titre: str, markdown: str, options: dict, controler: bool, exigences: list = None) -> dict:
     """Rend le PDF d'un texte avec des options, contrôle son rendu si demandé, l'envoie dans le stockage avec son
     texte source. Renvoie {"url", "avertissements", "pages"}."""
     options = dict(options)
@@ -463,6 +463,8 @@ def _rendre_et_stocker(titre: str, markdown: str, options: dict, controler: bool
     pages = len(document_pdf.pages)
     if controler and controle_visuel.actif():
         rendu["avertissements"] += controle_visuel.analyser_pdf(pdf, "pdf")["avertissements"]
+    if controler:
+        rendu["avertissements"] += conformite_formats.verifier("pdf", pdf, exigences)
 
     identifiant = str(uuid.uuid4())
     base = f"{PARAMETRES['dossier']}/{identifiant}"
@@ -484,7 +486,7 @@ def _rendre_et_stocker(titre: str, markdown: str, options: dict, controler: bool
 
 def generer_pdf_riche(
     titre: str, contenu_markdown: str, options: dict = None, source_precedente: dict = None,
-    controler: bool = False, autres_versions: list = None,
+    controler: bool = False, autres_versions: list = None, exigences: list = None,
 ) -> dict:
     """
     Produit le PDF, l'envoie dans le stockage et renvoie {"url": ..., "avertissements": [...], "pages": ...}.
@@ -505,7 +507,7 @@ def generer_pdf_riche(
         options["langage"] = cartes_styles.premiere("pdf", options.get("langage"))
     if len(markdown) > PARAMETRES["source_max_caracteres"]:
         raise ValueError("Le document est trop long pour être regroupé en un seul PDF.")
-    resultat = _rendre_et_stocker(titre, markdown, options, controler)
+    resultat = _rendre_et_stocker(titre, markdown, options, controler, exigences)
     resultat["versions"] = []
     styles = [] if source_precedente else versions_documents.styles_valides(autres_versions, "pdf")
     if styles:
