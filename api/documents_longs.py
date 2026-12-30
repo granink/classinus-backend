@@ -3,10 +3,10 @@
 """Suivi d'un long document écrit en arrière-plan : avancement, arrêt et reprise (carte de suivi du chat)."""
 import logging
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
-from api.auth import utilisateur_courant
-from core import document_long, document_long_fil
+from api.auth import utilisateur_courant, supabase
+from core import document_long, document_long_fil, document_long_livraison
 from core.erreurs import erreur_api
 
 router_documents_longs = APIRouter(prefix="/api/documents-longs", tags=["documents-longs"])
@@ -22,6 +22,46 @@ def _etat_de(identifiant: str, user_id: str) -> dict:
     return etat
 
 
+PAR_PAGE = 12
+
+
+@router_documents_longs.get("")
+def lister(page: int = Query(0, ge=0), utilisateur=Depends(utilisateur_courant)):
+    """Onglet Documents de Mes créations : les longs documents livrés dans les conversations."""
+    cle = document_long_livraison.CLE_META
+    try:
+        lignes = (
+            supabase.table("historique_conversations").select("id, created_at, meta")
+            .eq("user_id", utilisateur.id).eq("role", "assistant")
+            .not_.is_(f"meta->{cle}", "null")
+            .order("created_at", desc=True).order("id", desc=True)
+            .range(page * PAR_PAGE, (page + 1) * PAR_PAGE - 1)
+            .execute().data or []
+        )
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (liste des longs documents, user_id={utilisateur.id}) : {e}")
+        raise erreur_api(500, "IMPOSSIBLE_DE_CHARGER_LES_CREATIONS")
+    documents = [{**ligne["meta"][cle], "created_at": ligne["created_at"]} for ligne in lignes]
+    return {"documents": documents, "suivant": page + 1 if len(lignes) == PAR_PAGE else None}
+
+
+def _ligne_livree(etat: dict):
+    """La ligne ajoutée à la conversation, pour que le chat ouvert l'affiche sans recharger."""
+    identifiant = (etat.get("livraison") or {}).get("message_id")
+    if not identifiant:
+        return None
+    try:
+        res = (
+            supabase.table("historique_conversations")
+            .select("id, parent_id, role, content, created_at, meta, conversation_id")
+            .eq("id", identifiant).eq("user_id", etat["user_id"]).limit(1).execute()
+        )
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (message du long document {etat['id']}) : {e}")
+        return None
+    return res.data[0] if res.data else None
+
+
 def serialiser(etat: dict, statut: str) -> dict:
     """Ce que la carte affiche. Jamais le plan détaillé, le texte écrit ni les fichiers de la personne."""
     chapitres = etat["chapitres"]
@@ -32,6 +72,10 @@ def serialiser(etat: dict, statut: str) -> dict:
         "pages": etat.get("pages") if fini else None,
         "url": etat.get("url") if fini else None,
         "url_apercu": etat.get("url_apercu") if fini else None,
+        # Le fichier est prêt, le message n'est pas encore dans la conversation : la carte attend.
+        "livraison_en_attente": fini and not (etat.get("livraison") or {}).get("terminee")
+        and bool(etat.get("conversation_id")),
+        "message": _ligne_livree(etat) if fini else None,
     }
 
 

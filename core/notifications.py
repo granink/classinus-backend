@@ -80,6 +80,16 @@ def version_depuis_corps(contenu: str | None) -> str | None:
     return version or None
 
 
+_boucle_principale = None
+
+
+def definir_boucle_principale(boucle) -> None:
+    """Boucle du serveur, notée au démarrage : les fils de fond (longs documents, générations)
+    peuvent ainsi afficher leur notification en direct."""
+    global _boucle_principale
+    _boucle_principale = boucle
+
+
 def creer_notification(
     user_id: str,
     type_notif: str,
@@ -128,8 +138,12 @@ def creer_notification(
         return None
 
     if ligne is not None:
+        message = {**ligne, **(champs_diffusion or {})}
         try:
-            asyncio.create_task(notifier_utilisateur(user_id, {**ligne, **(champs_diffusion or {})}))
+            if asyncio._get_running_loop() is None and _boucle_principale is not None and _boucle_principale.is_running():
+                asyncio.run_coroutine_threadsafe(notifier_utilisateur(user_id, message), _boucle_principale)
+            else:
+                asyncio.get_running_loop().create_task(notifier_utilisateur(user_id, message))
         except RuntimeError:
             # Pas de boucle asyncio en cours (ex: script/tache synchrone
             # hors du serveur FastAPI) -- la notification reste en base,
