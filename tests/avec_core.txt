@@ -58,3 +58,4 @@ test_reprise_apres_redemarrage.py
 test_voir_rendu_espace.py
 test_pont_connecteurs_claude.py
 test_classement_connecteurs.py
+test_fournisseur_kilo.py
