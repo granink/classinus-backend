@@ -33,9 +33,9 @@ fait ici. A previlegier pour la v2 si Bourama le confirme.
 """
 
 try:
-    from usage_llm import journaliser_fin_claude, ouvrir_flux_mesure
+    from usage_llm import ouvrir_flux_mesure
 except ImportError:
-    from core.usage_llm import journaliser_fin_claude, ouvrir_flux_mesure
+    from core.usage_llm import ouvrir_flux_mesure
 import json
 import os
 import time
@@ -1310,28 +1310,6 @@ def distributeur_pour_modele_id(modele_id):
     return None
 
 
-def _stream_claude(modele_id, system_prompt, messages, effort=None):
-    from anthropic import Anthropic
-    from core import document_long_sortie as sortie
-    from core.adaptateur_claude import MAX_TOKENS_SORTIE_CLAUDE, _controle_cache
-    client = Anthropic(api_key=get_secret("ANTHROPIC_API_KEY"))
-    arguments = {
-        "model": modele_id,
-        "max_tokens": sortie.sortie_max(MAX_TOKENS_SORTIE_CLAUDE),
-        "system": system_prompt or "",
-        "messages": sortie.messages_avec_cache(messages, _controle_cache()),
-    }
-    # Effort choisi (22/11/2026) : meme champ que core/adaptateur_claude.py (output_config.effort,
-    # par extra_body pour fonctionner quelle que soit la version du SDK installee).
-    effort_envoye = effort_a_envoyer(modele_id, effort, "claude")
-    if effort_envoye:
-        arguments["extra_body"] = {"output_config": {"effort": effort_envoye}}
-    with client.messages.stream(**arguments) as stream:
-        for texte in stream.text_stream:
-            yield texte
-        journaliser_fin_claude(modele_id, stream)
-
-
 def _stream_gpt(modele_id, system_prompt, messages, effort=None):
     from openai import OpenAI
     client = OpenAI(api_key=get_secret("OPENAI_API_KEY"))
@@ -1580,8 +1558,10 @@ def _stream_openrouter(modele_id, system_prompt, messages, distributeur=None, ef
 
 
 try:
+    from flux_claude import _stream_claude
     from flux_gemini import _stream_gemini
 except ImportError:
+    from core.flux_claude import _stream_claude
     from core.flux_gemini import _stream_gemini
 
 _STREAMERS_PAR_DISTRIBUTEUR = {
