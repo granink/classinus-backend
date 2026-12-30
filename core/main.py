@@ -46,6 +46,7 @@ from core.mcp_tools import lister_outils_autorises_pour_agent, filtrer_catalogue
 from registre_outils import CATEGORIES_OUTILS
 from fournisseurs_llm import generer_reponse_premium, creer_client_deepseek
 from identite_modele import message_systeme, systeme_avec_identite
+from core.comparaison_modeles import ajouter_question
 from clients_outils_llm import client_avec_outils, modele_a_des_outils
 import prompt_thonny
 
@@ -1551,8 +1552,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # second message systeme place APRES l'historique : l'historique, lui, reste identique d'un tour
     # a l'autre et les fournisseurs le relisent depuis leur cache au lieu de le refacturer. Memes
     # textes, memes ordres ; seul l'endroit change. Sans marqueur, comportement d'avant.
-    # system_modele : le meme prompt en UN seul texte (marqueur retire), pour les chemins qui n'ont qu'un
-    # champ systeme unique (modeles premium, Google) -- inchange par rapport a avant.
+    # system_modele : le meme prompt en UN seul texte (marqueur retire), pour les modeles premium et Google.
     system_modele = system_final.replace(MARQUEUR_PARTIE_VARIABLE, "\n\n") + (("\n\n" + journal_outils) if journal_outils else "")
     tete_systeme, queue_systeme = separer_partie_variable(system_final)
     queue_systeme = "\n\n".join(partie for partie in (queue_systeme.strip(), journal_outils, note_historique) if partie)
@@ -1560,7 +1560,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     messages_base += historique_texte_seul(historique_pour_modele)
     if queue_systeme:
         messages_base.append({"role": "system", "content": queue_systeme})
-    messages_base.append({"role": "user", "content": message_pour_modele})
+    ajouter_question(messages_base, message_pour_modele, system_modele, arret_tour)
 
     # ETAPE 5 (11/09/2026) : meta_utilisateur (piece jointe pour affichage
     # frontend + desormais la description elle-meme, voir plus bas) doit

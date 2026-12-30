@@ -57,3 +57,4 @@ test_style_rapport_pptx.py
 test_reprise_apres_redemarrage.py
 test_voir_rendu_espace.py
 test_fournisseur_kilo.py
+test_comparaison_modeles.py

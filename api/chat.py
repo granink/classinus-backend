@@ -53,6 +53,9 @@ from core.libelles_outils_anglais import traduire_libelle_outil
 from fournisseurs_llm import distributeur_pour_modele_id
 from core.outils_page_bambara import effort_reflexion_page
 from core import modele_du_tour
+from core.comparaison_modeles import Comparaison, terminer as terminer_comparaison
+from persistance_echanges import _sauvegarder_echange
+from core.constantes_agent import AGENT_ID_PAR_DEFAUT
 
 logging.basicConfig(level=logging.INFO)
 
@@ -278,6 +281,8 @@ class EnvoyerMessagePayload(BaseModel):
     # transmis a chat() -- jamais fait confiance a la valeur brute envoyee
     # par le frontend (voir _resoudre_modele_force plus bas).
     modele: Optional[str] = None
+    # Modeles ajoutes avec "@" : ils repondent aussi a la question (core/comparaison_modeles.py).
+    comparaison: Optional[List[str]] = Field(default=None, max_length=10)
     # Reglage "Effort" de la barre de saisie (04/10/2026) : none, low, high ou
     # max. Ne concerne que DeepSeek ; toute autre valeur est ignoree (voir
     # fournisseurs_llm.py:normaliser_effort_reflexion).
@@ -426,6 +431,10 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
     if arret is not None:
         arret.avec_etat = bool(payload.erreurs_typees)
     suivi_recherche = SuiviRecherche(user_id, payload)
+    comparaison, meta_principal = None, None
+    if arret is not None and payload.comparaison and payload.reprise is None:
+        comparaison = Comparaison(payload.comparaison, payload.modele, payload.effort_reflexion, arret)
+        arret.comparaison = comparaison
     try:
         if payload.reprise is not None:
             generateur = chat_generateur(
@@ -532,6 +541,19 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
                     },
                 }
             yield f"data: {json.dumps(evenement_affiche)}\n\n"
+            if comparaison is not None:
+                if evenement.get("type") == "meta":
+                    meta_principal = evenement
+                for ajout in comparaison.evenements_prets():
+                    yield f"data: {json.dumps(ajout)}\n\n"
+        if comparaison is not None and comparaison.lancee:
+            for ajout in comparaison.evenements_restants():
+                yield f"data: {json.dumps(ajout)}\n\n"
+            fin = terminer_comparaison(
+                comparaison, meta_principal, user_id, payload.agent_id or AGENT_ID_PAR_DEFAUT,
+                payload.conversation_id, supabase, _sauvegarder_echange,
+            )
+            yield f"data: {json.dumps(fin)}\n\n"
     except Exception as e:
         logging.error(f"ERREUR chat() en streaming (agent_id={payload.agent_id}) : {e}")
         if payload.erreurs_typees:
