@@ -72,7 +72,7 @@ def creer_cartes(resultat: dict, genre: str, description, autres_versions, titre
         try:
             chemin = chemin_du_fichier(element["url"])
             if chemin:
-                carte = {langue: str(texte.get(langue) or "").strip()[:200] for langue in LANGUES}
+                carte = {langue: str(texte.get(langue) or "").strip()[:700] for langue in LANGUES}
                 carte["titre"] = str(titre or "").strip()[:120]
                 if versions:
                     _completer(element["url"], chemin, carte)

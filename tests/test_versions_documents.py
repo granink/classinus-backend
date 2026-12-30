@@ -70,6 +70,11 @@ class TestStyles(unittest.TestCase):
         with patch.dict(os.environ, {"DOCUMENTS_VERSIONS_PAGES_MAX": "abc"}):
             self.assertEqual(vd.plafond("word"), 8)
 
+    def test_description_demandee_une_seule_fois(self):
+        self.assertIn("description_version", vd.description_a_demander("Abeilles", None))
+        self.assertIsNone(vd.description_a_demander("Abeilles", None))
+        self.assertIsNone(vd.description_a_demander("Fourmis", {"description_fr": "Tons bruns."}))
+
     def test_motif_de_refus(self):
         self.assertIsNone(vd.motif_de_refus(8, "word"))
         self.assertIn("9", vd.motif_de_refus(9, "word"))

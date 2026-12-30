@@ -141,7 +141,8 @@ def _phrase_versions(versions, avertissements_principaux=None) -> str:
                 texte += f"\nAttention (version {numero}) : {avertissement}"
     return texte + (
         "\nLe premier lien est la version 1. Présente les versions à la personne, chacune avec son lien, et "
-        "demande-lui laquelle elle préfère, sans en imposer une."
+        "demande-lui laquelle elle préfère, sans en imposer une. La carte de chaque fichier affiche déjà sa "
+        "description : écris les liens sans redécrire les versions à côté, et sans lien d'aperçu PDF."
     )
 
 

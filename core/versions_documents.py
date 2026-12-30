@@ -129,9 +129,32 @@ def _champ_description() -> dict:
     textes = {langue: {"type": "string"} for langue in ("description_fr", "description_en")}
     return {
         "type": "object", "properties": textes, "required": list(textes),
-        "description": "Toujours : une phrase qui décrit ce document (son contenu et son style), en français et en "
-                       "anglais. Elle s'affiche sur la carte du fichier dans la conversation.",
+        "description": "Toujours : ta présentation de ce document, en français et en anglais, en Markdown libre "
+                       "(phrase, liste ou puces, comme tu veux, 700 caractères au plus). Elle s'affiche DANS la carte "
+                       "du fichier : ne la réécris pas dans ta réponse.",
     }
+
+
+_DESCRIPTIONS_DEMANDEES: dict[str, None] = {}
+
+
+def description_a_demander(titre: str, description) -> str | None:
+    """Refus avant fabrication quand le modèle a oublié la description : certains modèles ignorent les champs
+    obligatoires. Demandé une seule fois par titre, pour ne jamais bloquer la génération."""
+    if isinstance(description, dict) and any(str(v or "").strip() for v in description.values()):
+        _DESCRIPTIONS_DEMANDEES.pop(titre, None)
+        return None
+    if titre in _DESCRIPTIONS_DEMANDEES:
+        del _DESCRIPTIONS_DEMANDEES[titre]
+        return None
+    _DESCRIPTIONS_DEMANDEES[titre] = None
+    while len(_DESCRIPTIONS_DEMANDEES) > 200:
+        del _DESCRIPTIONS_DEMANDEES[next(iter(_DESCRIPTIONS_DEMANDEES))]
+    return (
+        "Rien n'a été fabriqué : il manque description_version ({description_fr, description_en}), le texte qui "
+        "s'affiche dans la carte du fichier. Rappelle tout de suite le même outil avec les mêmes paramètres et ce "
+        "champ, et pour chaque style de autres_versions sa description_fr et sa description_en."
+    )
 
 
 def schema_versions_exigees(schema):
