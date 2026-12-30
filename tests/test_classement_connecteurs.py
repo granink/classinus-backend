@@ -12,8 +12,13 @@ sys.path.insert(0, os.path.join(_RACINE, "core"))
 from core.catalogue_permissions import classer_outils_application
 from core.github_actions_etendues import ACTIONS_ECRITURE
 from core.permissions_outils import GROUPES_APPLICATIONS, NOMS_GOOGLE_DRIVE, groupe_de_outil
-from core.pont_connecteurs_claude import SERVEURS_INTERNES
 from core.registre_outils import OUTILS_SENSIBLES, SERVEURS_MCP, est_outil_sensible_serveur_personnel
+
+
+# Serveurs du registre propres à Classinus : ce ne sont pas des connecteurs de la personne.
+SERVEURS_INTERNES = frozenset({
+    "wolfram", "tavily", "generation", "execution_code", "navigateur", "video", "diagnostic_classtech",
+})
 
 
 def _ecriture(nom):
