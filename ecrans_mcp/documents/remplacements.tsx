@@ -37,9 +37,20 @@ export function useLocale() {
 }
 export const mot = (cle: string) => etat.textes?.[langue()]?.[cle] || "";
 
+// Le serveur envoie ses réponses en texte ; certains clients les donnent aussi en structuredContent.
+export function lireResultat(r: any): any {
+  const structure = r.structuredContent?.result ?? r.structuredContent;
+  if (structure) return structure;
+  try {
+    return JSON.parse((r.content || []).find((c: any) => c.type === "text")?.text || "{}");
+  } catch {
+    return {};
+  }
+}
+
 export async function appeler(nom: string, args: Record<string, unknown>): Promise<any> {
   const r: any = await app.callServerTool({ name: nom, arguments: args });
-  const recu = r.structuredContent?.result ?? r.structuredContent ?? JSON.parse(r.content?.[0]?.text || "{}");
+  const recu = lireResultat(r);
   if (r.isError || recu.erreur) throw new Error(nom);
   if (recu.textes) changer({ textes: recu.textes });
   return recu;

@@ -11,7 +11,7 @@ import { BoutonChoisirVersion } from "@/components/chat/BoutonChoisirVersion";
 import { CarteDocument } from "@/components/chat/CarteDocument";
 import { IconeExcelCarte, IconePowerPointCarte, IconeWordCarte } from "@/components/icons/IconesOffice";
 import { Skeleton } from "@/components/Skeleton";
-import { app, changer, fermerLecteur, lireFichier, mot, useEtat, type Contenu } from "./remplacements";
+import { app, changer, fermerLecteur, lireFichier, lireResultat, mot, useEtat, type Contenu } from "./remplacements";
 
 const TYPES: Record<string, { icone: any; libelle: string }> = {
   pptx: { icone: IconePowerPointCarte, libelle: "PowerPoint" },
@@ -111,7 +111,7 @@ function theme() {
 }
 
 app.ontoolresult = (resultat: any) => {
-  const recu = resultat.structuredContent?.result ?? resultat.structuredContent;
+  const recu = lireResultat(resultat);
   if (!recu?.documents?.length) return;
   changer({ textes: recu.textes || {}, contenu: null });
   racine.render(<Page documents={recu.documents} />);
