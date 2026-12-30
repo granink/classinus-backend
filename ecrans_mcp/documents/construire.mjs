@@ -38,6 +38,7 @@ const remplacements = {
     b.onResolve({ filter: /^(@\/|\.\/)/ }, (a) => {
       if (REMPLACES.includes(a.path)) return { path: path.join(ICI, "remplacements.tsx") };
       if (!a.path.startsWith("@/")) return undefined;
+      if (a.path.endsWith(".woff2")) return { path: path.join(SITE, a.path.slice(2)) };
       const base = path.join(SITE, a.path.slice(2));
       return { path: extensions.map((e) => base + e).find((p) => fs.existsSync(p) && fs.statSync(p).isFile()) };
     });
