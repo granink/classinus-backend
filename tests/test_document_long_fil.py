@@ -63,6 +63,10 @@ class BaseFil(unittest.TestCase):
             patch.dict(os.environ, {"DOCUMENT_LONG_MEMOIRE": "0", "DOCUMENT_LONG_DELAI_ESSAI_S": "0",
                                     "DOCUMENT_LONG_ESSAIS_MAX": "2"}),
             patch("core.document_long_miniature.a_planifier", return_value=False),
+            # La livraison a ses propres tests : ici elle ne doit pas tenter de joindre la base.
+            patch("core.document_long_livraison.attendre_fin_du_tour"),
+            patch("core.document_long_livraison.publier_message"),
+            patch("core.document_long_livraison.notifier"),
             patch("core.outils_generation_commun.sauvegarder_generation_pour",
                   side_effect=lambda *a: self.ranges.append(a) or True),
         ]

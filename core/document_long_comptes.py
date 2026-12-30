@@ -34,13 +34,14 @@ def etats_du_compte(user_id: str) -> tuple:
 def supprimer_etats_du_compte(user_id: str) -> int:
     """Supprime les états du compte. Renvoie le nombre d'objets qui n'ont pas pu être traités."""
     etats, restants = etats_du_compte(user_id)
-    from core import document_long_fil
+    from core import document_long_fil, document_long_propositions
 
     for chemin, etat in etats:
         try:
             # La marque d'abord : un écrivain en cours s'arrête au lieu de réécrire l'état supprimé.
             if etat.get("id"):
                 document_long_fil.oublier(etat["id"])
+            document_long_propositions.oublier_repere(etat)
             stockage_r2.from_(BUCKET).remove([chemin])
         except Exception as e:
             logging.error(f"ERREUR R2 (suppression {chemin}) : {e}")

@@ -156,13 +156,13 @@ def notifier(etat: dict, reussi: bool = True) -> None:
     nom = etat["titre"]
     if reussi:
         titre, titre_en = "Ton document est prêt", "Your document is ready"
-        corps, corps_en = f"« {nom} » est enregistrée dans ta bibliothèque.", f"“{nom}” is saved in your library."
+        corps, corps_en = f"« {nom} » est enregistré dans ta bibliothèque.", f"“{nom}” is saved in your library."
         if not etat.get("bibliotheque"):
             corps, corps_en = f"« {nom} » t'attend dans la conversation.", f"“{nom}” is waiting in the conversation."
         lien = ROUTE_DOCUMENTS if etat.get("bibliotheque") else "/"
     else:
         titre, titre_en = "Ton document n'a pas abouti", "Your document did not complete"
-        corps, corps_en = f"« {nom} » n'a pas pu être terminée.", f"“{nom}” could not be completed."
+        corps, corps_en = f"« {nom} » n'a pas pu être terminé.", f"“{nom}” could not be completed."
         lien = "/"
     echecs = []
     # Dans l'application, le français est traduit par le dictionnaire de l'interface.
@@ -178,6 +178,24 @@ def notifier(etat: dict, reussi: bool = True) -> None:
         echecs.append("appareil")
     if echecs:
         raise RuntimeError(f"notification non envoyée : {', '.join(echecs)}")
+
+
+def notifier_choix(etat: dict) -> None:
+    """Les propositions sont prêtes : la personne est prévenue, même si elle a fermé la page."""
+    user_id = etat.get("user_id")
+    if not user_id:
+        return
+    from core.notifications import creer_notification
+    from core.notifications_push import envoyer_notification_push
+
+    nom = etat["titre"]
+    titre, titre_en = "Choisis une proposition", "Choose a proposal"
+    corps = f"Les propositions pour « {nom} » t'attendent dans la conversation."
+    corps_en = f"The proposals for “{nom}” are waiting in the conversation."
+    creer_notification(user_id, "action_ia_terminee", titre, corps, "/")
+    envoyer_notification_push(
+        user_id, f"{titre} · {titre_en}", f"{corps}\n{corps_en}", "/", categorie="generations"
+    )
 
 
 def livrer(etat: dict, verifier, sauver) -> None:

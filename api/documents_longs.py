@@ -4,9 +4,10 @@
 import logging
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
 
 from api.auth import utilisateur_courant, supabase
-from core import document_long, document_long_fil, document_long_livraison
+from core import document_long, document_long_fil, document_long_livraison, document_long_propositions
 from core.erreurs import erreur_api
 
 router_documents_longs = APIRouter(prefix="/api/documents-longs", tags=["documents-longs"])
@@ -70,6 +71,10 @@ def serialiser(etat: dict, statut: str) -> dict:
         "id": etat["id"], "titre": etat["titre"], "format": etat["format"], "statut": statut,
         "chapitres_finis": sum(1 for c in chapitres if c["fini"]), "chapitres": len(chapitres),
         "pages": etat.get("pages") if fini else None,
+        "preparation_propositions": etat.get("phase") == "propositions",
+        "propositions": [{"numero": n, **p} for n, p in enumerate(etat.get("propositions") or [], 1)]
+        if statut == "choix" else [],
+        "relances_restantes": document_long_propositions.relances_restantes(etat) if statut == "choix" else 0,
         "url": etat.get("url") if fini else None,
         "url_apercu": etat.get("url_apercu") if fini else None,
         # Le fichier est prêt, le message n'est pas encore dans la conversation : la carte attend.
@@ -96,8 +101,34 @@ def arreter(identifiant: str, utilisateur=Depends(utilisateur_courant)):
 def reprendre(identifiant: str, utilisateur=Depends(utilisateur_courant)):
     etat = _etat_de(identifiant, utilisateur.id)
     statut = document_long_fil.statut(etat)
-    if statut != "termine" and statut not in document_long_fil.EN_COURS:
+    if statut not in ("termine", "choix") and statut not in document_long_fil.EN_COURS:
         document_long_fil.lancer(etat)
         logging.info(f"Long document {etat['id']} repris à la demande de la personne.")
         statut = document_long_fil.statut(etat)
     return serialiser(etat, statut)
+
+
+class Choix(BaseModel):
+    numero: int
+
+
+def _repondre(identifiant: str, user_id: str, action) -> dict:
+    """Choix ou nouvelles propositions, puis l'état à jour pour la carte."""
+    _etat_de(identifiant, user_id)
+    try:
+        action()
+    except ValueError as e:
+        logging.info(f"Long document {identifiant} : choix refusé : {e}")
+        raise erreur_api(409, "DOCUMENT_LONG_CHOIX_IMPOSSIBLE")
+    etat = _etat_de(identifiant, user_id)
+    return serialiser(etat, document_long_fil.statut(etat))
+
+
+@router_documents_longs.post("/{identifiant}/choisir")
+def choisir(identifiant: str, choix: Choix, utilisateur=Depends(utilisateur_courant)):
+    return _repondre(identifiant, utilisateur.id, lambda: document_long_fil.choisir(identifiant, utilisateur.id, choix.numero))
+
+
+@router_documents_longs.post("/{identifiant}/autres-propositions")
+def autres_propositions(identifiant: str, utilisateur=Depends(utilisateur_courant)):
+    return _repondre(identifiant, utilisateur.id, lambda: document_long_fil.autres_propositions(identifiant, utilisateur.id))
