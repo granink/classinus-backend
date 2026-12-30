@@ -9,6 +9,8 @@ Les autres serveurs, qui partagent la meme base, ne voient rien. Limite annoncee
 modeles gratuits : 200 requetes par heure et par adresse IP.
 """
 
+import logging
+
 try:
     import fournisseurs_llm
 except ImportError:
@@ -17,7 +19,14 @@ except ImportError:
 DISTRIBUTEUR = "kilo"
 MODELE = "kilo-auto/free"
 VARIABLE_CLE = "KILO_API_KEY"
-ADRESSE = "https://api.kilo.ai/api/gateway"
+ADRESSE = "https://ai-gateway.kilo.ai/api/v1"
+
+
+def _noter_refus(reponse):
+    """Ecrit la raison d'un refus de Kilo dans les journaux (le SDK ne montre que le code)."""
+    if reponse.status_code >= 400:
+        reponse.read()
+        logging.warning("Kilo a refusé (%s) : %s", reponse.status_code, reponse.text[:800])
 
 
 def creer_client():
@@ -25,12 +34,13 @@ def creer_client():
     cle = fournisseurs_llm.get_secret(VARIABLE_CLE)
     if not cle:
         return None
-    from openai import OpenAI
+    from openai import DefaultHttpxClient, OpenAI
     try:
         from routes_llm import ClientPasserelle
     except ImportError:
         from core.routes_llm import ClientPasserelle
-    client = OpenAI(api_key=cle, base_url=ADRESSE, max_retries=1)
+    http = DefaultHttpxClient(event_hooks={"response": [_noter_refus]})
+    client = OpenAI(api_key=cle, base_url=ADRESSE, max_retries=1, http_client=http)
     return ClientPasserelle(DISTRIBUTEUR, {MODELE: MODELE}, client)
 
 
