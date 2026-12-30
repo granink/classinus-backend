@@ -1354,7 +1354,7 @@ def _stream_openrouter(modele_id, system_prompt, messages, distributeur=None, ef
         logging.warning(f"OpenRouter refuse {modele_id} (texte seul), repli sur la route d'origine : {erreur}")
         yield from repli()
         return
-    modele_reel_signale = impose  # Route reglee : l'ecran garde le nom du modele choisi.
+    modele_reel_signale = impose and distributeur != "kilo"  # Route reglee : nom du modele choisi garde.
     for morceau in flux:
         # Le routeur nomme le modele gratuit qu'il a choisi (12/12/2026) : signale une seule fois, pour
         # que l'ecran l'affiche sous la reponse a la place du nom du routeur (voir core/modele_reel_openrouter.py).

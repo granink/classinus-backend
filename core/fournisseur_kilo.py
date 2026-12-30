@@ -50,7 +50,7 @@ def _flux(modele_id, system_prompt, messages, distributeur=None, effort=None):
     if client is None:
         raise RuntimeError(f"{modele_id} : clé Kilo absente")
     yield from fournisseurs_llm._stream_openrouter(
-        modele_id, system_prompt, messages, distributeur=DISTRIBUTEUR, client=client
+        modele_id, system_prompt, messages, distributeur=DISTRIBUTEUR, effort=effort, client=client
     )
 
 

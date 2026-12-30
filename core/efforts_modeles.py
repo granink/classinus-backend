@@ -61,6 +61,8 @@ EFFORTS_PAR_FOURNISSEUR = {
     # OpenRouter (adaptateur_openrouter.efforts_du_catalogue, reasoning.supported_efforts), lu au demarrage ;
     # cette liste prudente ne sert que tant que le catalogue n'est pas lu, pour ne jamais retirer le reglage.
     "mistral": ("low", "medium", "high"),
+    # Kilo (30/12/2026) : kilo-auto/free ne publie pas de niveaux, liste prudente.
+    "kilo": ("low", "medium", "high"),
 }
 
 # Règles précises, par début d'identifiant de modèle. La première qui correspond gagne.
