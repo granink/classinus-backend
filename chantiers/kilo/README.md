@@ -10,3 +10,8 @@ Reste : poser `KILO_API_KEY` sur le serveur de staging uniquement, puis essayer 
 
 À savoir : 200 requêtes par heure et par adresse IP, et certains modèles gratuits gardent les données.
 Pas pour les vrais utilisateurs.
+
+## 30/12/2026
+Essai réussi sur staging : Kilo a répondu (journal « [ROUTE KILO] kilo a repondu »).
+`KILO_API_KEY` est posée sur staging. Le premier refus (422) venait de l'adresse : la bonne est
+https://ai-gateway.kilo.ai/api/v1. Reste à voir : les jetons comptés à 0, et la mise en production (non demandée).
