@@ -66,7 +66,10 @@ def _phrase_pages(pages, pages_demandees, outil: str) -> str:
         texte += (
             f" Il en manquait environ {voulues - pages} sur les {voulues} demandées : écris les sections qui manquent "
             f"(développe les parties trop courtes, ajoute des chapitres) et rappelle {outil} avec "
-            "suite_du_document = le lien ci-dessus et suite_a_venir=false avant de répondre à l'utilisateur."
+            "suite_du_document = le lien ci-dessus et suite_a_venir=false avant de répondre à l'utilisateur. "
+            "Ce que tu ajoutes se place à la fin du fichier : n'écris aucun chapitre après une conclusion ou des "
+            "annexes déjà présentes. Dans ce cas, annonce le nombre de pages obtenu et propose de refaire le "
+            "document avec generer_document_long."
         )
     elif voulues > 0:
         texte += f" Demandé : {voulues}, le compte y est."
