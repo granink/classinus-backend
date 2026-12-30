@@ -156,6 +156,10 @@ class ActifPayload(BaseModel):
     actif: bool
 
 
+class AccesClaudePayload(BaseModel):
+    acces: bool
+
+
 class AutorisationNonSensiblesPayload(BaseModel):
     autoriser: bool
 
@@ -1055,7 +1059,26 @@ def outils_interface_pour_utilisateur(user_id: str) -> list[dict]:
     return [{cle: outil[cle] for cle in ("nom", "label", "icone", "onglet")} for outil in outils]
 
 
-def _config_publique(ligne: dict, user_id: str, permissions=None) -> dict:
+def adresses_plateforme() -> set[str]:
+    """Adresses des connecteurs proposés par Classinus : jamais ouverts à Claude (30/12/2026). Lève l'erreur de la base."""
+    lignes = _SUPABASE.table("connecteurs_plateforme").select("url").execute().data or []
+    return {ligne["url"].rstrip("/") for ligne in lignes}
+
+
+def serveurs_ouverts_a_claude(user_id: str) -> list[dict]:
+    """Connecteurs que Claude peut voir : saisis par la personne, actifs et pas coupés pour Claude.
+    Lecture directe en base, pour qu'une coupure prenne effet aussitôt."""
+    lignes = [
+        ligne for ligne in _lire_serveurs_du_compte_en_base(user_id)
+        if ligne.get("actif") is True and ligne.get("acces_claude", True) is not False
+    ]
+    if not lignes:
+        return []
+    proposes = adresses_plateforme()
+    return [ligne for ligne in lignes if ligne["url"].rstrip("/") not in proposes]
+
+
+def _config_publique(ligne: dict, user_id: str, permissions=None, proposes=frozenset()) -> dict:
     connecte = False
     if ligne.get("auth_type") in ("none", "bearer"):
         connecte = bool(ligne.get("actif"))
@@ -1066,6 +1089,8 @@ def _config_publique(ligne: dict, user_id: str, permissions=None) -> dict:
         "auth_type": ligne["auth_type"], "actif": bool(ligne.get("actif", True)),
         "connecte": connecte, "created_at": ligne.get("created_at"), "updated_at": ligne.get("updated_at"), "a_reconnecter": not connecte and ligne.get("auth_type") == "oauth" and _jeton.connexion_enregistree(_SUPABASE, ligne["id"], user_id),
         "autoriser_non_sensibles": _lecture_autorisee(ligne, permissions),
+        # None : connecteur proposé par Classinus, jamais ouvert à Claude, donc pas d'interrupteur.
+        "acces_claude": None if ligne["url"].rstrip("/") in proposes else ligne.get("acces_claude", True) is not False,
     }
 
 
@@ -1073,12 +1098,13 @@ def _config_publique(ligne: dict, user_id: str, permissions=None) -> dict:
 def lister_serveurs(utilisateur=Depends(utilisateur_courant)):
     try:
         lignes = (
-            _SUPABASE.table("mcp_personnalises").select("id,nom,url,auth_type,actif,created_at,updated_at,autoriser_non_sensibles")
+            _SUPABASE.table("mcp_personnalises").select("id,nom,url,auth_type,actif,created_at,updated_at,autoriser_non_sensibles,acces_claude")
             .eq("user_id", utilisateur.id).order("created_at", desc=False).execute().data or []
         )
         from core.permissions_outils import charger_permissions
         permissions = charger_permissions(utilisateur.id)
-        return {"serveurs": [_config_publique(ligne, utilisateur.id, permissions) for ligne in lignes]}
+        proposes = adresses_plateforme() if lignes else set()
+        return {"serveurs": [_config_publique(ligne, utilisateur.id, permissions, proposes) for ligne in lignes]}
     except Exception as exc:
         logging.error("Liste des MCP personnalisés indisponible (%s).", type(exc).__name__)
         _erreur("MCP_LISTE_INDISPONIBLE", "Impossible de charger les serveurs MCP pour le moment.", 503)
@@ -1209,6 +1235,19 @@ def definir_actif(serveur_id: str, payload: ActifPayload, utilisateur=Depends(ut
     except Exception as exc:
         logging.error("Modification de l’état d’un MCP impossible (%s).", type(exc).__name__)
         _erreur("MCP_MODIFICATION_ECHOUEE", "L’état du serveur MCP n’a pas pu être modifié.", 503)
+
+
+@router.post("/{serveur_id}/acces-claude")
+def definir_acces_claude(serveur_id: str, payload: AccesClaudePayload, utilisateur=Depends(utilisateur_courant)):
+    _serveur_pour_utilisateur(serveur_id, utilisateur.id)
+    try:
+        _SUPABASE.table("mcp_personnalises").update({"acces_claude": payload.acces}) \
+            .eq("id", serveur_id).eq("user_id", utilisateur.id).execute()
+    except Exception as exc:
+        logging.error("Réglage de l'accès Claude impossible (%s).", type(exc).__name__)
+        _erreur("MCP_ECRITURE_IMPOSSIBLE", "Impossible d'enregistrer ce réglage pour le moment.", 503)
+    _oublier_serveurs_du_compte(utilisateur.id)
+    return {"acces_claude": payload.acces}
 
 
 @router.post("/{serveur_id}/autorisation-non-sensibles")

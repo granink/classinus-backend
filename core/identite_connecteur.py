@@ -17,8 +17,8 @@ from core.registre_outils_affichage import REGISTRE_AFFICHAGE_OUTILS
 NOM_SERVEUR = "classinus"
 TITRE_SERVEUR = "Classinus"
 DESCRIPTION_SERVEUR = (
-    "Classinus dans Claude : skills, bibliothèque, documents, recherche et applications connectées. "
-    "(Classinus inside Claude: skills, library, documents, search and connected apps.)"
+    "Classinus dans Claude : skills, bibliothèque, documents, recherche et connecteurs personnalisés. "
+    "(Classinus inside Claude: skills, library, documents, search and custom connectors.)"
 )
 SITE_SERVEUR = "https://classinus.com/"
 ICONE_SERVEUR = "https://classinus.com/icone-512.png"

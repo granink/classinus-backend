@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from core import mcp_tools
 from core import pont_connecteurs_claude as pont
+from connexions import mcp_personnalises as perso
 from core.permissions_outils import Permissions, cle_categorie, groupe_serveur_perso
 
 GROUPE_PERSO = groupe_serveur_perso("abcdef00-0000")
@@ -74,42 +75,6 @@ def test_pagination():
     assert "Page 3/3" in pont.repondre(applications, Permissions(), application="vercel_mcp", page=9)
 
 
-def test_les_outils_internes_ne_sont_jamais_des_connecteurs():
-    registre = [{"nom": n} for n in sorted(pont.SERVEURS_INTERNES)] + [{"nom": "nouveau_connecteur"}]
-    noms = [s["nom"] for s in registre]
-    with patch.object(mcp_tools, "SERVEURS_MCP", registre), patch.object(mcp_tools, "_serveurs_disponibles", lambda: noms):
-        assert [s["nom"] for s in pont._serveurs_connecteurs("u1")] == ["nouveau_connecteur"]
-
-
-def test_une_panne_des_serveurs_personnalises_ne_cache_pas_les_autres():
-    with patch.object(pont, "_applications_integrees", lambda *a: _applications()[:1]), \
-         patch.object(pont, "_serveurs_connecteurs", lambda user_id: []), \
-         patch.object(pont, "_applications_personnalisees", side_effect=RuntimeError("panne")):
-        applications, erreurs = pont.lister_applications("u1", None)
-    assert [a["id"] for a in applications] == ["vercel_mcp"] and erreurs == ["personnalisees"]
-
-
-def test_decouverte_reelle_prefixe_et_applications_non_connectees():
-    from mcp import types
-
-    def serveur(nom, connecte):
-        return {
-            "nom": nom, "prefixe_outils": f"{nom}_", "necessite_utilisateur": True,
-            "url_builder": lambda *a: f"http://{nom}.test/mcp",
-            "headers_builder": lambda *a: {"Authorization": "x"} if connecte else None,
-        }
-
-    catalogue = [types.Tool(name="list_items", description="Liste", input_schema={"type": "object"})]
-    registre = [serveur("alpha", True), serveur("beta", False)]
-    with patch.object(mcp_tools, "SERVEURS_MCP", registre), \
-         patch.object(mcp_tools, "_serveurs_disponibles", lambda: ["alpha", "beta"]), \
-         patch.object(mcp_tools, "_lister_outils_serveur_avec_cache", lambda *a, **k: catalogue), \
-         patch.object(mcp_tools, "_outils_ressources_application", lambda *a: []):
-        applications = pont._applications_integrees("u1", None, pont._serveurs_connecteurs("u1"))
-    assert [a["id"] for a in applications] == ["alpha"]
-    assert applications[0]["outils"][0]["nom"] == "alpha_list_items"
-
-
 def _executer(nom, etats=None, arguments=None, lignes_en_panne=False, avec_accord=False):
     """Appelle pont.utiliser avec de faux réglages et renvoie (texte, appels réellement exécutés)."""
     appels = []
@@ -128,9 +93,9 @@ def _executer(nom, etats=None, arguments=None, lignes_en_panne=False, avec_accor
         return "resultat"
 
     with patch.object(pont, "lire_lignes", lignes), \
-         patch.object(pont, "_applications_candidates", lambda *a: applications), \
+         patch.object(pont, "_applications_personnalisees", lambda *a: applications), \
          patch.object(mcp_tools, "appeler_outil", appeler):
-        return pont.utiliser("u1", None, nom, arguments, avec_accord=avec_accord), appels
+        return pont.utiliser("u1", nom, arguments, avec_accord=avec_accord), appels
 
 
 def test_un_outil_autorise_est_execute_avec_ses_arguments():
@@ -194,12 +159,18 @@ def test_gros_resultat_coupe():
     assert len(pont._couper("a" * (pont.LONGUEUR_MAX_RESULTAT + 50))) < pont.LONGUEUR_MAX_RESULTAT + 200
 
 
-def test_seule_l_application_de_l_outil_est_interrogee():
-    registre = [{"nom": "alpha", "prefixe_outils": "alpha_"}, {"nom": "beta", "prefixe_outils": "beta_"}, {"nom": "sans"}]
-    demandes = []
-    with patch.object(pont, "_serveurs_connecteurs", lambda user_id: registre), \
-         patch.object(pont, "_applications_integrees", lambda u, g, s: demandes.append([x["nom"] for x in s]) or []), \
-         patch.object(pont, "_applications_personnalisees", lambda user_id: demandes.append("perso") or []):
-        for nom in ("beta_list", "outil_libre", "custommcp_x"):
-            pont._applications_candidates("u1", None, nom)
-    assert demandes == [["beta"], ["sans"], "perso"]
+def test_claude_ne_voit_que_les_connecteurs_saisis_actifs_et_ouverts():
+    lignes = [
+        {"id": "a", "url": "https://a.test/mcp", "actif": True},
+        {"id": "b", "url": "https://b.test/mcp", "actif": True, "acces_claude": False},
+        {"id": "c", "url": "https://c.test/mcp", "actif": False, "acces_claude": True},
+        {"id": "d", "url": "https://d.test/mcp/", "actif": True, "acces_claude": True},
+    ]
+    with patch.object(perso, "_lire_serveurs_du_compte_en_base", lambda user_id: lignes), \
+         patch.object(perso, "adresses_plateforme", lambda: {"https://d.test/mcp"}):
+        assert [ligne["id"] for ligne in perso.serveurs_ouverts_a_claude("u1")] == ["a"]
+
+
+def test_une_panne_de_lecture_est_signalee():
+    with patch.object(pont, "_applications_personnalisees", side_effect=RuntimeError("panne")):
+        assert pont.lister_applications("u1") == ([], True)
