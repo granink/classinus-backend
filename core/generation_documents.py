@@ -31,7 +31,7 @@ from core.fichiers_envoyes import fichier_de_la_personne
 from core import stockage_r2
 from core.conversion_pdf import conversion_disponible, convertir_en_pdf
 from core.recalcul_excel import verifier_formules
-from core import cartes_styles, conformite_documents, controle_visuel, couleurs_presentation, langages_pptx, styles_imposes_pptx, versions_documents
+from core import cartes_styles, conformite_documents, conformite_formats, controle_visuel, couleurs_presentation, langages_pptx, styles_imposes_pptx, versions_documents
 
 BUCKET = "generations"
 
@@ -371,6 +371,7 @@ def generer_xlsx(
     listes_deroulantes: list = None,
     tableau: bool = False,
     controler: bool = False,
+    exigences: list = None,
 ) -> dict:
     """
     Génère un classeur Excel : une ou plusieurs feuilles, couleurs et police choisies par l'IA, formats de colonnes,
@@ -409,6 +410,8 @@ def generer_xlsx(
             analyse = controle_visuel.analyser_fichier(contenu, "excel")
             if analyse:
                 avertissements += analyse["avertissements"]
+        if controler:
+            avertissements += conformite_formats.verifier("excel", contenu, exigences)
     source = serialiser_source(plan) if garder_source else None
     resultat = _uploader_avec_apercu(contenu, "xlsx", MIME_XLSX, f"{plan['titre']}.xlsx", avec_apercu=not garder_source)
     if source is not None:
@@ -442,7 +445,7 @@ def generer_pptx(
     decor: str = "", police_titre: str = "", titre_sommaire: str = "", url_presentation: str = "",
     police_corps: str = "", partie_intermediaire: bool = False, autres_versions: list = None,
     controler: bool = False, modele: bytes = None, transition: str = "", langage: str = "",
-    autres_couleurs: list = None, couverture_dessin: dict = None,
+    autres_couleurs: list = None, couverture_dessin: dict = None, exigences: list = None,
 ) -> dict:
     """
     Génère une présentation PowerPoint 16:9, ou ajoute des diapositives à la présentation
@@ -482,6 +485,8 @@ def generer_pptx(
         analyse = controle_visuel.analyser_fichier(contenu, "powerpoint")
         if analyse:
             avertissements += analyse["avertissements"]
+    if controler and not partie_intermediaire:
+        avertissements += conformite_formats.verifier("powerpoint", contenu, exigences)
     if partie_intermediaire:
         resultat = _uploader_avec_apercu(contenu, "pptx", MIME_PPTX, f"{titre}.pptx", avec_apercu=False)
     else:

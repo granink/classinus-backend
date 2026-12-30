@@ -41,6 +41,18 @@ Pas d'appel à un modèle : c'est du comptage sur le fichier, rapide, gratuit, i
 
 Réglage : la variable d'environnement `DOCUMENTS_CONFORMITE` à `0` coupe la vérification (lue à chaque appel, comme `DOCUMENTS_CONTROLE_VISUEL`).
 
+## PowerPoint, Excel et PDF
+
+Depuis le 30 décembre 2026, `generer_document_powerpoint`, `generer_document_excel` et `generer_document` prennent aussi `exigences` (`core/conformite_formats.py`), vérifiées sur le fichier fini du dernier appel :
+
+| Outil | Formes |
+|---|---|
+| PowerPoint | `diapositives:N` (N, ou jusqu'à 2 de plus pour la couverture et le sommaire), `graphique[:N]`, `tableau`, `images`, `notes`, `interdit:<phrase>` |
+| Excel | `feuilles:N`, `feuille:<nom>`, `colonne:<en-tête>`, `totaux`, `graphique[:N]`, `liste_deroulante`, `interdit:<phrase>` |
+| PDF | `pages:N` (10 % de tolérance, au moins 1 page), `sommaire`, `paysage`, `interdit:<phrase>` |
+
+Contrairement à Word, ces exigences ne sont pas gardées dans le fichier : le modèle les donne au dernier appel. Les documents fabriqués à la main dans l'espace de code ne sont pas vérifiés.
+
 ## Limites connues
 
 - L'outil PDF `generer_document` convertit aussi `\tag` : formule centrée, numéro à droite (20/12/2026).
