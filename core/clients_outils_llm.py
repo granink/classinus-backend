@@ -78,6 +78,12 @@ def client_avec_outils(modele_id):
         except ImportError:
             from core.fournisseur_kilo import creer_client
         return creer_client()
+    if distributeur == "zai_gratuit":
+        try:
+            from fournisseur_zai_gratuit import creer_client
+        except ImportError:
+            from core.fournisseur_zai_gratuit import creer_client
+        return creer_client()
     origine = _client_d_origine(modele_id)
     if fournisseurs_llm.slug_openrouter_route(modele_id):
         return fournisseurs_llm.envelopper_route_openrouter(modele_id, origine)

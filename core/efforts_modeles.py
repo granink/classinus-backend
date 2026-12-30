@@ -63,6 +63,9 @@ EFFORTS_PAR_FOURNISSEUR = {
     "mistral": ("low", "medium", "high"),
     # Kilo (30/12/2026) : kilo-auto/free ne publie pas de niveaux, liste prudente.
     "kilo": ("low", "medium", "high"),
+    # Z.ai gratuit, glm-4.7-flash (doc Z.ai consultee le 30/12/2026, pages Deep Thinking et Chat Completion) :
+    # reasoning_effort n'existe qu'a partir de GLM-5.2, et GLM-4.7 reflechit toujours. Aucun reglage.
+    "zai_gratuit": (),
 }
 
 # Règles précises, par début d'identifiant de modèle. La première qui correspond gagne.
@@ -119,7 +122,7 @@ EFFORTS_PAR_PREFIXE_MODELE = (
 
 # Fournisseurs dont les modèles passent par un adaptateur d'outils (voir
 # core/clients_outils_llm.py). DeepSeek garde son propre chemin.
-DISTRIBUTEURS_AVEC_ADAPTATEUR = ("claude", "gpt", "gemini", "grok", "meta", "zai", "alibaba", "nvidia", "openrouter", "mistral", "kilo")
+DISTRIBUTEURS_AVEC_ADAPTATEUR = ("claude", "gpt", "gemini", "grok", "meta", "zai", "alibaba", "nvidia", "openrouter", "mistral", "kilo", "zai_gratuit")
 
 # Effort choisi quand rien de valide n'a été demandé : le plus rapide qui existe, comme le
 # défaut historique de DeepSeek (DEEPSEEK_REASONING_EFFORT = "low").
