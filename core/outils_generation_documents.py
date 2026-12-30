@@ -589,7 +589,9 @@ _DOC_LONG = (
     "boucle. Dis à la personne que le document s'écrit, qu'elle peut continuer à discuter ou fermer la page, et "
     "qu'un long document prend plusieurs minutes et coûte plus qu'une réponse normale. Quand elle demande où ça en "
     "est, ou le fichier, appelle avec reprise_id seul : tu reçois l'avancement, ou le lien et le nombre de pages "
-    "réel. Cet appel reprend aussi un document arrêté ou en échec. arreter=true avec reprise_id l'arrête."
+    "réel. Cet appel reprend aussi un document arrêté ou en échec. arreter=true avec reprise_id l'arrête. "
+    "Après la livraison, le serveur relit le document et corrige seulement les chapitres qui se contredisent ou "
+    "se répètent : le fichier peut alors être refabriqué."
 )
 
 
