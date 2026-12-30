@@ -11,10 +11,10 @@ def _preparer(monkeypatch, generer):
     monkeypatch.setattr(cm, "generer_reponse_premium", generer)
 
 
-def test_modeles_en_double_inconnus_ou_principal_ignores_et_plafonnes(monkeypatch):
+def test_modeles_en_double_inconnus_ou_principal_ignores_sans_plafond(monkeypatch):
     _preparer(monkeypatch, lambda *a, **k: iter(()))
     c = cm.Comparaison(["a", "a", "principal", "inconnu", "b", "c", "d", "e"], "principal", None, None)
-    assert list(c.reponses) == ["a", "b", "c", "d"]
+    assert list(c.reponses) == ["a", "b", "c", "d", "e"]
 
 
 def test_reponses_gardees_comme_versions_et_erreur_signalee(monkeypatch):
@@ -29,8 +29,12 @@ def test_reponses_gardees_comme_versions_et_erreur_signalee(monkeypatch):
     arret = ArretTour("u")
     arret.comparaison = cm.Comparaison(["a", "casse"], "principal", None, arret)
     messages = [{"role": "system", "content": "s"}]
-    cm.ajouter_question(messages, "question", "s", arret)
-    evenements = list(arret.comparaison.evenements_restants())
+    def principal():
+        cm.ajouter_question(messages, "question", "s", arret)
+        yield {"type": "meta"}
+
+    evenements = [e for e in arret.comparaison.flux(principal()) if e["type"] != "meta"]
+    assert sorted(str(e["modele"]) for e in evenements if e["type"] == "comparaison_terminee") == ["None", "a", "casse"]
     assert messages[-1] == {"role": "user", "content": "question"}
     assert evenements[0] == {"type": "comparaison_debut", "modeles": ["a", "casse"]}
 

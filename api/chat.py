@@ -282,7 +282,7 @@ class EnvoyerMessagePayload(BaseModel):
     # par le frontend (voir _resoudre_modele_force plus bas).
     modele: Optional[str] = None
     # Modeles ajoutes avec "@" : ils repondent aussi a la question (core/comparaison_modeles.py).
-    comparaison: Optional[List[str]] = Field(default=None, max_length=10)
+    comparaison: Optional[List[str]] = Field(default=None)
     # Reglage "Effort" de la barre de saisie (04/10/2026) : none, low, high ou
     # max. Ne concerne que DeepSeek ; toute autre valeur est ignoree (voir
     # fournisseurs_llm.py:normaliser_effort_reflexion).
@@ -502,7 +502,11 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
                 langue_interface=langue_interface,
                 erreurs_typees=bool(payload.erreurs_typees),
             )
-        for evenement in generateur:
+        for evenement in comparaison.flux(generateur) if comparaison is not None else generateur:
+            # Événements des modèles ajoutés : transmis tels quels.
+            if comparaison is not None and str(evenement.get("type", "")).startswith("comparaison"):
+                yield f"data: {json.dumps(evenement)}\n\n"
+                continue
             suivi_recherche.observer(evenement)
             evenement_affiche = evenement
             if langue_interface == "en" and isinstance(evenement, dict):
@@ -541,14 +545,9 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
                     },
                 }
             yield f"data: {json.dumps(evenement_affiche)}\n\n"
-            if comparaison is not None:
-                if evenement.get("type") == "meta":
-                    meta_principal = evenement
-                for ajout in comparaison.evenements_prets():
-                    yield f"data: {json.dumps(ajout)}\n\n"
+            if comparaison is not None and evenement.get("type") == "meta":
+                meta_principal = evenement
         if comparaison is not None and comparaison.lancee:
-            for ajout in comparaison.evenements_restants():
-                yield f"data: {json.dumps(ajout)}\n\n"
             fin = terminer_comparaison(
                 comparaison, meta_principal, user_id, payload.agent_id or AGENT_ID_PAR_DEFAUT,
                 payload.conversation_id, supabase, _sauvegarder_echange,

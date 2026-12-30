@@ -15,18 +15,18 @@ from datetime import datetime, timezone
 from fournisseurs_llm import distributeur_pour_modele_id, generer_reponse_premium
 from identite_modele import systeme_avec_identite
 
-NOMBRE_MAX_MODELES_AJOUTES = 4
 CONSIGNE_SANS_OUTILS = "\n\nDans cette réponse tu n'as aucun outil : réponds directement en texte."
 
 
 class Comparaison:
     def __init__(self, modeles, modele_principal, effort, arret):
         uniques = dict.fromkeys(m for m in modeles or [] if m != modele_principal and distributeur_pour_modele_id(m))
-        self.reponses = {m: {"texte": [], "erreur": False} for m in list(uniques)[:NOMBRE_MAX_MODELES_AJOUTES]}
+        self.reponses = {m: {"texte": [], "erreur": False} for m in uniques}
         self.effort = effort
         self.arret = arret
         self._file = queue.Queue()
         self._en_cours = 0
+        self._abandon = threading.Event()
         self.lancee = False
 
     def lancer(self, systeme, messages):
@@ -57,27 +57,51 @@ class Comparaison:
             logging.error("ERREUR comparaison (%s) : %s", modele, e)
             reponse["erreur"] = True
         finally:
-            self._file.put(None)
+            echec = reponse["erreur"] or not "".join(reponse["texte"]).strip()
+            self._file.put({"type": "comparaison_terminee", "modele": modele, "erreur": echec})
 
-    def _lire(self, bloquant):
-        evenement = self._file.get(block=bloquant)
-        if evenement is None:
-            self._en_cours -= 1
-        return evenement
+    def flux(self, principal):
+        """Mêle les événements du modèle principal et ceux des modèles ajoutés, dans leur ordre d'arrivée.
 
-    def evenements_prets(self):
-        """Ce qui est déjà arrivé, sans jamais attendre."""
-        while not self._file.empty():
-            evenement = self._lire(False)
-            if evenement:
-                yield evenement
+        Le principal est lu dans son propre fil : un outil long chez lui ne retient plus le texte des autres.
+        Un modèle None dans "comparaison_terminee" désigne le principal."""
 
-    def evenements_restants(self):
-        """Attend la fin des modèles ajoutés, en transmettant leur texte au fil de l'eau."""
-        while self._en_cours > 0:
-            evenement = self._lire(True)
-            if evenement:
-                yield evenement
+        def lire_principal():
+            try:
+                for evenement in principal:
+                    if self._abandon.is_set():
+                        break
+                    self._file.put(("principal", evenement))
+            except Exception as e:
+                self._file.put(("panne", e))
+            finally:
+                fermer = getattr(principal, "close", None)
+                if fermer:
+                    fermer()
+                self._file.put(("fin", None))
+
+        contexte = contextvars.copy_context()
+        threading.Thread(target=contexte.run, args=(lire_principal,), name="comparaison-principal", daemon=True).start()
+        principal_fini = False
+        try:
+            while not principal_fini or self._en_cours > 0:
+                element = self._file.get()
+                if isinstance(element, tuple):
+                    origine, valeur = element
+                    if origine == "panne":
+                        raise valeur
+                    if origine == "principal":
+                        yield valeur
+                        continue
+                    principal_fini = True
+                    if self.lancee:
+                        yield {"type": "comparaison_terminee", "modele": None, "erreur": False}
+                    continue
+                if element["type"] == "comparaison_terminee":
+                    self._en_cours -= 1
+                yield element
+        finally:
+            self._abandon.set()
 
 
 def ajouter_question(messages_base, question, systeme, arret):
