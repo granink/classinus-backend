@@ -656,7 +656,7 @@ def deballer_appels_appeler_outil(appels, outils_mcp, outils_obtenus, table_rout
             continue
         try:
             contenu = json.loads(appel["arguments"] or "{}")
-        except Exception:
+        except (ValueError, TypeError, KeyError):
             logging.getLogger(__name__).warning("deballer_appels_appeler_outil : erreur ignorée", exc_info=True)
             contenu = None
         if not isinstance(contenu, dict):
@@ -667,7 +667,7 @@ def deballer_appels_appeler_outil(appels, outils_mcp, outils_obtenus, table_rout
         if isinstance(arguments, str):
             try:
                 arguments = json.loads(arguments or "{}")
-            except Exception:
+            except (ValueError, TypeError):
                 logging.getLogger(__name__).warning("deballer_appels_appeler_outil : erreur ignorée", exc_info=True)
                 arguments = None
         if not isinstance(arguments, dict):

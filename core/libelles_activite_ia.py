@@ -178,7 +178,7 @@ def arguments_sans_libelle(arguments_json):
     """
     try:
         arguments = json.loads(arguments_json or "{}")
-    except Exception:
+    except (ValueError, TypeError):
         logging.getLogger(__name__).warning("arguments_sans_libelle : erreur ignorée", exc_info=True)
         return arguments_json
     if not isinstance(arguments, dict) or PARAMETRE_LIBELLE_OUTIL not in arguments:

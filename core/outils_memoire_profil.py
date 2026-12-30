@@ -175,7 +175,7 @@ def mettre_a_jour_profil_utilisateur(champs_json: str, ctx: Context) -> str:
             return "Erreur : impossible d'identifier l'utilisateur pour mettre à jour le profil."
         try:
             patch = json.loads(champs_json)
-        except Exception:
+        except (ValueError, TypeError):
             logging.getLogger(__name__).warning("mettre_a_jour_profil_utilisateur : erreur ignorée", exc_info=True)
             return "Erreur : champs_json doit être un objet JSON valide."
         if not isinstance(patch, dict):

@@ -68,7 +68,7 @@ def _reprise_apres_confirmation(reprise, langue_interface, user_id, agent_id, co
         }
         try:
             arguments = json.loads(appel["arguments"] or "{}")
-        except Exception:
+        except (ValueError, TypeError, KeyError):
             arguments = logging.getLogger(__name__).warning("chat : erreur ignorée", exc_info=True) or {}
         # CORRECTIF 2026-07-30 (audit UX, même principe que
         # _traiter_appels ci-dessus) : cet appel n'était protégé par

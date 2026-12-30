@@ -104,7 +104,7 @@ def _erreur_http(r, quoi):
 def _limite(valeur):
     try:
         n = int(valeur)
-    except Exception:
+    except (ValueError, TypeError, OverflowError):
         logging.getLogger(__name__).warning("_limite : erreur ignorée", exc_info=True)
         return LIMITE_PAR_DEFAUT
     return max(1, min(n, LIMITE_MAX))

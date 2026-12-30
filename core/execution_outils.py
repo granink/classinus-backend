@@ -60,7 +60,7 @@ def _attendre_termines(futures, arret):
 def _executer_un_appel(appel, table_routage, arret=None):
     try:
         arguments = json.loads(appel["arguments"] or "{}")
-    except Exception:
+    except (ValueError, TypeError, KeyError):
         logging.getLogger(__name__).warning("_executer_un_appel : erreur ignorée", exc_info=True)
         arguments = {}
     return appeler_outil(appel["name"], arguments, table_routage, arret=arret)
@@ -144,7 +144,7 @@ def _sources_github_depuis_arguments(appel):
     """
     try:
         arguments = json.loads(appel["arguments"] or "{}")
-    except Exception:
+    except (ValueError, TypeError, KeyError):
         logging.getLogger(__name__).warning("_sources_github_depuis_arguments : erreur ignorée", exc_info=True)
         return []
 
@@ -476,7 +476,7 @@ def cle_autorisation_appel(appel):
         return appel["name"]
     try:
         arguments = json.loads(appel["arguments"] or "{}")
-    except Exception:
+    except (ValueError, TypeError, KeyError):
         logging.getLogger(__name__).warning("cle_autorisation_appel : erreur ignorée", exc_info=True)
         arguments = {}
     action = arguments.get("action")

@@ -122,7 +122,7 @@ def _evenement_confirmation(attente, messages_agent, outils_mcp, table_routage, 
     appel = attente.appel
     try:
         arguments_dict = json.loads(appel["arguments"] or "{}")
-    except Exception:
+    except (ValueError, TypeError, KeyError):
         arguments_dict = logging.getLogger(__name__).warning("_evenement_confirmation : erreur ignorée", exc_info=True) or {}
     # Le délai choisi par le modèle est un réglage technique, pas une donnée à approuver.
     arguments_dict.pop(PARAMETRE_DELAI_OUTIL, None)

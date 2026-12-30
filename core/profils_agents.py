@@ -146,7 +146,7 @@ def _action_appel(appel):
     """Extrait le paramètre `action` des arguments JSON de cet appel, ou None si absent/invalide (mêmes garde-fous que _est_outil_sensible)."""
     try:
         arguments = json.loads(appel["arguments"] or "{}")
-    except Exception:
+    except (ValueError, TypeError, KeyError):
         logging.getLogger(__name__).warning("_action_appel : erreur ignorée", exc_info=True)
         return None
     return arguments.get("action")
@@ -165,7 +165,7 @@ def _champs_domaines_appel(appel):
     """
     try:
         arguments = json.loads(appel["arguments"] or "{}")
-    except Exception:
+    except (ValueError, TypeError, KeyError):
         logging.getLogger(__name__).warning("_champs_domaines_appel : erreur ignorée", exc_info=True)
         arguments = {}
     champs = {}
@@ -186,7 +186,7 @@ def _nom_lisible_appel(appel):
         # L'élève doit donc voir le domaine ici, pas seulement dans les détails.
         try:
             arguments = json.loads(appel["arguments"] or "{}")
-        except Exception:
+        except (ValueError, TypeError, KeyError):
             logging.getLogger(__name__).warning("_nom_lisible_appel : erreur ignorée", exc_info=True)
             arguments = {}
         domaines = domaines_de_l_appel(appel["name"], arguments)
@@ -197,7 +197,7 @@ def _nom_lisible_appel(appel):
         # elle doit voir ce qui sera cliqué ou pressé, pas seulement « Action finale ».
         try:
             arguments = json.loads(appel["arguments"] or "{}")
-        except Exception:
+        except (ValueError, TypeError, KeyError):
             logging.getLogger(__name__).warning("_nom_lisible_appel : erreur ignorée", exc_info=True)
             arguments = {}
         cible = (
