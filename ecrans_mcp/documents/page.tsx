@@ -63,7 +63,8 @@ function Lecteur({ contenu }: { contenu: Contenu }) {
         </button>
       </div>
       <BarreCouleurs id={contenu.id} url={contenu.url} nom={contenu.titre} />
-      <div className="min-h-0 flex-1">
+      {/* Même police que le lecteur du site (VoletLecteur.tsx) : les diapositives en héritent. */}
+      <div className="min-h-0 flex-1 font-lecture text-[16px] leading-relaxed">
         {echec ? (
           <p className="p-4 text-sm text-dj-texte-muet">{mot("indisponible")}</p>
         ) : tampon ? (

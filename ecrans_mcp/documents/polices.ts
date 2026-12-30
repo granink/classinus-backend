@@ -14,8 +14,14 @@ import jetbrains_mono_400_normal from "@fontsource/jetbrains-mono/files/jetbrain
 import jetbrains_mono_500_normal from "@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2";
 import ibm_plex_mono_400_normal from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2";
 import ibm_plex_mono_500_normal from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2";
+import lecture_400 from "@/public/fonts/source-serif-4-latin-400.woff2";
+import lecture_500 from "@/public/fonts/source-serif-4-latin-500.woff2";
+import lecture_600 from "@/public/fonts/source-serif-4-latin-600.woff2";
 
 const POLICES = [
+  ["Classinus Lecture", "400", "normal", lecture_400],
+  ["Classinus Lecture", "500", "normal", lecture_500],
+  ["Classinus Lecture", "600", "normal", lecture_600],
   ["Inter", "400", "normal", inter_400_normal],
   ["Inter", "500", "normal", inter_500_normal],
   ["Inter", "600", "normal", inter_600_normal],
