@@ -8,6 +8,7 @@ import { FileText, X } from "lucide-react";
 import { ApercuPowerPoint } from "@/components/lecteurs/office/ApercuPowerPoint";
 import { BarreCouleurs } from "@/components/chat/BarreCouleurs";
 import { BoutonChoisirVersion } from "@/components/chat/BoutonChoisirVersion";
+import { ContexteEnteteLecteur } from "@/components/lecteurs/ContexteEnteteLecteur";
 import { CarteDocument } from "@/components/chat/CarteDocument";
 import { IconeExcelCarte, IconePowerPointCarte, IconeWordCarte } from "@/components/icons/IconesOffice";
 import { Skeleton } from "@/components/Skeleton";
@@ -28,6 +29,10 @@ function Lecteur({ contenu }: { contenu: Contenu }) {
   const [echec, setEchec] = useState(false);
   const surErreur = useCallback(() => setEchec(true), []);
   const Icone = contenu.icone;
+  // Comme sur le site (VoletLecteur.tsx) : sur écran large, les outils du PowerPoint se posent dans l'en-tête au
+  // lieu de former une seconde barre.
+  const [outils, setOutils] = useState<HTMLElement | null>(null);
+  const uneBarre = window.innerWidth >= 640;
 
   useEffect(() => {
     let actif = true;
@@ -51,6 +56,7 @@ function Lecteur({ contenu }: { contenu: Contenu }) {
           <p className="truncate text-sm font-medium text-dj-texte">{contenu.titre}</p>
           <p className="truncate text-[11px] text-dj-texte-muet">{contenu.sousTitre}</p>
         </div>
+        <div ref={setOutils} className="flex shrink-0 items-center gap-1 empty:hidden" />
         <BoutonChoisirVersion href={contenu.url} nom={contenu.titre} compact />
         <button
           type="button"
@@ -68,6 +74,7 @@ function Lecteur({ contenu }: { contenu: Contenu }) {
         {echec ? (
           <p className="p-4 text-sm text-dj-texte-muet">{mot("indisponible")}</p>
         ) : tampon ? (
+          <ContexteEnteteLecteur.Provider value={uneBarre ? { emplacement: outils, unique: true } : null}>
           <ApercuPowerPoint
             tampon={tampon}
             nomFichier={`${contenu.titre}.pptx`}
@@ -75,6 +82,7 @@ function Lecteur({ contenu }: { contenu: Contenu }) {
             adresse={contenu.url}
             surErreur={surErreur}
           />
+          </ContexteEnteteLecteur.Provider>
         ) : (
           <Skeleton className="m-3 aspect-video rounded-md" />
         )}
