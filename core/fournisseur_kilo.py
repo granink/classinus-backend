@@ -69,7 +69,7 @@ def ajouter(config):
         "vultr_actif": False,
         "openrouter_actif": False,
     }
-    config["modeles"][DISTRIBUTEUR] = {5: {"id": MODELE, "label": "Kilo Gratuit", "groupe": 5}}
+    config["modeles"][DISTRIBUTEUR] = {5: {"id": MODELE, "label": "Kilo Free", "groupe": 5}}
     if 5 not in config["groupes"]:
         config["groupes"].append(5)
     fournisseurs_llm._STREAMERS_PAR_DISTRIBUTEUR[DISTRIBUTEUR] = _flux
