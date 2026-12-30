@@ -59,7 +59,6 @@ from core.plafonds_reglables import DELAI_APPEL_EXECUTION_CODE_SECONDES, DELAI_A
 from core.suivi_progression_outil import SuiviProgression, definir_suivi, echeance_appel, options_progression, retirer_suivi
 from core import fonctions_desactivees
 from libelles_activite_ia import PARAMETRE_LIBELLE_OUTIL, schema_avec_libelle
-from core.versions_documents import description_a_demander
 
 
 # 21/10/2026 (demande de Bourama) : la liste des outils de Higgsfield dépasse 1 Mo
@@ -69,11 +68,6 @@ from core.versions_documents import description_a_demander
 # du client MCP. Valeur modifiable sans toucher au code via la variable
 # d'environnement MCP_TAILLE_MAX_EVENEMENT_OCTETS.
 TAILLE_MAX_EVENEMENT_MCP_OCTETS = int(os.getenv("MCP_TAILLE_MAX_EVENEMENT_OCTETS", str(32 * 1024 * 1024)))
-
-
-OUTILS_A_CARTE = frozenset((
-    "generer_document", "generer_document_word", "generer_document_excel", "generer_document_powerpoint",
-))
 
 
 def _relever_limite_evenement_mcp():
@@ -1210,11 +1204,6 @@ def appeler_outil(nom_outil, arguments, table_routage, arret=None):
     if not route:
         logging.error(f"Outil '{nom_outil}' demandé par le LLM mais absent de la table de routage.")
         return f"Erreur : outil '{nom_outil}' inconnu."
-    # Carte du document : certains modèles omettent description_version, pourtant obligatoire dans le schéma.
-    if nom_outil in OUTILS_A_CARTE and not route.get("custom_mcp"):
-        rappel = description_a_demander(str(arguments.get("titre") or ""), arguments.get("description_version"))
-        if rappel:
-            return rappel
     if route.get("via_app_telephone"):
         # 29/10/2026 : outils téléphone exécutés sur le PC de
         # l'utilisateur (relais local, seul à voir le téléphone).
