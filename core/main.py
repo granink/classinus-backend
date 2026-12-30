@@ -46,6 +46,7 @@ from core.mcp_tools import lister_outils_autorises_pour_agent, filtrer_catalogue
 from registre_outils import CATEGORIES_OUTILS
 from fournisseurs_llm import generer_reponse_premium, creer_client_deepseek
 from identite_modele import message_systeme, systeme_avec_identite
+from core.comparaison_modeles import ajouter_question
 from clients_outils_llm import client_avec_outils, modele_a_des_outils
 import prompt_thonny
 
@@ -1112,7 +1113,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     messages_base += historique_texte_seul(historique_pour_modele)
     if queue_systeme:
         messages_base.append({"role": "system", "content": queue_systeme})
-    messages_base.append({"role": "user", "content": message_pour_modele})
+    ajouter_question(messages_base, message_pour_modele, system_modele, arret_tour)
 
     # ETAPE 5 (11/09/2026) : meta_utilisateur (piece jointe pour affichage
     # frontend + desormais la description elle-meme, voir plus bas) doit
