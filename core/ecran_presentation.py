@@ -38,7 +38,10 @@ MARQUE_DOCUMENT = "/fichiers/r2/generations/documents/"
 CONSIGNE_CARTES = (
     f"\nAffichage dans ce client : quand le document est terminé (après tes vérifications et corrections) ou quand la personne doit choisir entre des versions, appelle "
     f"{NOM_OUTIL_CARTES} une seule fois avec les liens finaux (chaque version, adresse complète avec ce qui suit "
-    "le signe #). La personne voit alors une carte par fichier, avec son aperçu : n'écris pas les liens dans ta "
+    "le signe #). "
+    "Si un outil a fabriqué plusieurs versions, donne les liens de TOUTES les versions dans ce même appel, même "
+    "si tu n'en as vérifié ou corrigé qu'une : le fichier corrigé remplace seulement le lien de sa version, les "
+    "autres restent. La personne voit alors une carte par fichier, avec son aperçu : n'écris pas les liens dans ta "
     "réponse, même si une phrase ci-dessus demande de les écrire (sauf si la personne dit ne pas voir les cartes)."
 )
 LIENS_MAX = 8
