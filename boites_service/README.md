@@ -21,9 +21,10 @@ Playwright, see `pilote.py`) live in the same box. The terminal can start an app
 | Network closed by default | internal Docker network (`internal: true`), no route to the Internet |
 | Allow-list egress | the only way out is the service proxy, domain by domain, ports 80 and 443, public addresses only (no internal network, no 169.254.x.x) |
 | localhost stays in the box | `NO_PROXY=localhost,127.0.0.1,::1`: a local app never goes through the proxy |
-| Destruction | `DELETE` removes the container AND its volume; pause stops the container and keeps the files |
+| Destruction | `DELETE` removes the container AND its volume; pause stops the container, which erases the files held in memory; the backend reloads them from its backup |
+| Abandoned boxes | a running box that receives no call for 24 hours is stopped (BOITES_SANS_APPEL_DUREE_MAX), and a box stopped for 7 days is deleted (BOITES_ARRETEE_DUREE_MAX). 0 turns a limit off |
 
-Known limit: files live in memory (tmpfs) until the server restarts. A server restart erases workspaces.
+Known limit: files live in memory (tmpfs). Stopping a box or restarting the server erases them. The backend keeps a copy outside the box (`core/sauvegarde_workspace.py`) and reloads it.
 
 ## The browser inside the box
 

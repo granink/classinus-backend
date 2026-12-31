@@ -44,6 +44,14 @@ def _entier(nom: str, defaut: int) -> int:
         return defaut
 
 
+def _instant(date_docker: str) -> float | None:
+    """Convertit une date donnée par Docker (UTC) en secondes."""
+    try:
+        return time.mktime(time.strptime(date_docker[:19], "%Y-%m-%dT%H:%M:%S")) - time.timezone
+    except ValueError:
+        return None
+
+
 class Docker:
     """Limites lues dans l'environnement du service, jamais envoyées par le backend."""
 
@@ -115,12 +123,16 @@ class Docker:
             morceaux = ligne.split()
             if len(morceaux) != 2:
                 continue
-            try:
-                arret = time.mktime(time.strptime(morceaux[1][:19], "%Y-%m-%dT%H:%M:%S")) - time.timezone
-            except ValueError:
+            arret = _instant(morceaux[1])
+            if arret is None:
                 continue
             trouvees.append((morceaux[0].lstrip("/").removeprefix("boite-"), arret))
         return trouvees
+
+    def demarree_le(self, boite_id: str) -> float | None:
+        """Date du dernier démarrage de la boîte, en secondes, ou None si elle est illisible."""
+        r = self._docker(["inspect", "-f", "{{.State.StartedAt}}", self.nom(boite_id)])
+        return _instant(r.stdout.decode().strip()) if r.returncode == 0 else None
 
     def creer(self, boite_id: str) -> None:
         nom = self.nom(boite_id)

@@ -22,10 +22,11 @@ lancer une application (`npm run dev`, `python3 -m http.server`) et le navigateu
 | Réseau fermé par défaut | réseau Docker interne (`internal: true`), aucune route vers Internet |
 | Sortie par liste blanche | seul passage : le proxy du service, domaine par domaine, ports 80 et 443, adresses publiques seulement (pas de réseau interne ni de 169.254.x.x) |
 | localhost reste dans la boîte | `NO_PROXY=localhost,127.0.0.1,::1` : une application locale ne passe jamais par le proxy |
-| Destruction | `DELETE` supprime le conteneur ET son volume ; la pause arrête le conteneur et garde les fichiers |
+| Destruction | `DELETE` supprime le conteneur ET son volume ; la pause arrête le conteneur, ce qui efface les fichiers gardés en mémoire ; le backend les recharge depuis sa copie de sauvegarde |
+| Boîtes abandonnées | une boîte en marche qui ne reçoit aucun appel pendant 24 heures est arrêtée (BOITES_SANS_APPEL_DUREE_MAX), et une boîte arrêtée depuis 7 jours est supprimée (BOITES_ARRETEE_DUREE_MAX). 0 désactive une limite |
 
-Limite connue : les fichiers vivent en mémoire (tmpfs) tant que le serveur ne redémarre pas.
-Un redémarrage du serveur efface les workspaces.
+Limite connue : les fichiers vivent en mémoire (tmpfs). L'arrêt d'une boîte ou un redémarrage du serveur les efface.
+Le backend garde une copie hors de la boîte (`core/sauvegarde_workspace.py`) et la recharge.
 
 ## Le navigateur dans la boîte
 

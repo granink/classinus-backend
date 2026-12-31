@@ -3,6 +3,7 @@
 """Tests hors ligne du service de boîtes (faux Docker, aucun conteneur réel)."""
 import asyncio
 import os
+import time
 import unittest
 from unittest.mock import patch
 
@@ -21,6 +22,7 @@ class FauxDocker:
         self.boites = {}
         self.arrets = {}
         self.appels = []
+        self.demarrages = {}
 
     def lister(self):
         return list(self.boites)
@@ -30,6 +32,9 @@ class FauxDocker:
 
     def lister_arretees(self):
         return [(i, self.arrets.get(i, 0)) for i, e in self.boites.items() if e == "exited"]
+
+    def demarree_le(self, boite_id):
+        return self.demarrages.get(boite_id, time.time())
 
     def etat(self, boite_id):
         return self.boites.get(boite_id)
@@ -63,11 +68,32 @@ class FauxDocker:
 class ServiceBoites(unittest.TestCase):
     def setUp(self):
         for p in (patch.dict(os.environ, {"BOITES_TOKEN": "jeton-test"}), patch.object(app_mod, "docker", FauxDocker()),
-                  patch.object(app_mod, "registre", proxy_mod.RegistreBoites())):
+                  patch.object(app_mod, "registre", proxy_mod.RegistreBoites()),
+                  patch.object(app_mod, "activite", {})):
             p.start()
             self.addCleanup(p.stop)
         self.client = TestClient(app_mod.app)
         self.docker = app_mod.docker
+
+    def test_boite_en_marche_que_personne_ne_reclame_est_arretee(self):
+        self.docker.boites[ID] = "running"
+        self.docker.demarrages[ID] = time.time() - 2 * 86400
+        self.assertEqual(app_mod._arreter_abandonnees(), 1)
+        self.assertEqual(self.docker.boites[ID], "exited")
+
+    def test_boite_ancienne_mais_appelee_recemment_reste_en_marche(self):
+        self.docker.boites[ID] = "running"
+        self.docker.demarrages[ID] = time.time() - 2 * 86400
+        self.client.post(f"/boites/{ID}/commande", json={"commande": "ls"}, headers=AUTH)
+        self.assertEqual(app_mod._arreter_abandonnees(), 0)
+        self.assertEqual(self.docker.boites[ID], "running")
+
+    def test_boite_recente_ou_delai_nul_reste_en_marche(self):
+        self.docker.boites[ID] = "running"
+        self.assertEqual(app_mod._arreter_abandonnees(), 0)
+        self.docker.demarrages[ID] = 0
+        with patch.dict(os.environ, {"BOITES_SANS_APPEL_DUREE_MAX": "0"}):
+            self.assertEqual(app_mod._arreter_abandonnees(), 0)
 
     def test_sans_jeton_ou_avec_mauvais_jeton_tout_est_refuse(self):
         self.assertEqual(self.client.post("/boites", json={}).status_code, 401)

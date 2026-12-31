@@ -24,6 +24,8 @@ from boites_service.docker_cli import Docker, ErreurDocker, chemin_sur, id_valid
 
 registre = proxy_mod.RegistreBoites()
 docker = Docker()
+# Dernier appel reçu pour chaque boîte. Vide après un redémarrage du service : on part alors du démarrage de la boîte.
+activite: dict[str, float] = {}
 
 
 def _token_attendu() -> str:
@@ -39,7 +41,7 @@ async def _lifespan(app: FastAPI):
     port = docker.port_proxy
     serveur = await asyncio.start_server(proxy_mod.fabriquer_gestionnaire(registre), "0.0.0.0", port)
     logging.info("proxy de sortie filtrée sur le port %s", port)
-    balayage = asyncio.create_task(_balayer_arretees())
+    balayage = asyncio.create_task(_balayer())
     try:
         yield
     finally:
@@ -71,18 +73,41 @@ def _supprimer_arretees_perimees() -> int:
         if arret < limite:
             docker.supprimer(boite_id)
             registre.oublier(boite_id)
+            activite.pop(boite_id, None)
             detruites += 1
     return detruites
 
 
-async def _balayer_arretees():
-    """Une fois par heure : détruit les boîtes arrêtées que personne ne reprend."""
+def _arreter_abandonnees() -> int:
+    """
+    Arrête les boîtes en marche sans aucun appel depuis BOITES_SANS_APPEL_DUREE_MAX secondes (24 heures par
+    défaut). Le backend met lui-même en pause les boîtes qu'il connaît : ceci attrape celles qu'il a perdues.
+    """
+    duree = _limite("BOITES_SANS_APPEL_DUREE_MAX", 86400)
+    if duree <= 0:
+        return 0
+    limite = time.time() - duree
+    arretees = 0
+    for boite_id in docker.lister_en_marche():
+        dernier = activite.get(boite_id) or docker.demarree_le(boite_id)
+        if dernier is None or dernier >= limite:
+            continue
+        docker.arreter(boite_id)
+        registre.oublier(boite_id)
+        activite.pop(boite_id, None)
+        arretees += 1
+    return arretees
+
+
+async def _balayer():
+    """Une fois par heure : arrête les boîtes abandonnées, détruit les boîtes arrêtées que personne ne reprend."""
     while True:
         await asyncio.sleep(3600)
         try:
+            await asyncio.to_thread(_arreter_abandonnees)
             await asyncio.to_thread(_supprimer_arretees_perimees)
         except Exception as e:
-            logging.warning("balayage des boîtes arrêtées : %s", type(e).__name__)
+            logging.warning("balayage des boîtes : %s", type(e).__name__)
 
 
 app = FastAPI(title="Classinus boîtes", lifespan=_lifespan)
@@ -118,6 +143,7 @@ def _existante(boite_id: str) -> str:
     etat = docker.etat(id_valide(boite_id))
     if etat is None:
         raise HTTPException(status_code=404, detail="not found")
+    activite[boite_id] = time.time()
     return etat
 
 
@@ -137,6 +163,7 @@ def creer(_corps: CreationBoite):
         raise HTTPException(status_code=429, detail="capacité atteinte")
     boite_id = uuid.uuid4().hex
     docker.creer(boite_id)
+    activite[boite_id] = time.time()
     # Sans règle, la boîte n'a aucun accès au réseau : le proxy refuse toute adresse inconnue.
     registre.regler(boite_id, docker.adresse(boite_id), [])
     return {"id": boite_id}
@@ -167,6 +194,7 @@ def detruire(boite_id: str):
     id_valide(boite_id)
     docker.supprimer(boite_id)
     registre.oublier(boite_id)
+    activite.pop(boite_id, None)
     return {"id": boite_id}
 
 

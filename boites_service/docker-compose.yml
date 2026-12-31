@@ -47,6 +47,7 @@ services:
       BOITES_SHM: ${BOITES_SHM:-512m}
       BOITES_TMP: ${BOITES_TMP:-512m}
       BOITES_ARRETEE_DUREE_MAX: ${BOITES_ARRETEE_DUREE_MAX:-604800}
+      BOITES_SANS_APPEL_DUREE_MAX: ${BOITES_SANS_APPEL_DUREE_MAX:-86400}
       DOCKER_HOST: tcp://socket-proxy:2375
     depends_on:
       - socket-proxy
