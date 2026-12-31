@@ -15,19 +15,20 @@ from datetime import datetime, timezone
 from fournisseurs_llm import distributeur_pour_modele_id, generer_reponse_premium
 from identite_modele import systeme_avec_identite
 
-NOMBRE_MAX_MODELES_AJOUTES = 4
 CONSIGNE_SANS_OUTILS = "\n\nDans cette réponse tu n'as aucun outil : réponds directement en texte."
 
 
 class Comparaison:
     def __init__(self, modeles, modele_principal, effort, arret):
         uniques = dict.fromkeys(m for m in modeles or [] if m != modele_principal and distributeur_pour_modele_id(m))
-        self.reponses = {m: {"texte": [], "erreur": False} for m in list(uniques)[:NOMBRE_MAX_MODELES_AJOUTES]}
+        self.reponses = {m: {"texte": [], "erreur": False} for m in uniques}
         self.effort = effort
         self.arret = arret
         self._file = queue.Queue()
         self._en_cours = 0
         self.lancee = False
+        # Question déjà enregistrée (id ou Future) : sert quand le modèle principal échoue.
+        self.question = None
 
     def lancer(self, systeme, messages):
         if self.lancee or not self.reponses:
@@ -57,6 +58,8 @@ class Comparaison:
             logging.error("ERREUR comparaison (%s) : %s", modele, e)
             reponse["erreur"] = True
         finally:
+            # Chaque modèle annonce sa propre fin, sans attendre les autres.
+            self._file.put({"type": "comparaison_modele_fin", "modele": modele, "erreur": reponse["erreur"]})
             self._file.put(None)
 
     def _lire(self, bloquant):
@@ -91,20 +94,28 @@ def ajouter_question(messages_base, question, systeme, arret):
 def terminer(comparaison, meta_principal, user_id, agent_id, conversation_id, supabase, sauvegarder):
     """Garde les réponses ajoutées à côté de la réponse principale et renvoie l'événement final."""
     question_id = (meta_principal or {}).get("message_id_user")
+    if not question_id and comparaison.question is not None:
+        try:
+            question = comparaison.question
+            question_id = question.result(timeout=20) if hasattr(question, "result") else question
+        except Exception as e:
+            logging.error("ERREUR comparaison (id de la question) : %s", e)
     principal_id = (meta_principal or {}).get("message_id_assistant")
     reponses = []
     for modele, reponse in comparaison.reponses.items():
         texte = "".join(reponse["texte"])
         ids = None
-        # Sans réponse principale enregistrée (pause, erreur), rien n'est rangé : la réponse reste à l'écran.
-        if question_id and texte.strip():
+        arrete = comparaison.arret is not None and comparaison.arret.est_demande()
+        echec = reponse["erreur"] or (not texte.strip() and not arrete)
+        # Un échec est gardé aussi : le modèle choisi reste affiché à la réouverture.
+        if question_id and (texte.strip() or echec):
             ids = sauvegarder(
-                user_id, agent_id, "", texte, conversation_id, modele=modele,
-                meta_assistant={"comparaison": True}, parent_id=question_id,
+                user_id, agent_id, "", texte or "Ce modèle n'a pas pu répondre.", conversation_id, modele=modele,
+                meta_assistant={"comparaison": True, **({"echec": True} if echec else {})}, parent_id=question_id,
                 sauvegarder_message_utilisateur=False,
             )
         reponses.append({
-            "modele": modele, "texte": texte, "erreur": reponse["erreur"] or not texte.strip(),
+            "modele": modele, "texte": texte, "erreur": echec,
             "id": (ids or {}).get("message_id_assistant"),
         })
     if principal_id and any(r["id"] for r in reponses):

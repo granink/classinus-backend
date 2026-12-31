@@ -1144,6 +1144,8 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
             user_id, agent_id, _texte_a_enregistrer(message_utilisateur, message_enregistre),
             conversation_id, parent_id, meta_utilisateur, version_de,
         )
+        if getattr(arret_tour, "comparaison", None) is not None:
+            arret_tour.comparaison.question = question_id
 
     parties_images = None  # images envoyees telles quelles au modele choisi, voir plus bas
     if toutes_les_urls_images or images_base64:

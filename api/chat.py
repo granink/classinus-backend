@@ -282,7 +282,7 @@ class EnvoyerMessagePayload(BaseModel):
     # par le frontend (voir _resoudre_modele_force plus bas).
     modele: Optional[str] = None
     # Modeles ajoutes avec "@" : ils repondent aussi a la question (core/comparaison_modeles.py).
-    comparaison: Optional[List[str]] = Field(default=None, max_length=10)
+    comparaison: Optional[List[str]] = None
     # Reglage "Effort" de la barre de saisie (04/10/2026) : none, low, high ou
     # max. Ne concerne que DeepSeek ; toute autre valeur est ignoree (voir
     # fournisseurs_llm.py:normaliser_effort_reflexion).
@@ -547,6 +547,7 @@ def _evenements_sse(payload: EnvoyerMessagePayload, user_id: Optional[str], lang
                 for ajout in comparaison.evenements_prets():
                     yield f"data: {json.dumps(ajout)}\n\n"
         if comparaison is not None and comparaison.lancee:
+            yield f"data: {json.dumps({'type': 'comparaison_modele_fin', 'modele': None})}\n\n"
             for ajout in comparaison.evenements_restants():
                 yield f"data: {json.dumps(ajout)}\n\n"
             fin = terminer_comparaison(
