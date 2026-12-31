@@ -30,6 +30,7 @@ from core import document_long_consigne as _consignes
 from core import document_long_memoire as _memoire
 from core import document_long_miniature as _miniature
 from core import document_long_propositions as _propositions
+from core import document_long_sources as _sources
 from core import document_long_relecture as _relecture
 from core import document_long_sortie as _sortie
 from core import document_propre
@@ -44,7 +45,7 @@ PARAMETRES = {
     "chapitres_max": 40,
     "pages_chapitre_max": 25,
     "pages_total_max": 300,
-    "mots_par_page": {"word": 450, "pdf": 380, "markdown": 450, "powerpoint": 60},
+    "mots_par_page": {"word": 340, "pdf": 380, "markdown": 450, "powerpoint": 60},
     "unite": {"word": "page", "pdf": "page", "markdown": "page", "powerpoint": "diapositive"},
     "titre_sommaire": {"fr": "Sommaire", "en": "Contents"},
     "duree_appel_secondes": 200,
@@ -171,7 +172,8 @@ def _systeme(langue: str, format_: str = "word") -> str:
         "sur ton travail, sans répéter le titre du chapitre (il est ajouté automatiquement).\n"
         "Format : markdown. Sous-sections avec ## puis ###. Listes, tableaux (| a | b | puis |---|---|), "
         "**gras**, *italique*. Formules en LaTeX : $x^2$ dans une phrase, $$...$$ seule sur sa ligne ; jamais de "
-        "code LaTeX hors de $. Encadrés colorés possibles : une ligne :::info (ou :::astuce, :::attention, "
+        "code LaTeX hors de $, et les mots d'une formule dans \\text{}. Ne numérote pas les titres. Un montant ou un "
+        "terme déjà défini garde le même sens (ce qu'il comprend, comment il se calcule). Encadrés colorés possibles : une ligne :::info (ou :::astuce, :::attention, "
         ":::definition, :::exemple), le contenu, puis une ligne :::. Pas de HTML.\n"
         f"{CONSIGNE_GRAPHIQUE if format_ in ('word', 'pdf') else ''}"
         "Fond : développe vraiment (explications, exemples chiffrés, cas concrets), sans remplissage ni répétition "
@@ -249,7 +251,7 @@ def _preparer_consigne(etat: dict, indice: int) -> tuple:
     if indice > 0 and chapitres[indice - 1]["texte"]:
         fin_precedent = chapitres[indice - 1]["texte"][-PARAMETRES["contexte_precedent_caracteres"]:]
         en_cours.append(f"FIN DU CHAPITRE PRÉCÉDENT (pour le fil, ne le répète pas) :\n{fin_precedent}")
-    en_cours += _suite_et_longueur(etat, indice, avec_memoire)
+    en_cours += _sources.en_texte(chapitre) + _suite_et_longueur(etat, indice, avec_memoire)
     if avec_memoire:
         return _consignes.construire(etat, indice, en_cours)
     abrege = "diapo." if diapos else "p."
@@ -321,6 +323,7 @@ def _raccorder(texte: str, morceau: str) -> str:
 def _avancer_chapitre(etat: dict, indice: int) -> None:
     """Un appel au modèle d'écriture pour le chapitre `indice`, et mise à jour de son texte."""
     chapitre = etat["chapitres"][indice]
+    _sources.preparer(etat, indice)
     consigne, prefixe = _preparer_consigne(etat, indice)
     jeton = contexte_usage.set({"document": etat["id"], "chapitre": indice + 1})
     appel = _sortie.ouvrir(_sortie.limites(_modele_d_ecriture(etat))[0], prefixe)
@@ -334,7 +337,7 @@ def _avancer_chapitre(etat: dict, indice: int) -> None:
         _sortie.fermer(appel)
         contexte_usage.reset(jeton)
     morceau, fini = _nettoyer(brut, chapitre["titre"])
-    morceau = _normaliser_encadres(morceau)
+    morceau = _sources.sans_images_inventees(_normaliser_encadres(morceau), etat, chapitre)
     chapitre["reponses"] += 1
     produit = bool(morceau)
     attente = chapitre.pop("coupe", "")

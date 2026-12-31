@@ -217,3 +217,9 @@ Word and PDF share the catalogue of `core/langages_documents.py` (same names as 
 ## Token measurement
 
 Each call that writes a long document leaves a `[USAGE]` line in the logs, with the document id and chapter number: input, cache read and output tokens. `python scripts/mesurer_document_long.py` estimates, offline, the volume sent to the model for 20 to 300 pages.
+
+## Recherche web et images dans les longs documents
+
+Avant chaque chapitre, un appel court (modèle des résumés) dit ce qu'il faut vérifier ou illustrer. Le serveur
+cherche sur le web (Tavily) et dans les sources d'images, puis joint les résultats à la consigne du chapitre
+(core/document_long_sources.py). `DOCUMENT_LONG_SOURCES=0` coupe la recherche.
