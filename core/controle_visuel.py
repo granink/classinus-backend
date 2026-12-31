@@ -3,7 +3,7 @@
 """Contrôle visuel des documents générés (Word, PDF, PowerPoint, Excel).
 
 Après la fabrication d'un fichier, on regarde le rendu réel des pages et on prévient le modèle quand quelque
-chose ne va pas : texte ou image qui touche ou dépasse le bord, page vide, dernière page presque vide, et pour
+chose ne va pas : texte qui se chevauche ou sort de son bloc, texte ou image qui touche ou dépasse le bord, page vide, dernière page presque vide, et pour
 Excel cellule qui affiche ### (colonne trop étroite pour son nombre ou sa date). Le modèle corrige alors son
 contenu et rappelle l'outil.
 
@@ -28,7 +28,7 @@ import re
 
 from PIL import Image, ImageChops
 
-from core import pdf_rendu
+from core import controle_chevauchement, pdf_rendu
 
 GENRES = ("word", "pdf", "powerpoint", "excel")
 
@@ -196,6 +196,7 @@ def _mesurer(document, genre: str, resultat: dict) -> dict:
         marge = PARAMETRES["marge_bord_pt"][genre]
         tolerance_image = PARAMETRES["tolerance_image_pt"]
         pages_au_bord, pages_vides, pages_dieses, mots_derniere_page = [], [], [], 0
+        pages_chevauchees, pages_sorties = [], []
         for numero in range(1, nombre + 1):
             page = document[numero - 1]
             largeur, hauteur = page.get_size()
@@ -205,6 +206,11 @@ def _mesurer(document, genre: str, resultat: dict) -> dict:
                 for m in mots
             )
             images, dessins = pdf_rendu.images_et_dessins(page)
+            if genre != "excel":
+                if controle_chevauchement.mots_qui_se_chevauchent(mots, hauteur):
+                    pages_chevauchees.append(numero)
+                if controle_chevauchement.texte_qui_sort_d_un_bloc(mots, controle_chevauchement.blocs_colores(page), hauteur):
+                    pages_sorties.append(numero)
             page.close()
             if genre == "powerpoint":
                 # Pour une présentation, une image en plein cadre est rognée et peut sortir du cadre sans défaut.
@@ -228,6 +234,7 @@ def _mesurer(document, genre: str, resultat: dict) -> dict:
             phrases.append(_phrase_dieses(pages_dieses))
         if pages_au_bord:
             phrases.append(_phrase_bord(pages_au_bord, genre))
+        phrases += controle_chevauchement.phrases(pages_chevauchees, pages_sorties, genre)
         if pages_vides:
             phrases.append(_phrase_vide(pages_vides, genre))
         derniere_vide = nombre in pages_vides

@@ -21,6 +21,8 @@ This PDF is measured with pypdfium2 (`core/controle_visuel.py`), with no model c
 
 | Defect looked for | Word and PDF | PowerPoint | Excel (printed pages) |
 |---|---|---|---|
+| Words printed on top of each other (31 December 2026) | yes | yes | no |
+| Text leaving its coloured block (31 December 2026) | yes | yes | no |
 | Text or image touching or crossing the edge | yes (table too wide, line that does not wrap) | text only | yes (chart too big, very wide column) |
 | Empty page (a lone page number counts as empty) | yes | yes | yes |
 | Almost empty last page (20 words or fewer) | yes, if the document has at least 2 pages | no | no |

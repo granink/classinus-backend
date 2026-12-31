@@ -21,6 +21,8 @@ Ce PDF est mesuré avec pypdfium2 (`core/controle_visuel.py`), sans appeler de m
 
 | Défaut cherché | Word et PDF | PowerPoint | Excel (pages imprimées) |
 |---|---|---|---|
+| Mots imprimés les uns sur les autres (31 décembre 2026) | oui | oui | non |
+| Texte qui sort de son bloc coloré (31 décembre 2026) | oui | oui | non |
 | Texte ou image qui touche ou dépasse le bord | oui (tableau trop large, ligne qui ne se coupe pas) | texte seulement | oui (graphique trop grand, colonne très large) |
 | Page vide (un numéro de page seul compte comme vide) | oui | oui | oui |
 | Dernière page presque vide (20 mots ou moins) | oui, si le document a au moins 2 pages | non | non |
