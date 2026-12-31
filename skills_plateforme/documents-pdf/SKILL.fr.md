@@ -30,6 +30,8 @@ description: "Méthode officielle Classinus pour créer un PDF ou modifier un PD
 
 Utilise l'outil `gerer_execution_code`. S'il n'est pas disponible, demande la catégorie `execution_code` avec `demander_outils`.
 
+Le bac à sable a en général déjà ces bibliothèques et ces programmes : n'installe rien et ne demande pas le réseau avant d'avoir vérifié.
+
 1. Vérifie les bibliothèques en une commande : `python -c "import pypdf, reportlab, pdfplumber; print('ok')"`.
 2. S'il en manque : `pip install pypdf reportlab pdfplumber`. Si l'installation échoue faute de réseau, utilise l'action `network`, puis `demander_acces_reseau` pour `pypi.org`. Si pip refuse parce que l'environnement est géré, crée un environnement virtuel : `python -m venv /home/user/venv`, puis utilise `/home/user/venv/bin/pip`.
 3. Vérifie les programmes facultatifs : `which qpdf pdftotext pdftoppm tesseract ocrmypdf`. Ne suppose jamais qu'un d'eux est installé. N'utilise que ce que tu as trouvé, et ne prétends jamais avoir une fonction (OCR, rendu des pages) que tu n'as pas pu lancer.

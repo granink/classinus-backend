@@ -98,11 +98,12 @@ def test_une_operation_en_echec_ne_livre_rien(faux_stockage):
     assert reponse.startswith("Aucune modification livrée, opération 1") and not envois
 
 
-def test_ancien_format_office_refuse_avec_une_explication(faux_stockage):
+def test_ancien_format_illisible_explique_sans_rien_livrer(faux_stockage):
     fichiers, _ = faux_stockage
     fichiers["http://f/vieux.doc"] = ("vieux.doc", "", b"x")
     reponse = outils.modifier_document_conversation(_ctx(), "http://f/vieux.doc", [{"action": "ajouter_paragraphe", "texte": "x"}])
     assert "anciens formats" in reponse
+    assert "Rien n'a été livré" in reponse
 
 
 def test_fichier_d_un_autre_compte_ou_inconnu(faux_stockage):
@@ -227,3 +228,42 @@ def test_modification_accompagnee_du_bac_a_sable_en_secours():
     from core.registre_outils import DEPENDANCES_OUTILS
     assert "gerer_execution_code" in DEPENDANCES_OUTILS["modifier_document_conversation"]
     assert "gerer_execution_code" in outils.modifier_document_conversation.__doc__
+
+
+@pytest.mark.skipif(not outils.conversion_office.conversion_disponible(), reason="LibreOffice absent")
+def test_convertir_en_pdf_apres_une_retouche(faux_stockage):
+    fichiers, envois = faux_stockage
+    fichiers["http://f/cv.docx"] = ("cv.docx", "", _docx())
+    reponse = outils.modifier_document_conversation(
+        _ctx(), "http://f/cv.docx",
+        [{"action": "remplacer_texte", "chercher": "Awa", "remplacer": "Sira"}, {"action": "convertir_pdf"}],
+    )
+    assert reponse.startswith("Fichier prêt") and "converti en PDF" in reponse
+    assert len(envois) == 1
+
+
+@pytest.mark.skipif(not outils.conversion_office.conversion_disponible(), reason="LibreOffice absent")
+def test_ancien_word_converti_puis_modifiable(faux_stockage, tmp_path):
+    import subprocess
+
+    (tmp_path / "vieux.docx").write_bytes(_docx())
+    subprocess.run(
+        ["soffice", "--headless", "--convert-to", "doc", "--outdir", str(tmp_path), str(tmp_path / "vieux.docx")],
+        check=True, capture_output=True, timeout=120,
+    )
+    fichiers, envois = faux_stockage
+    fichiers["http://f/vieux.doc"] = ("vieux.doc", "application/msword", (tmp_path / "vieux.doc").read_bytes())
+    reponse = outils.modifier_document_conversation(
+        _ctx(), "http://f/vieux.doc", [{"action": "remplacer_texte", "chercher": "Awa", "remplacer": "Sira"}]
+    )
+    assert "ancien format converti en .docx" in reponse and "Sira" not in reponse.split("\n")[0]
+    assert len(envois) == 1
+
+
+def test_convertir_pdf_doit_etre_la_derniere_operation(faux_stockage):
+    fichiers, envois = faux_stockage
+    fichiers["http://f/cv.docx"] = ("cv.docx", "", _docx())
+    reponse = outils.modifier_document_conversation(
+        _ctx(), "http://f/cv.docx", [{"action": "convertir_pdf"}, {"action": "ajouter_paragraphe", "texte": "x"}]
+    )
+    assert "dernière opération" in reponse and not envois

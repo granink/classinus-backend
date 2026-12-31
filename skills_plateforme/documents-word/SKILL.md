@@ -88,7 +88,7 @@ In the sandbox (`gerer_execution_code`):
 
 Limits: each command may run for at most 3 minutes; `run_command` accepts up to 10,000 characters; a file or script must not exceed 10 MB. For a long document, never write the content as JSON: one unescaped quote breaks the whole file and costs many steps to find. Write the content as plain Python instead (a `contenu.py` file of lists and strings, one file per chapter or section of about 8,000 characters at most, created with `write_file`) and keep the script that builds the document short. If a data file fails to load, read the error message once, fix that exact spot with `edit_file`, and if it still fails, rewrite the whole faulty section with `write_file` instead of searching further. Never spend more than two steps diagnosing a broken data file.
 
-Install everything in one single command at the start (for example `pip install python-docx reportlab`), not one library per step. If the user also wants a PDF, build both files from the same content in the same script: LibreOffice is usually missing, so do not search for a Word to PDF converter and use reportlab directly.
+Install everything in one single command at the start (for example `pip install python-docx reportlab`), not one library per step. If the user also wants a PDF, build both files from the same content in the same script: if LibreOffice is there (`which soffice`), convert the Word file with `soffice --headless --convert-to pdf`, otherwise use reportlab directly.
 
 - Use A4 pages with 2.5 cm margins: `section.page_width = Mm(210)`, `section.page_height = Mm(297)`, and margins set with `Cm(2.5)`. python-docx defaults to Letter.
 - Set the body font once through the Normal style (for example, Calibri 11), never run by run.
@@ -103,6 +103,8 @@ Install everything in one single command at the start (for example `pip install 
 ## 3. Modify an existing document
 
 Never recreate an existing file to modify it, unless the person asks you to redo it. If a tool cannot make the change, do it on the same file in the sandbox.
+
+To convert a Word, Excel or PowerPoint file to PDF, or to take over an old format (.doc, .xls, .ppt), do not open the sandbox: use `modifier_document_conversation` with `{"action": "convertir_pdf"}` (alone or as the last operation) or `{"action": "convertir"}`.
 
 Choose the simplest method that fits:
 

@@ -33,6 +33,9 @@ titre "13. le pilote du navigateur est dans l'image (attendu : /opt/navigateur/p
 titre "14. une application locale est joignable sans proxy (attendu : 200)"
 run "python3 -m http.server 8099 --directory /tmp >/dev/null 2>&1 & p=\$!; sleep 1; curl -sS -m 5 -o /dev/null -w '%{http_code}' http://localhost:8099/; kill \$p; echo"
 
+titre "15. conversion Word vers PDF dans la boîte en lecture seule (attendu : ok)"
+run "cd /home/user && echo bonjour > o.txt && soffice --headless --convert-to docx o.txt >/dev/null && soffice --headless --convert-to pdf o.docx >/dev/null && test -s o.pdf && echo ok" 90
+
 titre "8. bombe de processus, dans une boîte à part (attendu : nombre borné à 512 au plus)"
 ID2=$(curl -s -X POST "$BOITES_URL/boites" -H "$H" -H 'Content-Type: application/json' -d '{}' | sed 's/.*"id":"\([a-f0-9]*\)".*/\1/')
 curl -s -X POST "$BOITES_URL/boites/$ID2/commande" -H "$H" -H 'Content-Type: application/json' -d '{"commande":"echo aW1wb3J0IHN1YnByb2Nlc3MgYXMgcwpwID0gW10KZm9yIGkgaW4gcmFuZ2UoNjAwKToKICAgIHRyeToKICAgICAgICBwLmFwcGVuZChzLlBvcGVuKFsic2xlZXAiLCAiMyJdKSkKICAgIGV4Y2VwdCBPU0Vycm9yOgogICAgICAgIGJyZWFrCnByaW50KCJwcm9jZXNzdXMgbGFuY2VzIGF2YW50IGxlIGJsb2NhZ2UgOiIsIGxlbihwKSkK | base64 -d | python","timeout":15}'; echo

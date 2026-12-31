@@ -6,16 +6,23 @@
 # les installer. L'image est partagée entre toutes les boîtes : elles ne coûtent ni mémoire ni disque par personne.
 # ffmpeg (audio, vidéo), Tesseract français et anglais (OCR), polices DejaVu et Liberation (texte des graphiques
 # et des images). Compilateurs et langages préinstallés (voir plus bas) : l'image est partagée, ils ne prennent
-# de la place qu'une fois sur le serveur. Pas de LibreOffice (le backend convertit déjà les fichiers Office), ni
-# de SDK Android ou Flutter (leur compilation demande plus de mémoire qu'une boîte n'en a).
+# de la place qu'une fois sur le serveur. Pas de SDK Android ou Flutter (leur compilation demande plus de mémoire
+# qu'une boîte n'en a).
+# Documents (31/12/2026) : retoucher librement le fichier d'une personne (Word, Excel, PowerPoint, PDF) ne doit
+# demander ni installation ni accès réseau. D'où LibreOffice, qpdf, Poppler, pandoc, Ghostscript et les
+# bibliothèques Python ci-dessous. Carlito et Caladea remplacent Calibri et Cambria sans décaler la mise en page.
 FROM python:3.12-slim
 # Pas de cache pip (il remplirait le petit disque de la boîte) ni de vérification de version de pip (appel réseau inutile).
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/pw PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl ca-certificates git nodejs npm \
       ffmpeg tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng fonts-dejavu-core fonts-liberation \
+      libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-math fonts-crosextra-carlito \
+      fonts-crosextra-caladea qpdf poppler-utils pandoc ghostscript \
  && pip install --no-cache-dir playwright==1.58.0 pillow==13.0.0 numpy==2.5.5 \
       pandas==3.1.2 matplotlib==3.11.2 scipy==1.18.1 \
+      python-docx==1.2.0 python-pptx==1.0.2 openpyxl==3.1.5 lxml==6.2.1 pypdf==6.17.0 pdfplumber==0.11.10 \
+      pypdfium2==5.15.2 reportlab==4.4.10 ocrmypdf==16.13.0 \
  && playwright install --with-deps chromium \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd -g 1000 user && useradd -u 1000 -g 1000 -m -d /home/user -s /bin/bash user

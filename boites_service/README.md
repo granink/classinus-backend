@@ -43,11 +43,13 @@ prints one JSON line (page, text, screenshot path).
 ## What is preinstalled in the box image
 
 Python 3 with Pillow, numpy, pandas, matplotlib and scipy, Playwright and Chromium, ffmpeg, Tesseract (French and
-English), the DejaVu and Liberation fonts, git, Node.js and npm. The image is shared by all boxes, while each box
+English), the DejaVu, Liberation, Carlito and Caladea fonts, git, Node.js and npm.
+For documents: LibreOffice (Writer, Calc, Impress, Math), qpdf, Poppler, pandoc, Ghostscript, and the python-docx,
+python-pptx, openpyxl, lxml, pypdf, pdfplumber, pypdfium2, reportlab and OCRmyPDF libraries. The image is shared by all boxes, while each box
 disk is taken from the server memory: for a heavy and common library, preinstalling it beats enlarging the disk.
 Compilers and languages: C, C++, Java, Kotlin, Scala, Go, Rust, C#, Swift, Dart, TypeScript, PHP, Ruby, Perl,
 Lua, R, Julia, Fortran, Pascal, Haskell, OCaml, assembly, Common Lisp, Prolog, Erlang, Elixir and SQLite. Each one
-is checked while the image is built (`verifier_langages.sh`). No LibreOffice, no Android or Flutter SDK.
+is checked while the image is built (`verifier_langages.sh`). No Android or Flutter SDK.
 
 ## Deploying on the Vultr server (Coolify)
 

@@ -25,6 +25,7 @@ import uuid
 
 from core import modification_fichiers_office as office
 from core import travail_pdf as pdf
+from core import conversion_office
 from core.extraction_documents import type_document
 from core.lecture_media_conversation import formater_taille, retrouver_fichier
 from core import couleurs_presentation
@@ -68,15 +69,54 @@ def _charger(url_fichier: str, user_id: str, familles: tuple[str, ...]):
     nom = ligne.get("nom_fichier") or "document"
     famille = type_document(nom, ligne.get("type_mime") or "")
     if famille not in familles:
-        attendus = ", ".join({"pdf": "PDF", "docx": "Word (.docx)", "xlsx": "Excel (.xlsx)", "pptx": "PowerPoint (.pptx)"}[f] for f in familles)
-        extra = ""
-        if famille == "office_ancien":
-            extra = " Les anciens formats (.doc, .xls, .ppt) ne sont pas modifiables : propose de recréer le fichier avec les outils de génération."
-        return f"« {nom} » n'est pas au bon format pour cet outil (attendu : {attendus}).{extra}"
+        attendus = ", ".join({"pdf": "PDF", "docx": "Word (.docx)", "xlsx": "Excel (.xlsx)", "pptx": "PowerPoint (.pptx)", "office_ancien": "ancien format Office"}[f] for f in familles)
+        return f"« {nom} » n'est pas au bon format pour cet outil (attendu : {attendus})."
     maximum = taille_max_document_travail_octets()
     if len(contenu) > maximum:
         return f"« {nom} » est trop gros ({formater_taille(len(contenu))}) : la limite est {formater_taille(maximum)}."
     return nom, famille, contenu
+
+
+ACTION_PDF = "convertir_pdf"
+ACTION_MODERNE = "convertir"
+
+
+def _convertir_ou_moderniser(ctx: Context, nom: str, famille: str, contenu: bytes, operations: list) -> str:
+    """
+    Fichier à convertir avant ou à la place d'une retouche : ancien format (.doc, .xls, .ppt, OpenDocument,
+    RTF) remis au format moderne, et « convertir_pdf » (toujours la dernière opération).
+    """
+    actions = [o.get("action") if isinstance(o, dict) else None for o in operations]
+    if ACTION_PDF in actions[:-1]:
+        return "Aucun fichier livré : « convertir_pdf » doit être la dernière opération de la liste."
+    en_pdf = bool(actions) and actions[-1] == ACTION_PDF
+    retouches = [o for o, a in zip(operations, actions) if a not in (ACTION_PDF, ACTION_MODERNE)]
+    comptes_rendus = []
+    try:
+        if famille == "office_ancien":
+            contenu, famille = conversion_office.moderniser(contenu, nom)
+            comptes_rendus.append(f"ancien format converti en .{famille}")
+        if retouches:
+            contenu, faits = office.modifier_fichier_office(famille, contenu, retouches)
+            comptes_rendus += faits
+        if en_pdf:
+            octets = conversion_office.convertir_vers_pdf(contenu, f".{famille}")
+            comptes_rendus.append("converti en PDF")
+            extension, type_mime = "pdf", MIME_PDF
+        else:
+            octets, extension, type_mime = contenu, famille, MIMES_OFFICE[famille]
+    except office.ErreurOperation as e:
+        return f"Aucun fichier livré, {e}."
+    except conversion_office.ConversionOfficeErreur as e:
+        logging.error(f"ERREUR conversion du fichier joint ({nom}) : {e.code}")
+        return (
+            f"La conversion de « {nom} » a échoué (fichier abîmé, protégé ou trop lourd, ou convertisseur "
+            "indisponible). Rien n'a été livré. Pour les anciens formats, la personne peut réenregistrer "
+            "le fichier au format récent et le renvoyer."
+        )
+    resultat = _publier(ctx, octets, extension, type_mime, f"{_racine(nom)}.{extension}")
+    lignes = "\n".join(f"{i}. {c}" for i, c in enumerate(comptes_rendus, start=1))
+    return f"Fichier prêt : {_ligne_fichier(resultat)}\n{lignes}\nL'original est resté intact."
 
 
 def _racine(nom: str) -> str:
@@ -242,9 +282,14 @@ def modifier_document_conversation(ctx: Context, url_fichier: str, operations: l
     {"action": "inserer_graphique", "numero": 2, "type": "...", "titre": "...", "en_tetes": [...],
     "lignes": [[...]]} (mêmes positions que l'image).
 
-    Limites à dire à l'utilisateur si elles le concernent : les anciens formats (.doc, .xls,
-    .ppt) ne sont pas modifiables ; avec cet outil, seules les opérations ci-dessus sont possibles (pas de
-    déplacement des éléments déjà présents ni de changement de thème).
+    ANCIENS FORMATS (.doc, .xls, .ppt, OpenDocument, RTF) : acceptés. Le fichier est d'abord converti au
+    format moderne, puis les opérations s'appliquent ; [{"action": "convertir"}] convertit seulement.
+    CONVERTIR EN PDF un Word, Excel ou PowerPoint (ancien ou récent) : {"action": "convertir_pdf"},
+    seule ou en DERNIÈRE opération de la liste.
+
+    Limites à dire à l'utilisateur si elles le concernent : avec cet outil, seules les opérations
+    ci-dessus sont possibles (pas de déplacement des éléments déjà présents ni de changement de thème).
+    La mise en page d'un fichier converti peut varier un peu (polices).
     """
     user_id = _utilisateur(ctx)
     if not user_id:
@@ -252,10 +297,15 @@ def modifier_document_conversation(ctx: Context, url_fichier: str, operations: l
     try:
         if brouillons.est_une_retouche(operations):
             return _modifier_depuis_brouillon(ctx, user_id, url_fichier, operations)
-        charge = _charger(url_fichier, user_id, office.FAMILLES_MODIFIABLES)
+        charge = _charger(url_fichier, user_id, office.FAMILLES_MODIFIABLES + ("office_ancien",))
         if isinstance(charge, str):
             return charge
         nom, famille, contenu = charge
+        conversion_demandee = isinstance(operations, list) and any(
+            isinstance(o, dict) and o.get("action") in (ACTION_PDF, ACTION_MODERNE) for o in operations
+        )
+        if famille == "office_ancien" or conversion_demandee:
+            return _convertir_ou_moderniser(ctx, nom, famille, contenu, operations or [])
         try:
             octets, comptes_rendus = office.modifier_fichier_office(famille, contenu, operations)
         except office.ErreurOperation as e:

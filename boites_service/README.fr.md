@@ -45,11 +45,13 @@ qui renvoie une ligne JSON (page, texte, chemin de la capture).
 ## Ce qui est préinstallé dans l'image des boîtes
 
 Python 3 avec Pillow, numpy, pandas, matplotlib et scipy, Playwright et Chromium, ffmpeg, Tesseract (français et
-anglais), les polices DejaVu et Liberation, git, Node.js et npm. L'image est partagée entre toutes les boîtes,
+anglais), les polices DejaVu, Liberation, Carlito et Caladea, git, Node.js et npm.
+Pour les documents : LibreOffice (Writer, Calc, Impress, Math), qpdf, Poppler, pandoc, Ghostscript, et les
+bibliothèques python-docx, python-pptx, openpyxl, lxml, pypdf, pdfplumber, pypdfium2, reportlab et OCRmyPDF. L'image est partagée entre toutes les boîtes,
 alors que le disque de chaque boîte est pris sur la mémoire du serveur : pour une bibliothèque lourde et courante,
 la préinstaller vaut mieux qu'agrandir le disque. Compilateurs et langages : C, C++, Java, Kotlin, Scala, Go, Rust, C#, Swift, Dart, TypeScript, PHP, Ruby, Perl,
 Lua, R, Julia, Fortran, Pascal, Haskell, OCaml, assembleur, Common Lisp, Prolog, Erlang, Elixir et SQLite. Chacun
-est vérifié pendant la construction de l'image (`verifier_langages.sh`). Ni LibreOffice, ni SDK Android ou Flutter.
+est vérifié pendant la construction de l'image (`verifier_langages.sh`). Pas de SDK Android ou Flutter.
 
 ## Déploiement sur le serveur Vultr (Coolify)
 

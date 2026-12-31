@@ -1182,6 +1182,8 @@ def gerer_execution_code(
     dès l'action suivante dans le workspace.
     Sont préinstallés en général : Python 3 avec Pillow, numpy, pandas, matplotlib et scipy, ffmpeg (audio, vidéo),
     Tesseract (OCR, langues fra et eng) et les polices DejaVu et Liberation : essaie avant d'installer quoi que ce soit.
+    Pour les fichiers de la personne : LibreOffice (soffice --headless --convert-to), qpdf, Poppler, pandoc, python-docx,
+    python-pptx, openpyxl, pypdf, pdfplumber, reportlab et OCRmyPDF, sans installation ni accès réseau à demander.
     Préinstallés aussi, via run_command : C, C++, Java, Kotlin, Scala (scalac), Go, Rust, C#, Swift, Dart, TypeScript, PHP, Ruby,
     Perl, Lua, R, Julia, Fortran, Pascal, Haskell, OCaml, assembleur, Lisp, Prolog, Erlang, Elixir, SQLite. Pas de SDK Android, Flutter ni Xcode.
     Le disque du workspace est petit : n'installe pas de bibliothèque lourde (OpenCV, torch...) sauf nécessité, et

@@ -50,5 +50,8 @@ essai "Prolog" "swipl -g 'write(1),halt.'"
 essai "Erlang" "erl -noshell -eval 'io:format(\"ok\"), halt().'"
 essai "Elixir" "elixir -e 'IO.puts(1)'"
 essai "SQLite" "sqlite3 :memory: 'select 1'"
+essai "Documents (bibliothèques)" "python -c 'import docx, pptx, openpyxl, lxml, pypdf, pdfplumber, pypdfium2, reportlab, ocrmypdf'"
+essai "Documents (programmes)" "qpdf --version && pdftotext -v && pdftoppm -v && pandoc --version && gs --version && ocrmypdf --version"
+essai "LibreOffice (Word vers PDF)" "echo bonjour > o.txt && HOME='$d' soffice --headless --convert-to docx o.txt && HOME='$d' soffice --headless --convert-to pdf o.docx && test -s o.pdf"
 
 cd / && rm -rf "$d"

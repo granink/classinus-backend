@@ -88,7 +88,7 @@ Dans le bac à sable (gerer_execution_code) :
 
 Limites à respecter : une commande dure 3 minutes au plus, run_command accepte 10000 caractères, un fichier ou un script ne dépasse pas 10 Mo. Pour un long document, n'écris jamais le contenu en JSON : un seul guillemet non échappé casse tout le fichier et coûte de nombreuses étapes à retrouver. Écris plutôt le contenu en Python simple (un fichier `contenu.py` de listes et de chaînes, un fichier par chapitre ou par section d'environ 8 000 caractères au plus, créé avec `write_file`) et garde court le script qui construit le document. Si un fichier de données ne se charge pas, lis le message d'erreur une seule fois, corrige cet endroit précis avec `edit_file`, et si cela échoue encore, réécris toute la partie fautive avec `write_file` au lieu de chercher plus loin. Ne passe jamais plus de deux étapes à diagnostiquer un fichier de données cassé.
 
-Installe tout en une seule commande au début (par exemple `pip install python-docx reportlab`), pas une bibliothèque par étape. Si l'utilisateur veut aussi un PDF, fabrique les deux fichiers depuis le même contenu dans le même script : LibreOffice est souvent absent, donc ne cherche pas de convertisseur Word vers PDF et utilise reportlab directement.
+Installe tout en une seule commande au début (par exemple `pip install python-docx reportlab`), pas une bibliothèque par étape. Si l'utilisateur veut aussi un PDF, fabrique les deux fichiers depuis le même contenu dans le même script : si LibreOffice est présent (`which soffice`), convertis le Word avec `soffice --headless --convert-to pdf`, sinon utilise reportlab directement.
 
 - Page A4 avec marges de 2,5 cm : `section.page_width = Mm(210)`, `section.page_height = Mm(297)`, marges en Cm(2.5). La valeur par défaut de python-docx est Letter.
 - Police du texte courant réglée une fois sur le style Normal (par exemple Calibri 11), jamais run par run.
@@ -103,6 +103,8 @@ Installe tout en une seule commande au début (par exemple `pip install python-d
 ## 3. Modifier un document existant
 
 Ne recrée jamais un fichier existant pour le modifier, sauf si la personne demande de le refaire. Si un outil ne sait pas faire le changement, fais-le sur le même fichier dans le bac à sable.
+
+Pour convertir un Word, Excel ou PowerPoint en PDF, ou reprendre un ancien format (.doc, .xls, .ppt), n'ouvre pas le bac à sable : `modifier_document_conversation` avec `{"action": "convertir_pdf"}` (seule ou en dernière opération) ou `{"action": "convertir"}`.
 
 Choisis la méthode la plus simple qui convient :
 

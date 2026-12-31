@@ -30,6 +30,8 @@ Use this skill when the user wants a PDF created, or an existing PDF changed. If
 
 Use the `gerer_execution_code` tool. If it is not available, request the `execution_code` category with `demander_outils`.
 
+The sandbox usually has these libraries and programs already: install nothing and ask for no network access before checking.
+
 1. Check the libraries in one command: `python -c "import pypdf, reportlab, pdfplumber; print('ok')"`.
 2. If something is missing: `pip install pypdf reportlab pdfplumber`. If installation fails because there is no network, use the `network` action, then `demander_acces_reseau` for `pypi.org`. If pip refuses because the environment is managed, create a virtual environment: `python -m venv /home/user/venv`, then use `/home/user/venv/bin/pip`.
 3. Check the optional programs: `which qpdf pdftotext pdftoppm tesseract ocrmypdf`. Never assume one is installed. Only use what you found, and never claim a feature (OCR, page rendering) that you could not run.

@@ -331,6 +331,30 @@ def est_document_office(contenu: bytes, nom_fichier: str = "") -> str | None:
 
 def convertir_vers_pdf(contenu: bytes, extension: str) -> bytes:
     """PDF d'un document Office. Lève ConversionOfficeErreur (code d'API) si le rendu est impossible."""
+    pdf = _convertir_sync(contenu, extension, "pdf", "pdf")
+    if b"%PDF-" not in pdf[:1024]:
+        raise ConversionOfficeErreur("CONVERSION_OFFICE_ECHEC")
+    return pdf
+
+
+def moderniser(contenu: bytes, nom_fichier: str) -> tuple[bytes, str]:
+    """
+    Version synchrone de convertir(), pour les outils du chat : ancien document (.doc, .xls, .ppt, RTF,
+    OpenDocument) vers le format moderne. Renvoie (octets, extension sans le point).
+    """
+    format_office = detecter_format(contenu, nom_fichier)
+    if format_office is None:
+        raise ConversionOfficeErreur("CONVERSION_OFFICE_FORMAT_INCONNU")
+    extension_sortie, filtre, _ = CIBLES[format_office]
+    entree = est_document_office(contenu, nom_fichier) or CIBLES[format_office][2]
+    resultat = _convertir_sync(contenu, entree, filtre, extension_sortie)
+    if not resultat.startswith(b"PK"):
+        raise ConversionOfficeErreur("CONVERSION_OFFICE_ECHEC")
+    return resultat, extension_sortie
+
+
+def _convertir_sync(contenu: bytes, extension: str, filtre: str, extension_sortie: str) -> bytes:
+    """Lance LibreOffice sur une copie jetable, avec les mêmes protections que convertir()."""
     if not contenu:
         raise ConversionOfficeErreur("FICHIER_VIDE")
     if len(contenu) > TAILLE_MAX_OCTETS:
@@ -359,7 +383,7 @@ def convertir_vers_pdf(contenu: bytes, extension: str) -> bytes:
                 [
                     executable, "--headless", "--norestore", "--nolockcheck", "--nodefault", "--nofirststartwizard",
                     f"-env:UserInstallation=file://{dossier}/profil",
-                    "--convert-to", "pdf", "--outdir", dossier_sortie, chemin_entree,
+                    "--convert-to", filtre, "--outdir", dossier_sortie, chemin_entree,
                 ],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
@@ -370,15 +394,12 @@ def convertir_vers_pdf(contenu: bytes, extension: str) -> bytes:
         except subprocess.TimeoutExpired:
             logging.warning("Rendu Office en PDF : délai dépassé (%s).", extension)
             raise ConversionOfficeErreur("CONVERSION_OFFICE_ECHEC")
-        chemin_sortie = os.path.join(dossier_sortie, "entree.pdf")
+        chemin_sortie = os.path.join(dossier_sortie, f"entree.{extension_sortie}")
         if termine.returncode != 0 or not os.path.exists(chemin_sortie):
             logging.warning("Rendu Office en PDF : échec (%s, code %s).", extension, termine.returncode)
             raise ConversionOfficeErreur("CONVERSION_OFFICE_ECHEC")
         with open(chemin_sortie, "rb") as f:
-            pdf = f.read()
-        if b"%PDF-" not in pdf[:1024]:
-            raise ConversionOfficeErreur("CONVERSION_OFFICE_ECHEC")
-        return pdf
+            return f.read()
     finally:
         shutil.rmtree(dossier, ignore_errors=True)
         _verrou_pdf.release()

@@ -46,6 +46,8 @@ Dans le bac à sable (`gerer_execution_code`) : vérifie `python -c "import pptx
 
 Ne recrée jamais un fichier existant pour le modifier, sauf si la personne demande de le refaire. Si un outil ne sait pas faire le changement, fais-le sur le même fichier dans le bac à sable. Pour déplacer une diapositive, réordonne les éléments de `prs.slides._sldIdLst`.
 
+Pour convertir un Word, Excel ou PowerPoint en PDF, ou reprendre un ancien format (.doc, .xls, .ppt), n'ouvre pas le bac à sable : `modifier_document_conversation` avec `{"action": "convertir_pdf"}` (seule ou en dernière opération) ou `{"action": "convertir"}`.
+
 Choisis la méthode la plus simple qui convient :
 
 - Pour remplacer un texte, ajouter ou supprimer une diapositive, changer les notes, la mise en forme du texte ou le fond, insérer une image ou un graphique, appelle `modifier_document_conversation` avec le lien réel `url_fichier`. Aucun bac à sable n'est nécessaire, l'original reste intact et rien d'autre ne change dans le fichier. Lis d'abord le fichier avec `lire_document_conversation` pour connaître son contenu exact.
