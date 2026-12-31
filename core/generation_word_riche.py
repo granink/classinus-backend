@@ -1037,7 +1037,11 @@ def _finaliser_sommaire(document, theme: dict) -> None:
     region = _region_sommaire(document)
     if region is None:
         return
-    entrees = _titres_du_document(document, PARAMETRES["sommaire_niveau_max"])
+    niveau_max = PARAMETRES["sommaire_niveau_max"]
+    entrees = _titres_du_document(document, niveau_max)
+    if len(entrees) > 60:  # long document : sans le 3e niveau, le sommaire ne prend pas 5 pages
+        niveau_max = 2
+        entrees = _titres_du_document(document, niveau_max)
     if not entrees:
         return
     nom_signet = PARAMETRES["signet_sommaire"]
@@ -1068,7 +1072,7 @@ def _finaliser_sommaire(document, theme: dict) -> None:
         if rang == 0:
             _ajouter_champ(paragraphe, "begin")
             _ajouter_instruction_champ(
-                paragraphe, f' TOC \\o "1-{PARAMETRES["sommaire_niveau_max"]}" \\h \\z '
+                paragraphe, f' TOC \\o "1-{niveau_max}" \\h \\z '
             )
             _ajouter_champ(paragraphe, "separate")
         lien = OxmlElement("w:hyperlink")

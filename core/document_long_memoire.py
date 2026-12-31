@@ -116,6 +116,8 @@ def _systeme(langue: str) -> str:
         "\"valeur\": \"\"}], \"renvois\": [\"point que les chapitres suivants pourront citer\"], "
         "\"ecarts\": [{\"type\": \"deja_traite\", \"chapitre\": 2, \"sujet\": \"\"}]}\n"
         f"\"categorie\" : parmi {', '.join(CATEGORIES)}. Recopie les chiffres et les termes exactement. Pour un "
+        "montant ou un terme défini, la \"valeur\" dit aussi ce qu'il comprend, ce qu'il exclut et comment il se "
+        "calcule. Pour un "
         "fait déjà dans la fiche, reprends le même \"sujet\" et ne le redonne que si le chapitre dit autre chose.\n"
         "\"ecarts\" : seulement les différences avec le plan qui touchent un chapitre suivant. \"deja_traite\" : "
         "traité ici alors que c'était prévu dans ce chapitre suivant. \"reporte\" : prévu ici mais laissé à ce "
