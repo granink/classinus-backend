@@ -140,9 +140,9 @@ def necessite_extraction_texte(type_mime: str | None, nom_fichier: str) -> bool:
 
 
 def _extraire_texte_docx_bytes(contenu: bytes) -> str:
-    import docx
+    from core.texte_word import ouvrir_version_finale
 
-    document = docx.Document(io.BytesIO(contenu))
+    document = ouvrir_version_finale(contenu)
     morceaux = [p.text for p in document.paragraphs]
     for table in document.tables:
         for ligne in table.rows:

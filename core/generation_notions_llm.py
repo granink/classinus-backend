@@ -47,9 +47,9 @@ def _extraire_texte_pdf(contenu_bytes: bytes) -> str:
 
 
 def _extraire_texte_docx(contenu_bytes: bytes) -> str:
-    import docx
+    from core.texte_word import ouvrir_version_finale
 
-    document = docx.Document(io.BytesIO(contenu_bytes))
+    document = ouvrir_version_finale(contenu_bytes)
     morceaux = [p.text for p in document.paragraphs]
     for table in document.tables:
         for ligne in table.rows:

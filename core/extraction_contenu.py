@@ -88,9 +88,9 @@ def extraire_texte_docx(contenu: bytes) -> str:
     fichier de contexte).
     """
     import io
-    import docx
+    from core.texte_word import ouvrir_version_finale
 
-    document = docx.Document(io.BytesIO(contenu))
+    document = ouvrir_version_finale(contenu)
     morceaux = [p.text for p in document.paragraphs]
     for table in document.tables:
         for ligne in table.rows:
