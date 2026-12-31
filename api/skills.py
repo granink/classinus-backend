@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, File, UploadFile
 from pydantic import BaseModel, Field
 
 from api.auth import utilisateur_courant, supabase
-from core import config_skills, stockage_r2
+from core import config_skills, skills_officiels, stockage_r2
 from core.cache_skills_personne import oublier
 from core.skills_entete import appliquer_entete, lire_entete
 from core.skills_zip import lire_zip_skill
@@ -194,11 +194,45 @@ def _resume(files: list[dict]) -> list[dict]:
 @router.get("")
 def lister(utilisateur=Depends(utilisateur_courant)):
     try:
-        rows = supabase.table("skills").select("id,nom,description,actif,sur_demande,created_at,updated_at,visibilite,version_publique,activations_count,etoiles_count").eq("owner_id", utilisateur.id).order("updated_at", desc=True).execute()
+        rows = supabase.table("skills").select("id,nom,description,actif,sur_demande,created_at,updated_at,visibilite,version_publique,activations_count,etoiles_count,origine_github").eq("owner_id", utilisateur.id).order("updated_at", desc=True).execute()
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (liste skills {utilisateur.id}) : {e}")
         raise erreur_api(500, "IMPOSSIBLE_DE_LISTER_SKILLS")
-    return rows.data or []
+    catalogue = _copies_du_catalogue(utilisateur.id)
+    return [_avec_origine(r, catalogue) for r in rows.data or []]
+
+
+def _copies_du_catalogue(owner_id: str) -> set[str]:
+    """Identifiants des skills de la personne qui sont des copies du catalogue public."""
+    try:
+        lignes = supabase.table("skill_activations").select("copie_id").eq("active_par", owner_id).execute().data or []
+    except Exception as e:
+        logging.error(f"ERREUR SUPABASE (copies du catalogue {owner_id}) : {e}")
+        raise erreur_api(500, "IMPOSSIBLE_DE_LISTER_SKILLS")
+    return {l["copie_id"] for l in lignes}
+
+
+def _avec_origine(row: dict, catalogue: set[str]) -> dict:
+    """Une seule valeur d'origine pour l'écran : github, catalogue, ou None (skill personnel)."""
+    ligne = dict(row)
+    depot = ligne.pop("origine_github", None)
+    if depot:
+        ligne["origine"] = "github"
+    elif ligne.get("id") in catalogue:
+        ligne["origine"] = "catalogue"
+    return ligne
+
+
+@router.get("/officiels")
+def lister_officiels(langue: str = "fr", utilisateur=Depends(utilisateur_courant)):
+    """Skills officiels de Classinus, en lecture seule, dans la langue demandée."""
+    return skills_officiels.lister(langue)
+
+
+@router.get("/officiels/{skill_id}")
+def obtenir_officiel(skill_id: str, utilisateur=Depends(utilisateur_courant)):
+    ligne = skills_officiels.ligne_ou_404(skill_id)
+    return {**ligne, "fichiers": _files(ligne["id"], True)}
 
 
 @router.post("")
