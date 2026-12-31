@@ -32,6 +32,7 @@ from core import document_long_miniature as _miniature
 from core import document_long_propositions as _propositions
 from core import document_long_relecture as _relecture
 from core import document_long_sortie as _sortie
+from core import document_propre
 from core import stockage_r2
 from core.generation_documents import BUCKET
 from core.usage_llm import contexte_usage, journaliser_usage
@@ -450,7 +451,7 @@ def creer_etat(titre: str, format_: str, plan: list, brief: str, options: dict, 
 def assembler_markdown(etat: dict) -> str:
     separateur = "\n\n\\newpage\n\n" if PARAMETRES["saut_de_page_entre_chapitres"] and etat["format"] != "markdown" else "\n\n"
     parties = [f"# {c['titre']}\n\n{c['texte']}".strip() for c in etat["chapitres"]]
-    return separateur.join(parties)
+    return document_propre.nettoyer_contenu(separateur.join(parties))
 
 
 def diapositives_depuis_etat(etat: dict) -> list:

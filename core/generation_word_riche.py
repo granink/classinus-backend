@@ -446,6 +446,8 @@ def _memoriser_options(
     retenues = [e for e in retenues if e]
     if retenues:
         paires["exigences"] = "|".join(retenues)
+    if document.core_properties.author == "python-docx":  # valeur par défaut de la bibliothèque
+        document.core_properties.author = ""
     document.core_properties._element._get_or_add("description").text = PARAMETRES["marque_options"] + ";".join(f"{c}={v}" for c, v in paires.items())
 
 

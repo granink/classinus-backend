@@ -1351,6 +1351,7 @@ def construire_presentation(
     premiere_nouvelle = len(presentation.slides)
     if not base:
         presentation.core_properties.title = _texte_propre(titre)[:255]
+        presentation.core_properties.author = ""
         dessin.couverture(_texte_propre(titre), _texte_propre(sous_titre))
         if _texte_propre(titre_sommaire):
             titres = [(_texte_propre(d.get("titre")), _a_du_contenu(d, flux, visuels)) for d, flux, visuels in lues]

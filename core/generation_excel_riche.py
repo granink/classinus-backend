@@ -44,7 +44,7 @@ PARAMETRES = {
     "polices": ["Calibri", "Arial", "Georgia", "Cambria", "Trebuchet MS", "Verdana", "Garamond"],
     "taille_police_pt": 11,
     "texte_defaut": "1A1A1A",
-    "auteur": "Classinus",
+    "auteur": "Note",
     # Limites : protègent le serveur et gardent un classeur que Excel ouvre sans réparation
     "feuilles_max": 20,
     "colonnes_max": 100,
@@ -1131,7 +1131,7 @@ def construire_classeur(plan: dict, avertissements: list = None) -> bytes:
     classeur = Workbook()
     classeur.remove(classeur.active)
     classeur.properties.title = plan["titre"][:255]
-    classeur.properties.creator = PARAMETRES["auteur"]
+    classeur.properties.creator = ""
     from core import generation_excel_avance as avance
 
     noms_pris = set()

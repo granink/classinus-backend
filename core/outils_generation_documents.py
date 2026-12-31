@@ -40,6 +40,7 @@ from core.generation_donnees import exporter_donnees as _exporter_donnees
 from core.calcul_symbolique import calculer_symbolique as _calculer_symbolique, ErreurCalculSymbolique
 
 from core import document_long as _document_long
+from core import document_propre as _propre
 from core import document_long_relecture as _relecture_longue
 from core import document_long_fil as _fil_document
 from core import document_long_propositions as _propositions
@@ -238,6 +239,8 @@ def generer_document(
     langage: str = "",
 ) -> str:
     try:
+        auteur = _propre.auteur_du_document(auteur)
+        contenu_markdown = _propre.nettoyer_contenu(contenu_markdown)
         source_precedente = None
         suite = _versions_documents.sans_ancre(suite_du_document)
         refus = None if suite else (
@@ -315,6 +318,7 @@ def generer_document(
 
 
 generer_document.__doc__ = _DOC_PDF.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"])) + _bloc_langage_document() + _blocs_qualite("pdf")
+generer_document.__doc__ += "\n\n" + _propre.REGLE_CONTENU
 generer_document = mcp_generation.tool()(generer_document)
 
 
@@ -462,6 +466,8 @@ def generer_document_word(
     langage: str = "",
 ) -> str:
     try:
+        auteur = _propre.auteur_du_document(auteur)
+        contenu_markdown = _propre.nettoyer_contenu(contenu_markdown)
         document_existant = None
         suite = _versions_documents.sans_ancre(suite_du_document)
         refus = None if suite else (
@@ -549,6 +555,7 @@ def generer_document_word(
 
 
 generer_document_word.__doc__ = _description_word()
+generer_document_word.__doc__ += "\n\n" + _propre.REGLE_CONTENU
 generer_document_word = mcp_generation.tool()(generer_document_word)
 
 
@@ -676,7 +683,8 @@ def generer_document_long(
                         return refus
                 options = {
                     "couleurs": couleurs or {}, "police": police, "police_titres": police_titres,
-                    "page_de_garde": page_de_garde, "sous_titre": sous_titre, "auteur": auteur, "date": date,
+                    "page_de_garde": page_de_garde, "sous_titre": sous_titre,
+                    "auteur": _propre.auteur_du_document(auteur), "date": date,
                     "sommaire": sommaire, "langue": langue, "orientation": orientation, "marges_cm": marges_cm,
                     "taille_police_pt": taille_police_pt, "interligne": interligne, "decor": decor,
                     "langage": langage,
@@ -764,6 +772,7 @@ generer_document_long.__doc__ = _DOC_LONG.replace("{polices}", ", ".join(_PARAME
     "bibliothèque), donne la liste de leurs liens réels au premier appel : le rédacteur des chapitres reçoit "
     "leur texte, qu'il ne voit pas autrement."
 )
+generer_document_long.__doc__ += "\n\n" + _propre.REGLE_CONTENU
 generer_document_long = mcp_generation.tool()(generer_document_long)
 
 
@@ -1146,6 +1155,7 @@ def generer_document_powerpoint(
 generer_document_powerpoint.__doc__ = generer_document_powerpoint.__doc__.replace(
     "{LANGAGES_PPTX}", " ; ".join(f'"{nom}" ({r["resume"]})' for nom, r in _langages_pptx.LANGAGES.items())
 ) + _blocs_qualite("powerpoint")
+generer_document_powerpoint.__doc__ += "\n\n" + _propre.REGLE_CONTENU
 generer_document_powerpoint = mcp_generation.tool()(generer_document_powerpoint)
 
 
