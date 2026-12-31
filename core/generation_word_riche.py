@@ -42,6 +42,8 @@ from core.formules_word import finir_formule
 from core.tableaux_word import aligner_entetes_de_chiffres, ajuster_largeurs
 from core.textes_documents import langues_disponibles, texte_document
 from core.word_utilitaires_xml import (
+    _entrees_du_sommaire,
+    _titres_du_document,
     _ajouter_numeros_de_page,
     _aligner_styles_lies,
     _appliquer_numerotation,
@@ -935,16 +937,6 @@ def _region_sommaire(document):
     return region
 
 
-def _titres_du_document(document, niveau_max: int) -> list:
-    resultat = []
-    for paragraphe in document.paragraphs:
-        nom_style = paragraphe.style.name if paragraphe.style is not None else ""
-        trouve = re.fullmatch(r"Heading (\d)", nom_style)
-        if trouve and int(trouve.group(1)) <= niveau_max and paragraphe.text.strip():
-            resultat.append((int(trouve.group(1)), paragraphe.text.strip(), paragraphe))
-    return resultat
-
-
 def _signet_du_titre(document, paragraphe) -> str:
     prefixe = PARAMETRES["signet_prefixe"]
     existants = paragraphe._p.xpath(f'./w:bookmarkStart[starts-with(@w:name, "{prefixe}")]/@w:name')
@@ -1037,11 +1029,7 @@ def _finaliser_sommaire(document, theme: dict) -> None:
     region = _region_sommaire(document)
     if region is None:
         return
-    niveau_max = PARAMETRES["sommaire_niveau_max"]
-    entrees = _titres_du_document(document, niveau_max)
-    if len(entrees) > 60:  # long document : sans le 3e niveau, le sommaire ne prend pas 5 pages
-        niveau_max = 2
-        entrees = _titres_du_document(document, niveau_max)
+    niveau_max, entrees = _entrees_du_sommaire(document, PARAMETRES["sommaire_niveau_max"])
     if not entrees:
         return
     nom_signet = PARAMETRES["signet_sommaire"]

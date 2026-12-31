@@ -6,6 +6,8 @@ Sorties de core/generation_word_riche.py pour que ce fichier ne grossisse plus (
 d'aucun réglage du fichier d'origine, qui les réimporte sous les mêmes noms.
 """
 import copy
+import re
+
 from docx.enum.text import (
     WD_ALIGN_PARAGRAPH, WD_BREAK, WD_COLOR_INDEX, WD_TAB_ALIGNMENT, WD_TAB_LEADER,
 )
@@ -101,3 +103,21 @@ def _nettoyer_formule(formule) -> None:
             reglages.append(masquer)
             racine.insert(0, reglages)
             racine.insert(1, OxmlElement("m:deg"))
+
+
+def _titres_du_document(document, niveau_max: int) -> list:
+    resultat = []
+    for paragraphe in document.paragraphs:
+        nom_style = paragraphe.style.name if paragraphe.style is not None else ""
+        trouve = re.fullmatch(r"Heading (\d)", nom_style)
+        if trouve and int(trouve.group(1)) <= niveau_max and paragraphe.text.strip():
+            resultat.append((int(trouve.group(1)), paragraphe.text.strip(), paragraphe))
+    return resultat
+
+
+def _entrees_du_sommaire(document, niveau_max: int):
+    """(niveau retenu, titres). Long document : sans le 3e niveau, pour un sommaire qui ne prend pas 5 pages."""
+    entrees = _titres_du_document(document, niveau_max)
+    if len(entrees) > 60:
+        return 2, _titres_du_document(document, 2)
+    return niveau_max, entrees
