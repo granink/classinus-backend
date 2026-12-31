@@ -363,7 +363,15 @@ def _chemin(identifiant: str) -> str:
     return f"{PARAMETRES['dossier']}/{identifiant}.json"
 
 
+def dossier_du_compte(user_id: str) -> str:
+    """Repères « ce compte a ce document pas encore livré », pour l'onglet Documents."""
+    return f"{PARAMETRES['dossier']}-comptes/{user_id}/"
+
+
 def _sauver(etat: dict) -> None:
+    if etat.get("user_id") and not etat.get("indexe") and etat.get("phase") != "termine":
+        stockage_r2.from_(BUCKET).upload(dossier_du_compte(etat["user_id"]) + etat["id"], b"1", {"content-type": "text/plain"})
+        etat["indexe"] = True
     donnees = json.dumps(etat, ensure_ascii=False).encode("utf-8")
     stockage_r2.from_(BUCKET).upload(_chemin(etat["id"]), donnees, {"content-type": "application/json"})
 

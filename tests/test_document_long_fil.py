@@ -114,6 +114,17 @@ class SuiviChapitresTest(BaseFil):
                 routes.lire_chapitre(etat["id"], numero, SimpleNamespace(id=personne))
 
 
+class NonLivresTest(BaseFil):
+    def test_liste_par_compte_et_repere_retire_a_la_suppression(self):
+        from core import document_long_comptes as comptes
+
+        etat = self.etat()
+        self.assertEqual([e["id"] for e in comptes.etats_non_livres("u1")], [etat["id"]])
+        self.assertEqual(comptes.etats_non_livres("u2"), [])
+        comptes.supprimer_etats_du_compte("u1")
+        self.assertEqual(self.seau.lister(dl.dossier_du_compte("u1")), [])
+
+
 class EcritureTest(BaseFil):
     def test_le_document_est_ecrit_livre_et_range_une_fois(self):
         with patch.object(dl, "ecrire_texte", side_effect=texte_complet):

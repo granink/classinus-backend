@@ -9,7 +9,7 @@ import json
 import logging
 
 from core import stockage_r2
-from core.document_long import PARAMETRES
+from core.document_long import PARAMETRES, charger_etat, dossier_du_compte
 from core.generation_documents import BUCKET
 
 
@@ -31,9 +31,35 @@ def etats_du_compte(user_id: str) -> tuple:
     return etats, illisibles
 
 
+def etats_non_livres(user_id: str) -> list:
+    """États des documents pas encore livrés du compte. Retire au passage les repères devenus inutiles."""
+    seau = stockage_r2.from_(BUCKET)
+    etats = []
+    for repere in seau.lister(dossier_du_compte(user_id)):
+        try:
+            etat = charger_etat(repere.rsplit("/", 1)[-1], user_id)
+        except ValueError as e:
+            logging.info(f"Long document disparu, repère retiré ({repere}) : {e}")
+            seau.remove([repere])
+            continue
+        if etat.get("phase") == "termine" and (etat.get("livraison") or {}).get("terminee"):
+            seau.remove([repere])
+            continue
+        etats.append(etat)
+    return etats
+
+
 def supprimer_etats_du_compte(user_id: str) -> int:
     """Supprime les états du compte. Renvoie le nombre d'objets qui n'ont pas pu être traités."""
     etats, restants = etats_du_compte(user_id)
+    try:
+        seau = stockage_r2.from_(BUCKET)
+        reperes = list(seau.lister(dossier_du_compte(user_id))) if user_id else []
+        if reperes:
+            seau.remove(reperes)
+    except Exception as e:
+        logging.error(f"ERREUR R2 (repères des longs documents) : {e}")
+        restants += 1
     from core import document_long_fil, document_long_propositions
 
     for chemin, etat in etats:

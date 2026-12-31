@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from api.auth import utilisateur_courant, supabase
-from core import document_long, document_long_fil, document_long_livraison, document_long_propositions
+from core import document_long, document_long_comptes, document_long_fil, document_long_livraison, document_long_propositions
 from core.erreurs import erreur_api
 
 router_documents_longs = APIRouter(prefix="/api/documents-longs", tags=["documents-longs"])
@@ -44,7 +44,19 @@ def lister(page: int = Query(0, ge=0), utilisateur=Depends(utilisateur_courant))
         logging.error(f"ERREUR SUPABASE (liste des longs documents, user_id={utilisateur.id}) : {e}")
         raise erreur_api(500, "IMPOSSIBLE_DE_CHARGER_LES_CREATIONS")
     documents = [{**ligne["meta"][cle], "created_at": ligne["created_at"]} for ligne in lignes]
-    return {"documents": documents, "suivant": page + 1 if len(lignes) == PAR_PAGE else None}
+    return {
+        "documents": documents, "suivant": page + 1 if len(lignes) == PAR_PAGE else None,
+        "en_cours": _non_livres(utilisateur.id) if page == 0 else [],
+    }
+
+
+def _non_livres(user_id: str) -> list:
+    """Identifiants des documents en rédaction, en attente d'un choix ou arrêtés."""
+    try:
+        return [etat["id"] for etat in document_long_comptes.etats_non_livres(user_id)]
+    except Exception as e:
+        logging.error(f"ERREUR R2 (longs documents en cours, user_id={user_id}) : {e}")
+        return []
 
 
 def _ligne_livree(etat: dict):
