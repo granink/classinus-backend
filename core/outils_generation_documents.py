@@ -1106,6 +1106,7 @@ def generer_document_powerpoint(
             "Redonne obligatoirement ce lien dans ta réponse, en lien Markdown avec le nom de la présentation : "
             "sa carte réapparaît et s'ouvre avec les nouvelles pastilles de couleur."
         )
+    nouvelle = not url_presentation and not (url_modele or "").strip()
     etrangers = libelles_etrangers(titre, sous_titre, diapositives)
     if etrangers:
         return (

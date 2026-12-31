@@ -416,6 +416,8 @@ DELAI_OUTIL_MAX_SECONDES = max(DELAI_OUTIL_DEFAUT_SECONDES, _entier_env("DELAI_O
 # dessous du délai de l'appel. Un serveur qui n'envoie aucune progression garde le comportement d'avant.
 DELAI_OUTIL_TOTAL_MAX_SECONDES = max(DELAI_OUTIL_MAX_SECONDES, _entier_env("DELAI_OUTIL_TOTAL_MAX_SECONDES", 1800))
 PARAMETRE_DELAI_OUTIL = "delai_max_secondes"
+# 31/12/2026 : un PowerPoint (plusieurs versions et palettes) dépasse souvent le délai normal.
+DELAI_POWERPOINT_SECONDES = 180
 
 
 class _AppelAnnule(Exception):
@@ -881,7 +883,10 @@ def lister_outils_autorises_pour_agent(get_secret, user_id=None, agent_id=None, 
                         # que soit l'outil selectionne via le bouton Outils.
                         "parameters": schema_avec_libelle(_schema_avec_delai(
                             outil.input_schema,
-                            delai_defaut=180 if nom in ("execution_code", "navigateur") else None,
+                            delai_defaut=(
+                                180 if nom in ("execution_code", "navigateur")
+                                else DELAI_POWERPOINT_SECONDES if outil.name == "generer_document_powerpoint" else None
+                            ),
                             delai_max=180 if nom in ("execution_code", "navigateur") else None,
                         )),
                     },
@@ -1175,6 +1180,8 @@ def appeler_outil(nom_outil, arguments, table_routage, arret=None):
         # puis la commande peut durer jusqu'à 180 secondes (04/12/2026). Ce délai transporte l'appel MCP,
         # sans élargir la durée d'une commande : démarrage 60 s + commande 180 s + marge.
         delai = DELAI_APPEL_EXECUTION_CODE_SECONDES
+    elif nom_outil == "generer_document_powerpoint":
+        delai = max(DELAI_POWERPOINT_SECONDES, _delai_demande(delai_demande))
     else:
         delai = _delai_demande(delai_demande)
     if nom_outil == "gerer_execution_code":
