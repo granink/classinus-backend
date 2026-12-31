@@ -19,9 +19,16 @@ from core.couleurs_documents import contraste, lisible, melange
 NOM = "rapport"
 EMPATTEMENTS = ("Cambria", "Georgia", "Times New Roman", "Garamond", "Palatino Linotype")
 TAILLES_COUVERTURE = (80, 66, 54, 44, 36, 30)
-TAILLES_TITRE = (44, 40, 36, 32, 28, 24)
+TAILLES_TITRE = (32, 28, 24, 22, 20)
+COLONNE = 4.05
 # (libellé, texte) des lignes, de la plus grande à la plus petite
 TAILLES_LIGNES = ((32, 24), (28, 22), (24, 20), (22, 18), (20, 16), (18, 14))
+
+
+def mettre_en_avant(*args):
+    from core.style_affiche_pptx import mettre_en_avant as avant  # import tardif : évite une boucle d'imports
+
+    return avant(*args)
 
 
 def police(style: dict) -> dict:
@@ -37,6 +44,9 @@ def appliquer(dessin, parametres: dict, lignes_necessaires):
     if dessin.struct and dessin.theme.get("langage") == NOM:
         dessin.__class__ = type("DessinRapport", (_Rapport, type(dessin)), {})
         dessin.parametres, dessin.nb_lignes = parametres, lignes_necessaires
+        # Le titre tient dans une colonne à gauche, comme dans une revue.
+        dessin.marge_page = dessin.marge
+        dessin.marge, dessin.zone = COLONNE + 0.45, dessin.largeur - COLONNE - 1.15
     return dessin
 
 
@@ -62,45 +72,90 @@ class _Rapport:
 
     # --- Couverture et titres -------------------------------------------------
 
+    def numeroter(self):
+        marge, self.marge = self.marge, self.marge_page
+        try:
+            super().numeroter()
+        finally:
+            self.marge = marge
+
+    def _colonne(self, diapositive):
+        self.forme(diapositive, MSO_SHAPE.RECTANGLE, COLONNE, 0.8, 0.012, self.hauteur - 1.6,
+                   melange(self.theme["fond"], self.theme["texte"], 0.3))
+
+    def _trait_accent(self, diapositive, gauche: float, haut: float):
+        sans_ombre(self.forme(diapositive, MSO_SHAPE.RECTANGLE, gauche, haut, 0.8, 0.05, self.theme["accent"]))
+
     def couverture(self, titre: str, sous_titre: str = "", section: bool = False):
-        diapositive = super().couverture(titre, sous_titre, section)
-        gauche, largeur = 1.0, self.largeur - 2.0
-        taille = next((t for t in TAILLES_COUVERTURE if self._hauteur(titre, t, largeur, 0.55) <= 2.7), TAILLES_COUVERTURE[-1])
-        forme = diapositive.shapes.title
-        forme.left, forme.top, forme.width, forme.height = Inches(gauche), Inches(1.0), Inches(largeur), Inches(2.8)
-        forme.text_frame.vertical_anchor = MSO_ANCHOR.BOTTOM
-        for execution in forme.text_frame.paragraphs[0].runs:
-            execution.font.size, execution.font.bold = Pt(taille), False
-        for emplacement in diapositive.placeholders:
-            if emplacement.placeholder_format.type == PP_PLACEHOLDER.SUBTITLE:
-                emplacement.left, emplacement.top = Inches(gauche), Inches(4.0)
-                emplacement.width, emplacement.height = Inches(largeur), Inches(2.2)
-                emplacement.text_frame.vertical_anchor = MSO_ANCHOR.TOP
-                corps = next((t for t in (30, 26, 22, 18) if self._hauteur(sous_titre, t, largeur) <= 2.0), 16)
-                accent = self.theme["accent"]
-                couleur = accent if lisible(accent, self.theme["couverture_fond"]) == accent else self.theme["couverture_texte"]
-                for execution in emplacement.text_frame.paragraphs[0].runs:
-                    execution.font.size = Pt(corps)
-                    self.couleur(execution.font.color, couleur, True)
+        """Page claire : un filet vertical, le titre à sa droite, un court trait d'accent."""
+        t = self.theme
+        diapositive = self.nouvelle(t["fond"], numerotee=False, role="contenu")
+        self._colonne(diapositive)
+        gauche, largeur = COLONNE + 0.45, self.largeur - COLONNE - 1.15
+        taille = next((x for x in TAILLES_COUVERTURE[1:] if self._hauteur(titre, x, largeur, 0.55) <= 3.0),
+                      TAILLES_COUVERTURE[-1])
+        self.titre(diapositive, titre, gauche, 1.0, largeur, 3.1, taille, t["principale"], MSO_ANCHOR.BOTTOM)
+        for execution in diapositive.shapes.title.text_frame.paragraphs[0].runs:
+            execution.font.bold = False
+        self._trait_accent(diapositive, gauche, 4.3)
+        if sous_titre:
+            corps = next((x for x in (30, 26, 22, 18) if self._hauteur(sous_titre, x, largeur) <= 2.0), 16)
+            self.ligne(diapositive, sous_titre, gauche, 4.6, largeur, 2.0, corps, t["texte"], False,
+                       t["police_titre"])
         return diapositive
 
     def geometrie_titre(self, titre: str) -> tuple:
-        taille = next((t for t in TAILLES_TITRE if self.nb_lignes(titre, t, self.zone, 0.55) <= 1), None)
-        if taille is None:
-            taille = next((t for t in TAILLES_TITRE[2:] if self.nb_lignes(titre, t, self.zone, 0.55) <= 2), TAILLES_TITRE[-1])
-        hauteur = max(1.0, self._hauteur(titre, taille, self.zone, 0.55) + 0.2)
-        return taille, hauteur, 0.55 + hauteur + 0.35
+        largeur = COLONNE - 1.05
+        mot = max((len(m) for m in titre.split()), default=0)
+        taille = next((x for x in TAILLES_TITRE if self._hauteur(titre, x, largeur, 0.55) <= 2.9
+                       and mot * x * 0.64 / 72 <= largeur), TAILLES_TITRE[-1])
+        hauteur = max(1.0, self._hauteur(titre, taille, largeur, 0.55) + 0.2)
+        return taille, hauteur, 1.6 if "motif" in getattr(self, "dessins", {}) else 0.8
 
     def entete(self, titre: str):
         diapositive = self.nouvelle(self.theme["fond"])
         taille, hauteur, libre = self.geometrie_titre(titre)
+        self._colonne(diapositive)
+        self._trait_accent(diapositive, 0.7, 0.8)
         if titre:
-            self.titre(diapositive, titre, self.marge, 0.55, self.zone, hauteur, taille, self.herite(self.theme["principale"]))
+            self.titre(diapositive, titre, 0.7, 1.05, COLONNE - 1.05, min(hauteur, 3.2), taille,
+                       self.theme["principale"], MSO_ANCHOR.TOP)
             diapositive.shapes.title.text_frame.paragraphs[0].runs[0].font.bold = False
         elif diapositive.shapes.title is not None:
             element = diapositive.shapes.title._element
             element.getparent().remove(element)
         return diapositive, libre
+
+    # --- Texte sur deux colonnes ---------------------------------------------
+
+    def contenu(self, titre: str, flux: list, visuels: list, notes: str, anime: bool = False):
+        """Deux paragraphes simples : deux colonnes et une lettrine. Sinon le dessin habituel."""
+        simples = (
+            not visuels and not anime and len(flux) == 2
+            and all(e["genre"] == "paragraphe" and not e["code"] and not e["retrait"]
+                    and 80 <= len("".join(m["t"] for m in e["morceaux"])) <= 420
+                    and not any(m["g"] or m["i"] or m["lien"] or m["niveau"] or m["code"] for m in e["morceaux"])
+                    for e in flux)
+        )
+        if not simples:
+            return super().contenu(titre, flux, visuels, notes, anime)
+        textes = ["".join(m["t"] for m in e["morceaux"]) for e in flux]
+        diapositive, haut = self.entete(titre)
+        largeur = (self.zone - 0.4) / 2
+        libre = self.hauteur_libre(haut)
+        corps = next((x for x in (28, 26, 24, 22, 20, 18)
+                      if all(self._hauteur(x_, x, largeur) <= libre - 0.6 for x_ in textes)), 16)
+        for rang, texte in enumerate(textes):
+            _, cadre = self.zone_texte(diapositive, self.marge + rang * (largeur + 0.4), haut, largeur, libre)
+            cadre.word_wrap = True
+            parties = [(texte, corps, self.theme["texte"])]
+            if rang == 0:
+                parties = [(texte[0], round(corps * 1.7), self.theme["accent"]), (texte[1:], corps, self.theme["texte"])]
+            for morceau, grandeur, couleur in parties:
+                execution = cadre.paragraphs[0].add_run()
+                execution.text = morceau
+                self.style(execution, grandeur, couleur, False, self.theme["police_titre"])
+        return self._notes(diapositive, notes)
 
     # --- Lignes séparées par des filets ---------------------------------------
 
@@ -200,7 +255,7 @@ class _Rapport:
         rangees = -(-len(chiffres) // colonnes)
         largeur = (zone - 0.5 * (colonnes - 1)) / colonnes
         pas = min(1.6, self.hauteur_libre(haut) / rangees)
-        valeur_l = largeur * 0.45
+        valeur_l = largeur * (0.45 if zone >= self.zone else 0.6)
         maxi = min(48, int((pas - 0.3) * 72 / self.parametres["interligne"]))
         taille = next((t for t in (48, 44, 36, 28, 24, 20) if t <= maxi and all(
             self.nb_lignes(v, t, valeur_l, 0.58) <= 1 for v, _ in chiffres)), 18)
@@ -258,9 +313,10 @@ class _Rapport:
                             if besoin(a, b) <= pas - haut_numero - 0.45), (14, 11))
         if besoin(tete, corps) > pas - haut_numero - 0.45:
             avertissements.append(f"Le schéma « {titre} » a un texte trop long : raccourcis les étapes ou fais-en deux.")
+        centrage = max(0.0, (pas - haut_numero - 0.45 - besoin(tete, corps)) / 2)
         for rang, etape in enumerate(etapes):
             x = self.marge + (rang % par_ligne) * (largeur + 0.5)
-            y = haut + (rang // par_ligne) * pas
+            y = haut + centrage + (rang // par_ligne) * pas
             self._filet(diapositive, x, y + haut_numero + 0.15, largeur)
             boite, cadre = self.zone_texte(diapositive, x, y, largeur, pas - 0.1)
             boite.name = f"classinus_schema_etape_{rang + 1}"
@@ -314,10 +370,28 @@ class _Rapport:
                 for execution in cellule.text_frame.paragraphs[0].runs:
                     self.couleur(execution.font.color, self.theme["principale" if rang == 0 else "texte"])
 
+    def _chiffre_cle(self, diapositive, prepare, donnees: dict):
+        """La plus grande barre passe en couleur d'accent et sa valeur est reprise sous le titre."""
+        rang = mettre_en_avant(self, diapositive, prepare, donnees, self.theme["accent"])
+        categories = donnees.get("categories") or []
+        titre = diapositive.shapes.title
+        bas_titre = (titre.top + titre.height) / 914400 if titre is not None else 0
+        if rang is None or rang >= len(categories) or bas_titre > 4.3:
+            return None
+        serie = donnees["series"][0]
+        valeur = str(serie["valeurs"][rang]).replace(".", ",")
+        taille = next((x for x in (72, 54, 44, 36, 28) if len(valeur) * x * 0.62 / 72 <= COLONNE - 1.05), 24)
+        self.ligne(diapositive, valeur, 0.7, 4.4, COLONNE - 1.05, 1.3, taille, self.theme["accent"], False,
+                   self.theme["police_titre"])
+        libelle = ", ".join(str(x) for x in (serie.get("nom"), categories[rang]) if x)
+        self.ligne(diapositive, libelle, 0.7, 5.7, COLONNE - 1.05, 0.8, 16, self.theme["texte"])
+        return None
+
     def graphique(self, diapositive, prepare, donnees: dict, gauche, haut, largeur, hauteur):
         type_graphique, jeu = prepare
         if type_graphique != XL_CHART_TYPE.PIE:
-            return super().graphique(diapositive, prepare, donnees, gauche, haut, largeur, hauteur)
+            super().graphique(diapositive, prepare, donnees, gauche, haut, largeur, hauteur)
+            return self._chiffre_cle(diapositive, prepare, donnees)
         serie = donnees["series"][0]
         valeurs = [float(v or 0) for v in serie["valeurs"]]
         if min(valeurs) < 0 or sum(valeurs) <= 0:

@@ -33,7 +33,8 @@ def test_la_suite_garde_le_style():
     octets, _ = construire_presentation("Bilan", DIAPOS, langage="affiche")
     suite, _ = construire_presentation("Bilan", [{"titre": "Suite", "puces": ["a", "b"]}], base=octets)
     derniere = Presentation(io.BytesIO(suite)).slides[-1]
-    assert [f.text for f in derniere.shapes if f.has_text_frame][1:3] == ["1", "a"]
+    textes = [f.text for f in derniere.shapes if f.has_text_frame and f.text]
+    assert textes[textes.index("1"):][:2] == ["1", "a"]
 
 
 def test_versions_imposees(monkeypatch):
@@ -67,3 +68,21 @@ def test_le_pourcentage_domine_meme_s_il_n_est_pas_premier():
     tailles = {f.text: f.text_frame.paragraphs[0].runs[0].font.size.pt
                for f in Presentation(io.BytesIO(octets)).slides[1].shapes if f.has_text_frame and f.text}
     assert tailles["38\u00a0%"] > 2 * tailles["1\u00a0200"]
+
+
+def test_les_styles_gardent_le_titre_a_gauche_du_contenu():
+    """Affiche et rapport : le titre tient dans sa colonne, le contenu reste à sa droite."""
+    from io import BytesIO
+
+    from pptx import Presentation
+
+    from core.generation_pptx_riche import construire_presentation
+
+    lignes = [["Agriculture", "70 %"], ["Industrie", "19 %"]]
+    for langage in ("affiche", "rapport"):
+        octets, _ = construire_presentation(
+            "Essai", [{"titre": "Parts", "tableau": {"en_tetes": ["Secteur", "Part"], "lignes": lignes}}],
+            langage=langage)
+        page = list(Presentation(BytesIO(octets)).slides)[-1]
+        tableau = next(f for f in page.shapes if f.has_table)
+        assert page.shapes.title.left + page.shapes.title.width <= tableau.left, langage

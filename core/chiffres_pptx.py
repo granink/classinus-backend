@@ -136,7 +136,7 @@ def seul(dessin, titre: str, chiffre: tuple, notes: str, couleur: str, gras: boo
     # Espaces insécables : un nombre ne se coupe jamais à ses milliers.
     nombre, unite = nombre.replace(" ", "\u00a0"), unite.replace(" ", "\u00a0")
     largeur_em = 0.62 * len(nombre) + 0.35 * len(unite)
-    taille = max(32, min(140, int(dessin.zone * 0.85 * 72 / max(largeur_em, 1.0))))
+    taille = max(32, min(140, int(dessin.zone * 0.95 * 72 / max(largeur_em, 1.0))))
     _, cadre = dessin.zone_texte(diapositive, dessin.marge, haut, dessin.zone, libre)
     cadre.vertical_anchor = MSO_ANCHOR.MIDDLE
     paragraphe = cadre.paragraphs[0]
