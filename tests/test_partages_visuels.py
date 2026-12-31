@@ -130,10 +130,12 @@ class TestCreation(unittest.TestCase):
 
     def test_ouvrir_ne_montre_jamais_le_proprietaire(self):
         c = _FauxClient()
-        r = creer_partage(c, "u1", "widget", "<div>x</div>")
+        # Le « @ » ne peut pas sortir d'un identifiant tiré au hasard : « u1 » y apparaissait parfois.
+        proprietaire = "proprietaire@u1"
+        r = creer_partage(c, proprietaire, "widget", "<div>x</div>")
         ouvert = obtenir_partage_public(c, r["id"])
         self.assertEqual(set(ouvert), {"id", "type", "titre", "code", "cree_a", "version"})
-        self.assertNotIn("u1", str(ouvert))
+        self.assertNotIn(proprietaire, str(ouvert))
 
     def test_meme_contenu_meme_lien(self):
         c = _FauxClient()
