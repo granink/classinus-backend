@@ -521,6 +521,8 @@ def _livrer(etat: dict) -> None:
         raise ValueError("Le document est trop long pour être assemblé.")
     format_, options = etat["format"], dict(etat["options"])
     if format_ == "word":
+        # « decor » ne concerne que les présentations : le générateur Word le refuse (TypeError).
+        options.pop("decor", None)
         resultat = generer_docx(etat["titre"], markdown, options=options, avec_apercu=True, compter_pages=True)
     elif format_ == "pdf":
         resultat = generer_pdf_riche(etat["titre"], markdown, options)
