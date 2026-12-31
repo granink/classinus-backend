@@ -39,7 +39,7 @@ class ConsigneTest(unittest.TestCase):
         consigne, prefixe = dl._preparer_consigne(etat, 0)
         self.assertEqual(prefixe, 0)
         self.assertIn("CHAPITRE EN COURS", consigne)
-        self.assertIn("nouvelles sous-sections", consigne)
+        self.assertIn("conclus le chapitre", consigne)
 
     def test_memoire_complete_et_partie_stable_identique(self):
         etat = _etat(chapitres=10)
@@ -158,7 +158,7 @@ class ComplementTest(unittest.TestCase):
         etat.update(pages=4, pages_cible=6)
         self.assertTrue(dl._completer_si_court(etat))
         self.assertEqual([c["fini"] for c in etat["chapitres"]], [True, False, True])
-        self.assertGreater(etat["chapitres"][1]["mots_cible"], 900)
+        self.assertEqual(etat["chapitres"][1]["mots_cible"], 900)  # sa longueur prévue, pas davantage
         self.assertEqual(etat["chapitres"][1]["pages_prevues"], 2)
 
 

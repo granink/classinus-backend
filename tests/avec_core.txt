@@ -58,3 +58,4 @@ test_reprise_apres_redemarrage.py
 test_voir_rendu_espace.py
 test_fournisseur_kilo.py
 test_comparaison_modeles.py
+test_document_long_structure.py

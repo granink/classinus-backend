@@ -291,8 +291,8 @@ class RedactionTest(unittest.TestCase):
             dl.avancer(etat)
         self.assertEqual(etat["phase"], "termine")
         fichier = next(v for k, v in self.fichiers.items() if k.endswith(".md")).decode()
-        self.assertIn("# A", fichier)
-        self.assertIn("# B", fichier)
+        self.assertIn("# 1. A", fichier)
+        self.assertIn("# 2. B", fichier)
         self.assertNotIn("\\newpage", fichier)
 
     def test_word_compte_les_pages_et_complete_s_il_en_manque(self):
@@ -301,7 +301,7 @@ class RedactionTest(unittest.TestCase):
         comptes = iter([5, 10])
 
         def faux_docx(titre, markdown, options=None, **_k):
-            self.assertIn("\\newpage" if "\n\n\\newpage\n\n" in markdown else "# A", markdown)
+            self.assertIn("\\newpage" if "\n\n\\newpage\n\n" in markdown else "# 1. A", markdown)
             return {"url": "https://stock.test/d.docx", "url_apercu": None, "avertissements": [], "pages": next(comptes)}
 
         with patch.object(dl, "ecrire_texte", ecrire), patch("core.generation_documents.generer_docx", faux_docx):
@@ -322,9 +322,20 @@ class RedactionTest(unittest.TestCase):
         self.assertEqual(etat["extensions"], 0)
         self.assertEqual(etat["phase"], "termine")
 
+    def test_un_chapitre_complet_n_est_jamais_rouvert(self):
+        etat = dl.creer_etat("L", "pdf", [{"titre": "A", "pages": 1}], "", {}, "fr", "u", pages_cible=50)
+        ecrire, appels = _ecrivain(mots_par_reponse=400, fin_apres=1)
+        with patch.object(dl, "ecrire_texte", ecrire), patch(
+            "core.generation_pdf_riche.generer_pdf_riche",
+            return_value={"url": "https://stock.test/d.pdf", "avertissements": [], "pages": 2},
+        ):
+            dl.avancer(etat)
+        self.assertEqual((etat["phase"], etat["extensions"], len(appels)), ("termine", 0, 1))
+
     def test_complements_limites(self):
         etat = dl.creer_etat("L", "pdf", [{"titre": "A", "pages": 1}], "", {}, "fr", "u", pages_cible=50)
-        ecrire, _ = _ecrivain(mots_par_reponse=400, fin_apres=1)
+        # Chapitre trop court : deux fins annoncées, puis des compléments en nombre limité.
+        ecrire, _ = _ecrivain(mots_par_reponse=60, fin_apres=1)
         with patch.object(dl, "ecrire_texte", ecrire), patch(
             "core.generation_pdf_riche.generer_pdf_riche",
             return_value={"url": "https://stock.test/d.pdf", "avertissements": [], "pages": 2},

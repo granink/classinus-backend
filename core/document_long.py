@@ -33,6 +33,7 @@ from core import document_long_propositions as _propositions
 from core import document_long_sources as _sources
 from core import document_long_relecture as _relecture
 from core import document_long_sortie as _sortie
+from core import document_long_structure as _structure
 from core import document_propre
 from core import stockage_r2
 from core.generation_documents import BUCKET
@@ -54,8 +55,10 @@ PARAMETRES = {
     "reponses_max_par_chapitre": 12,
     "part_cible_atteinte": 0.95,
     "part_cible_minimale_si_fin": 0.75,
+    "fins_annoncees_max": 2,
     "part_pages_acceptee": 0.92,
     "extensions_max": 2,
+    "titres_rappeles_max": 120,
     "contexte_precedent_caracteres": 900,
     "contexte_courant_caracteres": 1800,
     "marqueur_fin": "<<FIN>>",
@@ -179,7 +182,10 @@ def _systeme(langue: str, format_: str = "word") -> str:
         "Fond : développe vraiment (explications, exemples chiffrés, cas concrets), sans remplissage ni répétition "
         "des chapitres déjà écrits. N'écris pas de conclusion générale du document sauf si on te le demande.\n"
         f"Quand le chapitre est complet, termine ta réponse par la ligne {fin}. Tant qu'il manque du contenu pour "
-        "atteindre la longueur demandée, n'écris pas cette ligne."
+        "atteindre la longueur demandée, continue les points prévus sans écrire cette ligne. Si tous les points "
+        "prévus sont traités, conclus et écris la : n'invente pas de sujet pour allonger.\n"
+        "Les parties « Pièges et erreurs fréquentes », « Pour aller plus loin » et « Sources » (ou leurs "
+        "équivalents dans la langue du document) apparaissent au plus une fois par chapitre, tout à la fin."
     )
 
 
@@ -203,15 +209,17 @@ def _suite_et_longueur(etat: dict, indice: int, avec_memoire: bool) -> list:
     restants = max(cible - _mots(chapitre["texte"]), 0)
     morceaux = []
     if chapitre["texte"]:
-        if not avec_memoire:
-            relance = (
-                "Si le chapitre était presque terminé, ajoute de nouvelles sous-sections utiles "
-                "(approfondissements, exemples, exercices) plutôt que de conclure."
-            )
-        else:
-            relance = (
-                "Si le chapitre était presque terminé, approfondis ce qui est prévu pour ce chapitre "
-                "(explications, exemples), sans ajouter de sujet qui appartient à un autre."
+        relance = (
+            "Traite seulement les points prévus qui manquent. S'il n'en reste aucun, conclus le chapitre en "
+            f"quelques lignes et termine par {PARAMETRES['marqueur_fin']}. N'ajoute pas de sous-section pour allonger."
+        )
+        if avec_memoire:
+            relance += " N'ajoute aucun sujet qui appartient à un autre chapitre."
+        titres = _structure.titres_ecrits(chapitre["texte"])[-PARAMETRES["titres_rappeles_max"]:]
+        if titres:
+            morceaux.append(
+                "TITRES DÉJÀ ÉCRITS DANS CE CHAPITRE. Il est interdit de les reprendre, de réécrire leur contenu "
+                "ou de recommencer le chapitre depuis le début :\n" + "\n".join(titres)
             )
         morceaux.append(
             f"DÉBUT DÉJÀ ÉCRIT DE CE CHAPITRE (fin) :\n{chapitre['texte'][-PARAMETRES['contexte_courant_caracteres']:]}\n"
@@ -338,7 +346,11 @@ def _avancer_chapitre(etat: dict, indice: int) -> None:
         contexte_usage.reset(jeton)
     morceau, fini = _nettoyer(brut, chapitre["titre"])
     morceau = _sources.sans_images_inventees(_normaliser_encadres(morceau), etat, chapitre)
+    document_redige = etat["format"] != "powerpoint"  # les diapositives gardent leurs titres tels quels
+    if document_redige:
+        morceau = _structure.sans_titres_en_double(morceau, chapitre["titre"])
     chapitre["reponses"] += 1
+    chapitre["fins"] = chapitre.get("fins", 0) + int(fini)
     produit = bool(morceau)
     attente = chapitre.pop("coupe", "")
     if not morceau:
@@ -347,11 +359,19 @@ def _avancer_chapitre(etat: dict, indice: int) -> None:
         # La dernière ligne est inachevée : elle est mise de côté et redemandée en entier.
         morceau, _, chapitre["coupe"] = morceau.rpartition("\n")
         morceau, fini = morceau.rstrip(), False
+    if document_redige and produit and morceau:
+        morceau = _structure.retirer_redites(chapitre["texte"], morceau)
+        # Une réponse qui ne fait que répéter n'apporte rien : le chapitre est terminé.
+        produit = bool(morceau) or bool(chapitre.get("coupe"))
     chapitre["texte"] = _raccorder(chapitre["texte"], morceau)
     mots = _mots(chapitre["texte"])
     cible = chapitre["mots_cible"]
     atteint = mots >= cible * PARAMETRES["part_cible_atteinte"] and not chapitre.get("coupe")
-    assez = fini and mots >= cible * PARAMETRES["part_cible_minimale_si_fin"]
+    # Un modèle qui annonce deux fois la fin n'a plus rien à dire : le relancer le ferait se répéter.
+    assez = fini and (
+        mots >= cible * PARAMETRES["part_cible_minimale_si_fin"]
+        or chapitre["fins"] >= PARAMETRES["fins_annoncees_max"]
+    )
     if atteint or assez or chapitre["reponses"] >= PARAMETRES["reponses_max_par_chapitre"] or not produit:
         chapitre["texte"] = _raccorder(chapitre["texte"], chapitre.pop("coupe", ""))
         chapitre["fini"] = True
@@ -461,7 +481,7 @@ def creer_etat(titre: str, format_: str, plan: list, brief: str, options: dict, 
 
 def assembler_markdown(etat: dict) -> str:
     separateur = "\n\n\\newpage\n\n" if PARAMETRES["saut_de_page_entre_chapitres"] and etat["format"] != "markdown" else "\n\n"
-    parties = [f"# {c['titre']}\n\n{c['texte']}".strip() for c in etat["chapitres"]]
+    parties = [_structure.chapitre_numerote(n, c["titre"], c["texte"]) for n, c in enumerate(etat["chapitres"], 1)]
     return document_propre.nettoyer_contenu(separateur.join(parties))
 
 
@@ -554,17 +574,15 @@ def _pages_estimees(etat: dict) -> int:
 def _a_completer(etat: dict, manque_mots: int) -> list:
     """[(chapitre, mots à ajouter)] : les seuls chapitres trop courts, au prorata de leur retard.
 
-    Si leur retard n'explique pas la moitié de ce qui manque au document, tous sont complétés.
+    Un chapitre qui a sa longueur prévue n'est jamais rouvert, et aucun ne reçoit plus que ce qui lui manque :
+    le relancer au-delà le fait se répéter, même si le document reste plus court que demandé.
     """
-    chapitres = etat["chapitres"]
-    prevus = [c.get("mots_prevus") or c["mots_cible"] for c in chapitres]
-    retards = [max(p - _mots(c["texte"]), 0) for c, p in zip(chapitres, prevus)]
-    minimum = PARAMETRES["mots_minimum_a_completer"]
-    paires = [(c, r) for c, r in zip(chapitres, retards) if r >= minimum]
-    if sum(r for _, r in paires) < manque_mots / 2:
-        paires = list(zip(chapitres, prevus))
-    somme = sum(poids for _, poids in paires)
-    return [(c, math.ceil(manque_mots * poids / somme)) for c, poids in paires]
+    retards = [
+        (c, max((c.get("mots_prevus") or c["mots_cible"]) - _mots(c["texte"]), 0)) for c in etat["chapitres"]
+    ]
+    paires = [(c, r) for c, r in retards if r >= PARAMETRES["mots_minimum_a_completer"]]
+    somme = sum(r for _, r in paires)
+    return [(c, min(r, math.ceil(manque_mots * r / somme))) for c, r in paires]
 
 
 def _completer_si_court(etat: dict) -> bool:
@@ -576,12 +594,16 @@ def _completer_si_court(etat: dict) -> bool:
     mots = _mots_total(etat)
     mots_par_page_reel = mots / pages if pages else PARAMETRES["mots_par_page"][etat["format"]]
     manque_mots = int((cible - pages) * mots_par_page_reel * 1.05)
-    for chapitre, ajout in _a_completer(etat, manque_mots):
+    a_completer = _a_completer(etat, manque_mots)
+    if not a_completer:
+        return False
+    for chapitre, ajout in a_completer:
         chapitre.setdefault("pages_prevues", chapitre["pages"])
         chapitre.setdefault("mots_prevus", chapitre["mots_cible"])
         chapitre["mots_cible"] = _mots(chapitre["texte"]) + ajout
         chapitre["pages"] = math.ceil(chapitre["mots_cible"] / mots_par_page_reel)
         chapitre["reponses"] = 0
+        chapitre["fins"] = 0
         chapitre["fini"] = False
     etat["extensions"] += 1
     etat["phase"] = "redaction"
