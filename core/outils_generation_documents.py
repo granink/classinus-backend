@@ -842,6 +842,8 @@ _DOC_EXCEL = (
     "objet de feuilles, ou en paramètres de l'outil pour la feuille unique.\n"
     "Les formules sont recalculées avant la livraison : si une ligne \"Attention\" signale une formule en "
     "erreur, corrige-la et rappelle l'outil avant de donner le fichier. Les valeurs calculées sont renvoyées.\n"
+    "Si une ligne signale un problème de cohérence (total qui oublie des lignes, total tapé à la main, formule "
+    "différente, cellule vide), vérifie-le : corrige et rappelle l'outil si c'est une erreur.\n"
     "Le classeur est mis en forme automatiquement : en-têtes colorés et figés, filtres, lignes alternées, "
     "largeurs de colonnes adaptées, impression ajustée à la largeur d'une page.\n\n"
     "couleurs : à choisir TOI-MÊME pour chaque classeur, en accord avec son sujet et son public (et avec "

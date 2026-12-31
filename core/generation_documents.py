@@ -31,7 +31,7 @@ from core.fichiers_envoyes import fichier_de_la_personne
 from core import stockage_r2
 from core.conversion_pdf import conversion_disponible, convertir_en_pdf
 from core.recalcul_excel import verifier_formules
-from core import cartes_styles, conformite_documents, conformite_formats, controle_visuel, couleurs_presentation, langages_pptx, styles_imposes_pptx, versions_documents
+from core import cartes_styles, coherence_excel, conformite_documents, conformite_formats, controle_visuel, couleurs_presentation, langages_pptx, styles_imposes_pptx, versions_documents
 
 BUCKET = "generations"
 
@@ -406,6 +406,8 @@ def generer_xlsx(
         if not controle["verifie"]:
             avertissements.append("Les formules n'ont pas pu être vérifiées sur ce serveur.")
         avertissements += [f"Formule en erreur, à corriger : {erreur}" for erreur in controle["erreurs"]]
+        if controler:
+            avertissements += coherence_excel.controler(contenu)
         if controler and controle_visuel.actif():
             analyse = controle_visuel.analyser_fichier(contenu, "excel")
             if analyse:

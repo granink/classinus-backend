@@ -97,6 +97,10 @@ Three more keys go inside each sheet object, next to `totaux` and `cellules`:
 
 In a workbook built over several calls, names and comments are merged and free cells are added up; a sheet that was protected stays protected.
 
+## Workbook consistency check (31 December 2026)
+
+A formula can be wrong without raising any error. `core/coherence_excel.py` reads the finished workbook, with no model call, and reports to the model: a total that leaves out rows next to its range, a formula built differently from the ones above and below, a reference to an empty cell inside the data, and a total typed by hand. These are hints, not certainties: the model checks them. It runs in `generer_excel` only, not on files made by the code runner. Setting `DOCUMENTS_COHERENCE_EXCEL=0` turns it off.
+
 ## Tests
 
 `tests/test_generation_excel_riche.py` covers colours, formats, invalid values, formulas, charts (including scatter and area), defined names, comments, protection, continuation and the MCP tool, with no network (fake storage). `tests/test_generation_excel_avance.py` covers the colour rules, dropdown lists, tables, their continuation over several calls and the Excel visual check (with a real rendering when LibreOffice is installed).

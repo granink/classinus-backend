@@ -97,6 +97,10 @@ Trois clés de plus se mettent dans chaque objet de feuille, à côté de `totau
 
 Dans un classeur construit en plusieurs appels, les noms et les commentaires sont fusionnés, les cellules libres s'additionnent, et une feuille protégée le reste.
 
+## Contrôle de cohérence du classeur (31 décembre 2026)
+
+Une formule peut être fausse sans afficher d'erreur. `core/coherence_excel.py` lit le classeur terminé, sans appel à un modèle, et signale au modèle : un total qui oublie des lignes à côté de sa plage, une formule construite autrement que celles du dessus et du dessous, une référence à une cellule vide au milieu des données, et un total tapé à la main. Ce sont des indices, pas des certitudes : le modèle vérifie. Il ne tourne que dans `generer_excel`, pas sur les fichiers faits par l'exécution de code. Le réglage `DOCUMENTS_COHERENCE_EXCEL=0` le coupe.
+
 ## Tests
 
 `tests/test_generation_excel_riche.py` couvre les couleurs, les formats, les valeurs invalides, les formules, les graphiques (dont nuage de points et aires), les noms définis, les commentaires, la protection, la suite et l'outil MCP, sans réseau (faux stockage). `tests/test_generation_excel_avance.py` couvre les règles de couleur, les listes déroulantes, les tableaux, leur suite en plusieurs appels et le contrôle visuel d'Excel (avec un vrai rendu quand LibreOffice est installé).
