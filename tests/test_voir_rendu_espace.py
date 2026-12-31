@@ -39,3 +39,8 @@ def test_phrase_de_relecture_selon_l_origine():
         origine_appel.appel_externe.reset(jeton)
     assert "voir_rendu_document" in phrase
     assert "gerer_execution_code" not in phrase
+
+
+def test_la_couverture_dessinee_est_toujours_a_regarder():
+    assert "diapositive 1" in _regarder_le_rendu("u", "powerpoint", couverture_dessinee=True)
+    assert "couverture_dessin" not in _regarder_le_rendu("u", "powerpoint")

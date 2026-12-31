@@ -320,7 +320,16 @@ generer_document.__doc__ = _DOC_PDF.replace("{polices}", ", ".join(_PARAMETRES_W
 generer_document = mcp_generation.tool()(generer_document)
 
 
-def _regarder_le_rendu(url: str, genre: str) -> str:
+_REGARDER_LA_COUVERTURE = (
+    "\nLa couverture est un dessin fait pour cette présentation et elle a souvent des défauts : regarde TOUJOURS la "
+    "diapositive 1 avec attention, avant les autres. Cherche un titre ou un sous-titre posé sur une forme du dessin "
+    "ou peu lisible sur son fond, un texte coupé, trop petit ou mal placé, une forme qui déborde ou posée au hasard, "
+    "un dessin qui ne représente pas le sujet. S'il y a le moindre défaut, corrige `couverture_dessin` et régénère ; "
+    "si le défaut reste après une correction, livre et dis le."
+)
+
+
+def _regarder_le_rendu(url: str, genre: str, couverture_dessinee: bool = False) -> str:
     """Phrase ajoutée à la réponse d'un document terminé : c'est le modèle choisi par la personne qui regarde le
     rendu (action voir_image), aucun autre modèle n'est choisi à sa place."""
     unite = "diapositive" if genre == "powerpoint" else "page"
@@ -334,6 +343,7 @@ def _regarder_le_rendu(url: str, genre: str) -> str:
         f"(la dernière comprise). Cherche le texte coupé ou illisible, les éléments qui se chevauchent, une image "
         f"coupée, une formule restée en code, un grand vide ; corrige et régénère s'il y a un défaut net "
         f"(chaque {unite} est vue à part)."
+        + (_REGARDER_LA_COUVERTURE if couverture_dessinee else "")
     )
 
 
@@ -1103,7 +1113,7 @@ def generer_document_powerpoint(
             _couleurs_presentation.marquer(resultat)
         texte = _formater_resultat_document(resultat) + _phrase_versions(
             resultat.get("versions"), resultat.get("avertissements")
-        ) + _regarder_le_rendu(url_propre, "powerpoint") + _rappels_presentation.apres_livraison(
+        ) + _regarder_le_rendu(url_propre, "powerpoint", bool(couverture_dessin)) + _rappels_presentation.apres_livraison(
             diapositives, nouvelle=nouvelle
         )
         if autres_versions and url_presentation:
