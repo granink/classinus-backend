@@ -8,6 +8,7 @@ chapitre en cours. La fiche de faits (chiffres, termes) n'est jamais raccourcie.
 
 Les faits et les résumés sont ceux de la mémoire vivante (core/document_long_memoire.py).
 """
+from core import document_propre
 import os
 
 from core import document_long_memoire as _memoire
@@ -91,6 +92,7 @@ def _stable(etat: dict, indice: int, palier: int) -> str:
     diapos = etat["format"] == "powerpoint"
     unite = "diapo." if diapos else "p."
     morceaux = [f"DOCUMENT : {etat['titre']}"]
+    morceaux.append(document_propre.REGLE_CONTENU)
     if etat.get("brief"):
         morceaux.append(f"CONSIGNES GÉNÉRALES : {etat['brief']}")
     if etat.get("source"):
