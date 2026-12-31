@@ -1560,9 +1560,11 @@ def _stream_openrouter(modele_id, system_prompt, messages, distributeur=None, ef
 try:
     from flux_claude import _stream_claude
     from flux_gemini import _stream_gemini
+    from streamers_passerelles import STREAMERS_PASSERELLES
 except ImportError:
     from core.flux_claude import _stream_claude
     from core.flux_gemini import _stream_gemini
+    from core.streamers_passerelles import STREAMERS_PASSERELLES
 
 _STREAMERS_PAR_DISTRIBUTEUR = {
     "claude": _stream_claude,
@@ -1575,8 +1577,8 @@ _STREAMERS_PAR_DISTRIBUTEUR = {
     "zai": _stream_vultr,
     "alibaba": _stream_vultr,
     "nvidia": _stream_vultr,
-    # OpenRouter (11/12/2026) : routeur de modeles gratuits.
-    "openrouter": _stream_openrouter,
+    "openrouter": _stream_openrouter,  # routeur de modeles gratuits (11/12/2026)
+    **STREAMERS_PASSERELLES,
 }
 
 

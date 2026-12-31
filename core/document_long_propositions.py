@@ -52,8 +52,8 @@ def active() -> bool:
     return os.environ.get("DOCUMENT_LONG_PROPOSITIONS", "1").strip().lower() not in ("0", "false", "non", "off")
 
 
-def a_proposer(etat: dict, ecrire_directement: bool = False) -> bool:
-    return active() and not ecrire_directement and etat["pages_cible"] >= reglage("DOCUMENT_LONG_PROPOSITIONS_PAGES_MIN")
+def a_proposer(etat: dict) -> bool:
+    return active() and etat["pages_cible"] >= reglage("DOCUMENT_LONG_PROPOSITIONS_PAGES_MIN")
 
 
 def _angles(relances: int) -> list:

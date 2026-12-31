@@ -589,7 +589,7 @@ _DOC_LONG = (
     "que la personne voit sur la carte du chat. Dis-lui d'en choisir une sur la carte, ou de te répondre son numéro : "
     "appelle alors avec choix_proposition (1, 2, 3, ou 0 pour ton plan d'origine) et reprise_id. "
     "autres_propositions=true en redemande ; pour repartir de zéro, fais un nouvel appel avec un nouveau plan. "
-    "ecrire_directement=true au premier appel seulement si la personne demande d'écrire sans propositions.\n\n"
+    "Les propositions sont toujours montrées avant la rédaction : la personne peut garder ton plan sur la carte.\n\n"
     "La rédaction se fait en arrière-plan : le premier appel rend la main tout de suite. Ne rappelle pas l'outil en "
     "boucle. Dis à la personne que le document s'écrit, qu'elle peut continuer à discuter ou fermer la page, et "
     "qu'un long document prend plusieurs minutes et coûte plus qu'une réponse normale. Quand elle demande où ça en "
@@ -628,7 +628,6 @@ def generer_document_long(
     arreter: bool = False,
     choix_proposition: int = None,
     autres_propositions: bool = False,
-    ecrire_directement: bool = False,
     ctx: Context = None,
 ) -> str:
     try:
@@ -697,7 +696,7 @@ def generer_document_long(
                 )
                 etat["source"] = _document_long.lire_sources(fichiers_source or [], user_id)
                 etat["conversation_id"] = conversation_id
-                if _propositions.a_proposer(etat, ecrire_directement):
+                if _propositions.a_proposer(etat):
                     etat["phase"] = "propositions"
         except ValueError as e:
             return f"Erreur : {e}"

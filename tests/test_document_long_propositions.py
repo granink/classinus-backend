@@ -57,10 +57,9 @@ class PropositionsTest(BaseFil):
             if t.name.startswith("doc-long-"):
                 t.join(timeout=10)
 
-    def test_seuil_et_ecriture_directe(self):
+    def test_seuil_des_propositions(self):
         self.assertTrue(pr.a_proposer({"pages_cible": 40}))
         self.assertFalse(pr.a_proposer({"pages_cible": 39}))
-        self.assertFalse(pr.a_proposer({"pages_cible": 200}, ecrire_directement=True))
         with patch.dict(os.environ, {"DOCUMENT_LONG_PROPOSITIONS": "0"}):
             self.assertFalse(pr.a_proposer({"pages_cible": 200}))
 
