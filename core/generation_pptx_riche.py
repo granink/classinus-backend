@@ -37,7 +37,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 
 from core import dessin_libre_pptx
-from core import dessin_svg_pptx
+from core import dessin_svg_pptx, rtl_documents
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE, PP_PLACEHOLDER
@@ -1390,6 +1390,7 @@ def construire_presentation(
     dessin.numeroter()
     dessin_svg_pptx.joindre(presentation, rendus)
     sortie = io.BytesIO()
+    rtl_documents.orienter_pptx(presentation)
     presentation.save(sortie)
     for phrase in avertissements:
         logging.warning(phrase)

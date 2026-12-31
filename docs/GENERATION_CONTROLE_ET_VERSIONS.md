@@ -86,3 +86,9 @@ Added on 27 December 2026. Once a version is chosen, the reader offers color swa
 - A completed long presentation, or one modified afterwards, keeps its palettes: its link ends with `#couleurs-lot-X` and the reader offers the colors.
 
 Code: `core/couleurs_presentation.py`, `api/couleurs_presentation.py`. Test: `test_couleurs_presentation.py`.
+
+## Documents made by code execution, and right-to-left writing
+
+A Word, PowerPoint, Excel or PDF file taken out of the code workspace (single file or ZIP archive) goes through the same page and formula checks as the generation tools (`core/controle_fichier_code.py`).
+
+Arabic and Hebrew paragraphs produced by the generation tools are laid out right to left in Word, PowerPoint and PDF, and tables are mirrored (`core/rtl_documents.py`). Charts and slide decorations are not mirrored.

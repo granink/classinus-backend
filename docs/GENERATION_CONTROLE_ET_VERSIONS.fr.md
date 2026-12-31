@@ -86,3 +86,9 @@ Ajouté le 27 décembre 2026. Une fois la version choisie, le lecteur propose de
 - Une longue présentation complétée ou une présentation modifiée après coup garde ses palettes : son lien se termine par `#couleurs-lot-X` et le lecteur propose les couleurs.
 
 Code : `core/couleurs_presentation.py`, `api/couleurs_presentation.py`. Test : `test_couleurs_presentation.py`.
+
+## Documents faits par exécution de code, et écriture de droite à gauche
+
+Un Word, PowerPoint, Excel ou PDF sorti du workspace de code (fichier seul ou archive ZIP) passe par les mêmes contrôles de pages et de formules que les outils de génération (`core/controle_fichier_code.py`).
+
+Les paragraphes en arabe ou en hébreu produits par les outils de génération sont mis de droite à gauche dans Word, PowerPoint et PDF, et les tableaux sont inversés (`core/rtl_documents.py`). Les graphiques et les décorations des diapositives ne sont pas inversés.

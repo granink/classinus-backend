@@ -27,7 +27,7 @@ import uuid
 import markdown as md_lib
 from weasyprint import HTML, URLFetcher
 
-from core import cartes_styles, conformite_formats, controle_visuel, langages_documents, styles_composes_word, styles_pdf, versions_documents
+from core import cartes_styles, conformite_formats, controle_visuel, langages_documents, rtl_documents, styles_composes_word, styles_pdf, versions_documents
 from core import generation_word_riche as _word
 from core.normalisation_document import normaliser_markdown
 from core import stockage_r2
@@ -457,7 +457,7 @@ def _rendre_et_stocker(titre: str, markdown: str, options: dict, controler: bool
     rendu = {
         "formules": 0, "images": 0, "graphiques": 0, "debut": time.monotonic(), "avertissements": [], "langue": options["langue"],
     }
-    page = construire_html(titre, markdown, options, rendu)
+    page = rtl_documents.orienter_html(construire_html(titre, markdown, options, rendu))
     document_pdf = HTML(string=page, url_fetcher=CHERCHEUR_FERME).render()
     pdf = document_pdf.write_pdf()
     pages = len(document_pdf.pages)

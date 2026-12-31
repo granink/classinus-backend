@@ -25,7 +25,9 @@ def _bibliotheque(**reglages):
 def test_un_fichier_seul_est_range_comme_une_generation():
     stockage = _stockage()
     with mock.patch.object(sortis, "stockage_r2", stockage), _bibliotheque() as ranger:
-        assert sortis.ranger("download_files", "out/a.pdf", "u1", RESULTAT) == RESULTAT
+        resultat = sortis.ranger("download_files", "out/a.pdf", "u1", RESULTAT)
+    # Depuis le 31/12/2026, un document sorti du workspace est contrôlé et le modèle est invité à le regarder.
+    assert resultat.startswith(RESULTAT) and "voir_image" in resultat
     stockage.from_.return_value.download.assert_called_once_with("code/x-a.pdf")
     arguments = ranger.call_args.kwargs
     assert (arguments["user_id"], arguments["origine"], arguments["nom_fichier"]) == ("u1", "ia_generee", "a.pdf")
