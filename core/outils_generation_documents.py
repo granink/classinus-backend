@@ -594,10 +594,10 @@ _DOC_LONG = (
     "couleurs ({\"fond\", \"texte\", \"principale\", \"accent\", \"couverture\"}), decor (bande, cercles, filet, angle, "
     "pastilles ou double), sous_titre, sommaire.\n\n"
     "Propositions : pour un grand document, le serveur prépare d'abord plusieurs propositions (plan court et début) "
-    "que la personne voit sur la carte du chat. Dis-lui d'en choisir une sur la carte, ou de te répondre son numéro : "
-    "appelle alors avec choix_proposition (1, 2, 3, ou 0 pour ton plan d'origine) et reprise_id. "
+    "que la personne voit dans le chat. Dis-lui d'en choisir une, ou de te répondre son numéro : "
+    "appelle alors avec choix_proposition (1, 2 ou 3) et reprise_id. "
     "autres_propositions=true en redemande ; pour repartir de zéro, fais un nouvel appel avec un nouveau plan. "
-    "Les propositions sont toujours montrées avant la rédaction : la personne peut garder ton plan sur la carte.\n\n"
+    "Les propositions sont toujours montrées avant la rédaction.\n\n"
     "La rédaction se fait en arrière-plan : le premier appel rend la main tout de suite. Ne rappelle pas l'outil en "
     "boucle. Dis à la personne que le document s'écrit, qu'elle peut continuer à discuter ou fermer la page, et "
     "qu'un long document prend plusieurs minutes et coûte plus qu'une réponse normale. Quand elle demande où ça en "
@@ -724,7 +724,7 @@ def _texte_choix(etat: dict) -> str:
         f"{_document_long.resume_avancement(etat)}\n"
         f"Suivi : reprise_id=\"{etat['id']}\".\n\n{_propositions.en_texte(etat)}\n\n"
         "Présente-les en quelques lignes et laisse la personne choisir. Puis appelle generer_document_long avec ce "
-        "reprise_id et choix_proposition (le numéro, 0 pour ton plan d'origine), ou autres_propositions=true."
+        "reprise_id et choix_proposition (le numéro), ou autres_propositions=true."
     )
 
 

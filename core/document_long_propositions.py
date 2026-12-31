@@ -204,7 +204,7 @@ def appliquer(etat: dict, numero: int) -> None:
     _verifier_attente(etat)
     propositions = etat["propositions"]
     if not isinstance(numero, int) or isinstance(numero, bool) or not 0 <= numero <= len(propositions):
-        raise ValueError(f"choix_proposition doit être un nombre de 1 à {len(propositions)} (0 : plan d'origine).")
+        raise ValueError(f"choix_proposition doit être un nombre de 1 à {len(propositions)}.")
     if numero:
         choisie = propositions[numero - 1]
         demandes = "\n".join(f"* {c['titre']} : {c['consigne']}" for c in etat["chapitres"] if c.get("consigne"))
@@ -245,7 +245,7 @@ def redemander(etat: dict) -> None:
     """Demande d'autres propositions. ValueError si ce n'est plus possible."""
     _verifier_attente(etat)
     if not relances_restantes(etat):
-        raise ValueError("Plus d'autres propositions possibles : choisis parmi celles-ci ou garde le plan d'origine.")
+        raise ValueError("Plus d'autres propositions possibles : choisis parmi celles-ci.")
     etat["propositions_relances"] = etat.get("propositions_relances", 0) + 1
     etat.pop("propositions", None)
     etat["choix_annonce"] = False

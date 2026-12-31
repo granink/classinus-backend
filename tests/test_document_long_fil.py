@@ -93,6 +93,27 @@ class BaseFil(unittest.TestCase):
         return self.seau.lister(f"{fil.DOSSIER_ACTIFS}/")
 
 
+class SuiviChapitresTest(BaseFil):
+    def test_avancement_par_chapitre_et_lecture_des_seuls_chapitres_finis(self):
+        from fastapi import HTTPException
+        from api import documents_longs as routes
+
+        etat = self.etat()
+        etat["chapitres"][0].update(texte="::: info À retenir\n" + "mot " * 450 + "\n:::", fini=True)
+        dl._sauver(etat)
+        suivi = routes.serialiser(etat, "ecriture")["suivi"]
+        self.assertEqual([(c["titre"], c["fini"], c["en_cours"]) for c in suivi],
+                         [("Un", True, False), ("Deux", False, True)])
+        self.assertEqual(suivi[0]["pages_ecrites"], 1)
+        self.assertNotIn("texte", suivi[0])
+        lu = routes.lire_chapitre(etat["id"], 1, SimpleNamespace(id="u1"))
+        self.assertIn("**À retenir**", lu["texte"])
+        self.assertNotIn(":::", lu["texte"])
+        for numero, personne in ((2, "u1"), (3, "u1"), (1, "u2")):
+            with self.assertRaises(HTTPException):
+                routes.lire_chapitre(etat["id"], numero, SimpleNamespace(id=personne))
+
+
 class EcritureTest(BaseFil):
     def test_le_document_est_ecrit_livre_et_range_une_fois(self):
         with patch.object(dl, "ecrire_texte", side_effect=texte_complet):
