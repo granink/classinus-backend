@@ -88,3 +88,5 @@ These are not general project guides. Their locations are required by the skill 
 - [Security decisions](./DECISIONS_SECURITE.md)
 - [Disabled Programme code warning](../_desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.md)
 - [Disabled role hierarchy warning](../_desactive_roles_hierarchie/LISEZ_MOI_NE_JAMAIS_REUTILISER.md)
+
+- [Fixing a refused file creation call](./RETRY_REFUSED_CALLS.md)

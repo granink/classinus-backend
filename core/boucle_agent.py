@@ -8,7 +8,7 @@ import logging
 import httpx
 from correction_liens import CorrecteurLiens, corriger_flux
 from groq import Groq
-from core import sources_conversation
+from core import reprise_appels, sources_conversation
 from core.mcp_tools import parametres_outils, PARAMETRE_DELAI_OUTIL
 from libelles_activite_ia import PARAMETRE_LIBELLE_OUTIL, arguments_sans_libelle, outils_avec_libelle
 # Meme chemin d'import que api/ et core/outils_action_agent.py : un seul module, donc un seul etat partage.
@@ -1036,9 +1036,11 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
         # appeler_outil (07/11/2026, cache de prompt) : remplace chaque appel par le vrai outil qu'il
         # enveloppe, AVANT la detection de repetition et tout le reste, qui ne voient donc que le
         # vrai nom. messages_agent garde l'appel tel que le modele l'a fait (voir plus bas).
+        appels_normaux, refus_reprise = reprise_appels.reconstruire(appels_normaux, messages_agent)
         appels_normaux, refus_appeler_outil = deballer_appels_appeler_outil(
             appels_normaux, outils_mcp, outils_obtenus, table_routage,
         )
+        refus_appeler_outil.update(refus_reprise)
 
         # Detection de repetition (02/09/2026, demande Bourama) : si l'un
         # de ces appels ferait atteindre tolerance_repetition fois
@@ -1391,6 +1393,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
             except _AttenteConfirmation as attente:
                 yield _evenement_confirmation(attente, messages_agent, outils_mcp, table_routage, modele, reasoning_effort, agent_nom)
                 return
+            reprise_appels.proposer(appels_normaux, messages_agent, outils_mcp)
             suivi_boucle.enregistrer(appels_normaux, messages_agent)
 
         # (2026-07-30, demande Bourama : round-trip standard apres

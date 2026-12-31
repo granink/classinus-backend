@@ -88,3 +88,5 @@ Ce ne sont pas des guides généraux. Leur emplacement est requis par le synchro
 - [Décisions de sécurité](./DECISIONS_SECURITE.fr.md)
 - [Avertissement du code Programme désactivé](../_desactive_programme/LISEZ_MOI_NE_JAMAIS_REUTILISER.fr.md)
 - [Avertissement de la hiérarchie des rôles désactivée](../_desactive_roles_hierarchie/LISEZ_MOI_NE_JAMAIS_REUTILISER.fr.md)
+
+- [Corriger un appel de création refusé](./RETRY_REFUSED_CALLS.fr.md)
