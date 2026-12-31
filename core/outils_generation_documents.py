@@ -43,6 +43,7 @@ from core.calcul_symbolique import calculer_symbolique as _calculer_symbolique, 
 from core import document_long as _document_long
 from core import cartes_styles as _cartes_styles
 from core import couleurs_presentation as _couleurs_presentation
+from core import rappels_presentation as _rappels_presentation
 from core import versions_documents as _versions_documents
 from core.cartes_versions import creer_cartes as _creer_cartes
 from core.theme_pptx import ErreurModele as _ErreurModele
@@ -1100,7 +1101,9 @@ def generer_document_powerpoint(
             _couleurs_presentation.marquer(resultat)
         texte = _formater_resultat_document(resultat) + _phrase_versions(
             resultat.get("versions"), resultat.get("avertissements")
-        ) + _regarder_le_rendu(url_propre, "powerpoint")
+        ) + _regarder_le_rendu(url_propre, "powerpoint") + _rappels_presentation.apres_livraison(
+            diapositives, nouvelle=nouvelle
+        )
         if autres_versions and url_presentation:
             texte += "\nAttention : les versions se choisissent au début de la présentation, pas sur la suite."
         return texte
