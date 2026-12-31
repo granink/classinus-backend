@@ -68,6 +68,19 @@ def apercu_skill_github(request: Request, depot: str, dossier: str = "", utilisa
     return skills_github.apercu(depot, dossier)
 
 
+class FichierLuGithub(BaseModel):
+    chemin: str
+    contenu: str | None = None
+    binaire: bool = False
+    tronque: bool = False
+
+
+@router.get("/fichier", response_model=FichierLuGithub)
+@limiteur.limit(_LIMITE_APERCU)
+def fichier_skill_github(request: Request, depot: str, chemin: str, dossier: str = "", utilisateur=Depends(utilisateur_courant)):
+    return skills_github.lire_fichier(depot, dossier, chemin)
+
+
 @router.post("/ajouter", response_model=AjoutGithub, status_code=201)
 @limiteur.limit(_LIMITE_AJOUT)
 def ajouter_skill_github(request: Request, corps: CorpsAjoutGithub, utilisateur=Depends(utilisateur_courant)):

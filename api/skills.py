@@ -194,7 +194,7 @@ def _resume(files: list[dict]) -> list[dict]:
 @router.get("")
 def lister(utilisateur=Depends(utilisateur_courant)):
     try:
-        rows = supabase.table("skills").select("id,nom,description,actif,created_at,updated_at,visibilite,version_publique,activations_count,etoiles_count").eq("owner_id", utilisateur.id).order("updated_at", desc=True).execute()
+        rows = supabase.table("skills").select("id,nom,description,actif,sur_demande,created_at,updated_at,visibilite,version_publique,activations_count,etoiles_count").eq("owner_id", utilisateur.id).order("updated_at", desc=True).execute()
     except Exception as e:
         logging.error(f"ERREUR SUPABASE (liste skills {utilisateur.id}) : {e}")
         raise erreur_api(500, "IMPOSSIBLE_DE_LISTER_SKILLS")

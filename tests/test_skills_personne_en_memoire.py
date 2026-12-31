@@ -20,7 +20,7 @@ from core import skills_actions, skills_catalogue as cat, skills_publics
 
 def _base_catalogue(lignes):
     base = MagicMock()
-    chaine = base.table.return_value.select.return_value.eq.return_value.eq.return_value.order.return_value.limit.return_value
+    chaine = base.table.return_value.select.return_value.eq.return_value.eq.return_value.neq.return_value.order.return_value.limit.return_value
     chaine.execute.return_value = SimpleNamespace(data=lignes, count=len(lignes))
     return base
 

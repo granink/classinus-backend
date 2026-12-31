@@ -22,6 +22,8 @@ def _lire_catalogue_compte(user_id: str) -> dict:
         .select("id,nom,description", count="exact")
         .eq("owner_id", user_id)
         .eq("actif", True)
+        # "Seulement à la demande" (31/12/2026) : jamais annoncé à l'IA, ajouté par la personne avec "/".
+        .neq("sur_demande", True)
         .order("nom")
         .limit(config_skills.CATALOGUE_NB_MAX)
         .execute()

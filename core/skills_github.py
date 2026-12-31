@@ -297,6 +297,22 @@ def apercu(depot: str, dossier: str) -> dict:
     }
 
 
+def lire_fichier(depot: str, dossier: str, chemin: str) -> dict:
+    """Un fichier du skill, pour le lire avant d'ajouter. Seuls les fichiers listés par l'aperçu sont lisibles."""
+    depot, dossier = verifier_reference(depot, dossier)
+    info = _info_depot(depot)
+    trouve = next((f for f in _fichiers_du_skill(_arbre(depot, info["branche"]), dossier) if f["chemin"] == chemin), None)
+    if trouve is None:
+        raise erreur_api(404, "SKILL_FICHIER_INTROUVABLE", chemin=chemin[:200])
+    texte = None
+    if trouve["taille_octets"] <= config_skills.TAILLE_FICHIER_MAX:
+        texte = _lire_brut(depot, info["branche"], trouve["chemin_depot"], config_skills.TAILLE_FICHIER_MAX)
+    tronque = texte is not None and len(texte) > config_skills.LECTURE_CARACTERES_MAX
+    if tronque:
+        texte = texte[: config_skills.LECTURE_CARACTERES_MAX]
+    return {"chemin": chemin, "contenu": texte, "binaire": texte is None, "tronque": tronque}
+
+
 def lire_reference(adresse: str, dossier: str = "") -> tuple[str, str]:
     """Comme verifier_reference, mais accepte aussi une adresse github.com copiée depuis le web.
 

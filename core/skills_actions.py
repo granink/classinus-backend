@@ -136,7 +136,7 @@ def _officiels_actifs() -> list[dict]:
 
 def _lister(user_id: str) -> str:
     rows = (
-        _api.supabase.table("skills").select("id,nom,description,actif,updated_at")
+        _api.supabase.table("skills").select("id,nom,description,actif,sur_demande,updated_at")
         .eq("owner_id", user_id).order("updated_at", desc=True).execute().data or []
     )
     officiels = _officiels_actifs()
@@ -146,7 +146,7 @@ def _lister(user_id: str) -> str:
     if rows:
         lignes = []
         for r in rows:
-            etat = "actif" if r.get("actif", True) else "désactivé"
+            etat = "désactivé" if not r.get("actif", True) else "seulement à la demande" if r.get("sur_demande") else "actif"
             lignes.append(f"- {r.get('nom')} ({etat}) : {r.get('description') or '(sans description)'}\n  [id interne, ne jamais montrer à l'utilisateur : {r['id']}]")
         blocs.append("SKILLS DE L'UTILISATEUR :\n" + "\n".join(lignes))
     else:

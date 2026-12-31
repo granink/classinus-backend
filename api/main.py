@@ -58,6 +58,7 @@ from api.contenu_dynamique_matiere import router_etudiant as contenu_matiere_etu
 from api.contenu_dynamique_matiere import router_liste_agents as contenu_matiere_liste_agents_router
 from api.comportements_etudiants import router as comportements_etudiants_router
 from api.skills import router as skills_router
+from api.skills_gestion import router as skills_gestion_router
 from api.produits_publics import router as produits_publics_router
 from api.skills_publics import router as skills_publics_router
 from api.skills_github import router as skills_github_router
@@ -1107,6 +1108,7 @@ app.include_router(contenu_matiere_etudiant_router, dependencies=_coupe("codes")
 app.include_router(contenu_matiere_liste_agents_router, dependencies=_coupe("codes"))
 app.include_router(comportements_etudiants_router)
 app.include_router(skills_router)
+app.include_router(skills_gestion_router)
 app.include_router(produits_publics_router)
 # 24/11/2026 : catalogue public des skills sur la table skills (remplace comportements_publics).
 app.include_router(skills_publics_router)

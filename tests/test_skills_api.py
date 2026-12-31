@@ -47,6 +47,10 @@ class Requete:
         self.filtres.append(lambda r: r.get(c) == v)
         return self
 
+    def neq(self, c, v):
+        self.filtres.append(lambda r: r.get(c) != v)
+        return self
+
     def in_(self, c, vs):
         self.filtres.append(lambda r: r.get(c) in vs)
         return self
