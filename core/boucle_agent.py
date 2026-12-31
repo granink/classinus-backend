@@ -1304,7 +1304,7 @@ def _agent_groq(client_groq, messages_agent, outils_mcp, table_routage,
                     noms_trouves = ", ".join(o["function"]["name"] for o in trouves_total)
                     contenu_reponse = (
                         f"Trouvé : {noms_trouves}. Appelle-les avec appeler_outil(nom, arguments) pour continuer, "
-                        "en suivant leur fiche :\n" + fiches_des_outils(trouves_total)
+                        "en suivant leur fiche :\n" + fiches_des_outils(outils_avec_libelle(trouves_total, not isinstance(client_groq, Groq)))
                     )
                     # Ordre d'appel : si un outil donne ici en exige un autre pour obtenir
                     # un identifiant (projectId...), on le dit au modele.
