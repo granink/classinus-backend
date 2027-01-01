@@ -42,6 +42,7 @@ REGLAGES = {
     "sections_garde_max": 4,
     "colonnes_caracteres_min": 900,
     "lettrine_caracteres_min": 200,
+    "colonnes_formule_max": 70,
 }
 
 # Textes de la page de signatures : la table textes_documents fait foi, ceci ne sert que si elle est injoignable.
@@ -57,7 +58,6 @@ LIBELLES = {
 }
 
 _RE_TITRE_1 = re.compile(r"^#\s+(.*\S)\s*$")
-_RE_PAS_DE_LA_PROSE = re.compile(r"^\s*(#|\||>|[-*+•]\s|\d+[.)]\s|:::|!\[|\$\$|\\|```|<|\[)")
 
 
 def compose(theme) -> str:
@@ -205,28 +205,75 @@ def finaliser(document, theme: dict) -> None:
     _poser_lettrine(document, theme)
 
 
-def preparer_markdown(texte: str, theme: dict) -> str:
-    """« revue » : les longues suites de paragraphes passent sur deux colonnes. Un texte qui pose déjà ses
-    propres blocs (:::) n'est pas touché, le modèle a choisi sa mise en page."""
-    if compose(theme) != "revue" or ":::" in texte or "```" in texte:
+_RE_COLONNES_POSEES = re.compile(r"(?m)^\s*:::\s*(colonnes?|columns?)\b")
+_RE_OUVRE_BLOC = re.compile(r"^\s*:::\s*([^\s:]+)")
+_RE_PLEINE_LARGEUR = re.compile(r"^\s*(#\s|\||!\[|<|\\newpage|\\pagebreak|\[(saut de page|page break)\])", re.IGNORECASE)
+_RE_RESUME = re.compile(r"^\s*#{1,6}\s*(\d+[.)]?\s*)?(r[ée]sum[ée]|abstract|summary)\b", re.IGNORECASE)
+_LARGES = ("bandeau", "banner", "graphique", "chart")
+
+
+def _blocs(lignes: list):
+    """Découpe le texte en (lignes, reste en pleine largeur). Un encadré, une formule ou un code restent entiers."""
+    i = 0
+    while i < len(lignes):
+        ligne, debut, propre = lignes[i], i, lignes[i].strip()
+        ouvre = _RE_OUVRE_BLOC.match(ligne)
+        if propre.startswith("```"):
+            i += 1
+            while i < len(lignes) and not lignes[i].strip().startswith("```"):
+                i += 1
+            yield lignes[debut:i + 1], True
+        elif ouvre:
+            profondeur = 1
+            while profondeur and i + 1 < len(lignes):
+                i += 1
+                if lignes[i].strip() == ":::":
+                    profondeur -= 1
+                elif _RE_OUVRE_BLOC.match(lignes[i]):
+                    profondeur += 1
+            bloc = lignes[debut:i + 1]
+            large = ouvre.group(1).lower() in _LARGES or any(_RE_PLEINE_LARGEUR.match(l) for l in bloc[1:])
+            yield bloc, large
+        elif propre.startswith(("$$", "\\[")):
+            fin = "$$" if propre.startswith("$$") else "\\]"
+            if fin not in propre[2:]:
+                while i + 1 < len(lignes):
+                    i += 1
+                    if fin in lignes[i]:
+                        break
+            bloc = lignes[debut:i + 1]
+            # Une formule longue déborderait d'une colonne.
+            yield bloc, len("".join(bloc)) > REGLAGES["colonnes_formule_max"]
+        else:
+            yield [ligne], bool(_RE_PLEINE_LARGEUR.match(ligne))
+        i += 1
+
+
+def preparer_markdown(texte: str, theme: dict, colonnes: int = 0) -> str:
+    """Met le corps du texte en colonnes : style « revue » avec de longs passages, ou colonnes demandées par la
+    personne (`colonnes`). Un texte qui pose déjà ses propres colonnes n'est pas touché. Les titres principaux,
+    le résumé, les tableaux, les images, les codes et les longues formules restent en pleine largeur."""
+    if (not colonnes and compose(theme) != "revue") or _RE_COLONNES_POSEES.search(texte):
         return texte
-    lignes = texte.split("\n")
-    sortie, suite = [], []
+    minimum = 1 if colonnes else REGLAGES["colonnes_caracteres_min"]
+    sortie, suite, resume = [], [], False
 
     def vider() -> None:
-        pleines = [l for l in suite if l.strip()]
-        if len(pleines) >= 2 and sum(map(len, pleines)) >= REGLAGES["colonnes_caracteres_min"]:
-            sortie.extend([":::colonnes 2", *suite, ":::"])
+        pleines = [l for l in suite if l.strip() and not l.lstrip().startswith((":::", "#"))]
+        if pleines and sum(map(len, pleines)) >= minimum:
+            sortie.extend([f":::colonnes {colonnes or 2}", *suite, ":::"])
         else:
             sortie.extend(suite)
         suite.clear()
 
-    for ligne in lignes:
-        if not ligne.strip() or not _RE_PAS_DE_LA_PROSE.match(ligne):
-            suite.append(ligne)
-        else:
+    for bloc, large in _blocs(texte.split("\n")):
+        if bloc[0].lstrip().startswith("#"):
+            resume = bool(_RE_RESUME.match(bloc[0]))
+        if large or resume:
             vider()
-            sortie.append(ligne)
+            sortie.extend(bloc)
+        else:
+            suite.extend(bloc)
     vider()
     return "\n".join(sortie)
 

@@ -224,3 +224,14 @@ Le modèle choisi par la personne fait tout. Pendant qu'il écrit un chapitre, i
 Tavily, recherche d'images) et les appelle quand il en a besoin, au plus `DOCUMENT_LONG_RECHERCHES_MAX` fois (6).
 Un modèle qui ne sait pas appeler d'outil dit lui même quoi chercher avant d'écrire. Les résumés sont faits par ce
 même modèle. `DOCUMENT_LONG_SOURCES=0` coupe la recherche. Code : core/document_long_sources.py.
+Avant chaque chapitre, un appel court (modèle des résumés) dit ce qu'il faut vérifier ou illustrer. Le serveur
+cherche sur le web (Tavily) et dans les sources d'images, puis joint les résultats à la consigne du chapitre
+(core/document_long_sources.py). `DOCUMENT_LONG_SOURCES=0` coupe la recherche.
+
+## Reliability of boxes, formulas and page breaks (1 January 2027)
+
+- Inside a box, the indent is added to the list indent: bullets and numbers stay on the coloured background (`core/mise_en_page_word.py`).
+- An empty formula is never inserted. An unreadable formula stays as text, without `$$`, and the model is told. `\tag` numbers are kept, including in an `aligned` environment.
+- Before delivery, empty structures that Word rejects are removed, then the file is checked (`core/controle_fichier_word.py`).
+- Two columns (`revue` style or `colonnes:2` requirement): boxes, lists and short formulas stay in the columns. Main headings, abstract, tables, images, code and long formulas take the full width.
+- A page break is not repeated and is not kept at the end of the document. A very long table of contents only lists the top levels.

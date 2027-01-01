@@ -118,6 +118,8 @@ def _titres_du_document(document, niveau_max: int) -> list:
 def _entrees_du_sommaire(document, niveau_max: int):
     """(niveau retenu, titres). Long document : sans le 3e niveau, pour un sommaire qui ne prend pas 5 pages."""
     entrees = _titres_du_document(document, niveau_max)
-    if len(entrees) > 60:
-        return 2, _titres_du_document(document, 2)
+    # Encore trop long (plus de 3 pages environ) : les chapitres seuls.
+    while len(entrees) > (60 if niveau_max > 2 else 120) and niveau_max > 1:
+        niveau_max -= 1
+        entrees = _titres_du_document(document, niveau_max)
     return niveau_max, entrees

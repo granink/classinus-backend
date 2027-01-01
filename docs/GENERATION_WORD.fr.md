@@ -217,3 +217,11 @@ Word et PDF partagent le catalogue de `core/langages_documents.py` (mêmes noms 
 ## Mesure des tokens
 
 Chaque appel qui écrit un long document laisse une ligne `[USAGE]` dans les journaux, avec l'identifiant du document et le numéro du chapitre : tokens d'entrée, lus en cache et générés. `python scripts/mesurer_document_long.py` estime, sans réseau, le volume envoyé au modèle pour 20 à 300 pages.
+
+## Fiabilité des encadrés, formules et sauts de page (1 janvier 2027)
+
+- Dans un encadré, le retrait s'ajoute à celui de la liste : puces et numéros restent dans le fond coloré (`core/mise_en_page_word.py`).
+- Une formule vide n'est jamais insérée. Une formule illisible reste en texte, sans `$$`, et le modèle est prévenu. Les numéros `\tag` sont gardés, y compris dans un environnement `aligned`.
+- Avant livraison, les structures vides que Word refuse sont retirées puis le fichier est contrôlé (`core/controle_fichier_word.py`).
+- Deux colonnes (style `revue` ou exigence `colonnes:2`) : encadrés, listes et formules courtes restent dans les colonnes. Titres principaux, résumé, tableaux, images, codes et longues formules prennent toute la largeur.
+- Un saut de page n'est pas répété et n'est pas gardé en fin de document. Un sommaire très long ne liste que les niveaux les plus hauts.

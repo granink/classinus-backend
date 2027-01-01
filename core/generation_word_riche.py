@@ -38,7 +38,9 @@ from core.filigrane_word import ajouter_filigrane, texte_valide as filigrane_val
 from core.graphiques_word import ajouter_bloc_graphique
 from core.normalisation_document import MARQUEUR_NOTE_DEBUT, MARQUEUR_NOTE_FIN, extraire_notes, normaliser_markdown
 from core.notes_bas_de_page_word import NotesBasDePage, taille_note
-from core.formules_word import finir_formule
+from core.controle_fichier_word import exiger_fichier_valide, reparer
+from core.formules_word import echapper_mathml, finir_formule, preparer_latex, structure_vide
+from core.mise_en_page_word import decaler_dans_encadre, page_deja_vide, retirer_saut_final
 from core.tableaux_word import aligner_entetes_de_chiffres, ajuster_largeurs
 from core.textes_documents import langues_disponibles, texte_document
 from core.word_utilitaires_xml import (
@@ -65,141 +67,7 @@ from core.word_habillage import (
     _habiller_langage,
 )
 
-PARAMETRES = {
-    "largeur_page_mm": 210,
-    "hauteur_page_mm": 297,
-    "marge_cm": 2.5,
-    "police": "Calibri",
-    "taille_police_pt": 11,
-    "espace_apres_pt": 6,
-    "police_code": "Consolas",
-    "taille_code_pt": 10,
-    "retrait_code_cm": 0.5,
-    "couleur_entete_tableau": "D9E2F3",
-    "couleur_lien": "0563C1",
-    "couleur_separateur": "A6A6A6",
-    "espace_cellule_pt": 2,
-    "espace_apres_tableau_pt": 8,
-    # Allure des tableaux : traits fins teintés, sans bordures verticales, une ligne sur deux légèrement colorée
-    "tableau_trait_fort": 12,  # épaisseur en huitièmes de point (haut, bas)
-    "tableau_trait_fin": 4,  # entre les lignes
-    "tableau_marge_cellule_twips": {"top": 70, "left": 120, "bottom": 70, "right": 120},
-    "tableau_part_blanc_trait": 0.6,  # part de blanc mélangée à la couleur d'accent
-    "tableau_part_blanc_bande": 0.95,
-    # Mise en page
-    "interligne": 1.15,
-    "titres_espace_avant_pt": [20, 14, 10, 8],
-    "titres_espace_apres_pt": [8, 5, 4, 3],
-    "titre1_trait": 6,
-    "citation_trait": 24,
-    "citation_retrait_cm": 0.6,
-    "fond_code": "F4F4F5",
-    "code_trait": 18,
-    "puce": "\u2022",
-    # Accents mathématiques : accent produit par la conversion, et signe combinant qui le remplace
-    "accents_formules": {
-        "^": "\u0302", "~": "\u0303", "\u02d9": "\u0307", "\u00a8": "\u0308", "\u2192": "\u20d7",
-        "\u02c7": "\u030c", "\u00b4": "\u0301", "`": "\u0300", "\u02d8": "\u0306",
-    },
-    "operateurs_limites": ["lim", "max", "min", "sup", "inf"],
-    "barres_formules": ["\u2015", "\u00af", "\u203e", "_", "\u0332"],
-    "niveau_titre_max": 4,
-    "niveau_liste_max": 3,
-    # Aucun thème n'est imposé (12/12/2026) : l'IA choisit couleurs et polices selon le contenu.
-    "polices": ["Calibri", "Arial", "Georgia", "Times New Roman", "Trebuchet MS", "Cambria", "Garamond"],
-    "texte_defaut": "1A1A1A",
-    "taille_titre_document_pt": 28,
-    "tailles_titres_pt": [18, 14, 12, 11],
-    "langue_defaut": "fr",
-    "codes_langue_word": {"fr": "fr-FR", "en": "en-US"},  # langue déclarée dans le fichier (correcteur de Word)
-    "sommaire_tabulation_cm": 16.0,  # position du numéro de page (largeur utile : 21 cm moins 2 marges de 2,5 cm)
-    # Repli de sécurité seulement : les textes visibles (Sommaire, image indisponible) viennent de la table
-    # Supabase textes_documents (core/textes_documents.py). Ces valeurs ne servent que si la base est injoignable.
-    "libelles": {
-        "fr": {
-            "sommaire": "Sommaire",
-            "image_indisponible": "[Image non disponible : {alt}]",
-        },
-        "en": {
-            "sommaire": "Table of contents",
-            "image_indisponible": "[Image unavailable: {alt}]",
-        },
-    },
-    # Sommaire (la page de garde est dans core/page_de_garde_word.py)
-    "sommaire_niveau_max": 3,
-    "sommaire_retrait_cm": 0.6,
-    "sommaire_titre_pt": 18,
-    "sommaire_espace_pt": 3,
-    "sommaire_entrees_sans_saut": 8,  # un sommaire aussi court ne prend pas une page à lui seul
-    "signet_prefixe": "_Toc",
-    "signet_sommaire": "_classinus_sommaire",
-    # Images : seules les adresses publiques sont téléchargées (protection SSRF dans core/securite_url.py)
-    "image_hauteur_max_cm": 18,
-    "image_octets_max": 8_000_000,
-    "image_pixels_max": 1800,
-    "image_pixels_total_max": 40_000_000,
-    "image_delai_s": 10,
-    "images_max": 20,
-    "images_budget_s": 60,
-    "image_agent": "Classinus/1.0 (generation Word)",
-    "legende_taille_pt": 9,
-    # Numéro d'équation à droite (\tag{...}) et en-tête courant (19/12/2026)
-    "equation_numero_largeur_cm": 1.4,
-    "en_tete_taille_pt": 9,
-    "en_tete_part_blanc": 0.35,  # couleur du texte de l'en-tête : la couleur du texte mélangée à du blanc
-    "en_tete_trait": 4,
-    "en_tete_texte_max": 120,
-    "exigences_max": 12,
-    "exigence_longueur_max": 80,
-    # Formules : au delà de cette longueur, le texte LaTeX est gardé tel quel
-    "formule_longueur_max": 2000,
-    "formule_lignes_max": 40,
-    # Marque gardée dans les propriétés du fichier pour reprendre le même thème à la suite d'un document
-    "marque_options": "classinus-word:",
-    # Mise en page choisie par l'IA (13/12/2026) : orientation, marges, taille du texte, interligne
-    "marge_min_cm": 1.0,
-    "marge_max_cm": 4.0,
-    "taille_min_pt": 8,
-    "taille_max_pt": 16,
-    "interligne_min": 1.0,
-    "interligne_max": 2.5,
-    # Encadrés (fond coloré avec barre à gauche) : nom -> (fond, barre). None : dérivé de la couleur d'accent.
-    "encadres": {
-        "encadre": None, "definition": None, "exemple": None, "theoreme": None,
-        "info": None, "astuce": ("E9F6EC", "2E8B4F"), "succes": ("E9F6EC", "2E8B4F"),
-        "attention": ("FFF4DC", "D98E04"), "danger": ("FDEAEA", "C0392B"),
-    },
-    "noms_encadres": {
-        "encadre": "encadre", "encadré": "encadre", "boite": "encadre", "boîte": "encadre", "fond": "encadre",
-        "box": "encadre", "callout": "encadre", "note": "info", "info": "info", "astuce": "astuce", "tip": "astuce",
-        "succes": "succes", "succès": "succes", "success": "succes", "attention": "attention",
-        "warning": "attention", "danger": "danger", "definition": "definition", "définition": "definition",
-        "exemple": "exemple", "example": "exemple", "theoreme": "theoreme", "théorème": "theoreme",
-        "theorem": "theoreme",
-    },
-    "noms_bandeau": ["bandeau", "banner"],
-    "noms_colonnes": ["colonnes", "colonne", "columns", "column"],
-    "encadre_part_blanc_fond": 0.9,
-    "encadre_part_blanc_fond_perso": 0.88,
-    "encadre_trait": 24,
-    "encadre_retrait_cm": 0.3,
-    "encadre_espace_cm": 0.25,
-    "colonnes_max": 3,
-    "colonnes_espace_cm": 1.0,
-    # Notes de bas de page (20/12/2026) : taille du texte des notes = part de la taille du texte, avec un minimum
-    "note_part_taille": 0.8,
-    "note_taille_min_pt": 8,
-    # Filigrane texte (20/12/2026) : dans l'en-tête, en diagonale, derrière le texte, comme Insertion > Filigrane
-    "filigrane": {
-        "longueur_max": 40,
-        "couleur": "C0C0C0",
-        "opacite": ".5",
-        "rotation": 315,
-        "hauteur_max_pt": 120,
-        "largeur_par_caractere": 0.55,  # largeur d'une lettre par rapport à la hauteur du mot
-        "part_page_utilisee": 0.85,  # part du petit côté de la page que le mot en diagonale peut occuper
-    },
-}
+from core.generation_word_riche_parametres import PARAMETRES  # noqa: F401,E402
 
 _RENDU: ContextVar = ContextVar("rendu_word", default=None)
 
@@ -341,7 +209,9 @@ def _ajouter_texte(
             _poser_note(paragraphe, int(trouve.group("note")))
         else:
             formule = _formule_omml(trouve.group("d") or trouve.group("m2") or trouve.group("m"))
-            if formule is None:
+            if formule is None and "\\" in trouve.group(0):
+                _ecrire_formule_brute(paragraphe, trouve.group("d") or trouve.group("m2") or trouve.group("m"))
+            elif formule is None:
                 paragraphe.add_run(trouve.group(0))
             else:
                 paragraphe._p.append(formule)
@@ -703,7 +573,7 @@ def _formule_omml(latex):
         import latex2mathml.converter as vers_mathml
         import mathml2omml
 
-        omml = mathml2omml.convert(vers_mathml.convert(latex))
+        omml = mathml2omml.convert(echapper_mathml(vers_mathml.convert(preparer_latex(latex))))
         # La librairie oublie de fermer <m:groupChrPr> pour \vec, \bar, \overrightarrow : on le ferme.
         omml = re.sub(r"(<m:groupChrPr>(?:(?!</m:groupChrPr>).)*?)</m:groupChr>(?=<m:e>)", r"\1</m:groupChrPr>", omml)
         racine = parse_xml(
@@ -715,10 +585,27 @@ def _formule_omml(latex):
         _remplacer_accents(formule)
         _ecrire_limites(formule)
         finir_formule(formule, _element_math)
+        if structure_vide(formule):
+            logging.warning(f"WORD FORMULE VIDE ({latex[:80]})")
+            return None
         return formule
     except Exception as erreur:
         logging.warning(f"WORD FORMULE IGNOREE ({latex[:80]}) : {erreur}")
         return None
+
+
+_FORMULE_ILLISIBLE = {
+    "fr": "La formule « {latex} » n'a pas pu être mise en forme : elle est restée en texte. Réécris-la plus simplement.",
+    "en": "The formula \"{latex}\" could not be typeset: it was left as text. Rewrite it in a simpler way.",
+}
+
+
+def _ecrire_formule_brute(paragraphe, latex: str) -> None:
+    morceau = paragraphe.add_run(latex)
+    morceau.font.name = PARAMETRES["police_code"]
+    rendu = _RENDU.get()
+    langue = rendu["langue"] if rendu else PARAMETRES["langue_defaut"]
+    _avertir(_FORMULE_ILLISIBLE.get(langue, _FORMULE_ILLISIBLE["fr"]).format(latex=latex[:120]))
 
 
 def _lire_formule_affichee(lignes: list, i: int):
@@ -736,10 +623,15 @@ def _lire_formule_affichee(lignes: list, i: int):
     while True:
         if fermant in reste:
             avant, _, apres = reste.partition(fermant)
-            if apres.strip():
+            suite = apres.strip()
+            numero = re.fullmatch(r"\(([\w.\-]{1,8})\)[.,;]?", suite)
+            if suite and not numero and suite not in (".", ",", ";", ":"):
                 return None
             morceaux.append(avant)
-            return " ".join(m.strip() for m in morceaux if m.strip()), j + 1
+            latex = " ".join(m.strip() for m in morceaux if m.strip())
+            if suite:
+                latex += f" \\tag{{{numero.group(1)}}}" if numero else f" {suite}"
+            return latex, j + 1
         morceaux.append(reste)
         j += 1
         if j >= len(lignes) or j - i > PARAMETRES["formule_lignes_max"]:
@@ -757,10 +649,11 @@ def _separer_numero_formule(latex: str):
     if not trouves:
         return latex, None
     formule = _RE_NUMERO_FORMULE.sub("", latex).strip()
-    numero = trouves[-1].group(2).strip()
-    if not formule or not numero:
+    # Plusieurs numéros dans une formule de plusieurs lignes : ils sont tous gardés, les uns sous les autres.
+    numeros = [t.group(2).strip() if t.group(1) else f"({t.group(2).strip()})" for t in trouves if t.group(2).strip()]
+    if not formule or not numeros:
         return latex, None
-    return formule, (numero if trouves[-1].group(1) else f"({numero})")
+    return formule, "\n".join(numeros)
 
 
 def _largeur_colonne_cm() -> float:
@@ -779,8 +672,10 @@ def _dernier_bloc_est_tableau(document) -> bool:
 def _ajouter_formule_numerotee(document, formule, numero: str) -> list:
     """Formule centrée avec son numéro collé au bord droit : un tableau sans trait d'une ligne et deux cases
     (la formule, puis le numéro). Renvoie les deux paragraphes."""
-    if _dernier_bloc_est_tableau(document):
-        # Deux tableaux qui se touchent n'en feraient qu'un dans Word : un paragraphe minuscule les sépare.
+    precedents = [e for e in document.element.body if e.tag != qn("w:sectPr")]
+    # Deux tableaux qui se touchent n'en feraient qu'un dans Word. Et collée à la fin d'une zone en colonnes, la
+    # formule disparaît dans LibreOffice (donc dans le PDF). Un paragraphe minuscule sépare dans les deux cas.
+    if _dernier_bloc_est_tableau(document) or (precedents and precedents[-1].xpath("./w:pPr/w:sectPr")):
         _paragraphe_invisible(document.add_paragraph())
     largeur = _largeur_colonne_cm()
     largeur_numero = min(PARAMETRES["equation_numero_largeur_cm"], largeur / 3)
@@ -815,7 +710,7 @@ def _ajouter_formule_affichee(document, latex: str) -> list:
         return _ajouter_formule_numerotee(document, formule, numero)
     paragraphe = document.add_paragraph()
     if formule is None:
-        paragraphe.add_run(f"$${latex}$$")
+        _ecrire_formule_brute(paragraphe, latex)
         return [paragraphe]
     bloc = OxmlElement("m:oMathPara")
     bloc.append(formule)
@@ -1054,6 +949,7 @@ def _finaliser_sommaire(document, theme: dict) -> None:
         paragraphe = document.add_paragraph()
         paragraphe.paragraph_format.left_indent = Cm(PARAMETRES["sommaire_retrait_cm"] * (niveau - 1))
         paragraphe.paragraph_format.space_after = Pt(PARAMETRES["sommaire_espace_pt"])
+        paragraphe.paragraph_format.line_spacing = 1.0
         paragraphe.paragraph_format.tab_stops.add_tab_stop(
             Cm(_mise_en_page_courante()["largeur_utile_cm"]), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS
         )
@@ -1078,11 +974,13 @@ def _finaliser_sommaire(document, theme: dict) -> None:
             _ajouter_champ(paragraphe, "end")
         nouveaux.append(paragraphe)
 
-    if len(entrees) > PARAMETRES["sommaire_entrees_sans_saut"]:
+    suivant = region[-1].getnext()
+    saut_deja_la = suivant is not None and suivant.xpath('./w:r/w:br[@w:type="page"]')
+    if len(entrees) > PARAMETRES["sommaire_entrees_sans_saut"] and not saut_deja_la:
         saut = document.add_paragraph()
         saut.add_run().add_break(WD_BREAK.PAGE)
         nouveaux.append(saut)
-    else:
+    elif not saut_deja_la:
         nouveaux[-1].paragraph_format.space_after = Pt(PARAMETRES["espace_apres_pt"] * 4)
 
     debut, fin = _creer_signet(identifiant, nom_signet)
@@ -1255,8 +1153,7 @@ def _habiller_paragraphe_encadre(paragraphe, encadre: dict) -> None:
     proprietes = paragraphe._p.get_or_add_pPr()
     if encadre["barre"]:
         _bordure_paragraphe(proprietes, "left", PARAMETRES["encadre_trait"], encadre["barre"], 8)
-        if paragraphe.paragraph_format.left_indent is None:
-            paragraphe.paragraph_format.left_indent = Cm(PARAMETRES["encadre_retrait_cm"])
+        decaler_dans_encadre(paragraphe, Cm(PARAMETRES["encadre_retrait_cm"]))
     _fond_paragraphe(proprietes, encadre["fond"])
     if encadre["texte_blanc"]:
         for morceau in paragraphe.runs:
@@ -1375,7 +1272,10 @@ def construire_document_word(
         notes = NotesBasDePage(document, taille_notes)
     rendu["notes"] = notes
     rendu["textes_notes"] = textes_notes
-    lignes = styles_composes_word.preparer_markdown(texte_normalise, theme_resolu).split("\n")
+    demandes = list(exigences or []) if document_existant is None else _lire_options(document)["exigences"].split("|")
+    colonnes = next((int(c[-1]) for c in (str(d).replace(" ", "").lower() for d in demandes)
+                     if re.fullmatch(r"colonnes:[23]", c)), 0)
+    lignes = styles_composes_word.preparer_markdown(texte_normalise, theme_resolu, colonnes).split("\n")
     numeros_en_cours: dict = {}
     encadre_courant = None
     pile_blocs: list = []
@@ -1397,7 +1297,8 @@ def construire_document_word(
 
         espacer = dernier_etait_tableau
         if _RE_SAUT_PAGE.match(ligne):
-            document.add_page_break()
+            if not page_deja_vide(document):
+                document.add_page_break()
             dernier_etait_tableau = False
             i += 1
             continue
@@ -1537,12 +1438,14 @@ def construire_document_word(
         if pile_blocs.pop()[0] == "colonnes":
             _fermer_colonnes(document)
     styles_composes_word.finaliser(document, theme_resolu)
+    retirer_saut_final(document)
     _finaliser_sommaire(document, theme_resolu)
     if notes is not None:
         notes.finaliser()
     if avertissements is not None:
         avertissements.extend(rendu["avertissements"])
     flux = io.BytesIO()
+    reparer(document.element.body)
     document.save(flux)
     _RENDU.set(None)
-    return flux.getvalue()
+    return exiger_fichier_valide(flux.getvalue(), langue)

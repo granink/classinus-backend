@@ -36,10 +36,11 @@ _RE_MATH = re.compile(
 
 _RE_ENV = re.compile(
     r"(?P<ouv>\$\$|\\\[)?[ \t]*\\begin\{(?P<nom>align\*?|aligned|equation\*?|gather\*?|gathered|multline\*?|eqnarray\*?|split)\}"
-    r"(?P<corps>.*?)\\end\{(?P=nom)\}[ \t]*(?P<fer>\$\$|\\\])?",
+    r"(?P<corps>.*?)\\end\{(?P=nom)\}(?P<suite>(?:\s*\\tag\*?\{[^{}]*\})*\s*[.,;]?)\s*(?P<fer>\$\$|\\\])?",
     re.DOTALL,
 )
 _RE_LIGNES_FORMULE = re.compile(r"\\\\(?!\[)")
+_RE_NUMERO_EQUATION = re.compile(r"\\tag\*?\s*\{[^{}]*\}")
 _RE_RETRAITS_FORMULE = re.compile(r"\\(label|tag)\{[^}]*\}|\\nonumber|\\notag")
 
 _RE_NOTE_DEF = re.compile(r"^\s*\[\^(?P<id>[^\]\s]+)\]:\s*(?P<texte>.*\S)\s*$")
@@ -112,7 +113,15 @@ def _formule_depuis_environnement(nom: str, corps: str, cible: str = "word") -> 
 
 
 def _remplacer_environnement(trouve, cible: str = "word") -> str:
+    # Environnement placé au milieu d'une formule $$ ... $$ : le découper laisserait des $$ orphelins.
+    if not trouve.group("ouv") and trouve.string[: trouve.start()].count("$$") % 2:
+        return trouve.group(0)
     formule = _formule_depuis_environnement(trouve.group("nom"), trouve.group("corps"), cible)
+    if cible == "word":  # les numéros d'équation sont gardés, à la fin de la formule
+        numeros = _RE_NUMERO_EQUATION.findall(trouve.group("corps") + trouve.group("suite"))
+        formule = " ".join([formule, *numeros])
+    if trouve.group("suite").strip().endswith((".", ",", ";")):
+        formule += " " + trouve.group("suite").strip()[-1]
     return f"\n\n$$\n{formule}\n$$\n\n"
 
 

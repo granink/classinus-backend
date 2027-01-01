@@ -5,11 +5,15 @@ vide, derniere page presque vide, diapositive qui deborde, garde-fous (reglage c
 Les PDF de mesure sont fabriques avec PyMuPDF : aucun reseau, aucune conversion. Les tests avec un vrai Word
 tournent seulement si LibreOffice est installe."""
 
+import io
 import os
 import shutil
 import sys
 import unittest
 from unittest.mock import patch
+
+import docx
+from docx.enum.text import WD_BREAK
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RACINE)
@@ -171,7 +175,12 @@ class TestAvecUnVraiWord(unittest.TestCase):
 
     def test_double_saut_de_page_donne_une_page_vide(self):
         mots = " ".join(["texte"] * 50)
-        contenu = self._word(f"# A\n\n{mots}\n\n\\newpage\n\n\\newpage\n\n# B\n\n{mots}")
+        # Le générateur ne fait plus de page vide avec deux \\newpage : le second saut est ajouté après coup.
+        document = docx.Document(io.BytesIO(self._word(f"# A\n\n{mots}\n\n\\newpage\n\n# B\n\n{mots}")))
+        next(p for p in document.paragraphs if p.text == "B").insert_paragraph_before("").add_run().add_break(WD_BREAK.PAGE)
+        flux = io.BytesIO()
+        document.save(flux)
+        contenu = flux.getvalue()
         resultat = cv.analyser_fichier(contenu, "word")
         self.assertEqual(resultat["pages"], 3)
         self.assertTrue(any("Page 2" in a and "vide" in a for a in resultat["avertissements"]))

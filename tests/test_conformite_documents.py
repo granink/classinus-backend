@@ -203,12 +203,12 @@ class TestGenererDocx(unittest.TestCase):
         self.assertEqual(avec["avertissements"], [])
 
     def test_les_exigences_du_premier_appel_servent_au_dernier(self):
-        contenu = g.construire_document_word("Titre", "# A\n\ntexte", exigences=["colonnes:2"])
+        contenu = g.construire_document_word("Titre", "# A\n\ntexte", exigences=["sommaire"])
         fabrique = {"url": "https://api.test/documents/1.docx", "url_apercu": None, "chemin": "documents/1.docx"}
         with patch.object(gd, "_uploader_avec_apercu", return_value=fabrique), \
                 patch.object(gd.controle_visuel, "analyser_fichier", return_value=None):
             resultat = gd.generer_docx("Titre", "suite du texte", document_existant=contenu, controler=True)
-        self.assertTrue(any("colonnes" in a for a in resultat["avertissements"]))
+        self.assertTrue(any("sommaire" in a.lower() for a in resultat["avertissements"]))
 
     def test_partie_intermediaire_ne_controle_rien(self):
         resultat = self._generer(exigences=["colonnes:2", "pdf"], formats=["pdf"], controler=False, avec_apercu=False)
