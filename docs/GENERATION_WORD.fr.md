@@ -74,6 +74,8 @@ Le lecteur de Classinus (`docx-preview`) n'affiche ni `<m:limUpp>` ni `<m:acc>`.
 
 ## Longs documents, mise en page et plus rien en code brut (17/12/2026)
 
+Colonnes (Word et PDF) : quand la personne demande le texte sur deux ou trois colonnes, l'IA donne `exigences: ["colonnes:2"]` (ou `colonnes:3`) au premier appel. L'exigence est gardée dans les options du document et le serveur met lui-même le corps en colonnes à l'assemblage, dans les deux formats. Les blocs de colonnes écrits par le rédacteur sont alors dépliés, pour que tout le document suive la même mise en page.
+
 ### `generer_document_long` (core/document_long.py)
 Pour des documents de 20 à 300 pages (Word, PDF ou Markdown), et pour de longues présentations de 30 à 300 diapositives (`format: "powerpoint"` : un chapitre est une section, `pages` est son nombre de diapositives, une page de titre de section est ajoutée automatiquement, les diapositives s'écrivent `## Titre` puis des puces courtes, et le nombre réel de diapositives du fichier .pptx est relu). L'IA du chat ne fournit que le plan (chapitres avec pages visées et courte consigne). Le serveur ensuite :
 1. fait rédiger chaque chapitre par un modèle d'écriture, un chapitre par réponse quand le plafond du modèle le permet, jusqu'à la longueur visée (une fin annoncée trop tôt ne clôt pas un chapitre qui n'a pas 75 % de sa cible) ;

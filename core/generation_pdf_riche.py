@@ -401,7 +401,10 @@ def construire_html(titre: str, contenu_markdown: str, options: dict, rendu: dic
         options.get("couleurs"), options.get("police", ""), options.get("police_titres", ""), titre,
         options.get("langage", ""),
     )
-    propre = styles_composes_word.preparer_markdown(normaliser_markdown(contenu_markdown, "pdf"), theme)
+    propre = styles_composes_word.preparer_markdown(
+        normaliser_markdown(contenu_markdown, "pdf"), theme,
+        styles_composes_word.colonnes_demandees(options.get("exigences")),
+    )
     texte_prepare = _preparer_markdown(propre, theme, rendu)
     corps = md_lib.markdown(texte_prepare, extensions=["tables", "fenced_code", "md_in_html"])
     corps, entrees = _ajouter_ancres(corps, PARAMETRES["niveau_sommaire_max"])

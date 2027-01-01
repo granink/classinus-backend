@@ -34,9 +34,11 @@ from core import document_long_sources as _sources
 from core import document_long_relecture as _relecture
 from core import document_long_sortie as _sortie
 from core import document_long_structure as _structure
+from core import conformite_documents
 from core import document_propre
 from core import stockage_r2
 from core.generation_documents import BUCKET
+from core.generation_word_riche_parametres import PARAMETRES as _PARAMETRES_WORD
 from core.usage_llm import contexte_usage, journaliser_usage
 
 PARAMETRES = {
@@ -66,6 +68,7 @@ PARAMETRES = {
     "source_max_caracteres": 3_000_000,
 }
 
+_MOTS_COLONNES = _PARAMETRES_WORD["noms_colonnes"]
 _RE_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 
@@ -431,6 +434,35 @@ def lire_sources(liens: list, user_id: str) -> str:
     return "\n\n".join(morceaux)
 
 
+def _exigence_de_colonnes(demandes) -> list:
+    """["colonnes:2"] ou ["colonnes:3"] si la personne a demandé des colonnes, sinon une liste vide."""
+    codes, _ = conformite_documents.lire_exigences(demandes)
+    return [code for code in codes if code.startswith("colonnes:")][:1]
+
+
+_RE_BLOC_OUVRE = re.compile(r"^\s*:::\s*([^\s:]+)")
+
+
+def _sans_colonnes_du_redacteur(texte: str) -> str:
+    """Retire les blocs de colonnes écrits par le rédacteur et garde leur texte. Un seul bloc restant suffirait à
+    empêcher la mise en colonnes de tout le document."""
+    sortie, pile = [], []
+    for ligne in texte.split("\n"):
+        ouvre = _RE_BLOC_OUVRE.match(ligne)
+        if ouvre:
+            pile.append(ouvre.group(1).lower() in _MOTS_COLONNES)
+            if pile[-1]:
+                continue
+        elif ligne.strip() == ":::" and pile:
+            if pile.pop():
+                continue
+        elif ligne.strip() == "|||" and pile and pile[-1]:
+            sortie.append("")
+            continue
+        sortie.append(ligne)
+    return "\n".join(sortie)
+
+
 def creer_etat(titre: str, format_: str, plan: list, brief: str, options: dict, langue: str, user_id: str, pages_cible: int = 0,
                 modele: str = "", effort: str = None,
                 feuille_de_style: dict = None, reference_style: str = "") -> dict:
@@ -463,6 +495,8 @@ def creer_etat(titre: str, format_: str, plan: list, brief: str, options: dict, 
     total = sum(c["pages"] for c in chapitres)
     if total > PARAMETRES["pages_total_max"]:
         raise ValueError(f"Au plus {PARAMETRES['pages_total_max']} pages au total (le plan en demande {total}).")
+    options = dict(options or {})
+    options["exigences"] = _exigence_de_colonnes(options.get("exigences")) if format_ in ("word", "pdf") else []
     etat = {
         "id": str(uuid.uuid4()), "user_id": user_id or "", "titre": str(titre).strip(), "format": format_,
         "brief": str(brief or "").strip(), "options": options, "langue": langue or "fr", "chapitres": chapitres,
@@ -477,7 +511,11 @@ def creer_etat(titre: str, format_: str, plan: list, brief: str, options: dict, 
 
 def assembler_markdown(etat: dict) -> str:
     separateur = "\n\n\\newpage\n\n" if PARAMETRES["saut_de_page_entre_chapitres"] and etat["format"] != "markdown" else "\n\n"
-    parties = [_structure.chapitre_numerote(n, c["titre"], c["texte"]) for n, c in enumerate(etat["chapitres"], 1)]
+    en_colonnes = bool((etat.get("options") or {}).get("exigences"))
+    parties = [
+        _structure.chapitre_numerote(n, c["titre"], _sans_colonnes_du_redacteur(c["texte"]) if en_colonnes else c["texte"])
+        for n, c in enumerate(etat["chapitres"], 1)
+    ]
     return document_propre.nettoyer_contenu(separateur.join(parties))
 
 
@@ -547,6 +585,7 @@ def _livrer(etat: dict) -> None:
     if len(markdown) > PARAMETRES["source_max_caracteres"]:
         raise ValueError("Le document est trop long pour être assemblé.")
     format_, options = etat["format"], dict(etat["options"])
+    # Les colonnes demandées par la personne : options["exigences"], lues par le Word et par le PDF.
     if format_ == "word":
         # « decor » ne concerne que les présentations : le générateur Word le refuse (TypeError).
         options.pop("decor", None)

@@ -249,6 +249,12 @@ def _blocs(lignes: list):
         i += 1
 
 
+def colonnes_demandees(exigences) -> int:
+    """Nombre de colonnes demandé par une exigence « colonnes:2 » ou « colonnes:3 », 0 si aucune."""
+    codes = (str(e).replace(" ", "").lower() for e in exigences or [])
+    return next((int(c[-1]) for c in codes if re.fullmatch(r"colonnes:[23]", c)), 0)
+
+
 def preparer_markdown(texte: str, theme: dict, colonnes: int = 0) -> str:
     """Met le corps du texte en colonnes : style « revue » avec de longs passages, ou colonnes demandées par la
     personne (`colonnes`). Un texte qui pose déjà ses propres colonnes n'est pas touché. Les titres principaux,

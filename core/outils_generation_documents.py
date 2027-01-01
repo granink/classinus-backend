@@ -590,7 +590,10 @@ _DOC_LONG = (
     "Options de mise en forme (Word et PDF) : couleurs ({\"principale\", \"accent\", \"texte\"} en hexadécimal ; Word et PDF "
     "en noir et blanc par défaut, une couleur discrète seulement si le sujet ou la personne le demande ; à choisir "
     "selon le sujet), police et police_titres ({polices}), page_de_garde avec sous_titre, auteur et date, sommaire "
-    "(true par défaut), langue (fr ou en), orientation, marges_cm, taille_police_pt, interligne. En PowerPoint : "
+    "(true par défaut), langue (fr ou en), orientation, marges_cm, taille_police_pt, interligne.\n"
+    "exigences (Word et PDF) : si la personne demande le texte sur deux ou trois colonnes, donne [\"colonnes:2\"] "
+    "ou [\"colonnes:3\"] au premier appel. Le serveur met alors lui-même le texte en colonnes.\n"
+    "En PowerPoint : "
     "couleurs ({\"fond\", \"texte\", \"principale\", \"accent\", \"couverture\"}), decor (bande, cercles, filet, angle, "
     "pastilles ou double), sous_titre, sommaire.\n\n"
     "Propositions : pour un grand document, le serveur prépare d'abord plusieurs propositions (plan court et début) "
@@ -636,6 +639,7 @@ def generer_document_long(
     arreter: bool = False,
     choix_proposition: int = None,
     autres_propositions: bool = False,
+    exigences: list = None,
     ctx: Context = None,
 ) -> str:
     try:
@@ -689,7 +693,7 @@ def generer_document_long(
                     "auteur": _propre.auteur_du_document(auteur), "date": date,
                     "sommaire": sommaire, "langue": langue, "orientation": orientation, "marges_cm": marges_cm,
                     "taille_police_pt": taille_police_pt, "interligne": interligne, "decor": decor,
-                    "langage": langage,
+                    "langage": langage, "exigences": exigences or [],
                 }
                 try:
                     conversation_id = ctx.request_context.request.query_params.get("conversation_id") or ""

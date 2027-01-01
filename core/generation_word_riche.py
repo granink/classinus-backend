@@ -1273,8 +1273,7 @@ def construire_document_word(
     rendu["notes"] = notes
     rendu["textes_notes"] = textes_notes
     demandes = list(exigences or []) if document_existant is None else _lire_options(document)["exigences"].split("|")
-    colonnes = next((int(c[-1]) for c in (str(d).replace(" ", "").lower() for d in demandes)
-                     if re.fullmatch(r"colonnes:[23]", c)), 0)
+    colonnes = styles_composes_word.colonnes_demandees(demandes)
     lignes = styles_composes_word.preparer_markdown(texte_normalise, theme_resolu, colonnes).split("\n")
     numeros_en_cours: dict = {}
     encadre_courant = None

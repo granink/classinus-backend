@@ -60,3 +60,4 @@ test_fournisseur_kilo.py
 test_comparaison_modeles.py
 test_document_long_structure.py
 test_document_long_sources.py
+test_document_long_colonnes.py

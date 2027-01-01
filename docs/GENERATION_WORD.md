@@ -74,6 +74,8 @@ The Classinus viewer (`docx-preview`) displays neither `<m:limUpp>` nor `<m:acc>
 
 ## Long documents, layout and nothing left as raw code (17/12/2026)
 
+Columns (Word and PDF): when the person asks for the text in two or three columns, the AI passes `exigences: ["colonnes:2"]` (or `colonnes:3`) on the first call. The requirement is kept in the document options and the server itself sets the body in columns at assembly, in both formats. Column blocks written by the writing model are then unfolded, so the whole document follows the same layout.
+
 ### `generer_document_long` (core/document_long.py)
 For documents of 20 to 300 pages (Word, PDF or Markdown), and for long presentations of 30 to 300 slides (`format: "powerpoint"`: a chapter is a section, `pages` is its number of slides, a section title slide is added automatically, the slides are written as `## Title` plus short bullets, and the real slide count of the .pptx file is read back). The chat AI only supplies the plan (chapters with target pages and a short instruction). The server then:
 1. writes each chapter with a writing model, one chapter per reply when the model's output limit allows it, until the chapter reaches its target length (a premature end marker does not close a chapter that is under 75% of its target);
