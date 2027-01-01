@@ -49,6 +49,7 @@ from identite_modele import message_systeme, systeme_avec_identite
 from core.comparaison_modeles import ajouter_question
 from clients_outils_llm import client_avec_outils, modele_a_des_outils
 import prompt_thonny
+from core.demande_fichier import outils_pour_fichier_demande, consigne_fichier
 
 # Outils de l'éditeur de code, donnés au chat dès que l'éditeur est monté, canal actif ou non.
 GROUPES_OUTILS_EDITEUR = ["lire_editeur", "montrer_dans_editeur", "ecrire_dans_editeur"]
@@ -560,6 +561,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
     # sinon il ne peut pas aller chercher le texte (12/12/2026). Jetons remplacés par les vrais noms dans
     # filtrer_catalogue_par_outil_force (core/mcp_tools.py).
     outils_forces_contexte.extend(jetons_outils_contexte_ajoute(contexte_ajoute))
+    outils_forces_contexte.extend(outils_pour_fichier_demande(message_utilisateur))
     if media_joint_present(message_utilisateur, historique):
         # 26/10/2026, demande Bourama : une vidéo ou un audio joint n'est plus lu à
         # l'envoi, c'est le modèle qui décide. Le message ne contient que ses
@@ -979,7 +981,7 @@ def chat(message_utilisateur=None, historique=None, user_id=None, reprise=None, 
         outils_mcp, fiches_outils_forces = differer_outils_forces(outils_mcp, outils_forces_contexte, outils_choisis_par_utilisateur)
         noms_outils_differes = noms_avant_retrait - {o["function"]["name"] for o in outils_mcp}
         if fiches_outils_forces and system_final:
-            system_final += fiches_outils_forces
+            system_final += fiches_outils_forces + consigne_fichier(noms_outils_differes)
     if avait_des_outils:
         outils_mcp = outils_mcp + [_outil_garder_outils()]
         _ecrire_outils_retenus(conversation_id, [])
