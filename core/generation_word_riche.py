@@ -91,7 +91,7 @@ _RE_EN_LIGNE = re.compile(
     r"|(?<![\w*])\*(?!\s)(?P<i>[^*]+?)(?<!\s)\*(?![\w*])"
     r"|(?<![\w_])_(?!\s)(?P<i2>[^_]+?)(?<!\s)_(?![\w_])"
     r"|`(?P<c>[^`]+)`"
-    r"|\[(?P<lt>[^\]]+)\]\((?P<lu>https?://[^)\s]+)\)"
+    r"|\[(?P<lt>[^\]]+)\]\((?P<lu>https?://(?:[^()\s]|\([^()\s]*\))+)\)"
     r"|<u>(?P<u>.+?)</u>"
     r"|~~(?P<s>.+?)~~"
     r"|(?P<br><br\s*/?>)"
@@ -112,7 +112,7 @@ _RE_ALIGNEMENT = re.compile(r"^\s*:::\s*(centre|center|droite|right|gauche|left|
 _RE_FIN_ALIGNEMENT = re.compile(r"^\s*:::\s*$")
 _RE_DIRECTIVE = re.compile(r"^\s*:::\s*(?P<nom>[^\s:]+)(?:\s+(?P<argument>\S.*?))?\s*$")
 _RE_SEPARATEUR_COLONNE = re.compile(r"^\s*(\|\|\||:::\s*(colonne|column|suivante|next))\s*$", re.IGNORECASE)
-_RE_IMAGE = re.compile(r'^\s*!\[(?P<alt>[^\]]*)\]\((?P<url>https?://[^)\s]+)(?:\s+"[^"]*")?\)\s*$')
+_RE_IMAGE = re.compile(r'^\s*!\[(?P<alt>[^\]]*)\]\((?P<url>https?://(?:[^()\s]|\([^()\s]*\))+)(?:\s+"[^"]*")?\)\s*$')
 _ALIGNEMENTS = {
     "centre": WD_ALIGN_PARAGRAPH.CENTER, "center": WD_ALIGN_PARAGRAPH.CENTER,
     "droite": WD_ALIGN_PARAGRAPH.RIGHT, "right": WD_ALIGN_PARAGRAPH.RIGHT,

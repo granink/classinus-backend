@@ -13,6 +13,7 @@ import os
 
 from core import document_long_memoire as _memoire
 from core import document_long_miniature as _miniature
+from core import document_long_structure as _structure
 
 _DEFAUTS = {
     "DOCUMENT_LONG_CONSIGNE_MAX": 60000,
@@ -103,8 +104,8 @@ def _stable(etat: dict, indice: int, palier: int) -> str:
     if reference and palier < 3:
         morceaux.append(f"RÉFÉRENCE DE STYLE (imiter la manière d'écrire, ne pas reprendre le contenu) :\n{reference}")
     plan = []
-    for n, chapitre in enumerate(chapitres, 1):
-        ligne = f"{n}. {chapitre['titre']} (~{chapitre.get('pages_prevues') or chapitre['pages']} {unite})"
+    for n, chapitre in zip(_structure.numeros(chapitres), chapitres):
+        ligne = f"{str(n) + '.' if n else '*'} {chapitre['titre']} (~{chapitre.get('pages_prevues') or chapitre['pages']} {unite})"
         miniature = chapitre.get("miniature") or {}
         sujet = miniature.get("role") or miniature.get("resume") or chapitre.get("consigne") or ""
         if sujet and palier < 2:

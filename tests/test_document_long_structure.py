@@ -74,6 +74,29 @@ class StructureTest(unittest.TestCase):
         anglais = s.regrouper_fin("## Sources\n\n- a\n\n## Model\n\nx\n\n## Sources\n\n- b")
         self.assertEqual(anglais, "## Model\n\nx\n\n## Sources\n\n- a\n\n- b")
 
+    def test_ajout_tardif_place_avant_les_sources(self):
+        avant, suite, apres = s.inserer_avant_fin("## A\n\nx\n\n## Sources\n\n- y", "### Tard\n\nz")
+        self.assertEqual((avant, suite, apres), ("## A\n\nx", "### Tard\n\nz", "## Sources\n\n- y"))
+
+    def test_sous_titre_sous_les_pieges_reste_avec_eux(self):
+        existant = "## A\n\n## Pièges\n\n### Un"
+        self.assertEqual(s.inserer_avant_fin(existant, "### Deux"), (existant, "### Deux", ""))
+
+    def test_formule_ouverte_refermee(self):
+        rendu = s.reparer_formules("$$\n\n\\Delta y=1,\n\navec la suite du texte.\n\n\\mathbb{E}[x]=0.")
+        self.assertEqual(rendu.count("$$"), 4)
+        self.assertIn("avec la suite du texte.", rendu)
+
+    def test_formule_fermee_intacte(self):
+        for texte in ("$$\nx_{it}\n$$", "$$a=1$$", "```\n$$\n```"):
+            self.assertEqual(s.reparer_formules(texte), texte)
+
+    def test_plan_d_introduction_non_numerote(self):
+        chapitres = [{"titre": "Plan détaillé et notations"}, {"titre": "Rappels"}]
+        self.assertEqual(s.numeros(chapitres), [0, 1])
+        self.assertEqual(s.numeros([{"titre": "Plan d'affaires"}]), [1])
+        self.assertEqual(s.chapitre_numerote(0, "Plan détaillé", "## But\n\nx"), "# Plan détaillé\n\n## But\n\nx")
+
     def test_titre_du_chapitre_reecrit_retire(self):
         for ligne in ("## Chapitre 5 : System GMM", "# 5. System GMM", "**System GMM**", "## Chapter 5: System GMM"):
             self.assertEqual(s.sans_titres_en_double(ligne + "\n\nCorps.", "System GMM"), "Corps.", ligne)

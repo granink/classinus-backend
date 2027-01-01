@@ -181,6 +181,9 @@ def _systeme(langue: str, format_: str = "word") -> str:
         "code LaTeX hors de $, et les mots d'une formule dans \\text{}. Ne numérote pas les titres. Un montant ou un "
         "terme déjà défini garde le même sens (ce qu'il comprend, comment il se calcule). Encadrés colorés possibles : une ligne :::info (ou :::astuce, :::attention, "
         ":::definition, :::exemple), le contenu, puis une ligne :::. Pas de HTML.\n"
+        "Aucun programme n'est exécuté pendant la rédaction : n'écris jamais qu'une simulation, une estimation "
+        "ou un code a donné un résultat, et n'en invente pas. Un chiffre inventé pour expliquer est présenté "
+        "comme un exemple illustratif, et son calcul doit être juste.\n"
         f"{CONSIGNE_GRAPHIQUE if format_ in ('word', 'pdf') else ''}"
         "Fond : développe vraiment (explications, exemples chiffrés, cas concrets), sans remplissage ni répétition "
         "des chapitres déjà écrits. N'écris pas de conclusion générale du document sauf si on te le demande.\n"
@@ -266,8 +269,9 @@ def _preparer_consigne(etat: dict, indice: int) -> tuple:
     if avec_memoire:
         return _consignes.construire(etat, indice, en_cours)
     abrege = "diapo." if diapos else "p."
+    rangs = _structure.numeros(chapitres)
     plan = "\n".join(
-        f"{n + 1}. {c['titre']} (~{c['pages']} {abrege})" + ((" <- SECTION EN COURS" if diapos else " <- CHAPITRE EN COURS") if n == indice else "")
+        f"{str(rangs[n]) + '.' if rangs[n] else '*'} {c['titre']} (~{c['pages']} {abrege})" + ((" <- SECTION EN COURS" if diapos else " <- CHAPITRE EN COURS") if n == indice else "")
         for n, c in enumerate(chapitres)
     )
     morceaux = [f"DOCUMENT : {etat['titre']}"]
@@ -362,7 +366,10 @@ def _avancer_chapitre(etat: dict, indice: int) -> None:
         morceau = _structure.retirer_redites(chapitre["texte"], morceau)
         # Une réponse qui ne fait que répéter n'apporte rien : le chapitre est terminé.
         produit = bool(morceau) or bool(chapitre.get("coupe"))
-    chapitre["texte"] = _raccorder(chapitre["texte"], morceau)
+    avant, apres = chapitre["texte"], ""
+    if document_redige:
+        avant, morceau, apres = _structure.inserer_avant_fin(avant, morceau)
+    chapitre["texte"] = _raccorder(_raccorder(avant, morceau), apres)
     mots = _mots(chapitre["texte"])
     cible = chapitre["mots_cible"]
     atteint = mots >= cible * PARAMETRES["part_cible_atteinte"] and not chapitre.get("coupe")
@@ -512,9 +519,10 @@ def creer_etat(titre: str, format_: str, plan: list, brief: str, options: dict, 
 def assembler_markdown(etat: dict) -> str:
     separateur = "\n\n\\newpage\n\n" if PARAMETRES["saut_de_page_entre_chapitres"] and etat["format"] != "markdown" else "\n\n"
     en_colonnes = bool((etat.get("options") or {}).get("exigences"))
+    chapitres = etat["chapitres"]
     parties = [
         _structure.chapitre_numerote(n, c["titre"], _sans_colonnes_du_redacteur(c["texte"]) if en_colonnes else c["texte"])
-        for n, c in enumerate(etat["chapitres"], 1)
+        for n, c in zip(_structure.numeros(chapitres), chapitres)
     ]
     return document_propre.nettoyer_contenu(separateur.join(parties))
 
