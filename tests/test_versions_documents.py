@@ -374,3 +374,11 @@ class TestOutilsMcp(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_completer_propositions_garde_les_descriptions():
+    """Les cartes des 2e et 3e versions affichaient seulement le type du fichier : leur description était perdue."""
+    brut = {"couleurs": {"principale": "#112233"}, "description_fr": "Sobre", "description_en": "Plain"}
+    complets = vd.completer_propositions([brut], "word", {"principale": "#000000"}, "Titre")
+    assert complets[0]["description_fr"] == "Sobre" and complets[0]["description_en"] == "Plain"
+    assert "description_fr" not in vd.styles_valides(complets, "word")[0]

@@ -96,7 +96,15 @@ def completer_propositions(autres_versions, genre: str, couleurs=None, titre: st
 
     Jamais de refus : un refus obligeait le modèle à recommencer l'appel (29/12/2026)."""
     attendus = max(versions_max() - 1, 0)
-    complets = [style for style in styles_valides(autres_versions, genre) if style.get("couleurs") or (genre != "powerpoint" and (style.get("police") or style.get("langage")))]
+    # Chaque style garde la description écrite pour lui : elle s'affiche dans sa carte (core/cartes_versions.py).
+    # La fabrication repasse par styles_valides, qui ne transmet que les réglages de style.
+    complets = []
+    for brut in autres_versions if isinstance(autres_versions, (list, tuple)) else []:
+        for style in styles_valides([brut], genre):
+            if style.get("couleurs") or (genre != "powerpoint" and (style.get("police") or style.get("langage"))):
+                textes = {cle: brut[cle] for cle in ("description_fr", "description_en") if brut.get(cle)}
+                complets.append({**style, **textes})
+    complets = complets[:attendus]
     base = _couleurs_valides(couleurs)
     principale = couleur_valide(base.get("principale")) or couleur_de_secours(titre)
     cle_police = "police_titre" if genre == "powerpoint" else "police"
