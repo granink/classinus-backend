@@ -259,7 +259,7 @@ def _preparer_consigne(etat: dict, indice: int) -> tuple:
     if indice > 0 and chapitres[indice - 1]["texte"]:
         fin_precedent = chapitres[indice - 1]["texte"][-PARAMETRES["contexte_precedent_caracteres"]:]
         en_cours.append(f"FIN DU CHAPITRE PRÉCÉDENT (pour le fil, ne le répète pas) :\n{fin_precedent}")
-    en_cours += _sources.en_texte(chapitre) + _suite_et_longueur(etat, indice, avec_memoire)
+    en_cours += _suite_et_longueur(etat, indice, avec_memoire)
     if avec_memoire:
         return _consignes.construire(etat, indice, en_cours)
     abrege = "diapo." if diapos else "p."
@@ -331,15 +331,11 @@ def _raccorder(texte: str, morceau: str) -> str:
 def _avancer_chapitre(etat: dict, indice: int) -> None:
     """Un appel au modèle d'écriture pour le chapitre `indice`, et mise à jour de son texte."""
     chapitre = etat["chapitres"][indice]
-    _sources.preparer(etat, indice)
     consigne, prefixe = _preparer_consigne(etat, indice)
     jeton = contexte_usage.set({"document": etat["id"], "chapitre": indice + 1})
     appel = _sortie.ouvrir(_sortie.limites(_modele_d_ecriture(etat))[0], prefixe)
     try:
-        brut = ecrire_texte(
-            _systeme(etat["langue"], etat["format"]), consigne,
-            modele=etat.get("modele") or "", effort=etat.get("effort"),
-        )
+        brut = _sources.ecrire_chapitre(etat, chapitre, ecrire_texte, _systeme(etat["langue"], etat["format"]), consigne)
         coupe = _sortie.coupee()
     finally:
         _sortie.fermer(appel)
