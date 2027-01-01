@@ -10,7 +10,7 @@ il ne bloque jamais le document.
 Cohérence : un fait de la fiche n'est jamais retiré ni remplacé. Le premier posé fait foi, une valeur différente
 est notée dans etat["contradictions"] pour la relecture. Seuls les résumés sont raccourcis, à la lecture.
 
-Le modèle se change sans redéploiement (ligne `document_long_modele_resume` de la table parametres_outils,
+Les résumés sont faits par le modèle choisi par la personne. Sans choix, le modèle se change sans redéploiement (ligne `document_long_modele_resume` de la table parametres_outils,
 colonne valeur_texte), lu à chaque appel. Réglages : voir docs/GENERATION_WORD.md.
 """
 import json
@@ -43,8 +43,10 @@ def reglage_texte(cle: str, variable: str) -> str:
     return os.environ.get(variable, "").strip()
 
 
-def modele_resume() -> str:
-    """Modèle des résumés : réglage (voir reglage_texte), sinon le modèle DeepSeek principal."""
+def modele_resume(choisi: str = "") -> str:
+    """Modèle des résumés : celui choisi par la personne (01/01/2027). Sans choix : réglage, puis DeepSeek."""
+    if choisi:
+        return choisi
     valeur = reglage_texte(CLE_MODELE, "DOCUMENT_LONG_MODELE_RESUME")
     if valeur:
         return valeur
@@ -61,8 +63,11 @@ def appeler_modele(systeme: str, consigne: str, modele: str) -> str:
 
     distributeur = distributeur_du_modele(modele)
     client = client_avec_outils(modele) or (creer_client_deepseek(modele) if distributeur == "deepseek" else None)
-    if client is None:
-        raise RuntimeError(f"aucun client disponible pour le modèle {modele}")
+    if client is None:  # modèle sans client à outils : son chemin texte seul
+        from core.fournisseurs_llm import generer_reponse_premium
+
+        flux = generer_reponse_premium(modele, systeme, [{"role": "user", "content": consigne}])
+        return "".join(m for m in flux if isinstance(m, str))
     effort = effort_valide_pour_modele(modele, None)
     # DeepSeek lit max_tokens ; les autres lisent max_completion_tokens (ou l'ignorent).
     cle_sortie = "max_tokens" if distributeur == "deepseek" else "max_completion_tokens"
@@ -234,7 +239,7 @@ def retenir(etat: dict, indice: int) -> None:
     jeton = contexte_usage.set({"document": etat["id"], "chapitre": indice + 1})
     for essai in range(_miniature.reglage("DOCUMENT_LONG_RESUME_ESSAIS")):
         try:
-            brut = appeler_modele(_systeme(etat["langue"]), _consigne(etat, indice), modele_resume())
+            brut = appeler_modele(_systeme(etat["langue"]), _consigne(etat, indice), modele_resume(etat.get("modele") or ""))
             _ranger(etat, indice, _miniature._lire_json(brut))
             erreur = ""
             break
