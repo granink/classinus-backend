@@ -709,6 +709,9 @@ def _preparer_image(octets: bytes):
     """Renvoie (octets PNG ou JPEG, largeur, hauteur). Les autres formats sont convertis en PNG."""
     from PIL import Image
 
+    from core.image_svg import en_png
+
+    octets = en_png(octets)
     image = Image.open(io.BytesIO(octets))
     largeur, hauteur = image.size
     if largeur * hauteur > PARAMETRES["image_pixels_total_max"]:

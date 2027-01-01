@@ -372,7 +372,9 @@ def _telecharger_image(url: str):
     try:
         from PIL import Image, ImageOps
 
-        image = ImageOps.exif_transpose(Image.open(io.BytesIO(_octets_image(url))))
+        from core.image_svg import en_png
+
+        image = ImageOps.exif_transpose(Image.open(io.BytesIO(en_png(_octets_image(url)))))
         image.thumbnail((PARAMETRES["image_pixels_max"],) * 2)
         flux = io.BytesIO()
         if image.mode in ("RGBA", "LA", "P"):

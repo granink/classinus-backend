@@ -31,6 +31,7 @@ from core.generation_3d import (
 )
 from core.generation_images import generer_image as _generer_image, image_generation_disponible
 from core.segmentation_sam import sam_disponible, segmenter_et_detourer as _segmenter_et_detourer
+from core.recherche_iconoforge import chercher_dessins
 from core.recherche_image import rechercher_images as _rechercher_images
 from core.recherche_video import rechercher_videos as _rechercher_videos
 from core.recherche_video_libre import rechercher_videos_libres as _rechercher_videos_libres
@@ -326,7 +327,7 @@ _CHAMPS_IMAGE_INUTILES_AU_MODELE = ("miniature", "source_name", "source_domain")
 
 
 @mcp_generation.tool()
-def rechercher_image(requete: str, nombre: int = 40, page: int = 1) -> str:
+def rechercher_image(requete: str, nombre: int = 40, page: int = 1, dessin: bool = False) -> str:
     """
     Recherche des images existantes sur plusieurs sources du web, interrogées
     en parallèle. Par défaut, renvoie jusqu'à 40 résultats. nombre accepte
@@ -336,6 +337,11 @@ def rechercher_image(requete: str, nombre: int = 40, page: int = 1) -> str:
     Chaque résultat fournit titre, url, credit et, si disponible,
     source_url. source_url est la page web d'origine
     de l'image, pas le moteur de recherche ni le service qui a interrogé l'API.
+
+    dessin=true cherche des dessins libres (objets, personnes, scènes, sciences)
+    au lieu de photos : requête courte en français ou en anglais, par exemple
+    « pomme ». Pour un document, un cours, un exercice ou une présentation,
+    cherche les dessins comme tu cherches les photos, et garde ce qui convient.
 
     RIEN ne s'affiche automatiquement. Lis les titres et les informations de
     chaque résultat, puis garde UNIQUEMENT les images qui correspondent
@@ -357,7 +363,8 @@ def rechercher_image(requete: str, nombre: int = 40, page: int = 1) -> str:
     try:
         nombre = max(1, min(int(nombre), 100))
         page = max(1, int(page))
-        images = _rechercher_images(requete, nombre=nombre, page=page)
+        chercher = chercher_dessins if dessin else _rechercher_images
+        images = chercher(requete, nombre=nombre, page=page)
         if not images:
             return "Aucune image trouvée pour cette recherche."
         return json.dumps(
