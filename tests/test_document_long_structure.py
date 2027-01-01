@@ -18,7 +18,7 @@ class RedacteurSimule(unittest.TestCase):
             consignes.append(consigne)
             return next(file)
 
-        with patch.object(dl, "ecrire_texte", ecrire), patch.object(dl._sources, "preparer"):
+        with patch.object(dl, "ecrire_texte", ecrire), patch.object(dl._sources, "active", return_value=False):
             for _ in reponses:
                 dl._avancer_chapitre(etat, 0)
         return dl, etat, consignes
