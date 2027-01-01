@@ -84,7 +84,18 @@ def donnees_message(etat: dict) -> dict:
         "id": etat["id"], "titre": etat["titre"], "nom": nom, "url": etat["url"],
         "format": etat["format"], "pages": etat.get("pages"), "pages_visees": etat.get("pages_cible"),
         "bibliotheque": bool(etat.get("bibliotheque")),
+        "chapitres": [c["titre"] for c in etat.get("chapitres") or []],
+        "pages_estimees": None if etat.get("pages") else _estimer_pages(etat),
     }
+
+
+def _estimer_pages(etat: dict):
+    """Taille annoncée quand le fichier n'a pas pu être compté."""
+    if not etat.get("chapitres"):
+        return None
+    if etat["format"] == "powerpoint":
+        return len(_dl.diapositives_depuis_etat(etat))
+    return _dl._pages_estimees(etat)
 
 
 def texte_message(donnees: dict, langue: str) -> str:
@@ -93,15 +104,38 @@ def texte_message(donnees: dict, langue: str) -> str:
     nom = donnees["nom"].replace("[", "(").replace("]", ")")
     lien = f"[{nom}]({donnees['url']})"
     lignes = [f"Your document is ready: {lien}" if anglais else f"Ton document est prêt : {lien}"]
-    if donnees.get("pages"):
-        unite = "slide" if donnees["format"] == "powerpoint" else "page"
+    chapitres = donnees.get("chapitres") or []
+    pages = donnees.get("pages") or donnees.get("pages_estimees")
+    faits = []
+    if pages:
+        diapos = donnees["format"] == "powerpoint"
         if anglais:
-            lignes.append(f"{donnees['pages']} {unite}(s), target: {donnees['pages_visees']}.")
+            unite = ("slide" if diapos else "page") + ("s" if pages > 1 else "")
+            environ = "" if donnees.get("pages") else "about "
         else:
-            unite = "diapositive" if unite == "slide" else unite
-            lignes.append(f"{donnees['pages']} {unite}(s), visé : {donnees['pages_visees']}.")
+            unite = ("diapositive" if diapos else "page") + ("s" if pages > 1 else "")
+            environ = "" if donnees.get("pages") else "environ "
+        faits.append(f"{'is' if anglais else 'fait'} {environ}**{pages} {unite}**")
+    if chapitres:
+        nombre = len(chapitres)
+        accord = "s" if nombre > 1 else ""
+        faits.append(f"{'has' if anglais else 'contient'} {nombre} {'chapter' if anglais else 'chapitre'}{accord}")
+    if faits:
+        titre = donnees["titre"].replace("*", "")
+        phrase = f"**{titre}** " + (" and " if anglais else " et ").join(faits)
+        if chapitres:
+            liste = "\n".join(f"{n}. {t}" for n, t in enumerate(chapitres, 1))
+            lignes.append(f"{phrase}{':' if anglais else ' :'}\n\n{liste}")
+        else:
+            lignes.append(f"{phrase}.")
+    suite = []
     if donnees.get("bibliotheque"):
-        lignes.append("It is also saved in your library." if anglais else "Il est aussi rangé dans ta bibliothèque.")
+        suite.append("It is also saved in your library." if anglais else "Il est aussi rangé dans ta bibliothèque.")
+    suite.append(
+        "You can ask me to summarize a chapter or prepare exercises about it." if anglais
+        else "Tu peux me demander de résumer un chapitre ou de préparer des exercices dessus."
+    )
+    lignes.append(" ".join(suite))
     return "\n\n".join(lignes)
 
 
