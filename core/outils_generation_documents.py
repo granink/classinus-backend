@@ -150,7 +150,8 @@ def _phrase_versions(versions, avertissements_principaux=None) -> str:
         return texte
     return texte + (
         " La carte de chaque fichier affiche déjà sa description : écris les liens sans redécrire les versions à "
-        "côté, et sans lien d'aperçu PDF. Chacune avec son lien."
+        "côté, et sans lien d'aperçu PDF. Chacune avec son lien. Écris les liens l'un sous l'autre, sans puce, "
+        "titre ni étiquette entre eux (pas de « Version 1 : ») : les cartes se rangent alors côte à côte."
     )
 
 
