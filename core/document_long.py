@@ -62,6 +62,8 @@ PARAMETRES = {
     "part_cible_minimale_si_fin": 0.75,
     "fins_annoncees_max": 2,
     "part_pages_acceptee": 0.92,
+    "pages_par_image": 0.4,
+    "part_minimale_reequilibrage": 0.6,
     "extensions_max": 2,
     "titres_rappeles_max": 120,
     "contexte_precedent_caracteres": 900,
@@ -72,6 +74,7 @@ PARAMETRES = {
 }
 
 _MOTS_COLONNES = _PARAMETRES_WORD["noms_colonnes"]
+_RE_VISUEL = re.compile(r"(?m)^\s*(?:!\[|:::\s*(?:graphique|chart))")
 _RE_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 
@@ -168,7 +171,8 @@ def _systeme_diapositives(langue: str) -> str:
 
 CONSIGNE_GRAPHIQUE = (
     "Graphiques, seulement avec des chiffres fournis ou sûrs : une ligne :::graphique colonnes Titre (ou barres, "
-    "ligne, camembert), un tableau (catégories puis une colonne de nombres par série), puis une ligne :::.\n"
+    "ligne, camembert), un tableau (catégories puis une colonne de nombres par série), puis une ligne :::. "
+    "Jamais de graphique dessiné avec des caractères.\n"
 )
 
 
@@ -188,6 +192,9 @@ def _systeme(langue: str, format_: str = "word") -> str:
         "Aucun programme n'est exécuté pendant la rédaction : n'écris jamais qu'une simulation, une estimation "
         "ou un code a donné un résultat, et n'en invente pas. Un chiffre inventé pour expliquer est présenté "
         "comme un exemple illustratif, et son calcul doit être juste.\n"
+        "Refais chaque opération avant de l'écrire, sans compter un élément deux fois. Un total dit ce qu'il "
+        "comprend et n'oublie aucune dépense nécessaire à ce qu'il prétend couvrir. Un taux ou un seuil officiel "
+        "vient d'une source récente, avec son année.\n"
         f"{CONSIGNE_GRAPHIQUE if format_ in ('word', 'pdf') else ''}"
         "Fond : développe vraiment (explications, exemples chiffrés, cas concrets), sans remplissage ni répétition "
         "des chapitres déjà écrits. N'écris pas de conclusion générale du document sauf si on te le demande.\n"
@@ -385,6 +392,28 @@ def _avancer_chapitre(etat: dict, indice: int) -> None:
     if atteint or assez or chapitre["reponses"] >= PARAMETRES["reponses_max_par_chapitre"] or not produit:
         chapitre["texte"] = _raccorder(chapitre["texte"], chapitre.pop("coupe", ""))
         chapitre["fini"] = True
+        _reequilibrer(etat)
+
+
+def _reequilibrer(etat: dict) -> None:
+    """Quand les chapitres écrits dépassent leur budget (texte et images), les chapitres pas encore commencés
+    sont raccourcis d'autant, pour que le document ne dépasse pas la taille demandée."""
+    if etat["format"] not in ("word", "pdf"):
+        return
+    ecrits = [c for c in etat["chapitres"] if c["fini"] and c["texte"]]
+    a_venir = [c for c in etat["chapitres"] if not c["fini"] and not c["texte"]]
+    restant = sum(c.get("mots_prevus") or c["mots_cible"] for c in a_venir)
+    if not ecrits or not restant:
+        return
+    par_image = PARAMETRES["mots_par_page"][etat["format"]] * PARAMETRES["pages_par_image"]
+    depassement = sum(
+        _mots(c["texte"]) + par_image * len(_RE_VISUEL.findall(c["texte"])) - (c.get("mots_prevus") or c["mots_cible"])
+        for c in ecrits
+    )
+    part = max(1 - max(depassement, 0) / restant, PARAMETRES["part_minimale_reequilibrage"])
+    for c in a_venir:
+        c.setdefault("mots_prevus", c["mots_cible"])
+        c["mots_cible"] = math.ceil(c["mots_prevus"] * part)
 
 
 # --- État ------------------------------------------------------------------------------------------------

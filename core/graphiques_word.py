@@ -49,7 +49,7 @@ _SYNONYMES = {
     "line": "ligne", "lines": "ligne", "courbe": "ligne",
     "pie": "camembert", "secteurs": "camembert",
 }
-_DEVISES = re.compile(r"(TND|DT|EUR|USD|FCFA|CFA|[€$£])", re.IGNORECASE)
+_DEVISES = re.compile(r"(TND|DNT|dinars?|DT|euros?|EUR|USD|FCFA|CFA|[€$£])", re.IGNORECASE)
 
 
 def _nombre(texte: str, langue: str):
@@ -213,6 +213,13 @@ def _ajouter_legende(document, titre: str, langue: str) -> None:
         ecrire(f"{': ' if langue == 'en' else ' : '}{titre}")
 
 
+def _rendre_tableau(lignes: list, debut: int, fin: int) -> None:
+    """Sans ligne |---|, le tableau d'un graphique refusé s'écrirait en lignes de texte avec des barres."""
+    rangs = [n for n in range(debut, fin) if lignes[n].strip().startswith("|")]
+    if len(rangs) > 1 and not _RE_SEPARATEUR.match(lignes[rangs[0] + 1]):
+        lignes.insert(rangs[0] + 1, "|" + "---|" * len(_cellules(lignes[rangs[0]])))
+
+
 def lire_bloc_graphique(lignes: list, i: int, langue: str, avertir):
     """Lit un bloc graphique qui commence à `lignes[i]`, pour Word comme pour le PDF.
 
@@ -234,6 +241,7 @@ def lire_bloc_graphique(lignes: list, i: int, langue: str, avertir):
         avertir(f"Le graphique « {titre or type_brut} » n'a pas été créé ({raison}). Les données sont écrites telles quelles.")
         if fin:
             lignes[fin] = ""
+        _rendre_tableau(lignes, i + 1, fin or len(lignes))
         return i + 1, None
     bloc = {"titre": titre, "type": type_demande, "donnees": donnees, "pourcent": detail, "prepare": prepare}
     return fin + 1, bloc
