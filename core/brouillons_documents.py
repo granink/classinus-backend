@@ -13,7 +13,7 @@ import copy
 import json
 import logging
 
-from core import langages_documents, langages_pptx, styles_imposes_pptx
+from core import document_long_structure, langages_documents, langages_pptx, styles_imposes_pptx
 from core.versions_documents import sans_ancre
 
 TABLE = "brouillons_documents"
@@ -114,6 +114,14 @@ def garder_presentation(user_id, resultat, titre, sous_titre, diapositives, opti
     garder(user_id, resultat, "powerpoint", {
         "titre": titre, "sous_titre": sous_titre, "diapositives": diapositives, "options": options,
     })
+
+
+def sans_redites(user_id, url_precedente: str, contenu: str) -> str:
+    """Suite d'un Word ou d'un PDF : retire les sous-sections déjà écrites (comme pour un long document)."""
+    avant = _precedent(url_precedente, user_id) if user_id and url_precedente else None
+    if not avant or not contenu:
+        return contenu
+    return document_long_structure.retirer_redites(avant["source"].get("markdown") or "", contenu)
 
 
 # Affichage
@@ -326,19 +334,20 @@ def retoucher(brouillon: dict, operations: list) -> tuple:
     return source, comptes
 
 
-def fabriquer(genre: str, source: dict) -> dict:
-    """Refabrique le fichier à partir d'un brouillon. Renvoie le résultat du générateur."""
+def fabriquer(genre: str, source: dict, **extra) -> dict:
+    """Fabrique le fichier à partir de son texte et de ses réglages : sortie commune des longs documents et des
+    retouches, toujours avec les contrôles. `extra` est transmis au générateur."""
     options = dict(source["options"])
     if genre == "word":
         from core.generation_documents import generer_docx
 
         return generer_docx(
-            source["titre"], source["markdown"], options=options, controler=True, formats=source.get("formats"),
+            source["titre"], source["markdown"], options=options, controler=True, formats=source.get("formats"), **extra,
         )
     if genre == "pdf":
         from core.generation_pdf_riche import generer_pdf_riche
 
-        return generer_pdf_riche(source["titre"], source["markdown"], options, controler=True)
+        return generer_pdf_riche(source["titre"], source["markdown"], options, controler=True, **extra)
     from core.generation_documents import generer_pptx
 
     return generer_pptx(
@@ -346,5 +355,5 @@ def fabriquer(genre: str, source: dict) -> dict:
         options.get("decor") or "", options.get("police_titre") or "", options.get("titre_sommaire") or "",
         police_corps=options.get("police_corps") or "", controler=True,
         couverture_dessin=options.get("couverture_dessin"),
-        transition=options.get("transition") or "", langage=options.get("langage") or "",
+        transition=options.get("transition") or "", langage=options.get("langage") or "", **extra,
     )

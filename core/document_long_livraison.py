@@ -136,7 +136,9 @@ def texte_message(donnees: dict, langue: str) -> str:
     a_verifier = donnees.get("pages_a_verifier")
     if a_verifier:
         liste = ", ".join(str(n) for n in a_verifier)
-        lignes.append(f"Pages to check: {liste}." if anglais else f"Pages à vérifier : {liste}.")
+        diapos = donnees["format"] == "powerpoint"
+        mot = ("Slides" if diapos else "Pages") if anglais else ("Diapositives" if diapos else "Pages")
+        lignes.append(f"{mot} to check: {liste}." if anglais else f"{mot} à vérifier : {liste}.")
     suite = []
     if donnees.get("bibliotheque"):
         suite.append("It is also saved in your library." if anglais else "Il est aussi rangé dans ta bibliothèque.")

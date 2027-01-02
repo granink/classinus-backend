@@ -254,6 +254,7 @@ def generer_document(
         if refus:
             return refus
         if suite:
+            contenu_markdown = _brouillons.sans_redites(_utilisateur_de(ctx), suite, contenu_markdown)
             try:
                 source_precedente = _charger_source_pdf_precedente(suite)
             except ValueError as e:
@@ -323,6 +324,7 @@ def generer_document(
 
 generer_document.__doc__ = _DOC_PDF.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"])) + _bloc_langage_document() + _blocs_qualite("pdf") + _conformite_formats.description("pdf")
 generer_document.__doc__ += "\n\n" + _propre.REGLE_CONTENU
+_generer_document_brut = generer_document
 generer_document = mcp_generation.tool()(generer_document)
 
 
@@ -481,6 +483,7 @@ def generer_document_word(
         if refus:
             return refus
         if suite:
+            contenu_markdown = _brouillons.sans_redites(_utilisateur_de(ctx), suite, contenu_markdown)
             try:
                 document_existant = _charger_document_word_precedent(
                     suite, ctx.request_context.request.query_params.get("user_id") if ctx is not None else None
@@ -597,6 +600,11 @@ _DOC_LONG = (
     "generer_document_word (colonnes:2, pdf, sommaire, page_de_garde, paysage, en_tete, equations_numerotees, "
     "interdit:<phrase>). Le serveur applique les réglages et les colonnes lui-même et retire les phrases "
     "interdites.\n"
+    "matiere : tout ce que le rédacteur doit savoir et ne voit pas autrement (faits et décisions de la "
+    "conversation, données lues dans les connecteurs, résultats de calculs déjà exécutés). images : les adresses "
+    "publiques des images à placer (fournies par la personne ou que tu as produites).\n"
+    "PowerPoint : transition, url_modele (modèle .pptx de la personne), autres_couleurs, couverture_dessin, comme "
+    "pour generer_document_powerpoint.\n"
     "Word seulement : en_tete (texte en haut de chaque page), filigrane, formats [\"docx\", \"pdf\"] pour livrer "
     "aussi un PDF.\n"
     "En PowerPoint : "
@@ -649,6 +657,12 @@ def generer_document_long(
     en_tete: str = "",
     filigrane: str = "",
     formats: list = None,
+    matiere: str = "",
+    images: list = None,
+    transition: str = "",
+    url_modele: str = "",
+    autres_couleurs: list = None,
+    couverture_dessin: dict = None,
     ctx: Context = None,
 ) -> str:
     try:
@@ -692,7 +706,11 @@ def generer_document_long(
                     situation = "attente"
                 return _texte_en_cours(etat, situation)
             else:
-                if format in ("word", "pdf", "powerpoint"):
+                if (url_modele or "").strip():
+                    lu = _lire_modele_powerpoint(url_modele, ctx)
+                    if isinstance(lu, str):
+                        return lu
+                if format in ("word", "pdf", "powerpoint") and not (url_modele or "").strip():
                     refus = _cartes_styles.refus_sans_langage(format, langage)
                     if refus:
                         return refus
@@ -704,6 +722,8 @@ def generer_document_long(
                     "taille_police_pt": taille_police_pt, "interligne": interligne, "decor": decor,
                     "langage": langage, "exigences": exigences or [],
                     "en_tete": en_tete, "filigrane": filigrane, "formats": formats or [],
+                    "transition": transition, "url_modele": (url_modele or "").strip(),
+                    "autres_couleurs": autres_couleurs or [], "couverture_dessin": couverture_dessin,
                 }
                 try:
                     conversation_id = ctx.request_context.request.query_params.get("conversation_id") or ""
@@ -717,7 +737,8 @@ def generer_document_long(
                     modele=modele or "", effort=effort,
                     feuille_de_style=feuille_de_style, reference_style=reference_style,
                 )
-                etat["source"] = _document_long.lire_sources(fichiers_source or [], user_id)
+                etat["source"] = _document_long.matiere_du_redacteur(
+                    _document_long.lire_sources(fichiers_source or [], user_id), matiere, images)
                 etat["conversation_id"] = conversation_id
                 if _propositions.a_proposer(etat):
                     etat["phase"] = "propositions"
@@ -1198,6 +1219,7 @@ generer_document_powerpoint.__doc__ = generer_document_powerpoint.__doc__.replac
     "{LANGAGES_PPTX}", " ; ".join(f'"{nom}" ({r["resume"]})' for nom, r in _langages_pptx.LANGAGES.items())
 ) + _blocs_qualite("powerpoint") + _conformite_formats.description("powerpoint")
 generer_document_powerpoint.__doc__ += "\n\n" + _propre.REGLE_CONTENU
+_generer_document_powerpoint_brut = generer_document_powerpoint
 generer_document_powerpoint = mcp_generation.tool()(generer_document_powerpoint)
 
 

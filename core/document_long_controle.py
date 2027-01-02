@@ -41,6 +41,8 @@ def _chapitres_max() -> int:
 
 def preparer_options(options: dict, format_: str, titre: str) -> list:
     """Traduit les demandes précises en réglages : le serveur les applique sans rien demander au modèle."""
+    if format_ == "powerpoint":
+        options["exigences_formats"] = list(options.get("exigences") or [])
     if format_ not in ("word", "pdf"):
         options["exigences"], options["formats"] = [], []
         return []
@@ -120,6 +122,8 @@ def _taches(etat: dict) -> list:
                 "type": "mise_en_page",
                 "probleme": f"À la page {page}, du contenu déborde ou se chevauche. Début de la page : « {texte[:300]} ».",
                 "consigne": (
+                    "Raccourcis le texte de cette diapositive ou répartis le sur deux diapositives."
+                    if etat["format"] == "powerpoint" else
                     "Corrige seulement le bloc en cause : tableau à réduire en colonnes ou en texte, longue adresse "
                     "ou mot sans espace à mettre en lien court, formule trop large à couper en plusieurs lignes."
                 ),
@@ -129,7 +133,7 @@ def _taches(etat: dict) -> list:
 
 def phase_suivante(etat: dict) -> str:
     """« controle » s'il reste une passe de correction à faire, sinon « termine »."""
-    if not active() or etat.get("controle") or etat["format"] not in ("word", "pdf", "markdown"):
+    if not active() or etat.get("controle") or etat["format"] not in ("word", "pdf", "markdown", "powerpoint"):
         return "termine"
     taches = _taches(etat)
     if not taches:

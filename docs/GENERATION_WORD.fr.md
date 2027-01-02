@@ -231,3 +231,5 @@ Chaque appel qui écrit un long document laisse une ligne `[USAGE]` dans les jou
 ## Long document : contrôles après assemblage
 
 Le rendu des pages est mesuré (aucun modèle ne les regarde). Seuls les blocs en cause, et ceux qui contiennent une phrase interdite, sont réécrits, en une seule passe ; ce qui reste est signalé à la personne. Le long document reçoit aussi les demandes précises, l'en-tête, le filigrane, le PDF en plus et un brouillon modifiable. Réglages : `DOCUMENT_LONG_CONTROLE` (`0` coupe les réécritures), `DOCUMENT_LONG_CONTROLE_CHAPITRES_MAX` (`5`).
+
+Les longues présentations reçoivent aussi notes, graphiques natifs, images, modèle de la personne, transitions et palettes. L'IA du chat transmet ce que le rédacteur ne voit pas par `matiere` et `images`.

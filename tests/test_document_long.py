@@ -504,7 +504,7 @@ class TestPresentationLongue(unittest.TestCase):
         recu = {}
 
         def faux_pptx(titre, diapositives, sous_titre="", couleurs=None, decor="", police_titre="",
-                      titre_sommaire="", url_presentation="", police_corps="", langage=""):
+                      titre_sommaire="", url_presentation="", police_corps="", langage="", **_):
             recu.update(titre=titre, n=len(diapositives), sommaire=titre_sommaire, couleurs=couleurs)
             return {"url": "http://x/p.pptx", "url_apercu": None, "avertissements": []}
 

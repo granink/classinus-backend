@@ -20,6 +20,7 @@ for _cle, _valeur in (
 from core import controle_visuel
 from core import document_long as dl
 from core import document_long_controle as controle
+from core import document_long_diapos
 from core import document_long_livraison as livraison
 from core import outils_generation_documents as outils
 
@@ -113,6 +114,10 @@ EXCEPTIONS = {
     "autres_versions": "pas de versions à choisir : les propositions de plan les remplacent",
     "description_version": "idem",
 }
+# Même réglage sous un autre nom, ou propre à l'écriture en plusieurs appels.
+EXCEPTIONS_POWERPOINT = {
+    "diapositives", "url_presentation", "partie_intermediaire", "police_titre", "police_corps", "titre_sommaire",
+}
 
 
 class PariteTest(unittest.TestCase):
@@ -121,6 +126,35 @@ class PariteTest(unittest.TestCase):
         long_ = set(inspect.signature(outils._generer_document_long_brut).parameters)
         manquantes = simple - long_ - set(EXCEPTIONS)
         self.assertEqual(manquantes, set(), f"Options absentes du long document : {manquantes}")
+
+    def test_toute_option_du_pdf_simple_existe_en_long(self):
+        simple = set(inspect.signature(outils._generer_document_brut).parameters)
+        long_ = set(inspect.signature(outils._generer_document_long_brut).parameters)
+        self.assertEqual(simple - long_ - set(EXCEPTIONS), set())
+
+    def test_toute_option_du_powerpoint_simple_existe_en_long(self):
+        simple = set(inspect.signature(outils._generer_document_powerpoint_brut).parameters)
+        long_ = set(inspect.signature(outils._generer_document_long_brut).parameters)
+        self.assertEqual(simple - long_ - set(EXCEPTIONS) - EXCEPTIONS_POWERPOINT, set())
+
+
+class DiaposTest(unittest.TestCase):
+    def test_notes_graphique_et_image(self):
+        texte = (
+            "- une puce\n![x](https://a.test/i.png)\nNotes : à dire\n"
+            ":::graphique colonnes T\n| a | b |\n|---|---|\n| x | 2 |\n| y | 3,5 |\n:::"
+        )
+        diapo = document_long_diapos.diapositive("T", texte)
+        self.assertEqual(diapo["notes"], "à dire")
+        self.assertEqual(diapo["image"], {"url": "https://a.test/i.png"})
+        self.assertEqual(diapo["graphique"]["series"][0]["valeurs"], [2.0, 3.5])
+        self.assertEqual(diapo["contenu"], "- une puce")
+
+    def test_matiere_et_images_transmises_au_redacteur(self):
+        texte = dl.matiere_du_redacteur("", "total 42", ["https://a.test/i.png", "ftp://non"])
+        self.assertIn("total 42", texte)
+        self.assertIn("https://a.test/i.png", texte)
+        self.assertNotIn("ftp://", texte)
 
 
 if __name__ == "__main__":

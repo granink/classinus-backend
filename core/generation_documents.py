@@ -486,11 +486,13 @@ def generer_pptx(
     )
     if modele and autres_versions and not url_presentation:
         avertissements.append("Les autres versions ne sont pas possibles avec un modèle : seule la version sur ton modèle est faite.")
+    en_defaut = {}
     avec_controle = bool(controler and not partie_intermediaire and controle_visuel.actif())
     if avec_controle:
         analyse = controle_visuel.analyser_fichier(contenu, "powerpoint")
         if analyse:
             avertissements += analyse["avertissements"]
+            en_defaut = analyse.get("pages_en_defaut") or {}
     if controler and not partie_intermediaire:
         avertissements += conformite_formats.verifier("powerpoint", contenu, exigences)
     if partie_intermediaire:
@@ -513,6 +515,8 @@ def generer_pptx(
                 except Exception as e:
                     logging.error(f"ERREUR version supplémentaire PowerPoint : {e}")
                     avertissements.append("Une des autres versions n'a pas pu être fabriquée.")
+    if en_defaut:
+        resultat["pages_en_defaut"] = en_defaut
     resultat["avertissements"] = avertissements
     resultat["versions"] = versions
     # Fiche du contenu, pour proposer d'autres couleurs au clic. Jamais sur le modèle de la personne.

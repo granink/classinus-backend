@@ -28,6 +28,7 @@ import uuid
 
 from core import document_long_consigne as _consignes
 from core import document_long_controle as _controle
+from core import document_long_diapos as _diapos
 from core import document_long_memoire as _memoire
 from core import document_long_miniature as _miniature
 from core import document_long_propositions as _propositions
@@ -35,6 +36,7 @@ from core import document_long_sources as _sources
 from core import document_long_relecture as _relecture
 from core import document_long_sortie as _sortie
 from core import document_long_structure as _structure
+from core import brouillons_documents as _brouillons
 from core import conformite_documents
 from core import document_propre
 from core import stockage_r2
@@ -156,6 +158,7 @@ def _systeme_diapositives(langue: str) -> str:
         "Choisis la forme selon l'idée : des chiffres qui se comparent vont dans un tableau, une phrase forte en "
         "citation, les puces seulement sinon. Pas de paragraphes longs, pas de HTML. Une diapositive ne dépasse pas "
         "environ 60 mots. Ne répète pas le titre de la section (il devient une page de section automatiquement).\n"
+        f"{_diapos.CONSIGNE}"
         "Fond : chaque diapositive apporte une information nouvelle (chiffres, exemples, étapes), sans remplissage ni "
         "répétition des diapositives déjà écrites ; pas de diapositive de conclusion générale ni de merci.\n"
         f"Quand la section est complète, termine ta réponse par la ligne {fin}. Tant qu'il manque des diapositives pour "
@@ -442,6 +445,17 @@ def lire_sources(liens: list, user_id: str) -> str:
     return "\n\n".join(morceaux)
 
 
+def matiere_du_redacteur(fichiers: str, matiere: str, images: list) -> str:
+    """Texte des fichiers, faits transmis par l'IA du chat et adresses des images à placer."""
+    morceaux = [fichiers] if fichiers else []
+    if str(matiere or "").strip():
+        morceaux.append("=== Éléments de la conversation ===\n" + str(matiere).strip()[:PARAMETRES["source_caracteres"]])
+    adresses = [str(u).strip() for u in images or [] if str(u).strip().startswith("https://")]
+    if adresses:
+        morceaux.append("=== Images à placer, adresses exactes ===\n" + "\n".join(adresses))
+    return "\n\n".join(morceaux)
+
+
 def _colonnes_demandees(options: dict) -> bool:
     return any(str(code).startswith("colonnes:") for code in (options or {}).get("exigences") or [])
 
@@ -541,7 +555,7 @@ def diapositives_depuis_etat(etat: dict) -> list:
             titre, _, contenu = morceau.partition("\n")
             titre = titre.strip().strip("#").strip()
             if titre or contenu.strip():
-                diapositives.append({"titre": titre or chapitre["titre"], "contenu": contenu.strip()})
+                diapositives.append(_diapos.diapositive(titre or chapitre["titre"], contenu.strip()))
     return diapositives
 
 
@@ -565,24 +579,33 @@ def _compter_diapositives(url: str):
 
 
 def _livrer_presentation(etat: dict) -> None:
-    from core.generation_documents import generer_pptx
-
     options = etat["options"] or {}
-    couleurs = options.get("couleurs") or {}
     sommaire = options.get("sommaire", True)
     titre_sommaire = PARAMETRES["titre_sommaire"].get(etat["langue"], PARAMETRES["titre_sommaire"]["fr"]) if sommaire else ""
     diapositives = diapositives_depuis_etat(etat)
-    resultat = generer_pptx(
-        etat["titre"], diapositives, options.get("sous_titre") or "", couleurs,
-        options.get("decor") or "", options.get("police_titres") or "",
-        titre_sommaire,
-        police_corps=options.get("police") or "", langage=options.get("langage") or "",
-    )
+    modele = None
+    if options.get("url_modele"):
+        from core.lecture_media_conversation import retrouver_fichier
+
+        trouve = retrouver_fichier(options["url_modele"], etat.get("user_id"))
+        if trouve is None:
+            raise ValueError("Le modèle PowerPoint de la personne est introuvable.")
+        modele = trouve[1]
+    resultat = _brouillons.fabriquer("powerpoint", {
+        "titre": etat["titre"], "diapositives": diapositives, "sous_titre": options.get("sous_titre") or "",
+        "options": {
+            **options, "police_titre": options.get("police_titres") or "", "police_corps": options.get("police") or "",
+            "titre_sommaire": titre_sommaire,
+        },
+    }, modele=modele, autres_couleurs=options.get("autres_couleurs") or None,
+        exigences=options.get("exigences_formats") or None)
+    etat["pages_en_defaut"] = resultat.get("pages_en_defaut") or {}
     etat["url"] = resultat["url"]
     etat["url_apercu"] = resultat.get("url_apercu")
-    etat["avertissements"] = list(resultat.get("avertissements") or [])
+    etat["avertissements"] = _controle.avertissements_restants(resultat.get("avertissements"))
     etat["pages"] = _compter_diapositives(resultat["url"])
-    _controle.noter_brouillon_presentation(etat, diapositives, resultat, titre_sommaire)
+    if not modele:
+        _controle.noter_brouillon_presentation(etat, diapositives, resultat, titre_sommaire)
 
 
 def _livrer(etat: dict) -> None:
@@ -590,24 +613,20 @@ def _livrer(etat: dict) -> None:
     if etat["format"] == "powerpoint":
         _livrer_presentation(etat)
         return
-    from core.generation_documents import generer_docx
-    from core.generation_pdf_riche import generer_pdf_riche
-
     markdown = assembler_markdown(etat)
     if len(markdown) > PARAMETRES["source_max_caracteres"]:
         raise ValueError("Le document est trop long pour être assemblé.")
     format_, options = etat["format"], dict(etat["options"])
     formats = options.pop("formats", None)
     # Les demandes précises de la personne : options["exigences"], lues par le Word et par le PDF.
+    source = {"titre": etat["titre"], "markdown": markdown, "options": options, "formats": formats}
     if format_ == "word":
-        # « decor » ne concerne que les présentations : le générateur Word le refuse (TypeError).
-        options.pop("decor", None)
-        resultat = generer_docx(
-            etat["titre"], markdown, options=options, avec_apercu=True, compter_pages=True, controler=True,
-            formats=formats,
-        )
+        # « decor » et les réglages de présentation ne concernent pas le Word, qui les refuse.
+        for cle in ("decor", "transition", "url_modele", "autres_couleurs", "couverture_dessin"):
+            options.pop(cle, None)
+        resultat = _brouillons.fabriquer("word", source, avec_apercu=True, compter_pages=True)
     elif format_ == "pdf":
-        resultat = generer_pdf_riche(etat["titre"], markdown, options, controler=True)
+        resultat = _brouillons.fabriquer("pdf", source)
     else:
         chemin = f"documents/{uuid.uuid4()}.md"
         stockage_r2.from_(BUCKET).upload(chemin, markdown.encode("utf-8"), {"content-type": "text/markdown; charset=utf-8"})

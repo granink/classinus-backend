@@ -238,3 +238,5 @@ même modèle. `DOCUMENT_LONG_SOURCES=0` coupe la recherche. Code : core/documen
 ## Long document: checks after assembly
 
 The rendered pages are measured (no model looks at them). Only the blocks at fault, and those holding a forbidden phrase, are rewritten, in a single pass; what remains is reported to the person. The long document also gets the precise requests, header, watermark, extra PDF and an editable draft. Settings: `DOCUMENT_LONG_CONTROLE` (`0` stops the rewrites), `DOCUMENT_LONG_CONTROLE_CHAPITRES_MAX` (`5`).
+
+Long presentations also carry speaker notes, native charts, images, the person's template, transitions and colour palettes. The chat model passes what the writer cannot see through `matiere` and `images`.

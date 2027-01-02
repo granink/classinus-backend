@@ -191,7 +191,7 @@ def ecrire_chapitre(etat: dict, chapitre: dict, ecrire, systeme: str, consigne: 
 
     if not active() or not modele:
         return sans_outils(consigne)
-    avec_images = etat["format"] in ("word", "pdf", "markdown")
+    avec_images = etat["format"] in ("word", "pdf", "markdown", "powerpoint")
     try:
         client = _client(modele)
     except Exception as e:
