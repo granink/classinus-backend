@@ -25,17 +25,14 @@ if _jours:
     if os.environ.get("DECALAGE_DATETIME", "1") != "0":
         _DT, _DA = _d.datetime, _d.date
 
-        # Les vraies dates (lues dans un fichier, rendues par une base) restent reconnues par isinstance : sans cela,
-        # openpyxl les refuse dès que `datetime.datetime` est remplacé.
-        class _ReconnaitDateHeure(type):
-            def __instancecheck__(cls, objet):
-                return isinstance(objet, _DT)
+        # openpyxl est chargé avant le remplacement : il garde les vraies classes et accepte les dates lues dans
+        # un fichier. Chargé après, il les refuserait.
+        try:
+            import openpyxl  # noqa: F401
+        except ImportError:
+            pass
 
-        class _ReconnaitDate(type):
-            def __instancecheck__(cls, objet):
-                return isinstance(objet, _DA)
-
-        class _DateHeure(_DT, metaclass=_ReconnaitDateHeure):
+        class _DateHeure(_DT):
             @classmethod
             def now(cls, tz=None):
                 return _DT.fromtimestamp(_vrai() + _dec, tz) if tz else _DT.fromtimestamp(_vrai() + _dec)
@@ -48,7 +45,7 @@ if _jours:
             def today(cls):
                 return cls.now()
 
-        class _Date(_DA, metaclass=_ReconnaitDate):
+        class _Date(_DA):
             @classmethod
             def today(cls):
                 return _DA.fromtimestamp(_vrai() + _dec)
