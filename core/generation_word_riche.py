@@ -32,7 +32,7 @@ from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import qn
 from docx.shared import Cm, Mm, Pt, RGBColor
 
-from core import langages_documents, modele_rapport_word, styles_composes_word
+from core import langages_documents, modele_rapport_word, rtl_documents, styles_composes_word
 from core.couleurs_documents import couleur_valide, couleurs_choisies, lisible, melange
 from core.filigrane_word import ajouter_filigrane, texte_valide as filigrane_valide
 from core.graphiques_word import ajouter_bloc_graphique
@@ -1445,6 +1445,7 @@ def construire_document_word(
         avertissements.extend(rendu["avertissements"])
     flux = io.BytesIO()
     reparer(document.element.body)
+    rtl_documents.orienter_word(document)
     document.save(flux)
     _RENDU.set(None)
     return exiger_fichier_valide(flux.getvalue(), langue)

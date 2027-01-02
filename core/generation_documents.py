@@ -66,9 +66,10 @@ def generer_pdf_depuis_markdown(titre: str, contenu_markdown: str) -> str:
     """
     # Même mise en page que les documents du chat : les formules sont dessinées, le titre est échappé.
     from core.generation_pdf_riche import construire_html
+    from core.rtl_documents import orienter_html
 
     rendu = {"formules": 0, "images": 0, "graphiques": 0, "debut": time.monotonic(), "avertissements": [], "langue": "fr"}
-    html_complet = construire_html(titre, contenu_markdown, {"langue": "fr"}, rendu)
+    html_complet = orienter_html(construire_html(titre, contenu_markdown, {"langue": "fr"}, rendu))
 
     pdf_bytes = HTML(string=html_complet, url_fetcher=CHERCHEUR_FERME).write_pdf()
 
