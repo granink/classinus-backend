@@ -36,7 +36,8 @@
       "libreoffice-calc",
       "libreoffice-impress",
       "libreoffice-math",
-      "djvulibre-bin"
+      "djvulibre-bin",
+      "pandoc"
     ]
   }
 }

@@ -36,6 +36,7 @@ from core import langages_documents, modele_rapport_word, rtl_documents, styles_
 from core.couleurs_documents import couleur_valide, couleurs_choisies, lisible, melange
 from core.filigrane_word import ajouter_filigrane, texte_valide as filigrane_valide
 from core.graphiques_word import ajouter_bloc_graphique
+from core.lecteur_pandoc import relire_markdown
 from core.normalisation_document import MARQUEUR_NOTE_DEBUT, MARQUEUR_NOTE_FIN, extraire_notes, normaliser_markdown
 from core.notes_bas_de_page_word import NotesBasDePage, taille_note
 from core.controle_fichier_word import exiger_fichier_valide, reparer
@@ -1274,7 +1275,7 @@ def construire_document_word(
     rendu["textes_notes"] = textes_notes
     demandes = list(exigences or []) if document_existant is None else _lire_options(document)["exigences"].split("|")
     colonnes = styles_composes_word.colonnes_demandees(demandes)
-    lignes = styles_composes_word.preparer_markdown(texte_normalise, theme_resolu, colonnes).split("\n")
+    lignes = relire_markdown(styles_composes_word.preparer_markdown(texte_normalise, theme_resolu, colonnes)).split("\n")
     numeros_en_cours: dict = {}
     encadre_courant = None
     pile_blocs: list = []

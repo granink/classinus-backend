@@ -25,6 +25,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libreoffice-impress \
     libreoffice-math \
     djvulibre-bin \
+    pandoc \
     texlive-latex-base \
     texlive-latex-recommended \
     texlive-latex-extra \
@@ -48,6 +49,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # libreoffice-math (24/12/2026) : sans lui, les équations Word disparaissent du PDF (aperçu, export PDF,
 # contrôle visuel). À garder tant que libreoffice-writer est installé.
 # djvulibre-bin (17/12/2026) : aperçu des livres DjVu (core/conversion_medias.py).
+# pandoc (02/01/2027) : lecture du markdown des documents Word (core/lecteur_pandoc.py). Sans lui, ancien lecteur.
 
 COPY requirements.txt constraints.txt ./
 RUN pip install --no-cache-dir -r requirements.txt -c constraints.txt
