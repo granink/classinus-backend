@@ -58,8 +58,6 @@ Choose the simplest method that fits:
 
 Only when images would really help (a product catalogue, record cards, an illustrated inventory; not a budget or a table of figures). When you judge that images are relevant, add them yourself, without asking; if the person does not want any, add none. They must be free to reuse: search with `rechercher_image`, which also returns protected images from the web, and keep only results that really fit and whose source page is a free image bank or collection (Wikimedia Commons, Pixabay, Pexels, Unsplash, NASA, Library of Congress) or states an open licence. Credit the author when the licence requires it. If nothing relevant comes out, use a free image site (the Interface design skill gives examples). Check first that the site is reachable (`network` action); only for a site that is not reachable, say in the chat which one you want to use, then call `demander_acces_reseau`. Download each chosen image into the workspace (under 2 MB), open it with `voir_image`, then insert it with `openpyxl.drawing.image.Image` and `ws.add_image`, sized to its cell (enlarge the row and column so it covers no data).
 
-**Drawings.** For every new document where pictures have a place, also search drawings with `rechercher_image` and `dessin=true`, without being asked, and use those that fit (free to reuse, no credit needed unless the result gives one). They are SVG files: the Word, PDF and PowerPoint generators accept their URL as is; in the code sandbox, convert them to PNG first.
-
 ## 5. Verify before delivery
 
 openpyxl does not calculate formulas, and there is no spreadsheet application in this sandbox, so you cannot see the calculated results here.
