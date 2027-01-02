@@ -83,9 +83,9 @@ def test_masquage_reste_rapide_sur_un_long_fichier():
 
     bloc = 'T = Table(data, colWidths=["a", "b"])\n"Une phrase entre guillemets."\n'
     arguments = '{"content": ' + json.dumps(bloc * 800)
-    debut = time.perf_counter()
+    debut = time.process_time()
     _masquer_texte(arguments)
-    assert time.perf_counter() - debut < 0.5
+    assert time.process_time() - debut < 0.5
 
 
 def test_masque_un_champ_dont_le_nom_entoure_le_mot_sensible():

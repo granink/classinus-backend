@@ -6,10 +6,10 @@ import re
 
 _NOMBRE = r"\d{1,3}(?:(?:[ \u00a0\u202f]|\\[ ,;])\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?"
 _UNITE = r"(?:[ \u00a0\u202f]?(?:dinars?|DT|TND|DNT|FCFA|euros?|€|\$)(?![\w]))?"
-_OPERATEUR = r"(?:[ \u00a0]*(?:\+|×|÷|\*|\\times|\\div)[ \u00a0]*|[ \u00a0]+[-−–x/][ \u00a0]+)"
+_OPERATEUR = r"(?:[ \u00a0]*(?:\+|×|÷|\*|\\times|\\div)[ \u00a0]*|[ \u00a0]+[-\u2212\u2013x/][ \u00a0]+)"
 _RE_CALCUL = re.compile(
     rf"(?<![\w.,^_(){{}}%+\-−×÷*/=])((?:{_NOMBRE}){_UNITE}(?:{_OPERATEUR}(?:{_NOMBRE}){_UNITE})+)"
-    rf"[ \u00a0]*=[ \u00a0]*({_NOMBRE})(?![\w%^]|[.,]\d)(?![ \u00a0]*(?:[+×÷*/=(^]|\\times|\\div|[-−–x][ \u00a0]+\d))"
+    rf"[ \u00a0]*=[ \u00a0]*({_NOMBRE})(?![\w%^]|[.,]\d)(?![ \u00a0]*(?:[+×÷*/=(^]|\\times|\\div|[-\u2212\u2013x][ \u00a0]+\d))"
 )
 _RE_TERME = re.compile(rf"({_NOMBRE}){_UNITE}")
 
