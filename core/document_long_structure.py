@@ -110,6 +110,39 @@ def retirer_redites(existant: str, nouveau: str) -> str:
     return _recomposer(gardees)
 
 
+_RANG_SOURCES = 2
+_RE_NOTE_SOURCE = re.compile(r"^\s*\[\^[^\]\s]+\]:\s*(?P<texte>.*\S)\s*$")
+_RE_IMAGE_SEULE = re.compile(r"^\s*!\[(?P<legende>[^\]\n]*)\]\((?P<url>[^\s)]+)\)\s*$")
+
+
+def _sources_visibles(lignes: list) -> list:
+    """Une source écrite en note ([^1]: ...) part en bas de page : on la liste aussi sous « Sources »."""
+    sortie = []
+    for ligne in lignes:
+        note = _RE_NOTE_SOURCE.match(ligne)
+        if note:
+            sortie.append(f"- {note.group('texte')}")
+        sortie.append(ligne)
+    return sortie
+
+
+def sans_images_repetees(texte: str, vues: set) -> str:
+    """Une image ne paraît qu'une fois dans le document, et jamais deux images à la suite."""
+    sortie, apres_image = [], False
+    for ligne in texte.split("\n"):
+        image = _RE_IMAGE_SEULE.match(ligne)
+        if image:
+            if apres_image or image["url"] in vues:
+                continue
+            vues.add(image["url"])
+            legende = image["legende"].replace("(source)", "").strip()
+            ligne = f"![{legende}]({image['url']})"
+        if ligne.strip():
+            apres_image = bool(image)
+        sortie.append(ligne)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(sortie))
+
+
 def regrouper_fin(texte: str) -> str:
     """Une seule partie de chaque sorte (pièges, pour aller plus loin, sources), placée à la fin du chapitre."""
     sections = decouper(texte)
@@ -127,7 +160,11 @@ def regrouper_fin(texte: str) -> str:
             corps.append([niveau, titre, lignes])
             continue
         partie = finales[rang]
+        if rang == _RANG_SOURCES:
+            lignes = _sources_visibles(lignes)
         for ligne in lignes:
+            if _RE_IMAGE_SEULE.match(ligne):  # une partie de fin ne reçoit jamais d'images (pages d'images)
+                continue
             repere = " ".join(ligne.split()).casefold()
             # Les lignes de structure (vides, tableaux, encadrés, code) sont gardées telles quelles.
             if repere and not repere.startswith(("|", ":::", "```")):
@@ -138,7 +175,8 @@ def regrouper_fin(texte: str) -> str:
     if not finales:
         return texte
     niveau = max(haut, 2)
-    corps += [[niveau, finales[r]["titre"], [""] + finales[r]["lignes"] + [""]] for r in sorted(finales)]
+    corps += [[niveau, finales[r]["titre"], [""] + finales[r]["lignes"] + [""]]
+              for r in sorted(finales) if any(ligne.strip() for ligne in finales[r]["lignes"])]
     return _recomposer(corps)
 
 

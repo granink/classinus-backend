@@ -122,3 +122,20 @@ class StructureTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_sources_en_notes_restent_visibles_sous_sources():
+    texte = s.chapitre_numerote(1, "T", "Fait[^1].\n\n## Sources\n\n[^1]: INS, https://ins.tn")
+    assert "- INS, https://ins.tn" in texte and "[^1]: INS" in texte
+
+
+def test_partie_de_fin_vide_ou_remplie_d_images():
+    texte = s.chapitre_numerote(1, "T", "Texte.\n\n## Sources\n\n![a](https://x.tn/1.jpg)")
+    assert "Sources" not in texte and "1.jpg" not in texte
+
+
+def test_une_image_une_seule_fois_et_jamais_deux_a_la_suite():
+    vues = set()
+    premier = s.sans_images_repetees("![a (source)](u1)\n\n![b](u2)\n\nTexte", vues)
+    assert premier == "![a](u1)\n\nTexte"
+    assert s.sans_images_repetees("![a](u1)\n\nSuite", vues).strip() == "Suite"

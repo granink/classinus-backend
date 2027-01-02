@@ -563,9 +563,10 @@ def assembler_markdown(etat: dict) -> str:
     separateur = "\n\n\\newpage\n\n" if PARAMETRES["saut_de_page_entre_chapitres"] and etat["format"] != "markdown" else "\n\n"
     en_colonnes = _colonnes_demandees(etat.get("options"))
     chapitres = etat["chapitres"]
+    images_vues: set = set()
     parties = [
-        _structure.chapitre_numerote(n, c["titre"], _controle.sans_sauts_aux_bords(
-            _sans_colonnes_du_redacteur(c["texte"]) if en_colonnes else c["texte"]))
+        _structure.sans_images_repetees(_structure.chapitre_numerote(n, c["titre"], _controle.sans_sauts_aux_bords(
+            _sans_colonnes_du_redacteur(c["texte"]) if en_colonnes else c["texte"])), images_vues)
         for n, c in zip(_structure.numeros(chapitres), chapitres)
     ]
     return document_propre.nettoyer_contenu(separateur.join(parties))
