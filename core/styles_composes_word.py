@@ -66,17 +66,33 @@ def compose(theme) -> str:
     return nom if nom in langages_documents.COMPOSES else ""
 
 
-def _marge_numeros_cm(theme, mise_en_page: dict) -> float:
-    portrait = mise_en_page.get("orientation") != "paysage"
-    return REGLAGES["grille_marge_numeros_cm"] if compose(theme) == "grille" and portrait else 0.0
+def _titres_principaux(markdown: str) -> list:
+    """Les titres « # » du texte, sans leur mise en forme ; les commentaires d'un bloc de code n'en sont pas."""
+    titres, dans_code = [], False
+    for ligne in str(markdown or "").split("\n"):
+        if ligne.lstrip().startswith("```"):
+            dans_code = not dans_code
+        elif not dans_code and (trouve := _RE_TITRE_1.match(ligne)):
+            titres.append(re.sub(r"[*_`$\[\]]", "", trouve.group(1)))
+    return titres
 
 
-def adapter_mise_en_page(theme, mise_en_page: dict) -> dict:
-    """La largeur utile réelle : « grille » réserve une marge à gauche pour ses numéros."""
-    marge = _marge_numeros_cm(theme, mise_en_page)
-    if not marge:
+def adapter_mise_en_page(theme, mise_en_page: dict, markdown: str = "", document=None) -> dict:
+    """La largeur utile réelle : « grille » réserve une marge à gauche, seulement si des numéros vont y pendre
+    (en portrait, avec des titres à numéroter). La suite d'un document garde la marge de son début."""
+    if compose(theme) != "grille":
         return mise_en_page
-    return {**mise_en_page, "largeur_utile_cm": mise_en_page["largeur_utile_cm"] - marge}
+    if document is not None:
+        section = document.sections[0]
+        reserver = section.left_margin - section.right_margin > Cm(1)
+    else:
+        titres = _titres_principaux(markdown)
+        reserver = (mise_en_page.get("orientation") != "paysage" and bool(titres)
+                    and langages_documents.titres_a_numeroter(titres))
+    if not reserver:
+        return mise_en_page
+    marge = REGLAGES["grille_marge_numeros_cm"]
+    return {**mise_en_page, "marge_numeros_cm": marge, "largeur_utile_cm": mise_en_page["largeur_utile_cm"] - marge}
 
 
 def habiller(document, theme: dict, mise_en_page: dict) -> None:
@@ -85,7 +101,7 @@ def habiller(document, theme: dict, mise_en_page: dict) -> None:
     if not nom:
         return
     section = document.sections[0]
-    marge = _marge_numeros_cm(theme, mise_en_page)
+    marge = mise_en_page.get("marge_numeros_cm", 0)
     if marge:
         section.left_margin = section.left_margin + Cm(marge)
     styles = document.styles
@@ -133,8 +149,13 @@ def _numerotation_des_titres(document, theme: dict) -> None:
     identifiant = max(abstraits, default=-1) + 1
     grille = nom == "grille"
     retrait = REGLAGES["grille_marge_numeros_cm" if grille else "dossier_retrait_numero_cm"]
-    # « grille » : le numéro pend dans la marge, le titre reste aligné sur le texte.
-    gauche = 0 if grille else int(Cm(retrait).twips)
+    # « grille » avec sa marge : le numéro y pend, le titre reste aligné sur le texte. Sans cette marge
+    # (paysage, début sans titre), il se place devant le titre pour ne pas sortir de la page.
+    section = document.sections[0]
+    dans_la_marge = grille and section.left_margin - section.right_margin > Cm(1)
+    if grille and not dans_la_marge:
+        retrait = REGLAGES["dossier_retrait_numero_cm"]
+    gauche = 0 if dans_la_marge else int(Cm(retrait).twips)
     abstrait = _element_word("abstractNum", abstractNumId=identifiant)
     niveau = _element_word("lvl", ilvl=0)
     niveau.append(_element_word("start", val=1))
@@ -232,8 +253,7 @@ def preparer_markdown(texte: str, theme: dict) -> str:
 
 
 def _sections(markdown: str) -> list:
-    titres = [m.group(1) for m in (_RE_TITRE_1.match(l) for l in str(markdown or "").split("\n")) if m]
-    return [re.sub(r"[*_`$\[\]]", "", t) for t in titres][: REGLAGES["sections_garde_max"]]
+    return _titres_principaux(markdown)[: REGLAGES["sections_garde_max"]]
 
 
 def _libelle(cle: str, langue: str) -> str:
@@ -263,7 +283,7 @@ def _ecrire_garde(document, titre, sous_titre, auteur, date, theme: dict, mise_e
     nom = compose(theme)
     accent, principale = theme["couleur_accent"], theme["couleurs_titres"][0]
     section = document.sections[0]
-    decalage = Cm(-_marge_numeros_cm(theme, mise_en_page))  # la garde de « grille » occupe aussi la marge
+    decalage = Cm(-mise_en_page.get("marge_numeros_cm", 0))  # la garde de « grille » occupe aussi la marge
     largeur_pt = (section.page_width - section.right_margin - section.left_margin - decalage) / 12700
     hauteur_pt = (section.page_height - section.top_margin - section.bottom_margin) / 12700
     centre = nom == "revue"

@@ -1203,9 +1203,12 @@ def construire_document_word(
             langages_documents.nom_valide(langage) or langages_documents.CLASSIQUE,
         )
         mise_en_page = _mise_en_page_valide(orientation, marges_cm, taille_police_pt, interligne)
+    propre = normaliser_markdown(contenu_markdown, "word", notes_vraies=True)
+    mise_en_page = styles_composes_word.adapter_mise_en_page(
+        theme_resolu, mise_en_page, propre, document if document_existant is not None else None)
     rendu = {
         "theme": theme_resolu, "langue": langue, "images": 0, "debut": time.monotonic(), "avertissements": [],
-        "mise_en_page": styles_composes_word.adapter_mise_en_page(theme_resolu, mise_en_page), "colonnes": 1,
+        "mise_en_page": mise_en_page, "colonnes": 1,
     }
     _RENDU.set(rendu)
     if document_existant is None:
@@ -1230,7 +1233,6 @@ def construire_document_word(
         if sommaire:
             _ajouter_emplacement_sommaire(document)
 
-    propre = normaliser_markdown(contenu_markdown, "word", notes_vraies=True)
     texte_normalise, textes_notes, avertissements_notes = extraire_notes(propre)
     for message in avertissements_notes:
         _avertir(message)
