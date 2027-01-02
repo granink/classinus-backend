@@ -92,16 +92,10 @@ class SignalementTest(unittest.TestCase):
         self.assertIn("(https://x/a.pdf)", livraison.texte_message(donnees, "en"))
 
     def test_la_mesure_donne_les_pages_en_defaut(self):
-        import io
+        from weasyprint import HTML
 
-        from reportlab.pdfgen import canvas
-
-        tampon = io.BytesIO()
-        page = canvas.Canvas(tampon)
-        page.drawString(1, 400, "du texte collé au bord gauche de la page")
-        page.showPage()
-        page.save()
-        self.assertIn(1, controle_visuel.analyser_pdf(tampon.getvalue(), "word")["pages_en_defaut"])
+        pdf = HTML(string="<style>@page { margin: 0 }</style><p>du texte collé au bord de la page</p>").write_pdf()
+        self.assertIn(1, controle_visuel.analyser_pdf(pdf, "word")["pages_en_defaut"])
 
 
 # Réglages du Word simple que le long document n'a pas, chacun avec sa raison. Toute nouvelle option du Word simple
