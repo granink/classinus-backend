@@ -114,6 +114,7 @@ def serialiser(etat: dict, statut: str) -> dict:
         "suivi": _suivi_chapitres(etat, statut),
         "pages_ecrites": sum(_pages_ecrites(etat, c) for c in chapitres),
         "preparation_propositions": etat.get("phase") == "propositions",
+        "propositions_avancement": etat.get("propositions_avancement") if etat.get("phase") == "propositions" else None,
         "propositions": [{"numero": n, **p} for n, p in enumerate(etat.get("propositions") or [], 1)]
         if statut == "choix" else [],
         "relances_restantes": document_long_propositions.relances_restantes(etat) if statut == "choix" else 0,

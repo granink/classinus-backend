@@ -116,6 +116,25 @@ class PropositionsTest(BaseFil):
             with self.assertRaises(ValueError):
                 fil.autres_propositions(etat["id"], "u1")
 
+    def test_propositions_sans_place_avec_avancement_note(self):
+        etat, notes = self.grand_etat(), []
+
+        def noter(e):
+            notes.append(dict(e.get("propositions_avancement") or {}))
+            dl._sauver(e)
+
+        with patch.object(dl, "ecrire_texte", side_effect=modele):
+            pr.generer(etat, dl.ecrire_texte, noter)
+        self.assertEqual((notes[0], notes[-1]), ({"pretes": 0, "total": 3}, {"pretes": 3, "total": 3}))
+
+        etat = self.grand_etat()
+        with patch.object(dl, "ecrire_texte", side_effect=modele), \
+                patch.object(fil, "_places", fil.threading.BoundedSemaphore(1)):
+            fil._places.acquire()  # toutes les places sont prises par un autre document
+            fil.lancer(etat)
+            self.attendre_tout()
+        self.assertEqual(self.relu(etat)["phase"], "choix")
+
     def test_panne_le_plan_d_origine_est_redige(self):
         def panne(systeme, consigne, **kwargs):
             if "Tu proposes UNE manière" in systeme:

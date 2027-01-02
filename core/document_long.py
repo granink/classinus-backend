@@ -739,7 +739,7 @@ def avancer(etat: dict, duree_secondes: float = None, avant_etape=None, sauver=N
         if etat["phase"] == "propositions":
             if etapes and time.monotonic() >= limite:
                 break
-            _propositions.generer(etat, ecrire_texte)
+            _propositions.generer(etat, ecrire_texte, sauver)
             etapes += 1
             sauver(etat)
         elif etat["phase"] == "redaction":

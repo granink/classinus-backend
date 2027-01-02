@@ -185,10 +185,17 @@ class _Ecrivain:
         while True:
             try:
                 etat = _lire_etat(self.identifiant)
-                _dl.avancer(
-                    etat, duree_secondes=float("inf"),
-                    avant_etape=lambda: not _arret_demande(self.identifiant), sauver=self.sauver,
-                )
+                def avant_etape() -> bool:
+                    if _arret_demande(self.identifiant):
+                        return False
+                    # Les propositions sortent sans place : la rédaction qui suit, elle, en prend une.
+                    if etat["phase"] != "propositions" and not self.place:
+                        self.place = self.attendre_place()
+                        if not self.place:
+                            raise _Abandon()  # arrêt ou attente trop longue : l'état est déjà rangé
+                    return True
+
+                _dl.avancer(etat, duree_secondes=float("inf"), avant_etape=avant_etape, sauver=self.sauver)
                 if etat["phase"] == "choix":
                     self.attendre_le_choix(etat)
                     return
@@ -215,8 +222,11 @@ class _Ecrivain:
         battement = threading.Thread(target=self.battre, daemon=True)
         try:
             battement.start()
-            self.place = self.attendre_place()
-            if self.place:
+            # La personne attend ses propositions devant la carte : pas de file d'attente pour elles.
+            preparation = _lire_etat(self.identifiant).get("phase") == "propositions"
+            if not preparation:
+                self.place = self.attendre_place()
+            if preparation or self.place:
                 self.noter(statut="ecriture")
                 self.ecrire()
         except _Abandon:

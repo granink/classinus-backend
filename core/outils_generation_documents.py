@@ -769,7 +769,7 @@ def _texte_en_cours(etat: dict, situation: str) -> str:
         return (
             f"{_document_long.resume_avancement(etat)}\n"
             f"Suivi : reprise_id=\"{etat['id']}\".\n"
-            f"Rien n'est encore rédigé. Les propositions vont apparaître sur la carte, avec une notification.{attente} "
+            "Rien n'est encore rédigé. Les propositions vont apparaître sur la carte, avec une notification. "
             "Dis à la personne d'en choisir une sur la carte, ou de te répondre son numéro. Ne rappelle pas l'outil "
             "maintenant."
         )

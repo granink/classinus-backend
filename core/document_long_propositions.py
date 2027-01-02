@@ -169,17 +169,29 @@ def _une(etat: dict, angle: str, ecrire, resultats: dict) -> None:
         contexte_usage.reset(jeton)
 
 
-def generer(etat: dict, ecrire) -> None:
-    """Écrit les propositions en parallèle et passe l'état en attente du choix. Ne lève jamais pour une panne."""
+def generer(etat: dict, ecrire, sauver=None) -> None:
+    """Écrit les propositions en parallèle et passe l'état en attente du choix. Ne lève jamais pour une panne.
+    `sauver` enregistre l'avancement à chaque proposition terminée, pour la carte du chat."""
     angles, resultats = _angles(etat.get("propositions_relances", 0)), {}
     fils = [
         threading.Thread(target=contextvars.copy_context().run, args=(_une, etat, angle, ecrire, resultats), daemon=True)
         for angle in angles
     ]
+    avancement = {"pretes": 0, "total": len(fils)}
+    etat["propositions_avancement"] = avancement
+    if sauver:
+        sauver(etat)
     for fil in fils:
         fil.start()
-    for fil in fils:
-        fil.join()
+    restants = list(fils)
+    while restants:
+        restants[0].join(0.5)
+        restants = [fil for fil in restants if fil.is_alive()]
+        pretes = len(fils) - len(restants)
+        if pretes != avancement["pretes"]:
+            avancement["pretes"] = pretes
+            if sauver:
+                sauver(etat)
     propositions = [resultats[a] for a in angles if a in resultats]
     if len(propositions) < 2:
         logging.warning(f"Long document {etat['id']} : pas assez de propositions, le plan d'origine est rédigé.")
@@ -248,6 +260,7 @@ def redemander(etat: dict) -> None:
         raise ValueError("Plus d'autres propositions possibles : choisis parmi celles-ci.")
     etat["propositions_relances"] = etat.get("propositions_relances", 0) + 1
     etat.pop("propositions", None)
+    etat.pop("propositions_avancement", None)
     etat["choix_annonce"] = False
     etat["phase"] = "propositions"
 
