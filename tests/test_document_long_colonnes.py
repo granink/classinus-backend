@@ -48,7 +48,7 @@ class ExigenceTest(unittest.TestCase):
         for demande, attendu in (
             (["deux colonnes"], ["colonnes:2"]),
             (["three columns"], ["colonnes:3"]),
-            (["colonnes:2", "pdf"], ["colonnes:2"]),
+            (["colonnes:2", "pdf"], ["colonnes:2", "pdf"]),
             (["pas de colonnes"], []),
             (None, []),
         ):

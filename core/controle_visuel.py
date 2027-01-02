@@ -197,6 +197,7 @@ def _mesurer(document, genre: str, resultat: dict) -> dict:
         tolerance_image = PARAMETRES["tolerance_image_pt"]
         pages_au_bord, pages_vides, pages_dieses, mots_derniere_page = [], [], [], 0
         pages_chevauchees, pages_sorties = [], []
+        textes = {}
         for numero in range(1, nombre + 1):
             page = document[numero - 1]
             largeur, hauteur = page.get_size()
@@ -211,6 +212,7 @@ def _mesurer(document, genre: str, resultat: dict) -> dict:
                     pages_chevauchees.append(numero)
                 if controle_chevauchement.texte_qui_sort_d_un_bloc(mots, controle_chevauchement.blocs_colores(page), hauteur):
                     pages_sorties.append(numero)
+            textes[numero] = " ".join(m[4] for m in mots)
             page.close()
             if genre == "powerpoint":
                 # Pour une présentation, une image en plein cadre est rognée et peut sortir du cadre sans défaut.
@@ -243,6 +245,10 @@ def _mesurer(document, genre: str, resultat: dict) -> dict:
             and mots_derniere_page <= PARAMETRES["mots_derniere_page_max"]
         ):
             phrases.append(_phrase_derniere_page(mots_derniere_page, nombre))
+        # Pages en défaut avec leur texte : le long document s'en sert pour retrouver le chapitre à corriger.
+        en_defaut = sorted(set(pages_au_bord + pages_chevauchees + pages_sorties + pages_vides))
+        if en_defaut:
+            resultat["pages_en_defaut"] = {n: textes.get(n, "") for n in en_defaut}
         limite = PARAMETRES["avertissements_max"]
         resultat["avertissements"] = [
             "Le contrôle visuel du rendu signale : " + phrase for phrase in phrases[:limite]

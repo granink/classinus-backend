@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 
 from api.auth import supabase
 from core import document_long as _dl
+from core import document_long_controle as _controle
 
 ROUTE_DOCUMENTS = "/bibliotheque/creations?onglet=documents"
 CLE_META = "livraison_document_long"
@@ -86,6 +87,8 @@ def donnees_message(etat: dict) -> dict:
         "bibliotheque": bool(etat.get("bibliotheque")),
         "chapitres": [c["titre"] for c in etat.get("chapitres") or []],
         "pages_estimees": None if etat.get("pages") else _estimer_pages(etat),
+        "url_pdf": etat.get("url_pdf") or "",
+        "pages_a_verifier": _controle.pages_a_verifier(etat),
     }
 
 
@@ -128,6 +131,12 @@ def texte_message(donnees: dict, langue: str) -> str:
             lignes.append(f"{phrase}{':' if anglais else ' :'}\n\n{liste}")
         else:
             lignes.append(f"{phrase}.")
+    if donnees.get("url_pdf"):
+        lignes.append(f"[{'PDF version' if anglais else 'Version PDF'}]({donnees['url_pdf']})")
+    a_verifier = donnees.get("pages_a_verifier")
+    if a_verifier:
+        liste = ", ".join(str(n) for n in a_verifier)
+        lignes.append(f"Pages to check: {liste}." if anglais else f"Pages à vérifier : {liste}.")
     suite = []
     if donnees.get("bibliotheque"):
         suite.append("It is also saved in your library." if anglais else "Il est aussi rangé dans ta bibliothèque.")
@@ -148,6 +157,10 @@ def ranger_dans_la_bibliotheque(etat: dict) -> None:
     for _ in range(2):  # un second essai : le téléchargement du fichier peut échouer une fois
         if sauvegarder_generation_pour(etat["user_id"], etat["url"], nom, mime):
             etat["bibliotheque"] = True
+            if etat.get("url_pdf"):
+                sauvegarder_generation_pour(
+                    etat["user_id"], etat["url_pdf"], nom.rsplit(".", 1)[0] + ".pdf", "application/pdf"
+                )
             return
     raise RuntimeError("rangement dans la bibliothèque impossible")
 

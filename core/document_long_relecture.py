@@ -245,6 +245,16 @@ def appliquer(etat: dict, texte: str, blocs: list, reponse: str, problemes: list
 def _corriger(etat: dict, ecrire) -> None:
     relecture = etat["relecture"]
     tache = relecture["a_corriger"][0]
+    resultat = corriger_chapitre(etat, ecrire, tache)
+    relecture["a_corriger"].pop(0)
+    if resultat is None:
+        relecture["non_corriges"].append(tache["chapitre"])
+    elif resultat:
+        relecture["corriges"].append(tache["chapitre"])
+
+
+def corriger_chapitre(etat: dict, ecrire, tache: dict):
+    """Corrige les seuls blocs en cause d'un chapitre. True s'il a changé, False sinon, None en cas d'échec."""
     numero = tache["chapitre"]
     chapitre = etat["chapitres"][numero - 1]
     blocs = decouper(chapitre["texte"])
@@ -259,13 +269,13 @@ def _corriger(etat: dict, ecrire) -> None:
             break
         except Exception as e:
             logging.warning(f"Correction du chapitre {numero}, long document {etat['id']}, essai {essai + 1} : {e}")
-    relecture["a_corriger"].pop(0)
     if nouveau is None:
-        relecture["non_corriges"].append(numero)
-    elif nouveau != chapitre["texte"]:
-        chapitre["texte"] = nouveau
-        chapitre.pop("resume_sur", None)  # le résumé sera refait sur le texte corrigé
-        relecture["corriges"].append(numero)
+        return None
+    if nouveau == chapitre["texte"]:
+        return False
+    chapitre["texte"] = nouveau
+    chapitre.pop("resume_sur", None)  # le résumé sera refait sur le texte corrigé
+    return True
 
 
 def etape(etat: dict, ecrire) -> None:

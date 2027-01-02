@@ -285,7 +285,7 @@ def generer_docx(
         contenu = _renseigner_sommaire(contenu)
     styles = versions_documents.styles_valides(autres_versions, "word") if avec_apercu and not document_existant else []
     avec_controle = bool(controler and avec_apercu and controle_visuel.actif())
-    pages = None
+    pages, en_defaut = None, {}
     if avec_apercu and (avec_controle or styles or compter_pages):
         # Une seule conversion locale sert au contrôle visuel, au maximum de pages des versions et au comptage.
         analyse = controle_visuel.analyser_fichier(contenu, "word")
@@ -293,6 +293,7 @@ def generer_docx(
             pages = analyse["pages"]
             if avec_controle:
                 avertissements += analyse["avertissements"]
+                en_defaut = analyse.get("pages_en_defaut") or {}
     resultat = _uploader_avec_apercu(contenu, "docx", MIME_DOCX, f"{titre}.docx", avec_apercu=avec_apercu)
     versions = []
     if styles:
@@ -327,6 +328,8 @@ def generer_docx(
     resultat["avertissements"] = avertissements
     resultat["pages"] = pages
     resultat["versions"] = versions
+    if en_defaut:
+        resultat["pages_en_defaut"] = en_defaut
     return resultat
 
 

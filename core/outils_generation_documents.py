@@ -42,6 +42,7 @@ from core.calcul_symbolique import calculer_symbolique as _calculer_symbolique, 
 from core import document_long as _document_long
 from core import couleurs_presentation as _couleurs_presentation
 from core import document_propre as _propre
+from core import document_long_controle as _controle_long
 from core import document_long_relecture as _relecture_longue
 from core import document_long_fil as _fil_document
 from core import document_long_propositions as _propositions
@@ -557,6 +558,7 @@ def generer_document_word(
         return "Erreur : la génération du document Word a échoué, réessaie."
 
 
+_generer_document_word_brut = generer_document_word
 generer_document_word.__doc__ = _description_word()
 generer_document_word.__doc__ += "\n\n" + _propre.REGLE_CONTENU
 generer_document_word = mcp_generation.tool()(generer_document_word)
@@ -591,8 +593,12 @@ _DOC_LONG = (
     "en noir et blanc par défaut, une couleur discrète seulement si le sujet ou la personne le demande ; à choisir "
     "selon le sujet), police et police_titres ({polices}), page_de_garde avec sous_titre, auteur et date, sommaire "
     "(true par défaut), langue (fr ou en), orientation, marges_cm, taille_police_pt, interligne.\n"
-    "exigences (Word et PDF) : si la personne demande le texte sur deux ou trois colonnes, donne [\"colonnes:2\"] "
-    "ou [\"colonnes:3\"] au premier appel. Le serveur met alors lui-même le texte en colonnes.\n"
+    "exigences (Word et PDF) : recopie au premier appel ce que la personne a demandé précisément, comme pour "
+    "generer_document_word (colonnes:2, pdf, sommaire, page_de_garde, paysage, en_tete, equations_numerotees, "
+    "interdit:<phrase>). Le serveur applique les réglages et les colonnes lui-même et retire les phrases "
+    "interdites.\n"
+    "Word seulement : en_tete (texte en haut de chaque page), filigrane, formats [\"docx\", \"pdf\"] pour livrer "
+    "aussi un PDF.\n"
     "En PowerPoint : "
     "couleurs ({\"fond\", \"texte\", \"principale\", \"accent\", \"couverture\"}), decor (bande, cercles, filet, angle, "
     "pastilles ou double), sous_titre, sommaire.\n\n"
@@ -640,6 +646,9 @@ def generer_document_long(
     choix_proposition: int = None,
     autres_propositions: bool = False,
     exigences: list = None,
+    en_tete: str = "",
+    filigrane: str = "",
+    formats: list = None,
     ctx: Context = None,
 ) -> str:
     try:
@@ -694,6 +703,7 @@ def generer_document_long(
                     "sommaire": sommaire, "langue": langue, "orientation": orientation, "marges_cm": marges_cm,
                     "taille_police_pt": taille_police_pt, "interligne": interligne, "decor": decor,
                     "langage": langage, "exigences": exigences or [],
+                    "en_tete": en_tete, "filigrane": filigrane, "formats": formats or [],
                 }
                 try:
                     conversation_id = ctx.request_context.request.query_params.get("conversation_id") or ""
@@ -760,6 +770,10 @@ def _texte_livraison(etat: dict) -> str:
         texte += f" (aperçu visuel : {etat['url_apercu']})"
     for avertissement in etat.get("avertissements") or []:
         texte += f"\nAttention : {avertissement}"
+    if etat.get("url_pdf"):
+        texte += f"\nVersion PDF (même mise en page) : {etat['url_pdf']}"
+    for avertissement in _controle_long.avertissements(etat):
+        texte += f"\nAttention : {avertissement}"
     if _relecture_longue.avertissement(etat):
         texte += f"\nAttention : {_relecture_longue.avertissement(etat)}"
     voulues = etat["pages_cible"]
@@ -773,6 +787,7 @@ def _texte_livraison(etat: dict) -> str:
     return texte
 
 
+_generer_document_long_brut = generer_document_long
 generer_document_long.__doc__ = _DOC_LONG.replace("{polices}", ", ".join(_PARAMETRES_WORD["polices"])) + (
     "\nfichiers_source : si le document doit s'appuyer sur des fichiers de la personne (joints, créés ou de sa "
     "bibliothèque), donne la liste de leurs liens réels au premier appel : le rédacteur des chapitres reçoit "

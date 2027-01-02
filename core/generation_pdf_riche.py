@@ -464,8 +464,11 @@ def _rendre_et_stocker(titre: str, markdown: str, options: dict, controler: bool
     document_pdf = HTML(string=page, url_fetcher=CHERCHEUR_FERME).render()
     pdf = document_pdf.write_pdf()
     pages = len(document_pdf.pages)
+    en_defaut = {}
     if controler and controle_visuel.actif():
-        rendu["avertissements"] += controle_visuel.analyser_pdf(pdf, "pdf")["avertissements"]
+        analyse = controle_visuel.analyser_pdf(pdf, "pdf")
+        rendu["avertissements"] += analyse["avertissements"]
+        en_defaut = analyse.get("pages_en_defaut") or {}
     if controler:
         rendu["avertissements"] += conformite_formats.verifier("pdf", pdf, exigences)
 
@@ -480,11 +483,14 @@ def _rendre_et_stocker(titre: str, markdown: str, options: dict, controler: bool
     except Exception as erreur:
         logging.error(f"ERREUR STOCKAGE (upload document {base}) : {erreur}")
         raise
-    return {
+    resultat = {
         "url": stockage_r2.from_(BUCKET).get_public_url(base + ".pdf"),
         "avertissements": rendu["avertissements"],
         "pages": pages,
     }
+    if en_defaut:
+        resultat["pages_en_defaut"] = en_defaut
+    return resultat
 
 
 def generer_pdf_riche(

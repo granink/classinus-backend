@@ -227,3 +227,7 @@ Chaque appel qui écrit un long document laisse une ligne `[USAGE]` dans les jou
 - Avant livraison, les structures vides que Word refuse sont retirées puis le fichier est contrôlé (`core/controle_fichier_word.py`).
 - Deux colonnes (style `revue` ou exigence `colonnes:2`) : encadrés, listes et formules courtes restent dans les colonnes. Titres principaux, résumé, tableaux, images, codes et longues formules prennent toute la largeur.
 - Un saut de page n'est pas répété et n'est pas gardé en fin de document. Un sommaire très long ne liste que les niveaux les plus hauts.
+
+## Long document : contrôles après assemblage
+
+Le rendu des pages est mesuré (aucun modèle ne les regarde). Seuls les blocs en cause, et ceux qui contiennent une phrase interdite, sont réécrits, en une seule passe ; ce qui reste est signalé à la personne. Le long document reçoit aussi les demandes précises, l'en-tête, le filigrane, le PDF en plus et un brouillon modifiable. Réglages : `DOCUMENT_LONG_CONTROLE` (`0` coupe les réécritures), `DOCUMENT_LONG_CONTROLE_CHAPITRES_MAX` (`5`).

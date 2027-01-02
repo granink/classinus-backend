@@ -27,6 +27,7 @@ import time
 import uuid
 
 from core import document_long_consigne as _consignes
+from core import document_long_controle as _controle
 from core import document_long_memoire as _memoire
 from core import document_long_miniature as _miniature
 from core import document_long_propositions as _propositions
@@ -441,10 +442,8 @@ def lire_sources(liens: list, user_id: str) -> str:
     return "\n\n".join(morceaux)
 
 
-def _exigence_de_colonnes(demandes) -> list:
-    """["colonnes:2"] ou ["colonnes:3"] si la personne a demandé des colonnes, sinon une liste vide."""
-    codes, _ = conformite_documents.lire_exigences(demandes)
-    return [code for code in codes if code.startswith("colonnes:")][:1]
+def _colonnes_demandees(options: dict) -> bool:
+    return any(str(code).startswith("colonnes:") for code in (options or {}).get("exigences") or [])
 
 
 _RE_BLOC_OUVRE = re.compile(r"^\s*:::\s*([^\s:]+)")
@@ -503,13 +502,14 @@ def creer_etat(titre: str, format_: str, plan: list, brief: str, options: dict, 
     if total > PARAMETRES["pages_total_max"]:
         raise ValueError(f"Au plus {PARAMETRES['pages_total_max']} pages au total (le plan en demande {total}).")
     options = dict(options or {})
-    options["exigences"] = _exigence_de_colonnes(options.get("exigences")) if format_ in ("word", "pdf") else []
+    demandes_libres = _controle.preparer_options(options, format_, str(titre).strip())
     etat = {
         "id": str(uuid.uuid4()), "user_id": user_id or "", "titre": str(titre).strip(), "format": format_,
         "brief": str(brief or "").strip(), "options": options, "langue": langue or "fr", "chapitres": chapitres,
         "pages_cible": int(pages_cible or 0) or total, "phase": "redaction", "extensions": 0, "url": "", "pages": None,
         "avertissements": [], "modele": str(modele or ""), "effort": effort or None,
     }
+    etat["demandes_libres"] = demandes_libres
     _miniature.preparer(etat, plan, feuille_de_style, reference_style)
     return etat
 
@@ -518,10 +518,11 @@ def creer_etat(titre: str, format_: str, plan: list, brief: str, options: dict, 
 
 def assembler_markdown(etat: dict) -> str:
     separateur = "\n\n\\newpage\n\n" if PARAMETRES["saut_de_page_entre_chapitres"] and etat["format"] != "markdown" else "\n\n"
-    en_colonnes = bool((etat.get("options") or {}).get("exigences"))
+    en_colonnes = _colonnes_demandees(etat.get("options"))
     chapitres = etat["chapitres"]
     parties = [
-        _structure.chapitre_numerote(n, c["titre"], _sans_colonnes_du_redacteur(c["texte"]) if en_colonnes else c["texte"])
+        _structure.chapitre_numerote(n, c["titre"], _controle.sans_sauts_aux_bords(
+            _sans_colonnes_du_redacteur(c["texte"]) if en_colonnes else c["texte"]))
         for n, c in zip(_structure.numeros(chapitres), chapitres)
     ]
     return document_propre.nettoyer_contenu(separateur.join(parties))
@@ -569,16 +570,19 @@ def _livrer_presentation(etat: dict) -> None:
     options = etat["options"] or {}
     couleurs = options.get("couleurs") or {}
     sommaire = options.get("sommaire", True)
+    titre_sommaire = PARAMETRES["titre_sommaire"].get(etat["langue"], PARAMETRES["titre_sommaire"]["fr"]) if sommaire else ""
+    diapositives = diapositives_depuis_etat(etat)
     resultat = generer_pptx(
-        etat["titre"], diapositives_depuis_etat(etat), options.get("sous_titre") or "", couleurs,
+        etat["titre"], diapositives, options.get("sous_titre") or "", couleurs,
         options.get("decor") or "", options.get("police_titres") or "",
-        PARAMETRES["titre_sommaire"].get(etat["langue"], PARAMETRES["titre_sommaire"]["fr"]) if sommaire else "",
+        titre_sommaire,
         police_corps=options.get("police") or "", langage=options.get("langage") or "",
     )
     etat["url"] = resultat["url"]
     etat["url_apercu"] = resultat.get("url_apercu")
     etat["avertissements"] = list(resultat.get("avertissements") or [])
     etat["pages"] = _compter_diapositives(resultat["url"])
+    _controle.noter_brouillon_presentation(etat, diapositives, resultat, titre_sommaire)
 
 
 def _livrer(etat: dict) -> None:
@@ -593,21 +597,28 @@ def _livrer(etat: dict) -> None:
     if len(markdown) > PARAMETRES["source_max_caracteres"]:
         raise ValueError("Le document est trop long pour être assemblé.")
     format_, options = etat["format"], dict(etat["options"])
-    # Les colonnes demandées par la personne : options["exigences"], lues par le Word et par le PDF.
+    formats = options.pop("formats", None)
+    # Les demandes précises de la personne : options["exigences"], lues par le Word et par le PDF.
     if format_ == "word":
         # « decor » ne concerne que les présentations : le générateur Word le refuse (TypeError).
         options.pop("decor", None)
-        resultat = generer_docx(etat["titre"], markdown, options=options, avec_apercu=True, compter_pages=True)
+        resultat = generer_docx(
+            etat["titre"], markdown, options=options, avec_apercu=True, compter_pages=True, controler=True,
+            formats=formats,
+        )
     elif format_ == "pdf":
-        resultat = generer_pdf_riche(etat["titre"], markdown, options)
+        resultat = generer_pdf_riche(etat["titre"], markdown, options, controler=True)
     else:
         chemin = f"documents/{uuid.uuid4()}.md"
         stockage_r2.from_(BUCKET).upload(chemin, markdown.encode("utf-8"), {"content-type": "text/markdown; charset=utf-8"})
         resultat = {"url": stockage_r2.from_(BUCKET).get_public_url(chemin), "pages": None, "avertissements": []}
     etat["url"] = resultat["url"]
     etat["url_apercu"] = resultat.get("url_apercu")
-    etat["avertissements"] = list(resultat.get("avertissements") or [])
+    etat["avertissements"] = _controle.avertissements_restants(resultat.get("avertissements"))
     etat["pages"] = resultat.get("pages")
+    etat["url_pdf"] = resultat.get("url_pdf") or ""
+    etat["pages_en_defaut"] = resultat.get("pages_en_defaut") or {}
+    _controle.noter_brouillon(etat, markdown, options, formats)
 
 
 def _pages_estimees(etat: dict) -> int:
@@ -720,17 +731,19 @@ def avancer(etat: dict, duree_secondes: float = None, avant_etape=None, sauver=N
                 _livrer(etat)
             except Exception as e:
                 # Après la relecture, une version livrée existe déjà : on la garde.
-                if not (etat.get("relecture") and etat.get("url")):
+                if not ((etat.get("relecture") or etat.get("controle")) and etat.get("url")):
                     raise
                 logging.error(f"ERREUR long document {etat['id']}, assemblage après relecture : {e}")
-                etat["relecture"]["non_corriges"] += etat["relecture"].pop("corriges", [])
-                etat["relecture"]["corriges"] = []
+                for suivi in (etat.get("relecture"), etat.get("controle")):
+                    if suivi:
+                        suivi["non_corriges"] += suivi.get("corriges", [])
+                        suivi["corriges"] = []
                 etat["phase"] = "termine"
                 sauver(etat)
                 continue
             etapes += 1
             if not _completer_si_court(etat):
-                etat["phase"] = "relecture" if _relecture.a_faire(etat) else "termine"
+                etat["phase"] = "relecture" if _relecture.a_faire(etat) else _controle.phase_suivante(etat)
             sauver(etat)
         elif etat["phase"] == "relecture":
             if etapes and time.monotonic() >= limite:
@@ -740,6 +753,14 @@ def avancer(etat: dict, duree_secondes: float = None, avant_etape=None, sauver=N
                 _memoire.retenir(etat, a_retenir)
             else:
                 _relecture.etape(etat, ecrire_texte)
+            if etat["phase"] == "termine":
+                etat["phase"] = _controle.phase_suivante(etat)
+            etapes += 1
+            sauver(etat)
+        elif etat["phase"] == "controle":
+            if etapes and time.monotonic() >= limite:
+                break
+            _controle.etape(etat, ecrire_texte)
             etapes += 1
             sauver(etat)
     return etat
